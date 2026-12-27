@@ -773,6 +773,22 @@ export interface ItemText {
   readonly deleted: boolean
   /** A thread root's live replies, oldest first; empty for anything else. */
   readonly replies: ReadonlyArray<{ readonly id: string; readonly text: string }>
+  /**
+   * A doc's text cut at its top-level headings, in order: what a passage cites as
+   * `[[Doc#Heading]]`. The part before the first heading has the heading `""`. Absent for
+   * anything but a doc.
+   */
+  readonly sections?: ReadonlyArray<ItemTextSection>
+}
+
+/** One part of a doc's text, from a heading to the next. */
+export interface ItemTextSection {
+  /** The heading's text; `""` for the part before the first heading. */
+  readonly heading: string
+  /** The heading's block id, which `[[Doc#Heading]]` links name; `null` without one. */
+  readonly anchor: string | null
+  /** The text under it, the heading itself not included. */
+  readonly text: string
 }
 
 export interface ItemsService {

@@ -1,8 +1,9 @@
 /**
  * Ids a component may not take unless it is bundled with the server: a built-in feature's or an
- * official component's (here `calendar`, which the bundled calendar adopted at start), and the id of
- * a package in the bundled folder. A bundled package with a built-in feature's id that did not adopt
- * the feature's data (`assistant`, which still runs in core) neither hides nor purges it.
+ * official component's (here `calendar` and `assistant`, which their bundled packages adopted at
+ * start), and the id of a package in the bundled folder. A bundled package with a built-in
+ * feature's id that did not adopt the feature's data (`graph`, which still runs in core) neither
+ * hides nor purges it.
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
@@ -21,12 +22,12 @@ let origin: string
 let api: ReturnType<typeof client>
 let owner: Person
 let cookie: string
-let bundledAssistant: string
+let bundledGraph: string
 
 beforeAll(async () => {
   db = await makeTestDatabase()
   await mkdir(db.config.componentsDir, { recursive: true })
-  bundledAssistant = await buildCustom(db.config.componentsDir, "assistant", SERVER)
+  bundledGraph = await buildCustom(db.config.componentsDir, "graph", SERVER)
   await buildCustom(db.config.componentsDir, "gatekeeper", SERVER)
   const port = freePort()
   origin = `http://localhost:${port}`
@@ -62,37 +63,40 @@ const upload = async (id: string) => {
 }
 
 test("an upload may take neither a built-in feature's id nor a bundled package's", async () => {
-  for (const id of ["calendar", "github", "gatekeeper"]) {
+  for (const id of ["calendar", "assistant", "graph", "github", "gatekeeper"]) {
     const response = await upload(id)
     expect(response.status).toBe(422)
     expect(await response.text()).toContain(`${id} is reserved for a component bundled`)
   }
-  // The bundled calendar only, adopted at start.
-  const rows = await db.superuser`select id from public.components`
-  expect(rows).toEqual([{ id: "calendar" }])
+  // The bundled calendar and assistant only, adopted at start.
+  const rows = await db.superuser`select id from public.components order by id`
+  expect(rows).toEqual([{ id: "assistant" }, { id: "calendar" }])
 })
 
 test("a bundled package with the feature's id that did not adopt it neither hides nor purges its data", async () => {
-  // The assistant's proposal notifications, registered under its id while it is built in.
+  // A notification kind registered under the graph's id while it is built in, as the calendar's
+  // and the assistant's were before they moved.
+  await db.superuser`insert into public.notification_kinds (kind, component_id)
+    values ('graph_digest', 'graph')`
   const [notification] = await db.superuser`
     insert into public.notifications (user_id, kind, entity_id, group_key)
-    select ${owner.userId}, 'ai_proposal', id, 'ai_proposal:test' from public.entities
+    select ${owner.userId}, 'graph_digest', id, 'graph_digest:test' from public.entities
     where id = ${owner.userId} returning id`
-  const installed = await api.install(bundledAssistant, cookie)
+  const installed = await api.install(bundledGraph, cookie)
   expect(installed.status).toBe(200)
-  expect((await api.post("/api/admin/components/assistant/disable", cookie)).status).toBe(200)
+  expect((await api.post("/api/admin/components/graph/disable", cookie)).status).toBe(200)
   const [hidden] = await db.superuser`select audit_hidden_notification_kinds() as kinds`
-  expect(hidden?.kinds).not.toContain("ai_proposal")
+  expect(hidden?.kinds).not.toContain("graph_digest")
 
-  expect((await api.post("/api/admin/components/assistant/uninstall", cookie)).status).toBe(200)
-  const purged = await api.post("/api/admin/components/assistant/purge", cookie, {
-    confirm: "assistant",
+  expect((await api.post("/api/admin/components/graph/uninstall", cookie)).status).toBe(200)
+  const purged = await api.post("/api/admin/components/graph/purge", cookie, {
+    confirm: "graph",
   })
   expect(purged.status).toBe(200)
   expect(
     await db.superuser`select kind from public.notifications where id = ${notification?.id}`,
-  ).toEqual([{ kind: "ai_proposal" }])
+  ).toEqual([{ kind: "graph_digest" }])
   expect(
-    await db.superuser`select kind from public.notification_kinds where component_id = 'assistant'`,
-  ).toEqual([{ kind: "ai_proposal" }])
+    await db.superuser`select kind from public.notification_kinds where component_id = 'graph'`,
+  ).toEqual([{ kind: "graph_digest" }])
 }, 60_000)

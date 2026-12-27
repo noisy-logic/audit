@@ -133,6 +133,10 @@
       {
         "table": "ai_upkeep",
         "column": "user_id"
+      },
+      {
+        "table": "ai_digests",
+        "column": "enabled_by"
       }
     ]
   }

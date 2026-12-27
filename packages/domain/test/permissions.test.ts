@@ -51,7 +51,6 @@ const TODAY: Record<string, ReadonlyArray<WorkspaceRole>> = {
   "invites.create": ["owner", "admin", "member"],
   "invites.manage": ["owner", "admin"],
   "teams.manage": ["owner", "admin"],
-  "ai.configure": ["owner", "admin"],
   "trail.read": ["owner", "admin"],
   "projects.create": ["owner", "admin", "member"],
   "channels.create_public": ["owner", "admin", "member"],
@@ -96,7 +95,6 @@ describe("never grantable", () => {
     "workspace.transfer",
     "workspace.delete",
     "members.delete",
-    "ai.configure",
   ]
 
   test("the plan's list, every workspace.* and auth.* capability, is never grantable", () => {

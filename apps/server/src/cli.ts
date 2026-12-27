@@ -10,7 +10,7 @@ import { verifyTrail } from "@audit/application/trail-queries"
 import type { TrailHead, TrailVerification } from "@audit/domain/trail/schema"
 import { rotateSecrets } from "@audit/application/admin/secret-rotation"
 import type { AppConfigShape } from "@audit/application/shared/config"
-import { readAppConfig } from "@audit/infrastructure/config"
+import { readAppConfig, retiredSettingWarnings } from "@audit/infrastructure/config"
 import { ensureAppLogin } from "@audit/infrastructure/app-login"
 import { migrateDatabase } from "@audit/infrastructure/database"
 import { Effect, Layer, ManagedRuntime, Redacted } from "effect"
@@ -88,6 +88,7 @@ const serve = async () => {
   const config = await loadConfig()
   const warning = await staleBackupWarning(config)
   if (warning !== null) console.warn(`WARN ${warning}`)
+  for (const retired of retiredSettingWarnings(process.env)) console.warn(`WARN ${retired}`)
   const running = await startServer(config)
   console.log(`audit listening on ${running.server.url} (public URL ${config.url.origin})`)
   let stopping = false

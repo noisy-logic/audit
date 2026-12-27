@@ -60,6 +60,12 @@ const freePort = (): number => {
 export const startTestServer = async (
   options: {
     readonly components?: ReadonlyArray<string>
+    /**
+     * Bundled components to turn on, by id: those the server adopts at every start (`calendar`,
+     * `assistant`) are installed but off on a fresh workspace. A component under test that is one
+     * of them goes here rather than in `components`, which would install it a second time.
+     */
+    readonly enable?: ReadonlyArray<string>
     readonly limits?: Partial<ComponentLimits>
     /**
      * Private addresses components may reach, as `COMPONENT_PRIVATE_HOSTS` lists them:
@@ -155,6 +161,18 @@ export const startTestServer = async (
     const response = await install(dir)
     if (response.status !== 200) {
       throw new Error(`Installing ${dir} failed: ${response.status} ${await response.text()}`)
+    }
+  }
+  for (const id of options.enable ?? []) {
+    const response = await fetchAs(
+      "POST",
+      `/api/admin/components/${id}/enable`,
+      ownerCookie,
+      undefined,
+      await proof(ownerCookie, "components.manage"),
+    )
+    if (response.status !== 200) {
+      throw new Error(`Enabling ${id} failed: ${response.status} ${await response.text()}`)
     }
   }
 

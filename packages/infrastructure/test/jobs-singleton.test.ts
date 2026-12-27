@@ -7,6 +7,7 @@ import { Effect, Layer, ManagedRuntime, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 
 const pingJob = defineJob("test.ping", Schema.Struct({ n: Schema.Number }))
+const groupJob = defineJob("test.group", Schema.Struct({ n: Schema.Number }))
 
 let database: TestDatabase
 let runtime: ManagedRuntime.ManagedRuntime<Jobs | SqlClient.SqlClient, never>
@@ -18,7 +19,7 @@ beforeAll(async () => {
     pgBossLayer({
       url: database.config.databaseUrl,
       setupUrl: database.config.databaseMigratorUrl,
-      jobs: [pingJob],
+      jobs: [pingJob, groupJob],
     }).pipe(Layer.provideMerge(db), Layer.orDie),
   )
   await runtime.runPromise(Effect.void)
@@ -73,4 +74,36 @@ describe("pg-boss jobs", () => {
     await enqueue(2, "rolled-back")
     expect(await waiting("rolled-back")).toBe(1)
   })
+
+  test("a group's backlog runs one job after another, not one per polling interval", async () => {
+    const done: Array<number> = []
+    const all = Promise.withResolvers<void>()
+    await runtime.runPromise(
+      Effect.gen(function* () {
+        const jobs = yield* Jobs
+        // As the component runtime works its queue: a few at once, one of a group at a time.
+        const handle = ({ n }: { readonly n: number }) =>
+          Effect.sync(() => {
+            done.push(n)
+            if (done.length === 20) all.resolve()
+          })
+        yield* jobs.work(groupJob, handle, {
+          concurrency: 4,
+          perGroup: 1,
+          pollingIntervalSeconds: 2,
+        })
+      }),
+    )
+    const started = Date.now()
+    await runtime.runPromise(
+      Effect.gen(function* () {
+        const jobs = yield* Jobs
+        for (let n = 1; n <= 20; n += 1) yield* jobs.enqueue(groupJob, { n }, { group: "one" })
+      }),
+    )
+    await all.promise
+    expect(done.toSorted((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, at) => at + 1))
+    // pg-boss alone runs the group's next job at a worker's next poll: about 20 s for these.
+    expect(Date.now() - started).toBeLessThan(8_000)
+  }, 60_000)
 })

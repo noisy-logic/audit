@@ -1214,8 +1214,8 @@ msgstr "Los administradores gestionan miembros, invitaciones y la configuración
 #~ msgstr "Agenda"
 
 #: ../web-core/src/ai-feature.ts
-msgid "AI"
-msgstr "IA"
+#~ msgid "AI"
+#~ msgstr "IA"
 
 #: ../../apps/web/src/components/chat/channel-ai-menu.tsx
 #~ msgid "AI actions"
@@ -1607,8 +1607,8 @@ msgstr "Asignar a"
 #~ msgstr "Asignaciones"
 
 #: ../web-core/src/ai-feature.ts
-msgid "Assistant"
-msgstr "Asistente"
+#~ msgid "Assistant"
+#~ msgstr "Asistente"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #~ msgid "Assistant settings"

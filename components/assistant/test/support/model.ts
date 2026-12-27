@@ -1,13 +1,16 @@
 /**
  * A scripted OpenAI-compatible model server: each chat request takes the next reply from the
- * script (text, or a call of a tool by name), embeddings are deterministic vectors of the words,
- * and every request is kept so a test can read what the model was sent. It answers through the
- * test host's `remote` or as a `Bun.serve` handler. No request ever reaches a real provider.
+ * script (text, a call of a tool by name, or a refusal with its status and body), embeddings are
+ * deterministic vectors of the words, and every request is kept so a test can read what the model
+ * was sent. It answers through the test host's `remote` or as a `Bun.serve` handler. No request
+ * ever reaches a real provider.
  */
 
-export type Reply =
+type Answer =
   | { readonly text: string }
   | { readonly call: { readonly name: string; readonly input: Readonly<Record<string, unknown>> } }
+
+export type Reply = Answer | { readonly refuse: { readonly status: number; readonly body: string } }
 
 export interface ScriptedModel {
   readonly handle: (request: Request) => Promise<Response>
@@ -39,7 +42,7 @@ const sse = (chunks: ReadonlyArray<unknown>) =>
     { headers: { "content-type": "text/event-stream" } },
   )
 
-const streamed = (model: string, reply: Reply) => {
+const streamed = (model: string, reply: Answer) => {
   const base = { id: "chatcmpl-test", object: "chat.completion.chunk", created: 0, model }
   const choice = (delta: unknown, finish: string | null) => ({
     ...base,
@@ -80,6 +83,12 @@ export const scriptedModel = (): ScriptedModel => {
       prompts.push(text)
       const body = JSON.parse(text) as { model: string; stream?: boolean }
       const reply = script.shift() ?? { text: "OK" }
+      if ("refuse" in reply) {
+        return new Response(reply.refuse.body, {
+          status: reply.refuse.status,
+          headers: { "content-type": "text/plain" },
+        })
+      }
       if (body.stream === true) return streamed(body.model, reply)
       return Response.json({
         id: "chatcmpl-test",

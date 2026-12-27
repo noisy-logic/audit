@@ -35,8 +35,8 @@ const log = (message: string) => console.log(`[e2e] ${message}`)
 
 /**
  * The bundled components the server offers: the probe test component, one that fails when it
- * starts, for the components spec, Mail with its test seam, and Calendar, whose data the server
- * adopts at start.
+ * starts, for the components spec, Mail with its test seam, and Calendar and the assistant, whose
+ * data the server adopts at start.
  */
 const buildComponents = async (): Promise<string> => {
   const out = await mkdtemp(join(tmpdir(), "audit-e2e-components-"))
@@ -62,6 +62,7 @@ const buildComponents = async (): Promise<string> => {
   await buildComponent({ dir: broken, outDir: out })
   await buildMail(out)
   await buildComponent({ dir: join(root, "components/calendar"), outDir: out })
+  await buildComponent({ dir: join(root, "components/assistant"), outDir: out })
   // The image runs as its own user, and `mkdtemp` folders are closed to others.
   await chmod(out, 0o755)
   return out
@@ -236,6 +237,7 @@ try {
 
   const port = freePort()
   const url = `http://127.0.0.1:${port}`
+  const modelPort = freePort()
   const logDir = await mkdtemp(join(tmpdir(), "audit-e2e-"))
   serverLog = join(logDir, "server.log")
   const serverEnv: Record<string, string> = {
@@ -245,8 +247,8 @@ try {
     DATABASE_URL: databaseUrl(databaseName),
     AUDIT_SECRET_KEY: secretKey,
     SETUP_TOKEN: setupToken,
-    // The assistant spec's mock provider listens on 127.0.0.1.
-    AI_ALLOW_PRIVATE_BASE_URL: "true",
+    // The assistant specs' mock provider listens on 127.0.0.1, at the one port listed for it.
+    COMPONENT_PRIVATE_HOSTS: `assistant=127.0.0.1:${modelPort}`,
   }
 
   log(`starting ${image ?? "server"} at ${url} (log: ${serverLog})`)
@@ -314,6 +316,7 @@ try {
     webDir,
     {
       E2E_BASE_URL: url,
+      E2E_MODEL_PORT: String(modelPort),
       E2E_SETUP_TOKEN: setupToken,
       E2E_MAIL_PORTS_FILE: mailPortsFile,
       ...mailEnv,

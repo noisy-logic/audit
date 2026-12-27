@@ -9,11 +9,11 @@ export interface SurfaceSelection {
 }
 
 /**
- * What the doc header acts on (Copy as Markdown, AI rewrite and insert), whichever editor shows
+ * What the doc header acts on (Copy as Markdown, a component's rewrite and insert), whichever editor shows
  * the doc: live preview or source mode.
  */
 export interface TextSurface {
-  /** The selection, its text without editor syntax (for AI actions). */
+  /** The selection, its text without editor syntax (for components' text actions). */
   readonly selection: () => SurfaceSelection
   /** Replaces a range `selection` returned with text, as typed there. */
   readonly replace: (range: { readonly from: number; readonly to: number }, text: string) => void

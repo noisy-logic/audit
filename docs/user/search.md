@@ -24,7 +24,8 @@ A result opens the item: an event opens its details on its day, a person the con
 a team its page (a workspace team shows only for admins; a project's team opens the project settings), and a file its preview in a
 new tab. The palette opens results the same way.
 
-Search uses full-text matching, falling back to fuzzy matching. When the AI semantic-search feature
-is on and an embedding provider is configured, results are combined with meaning-based matches.
+Search uses full-text matching, falling back to fuzzy matching. When the assistant's semantic-search
+feature is on and an embedding provider is configured, results are combined with meaning-based
+matches.
 
 Admins can rebuild the search index from the admin Maintenance page.

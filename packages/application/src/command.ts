@@ -70,7 +70,7 @@ export interface Command<Name extends string, I, IE, O, E, R> {
   readonly input: Schema.Codec<I, IE>
   readonly output: Schema.Codec<O, unknown>
   readonly execute: (input: I, options?: ExecuteOptions) => Effect.Effect<O, E | ValidationError, R>
-  /** For untrusted callers (AI tools): decodes first, failing with `ValidationError`. */
+  /** For untrusted callers (components): decodes first, failing with `ValidationError`. */
   readonly executeUnknown: (
     input: unknown,
     options?: ExecuteOptions,

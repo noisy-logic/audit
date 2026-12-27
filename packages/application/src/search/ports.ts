@@ -111,7 +111,7 @@ export interface SearchStoreShape {
 }
 
 /**
- * The rebuild the current version needs once: shared search text, snippets and assistant chunks
+ * The rebuild the current version needs once: shared search text and snippets
  * (no titles a reader may not see) and the references of chat, comment and item rich text. A
  * finished reindex records it; the server queues a reindex at start while it is missing
  * (`queueDerivedUpgrade`), and search shows no snippets until then, as rows older versions wrote

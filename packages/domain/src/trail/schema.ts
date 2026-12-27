@@ -15,7 +15,7 @@ export const TrailMeta = Schema.Struct({
   ip: Schema.optionalKey(Schema.String),
   userAgent: Schema.optionalKey(Schema.String),
   requestId: Schema.optionalKey(Schema.String),
-  /** The component that acted, for entries of a component or an AI edit made through one. */
+  /** The component that acted, for entries of a component or of the assistant writing through one. */
   component: Schema.optionalKey(Schema.String),
   details: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 })

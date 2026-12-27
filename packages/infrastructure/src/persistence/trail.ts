@@ -15,10 +15,8 @@ const actorColumns = (actor: Actor) => {
   switch (actor._tag) {
     case "user":
       return { actorType: "user" as const, actorId: actor.userId, onBehalfOf: null }
-    case "ai":
-      return { actorType: "ai" as const, actorId: null, onBehalfOf: actor.onBehalfOf }
     case "component":
-      // An AI edit made through a component is the AI's; `meta.component` names the component.
+      // What the assistant writes through a component is the assistant's (`ai`); `meta.component` names the component.
       return {
         actorType: actor.assistant ? ("ai" as const) : ("component" as const),
         actorId: null,

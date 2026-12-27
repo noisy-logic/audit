@@ -55,7 +55,6 @@ describe("inboxHref", () => {
       "/docs/doc1?comment=c9",
     ],
     ["new member", { kind: "invite_accepted", entityId: "u1" as EntityId }, "/dm/u1"],
-    ["AI proposal has no page", { kind: "ai_proposal" }, null],
   ])("%s", (_name, fields, expected) => {
     expect(inboxHref(note(fields))).toBe(expected)
   })

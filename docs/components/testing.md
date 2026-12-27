@@ -74,7 +74,10 @@ person and signs them in; `server.fetch(method, path, cookie, body)` calls the a
 gives the headers for a request that asks to confirm it is really you;
 `server.install(dir)` installs or updates a component as the owner does: it inspects the package,
 then installs it with its hash and every permission it asks for; `server.restart()` restarts on
-the same database; `server.stop()` ends it. Pass `limits` to shorten time limits, and
+the same database; `server.stop()` ends it. Pass `enable` (`["assistant"]`) to turn on bundled
+components the server takes over at every start (`calendar`, `assistant`), which a fresh
+workspace has installed but off; name one of them there, not in `components`, which would install
+it a second time. Pass `limits` to shorten time limits, and
 `privateHosts` (`["<component>=<host>:<port>"]`) for the private addresses a component may reach
 with `host.net.fetch`, as `COMPONENT_PRIVATE_HOSTS` lists them.
 

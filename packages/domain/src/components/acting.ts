@@ -5,7 +5,7 @@
  * never on these lists. Each command named here still checks the acting person's own rights.
  */
 
-/** Commands a component may start for a person (or for the AI on their behalf). */
+/** Commands a component may start for a person (or as the assistant on their behalf). */
 export const COMPONENT_COMMANDS: Readonly<Record<string, true>> = {
   "task.create": true,
   "task.update": true,

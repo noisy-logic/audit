@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { PushTransport } from "@audit/application/notifications/push"
-import { guardedHttp } from "@audit/infrastructure/ai/provider"
-import { outboundHttp } from "@audit/infrastructure/http"
 import {
   endpointAllowed,
   type PostFn,
@@ -9,7 +7,6 @@ import {
   webPushTransport,
 } from "@audit/infrastructure/push/web-push"
 import { Effect } from "effect"
-import * as HttpClient from "effect/http/HttpClient"
 
 /** A local server standing in for a remote host; it reports the Host header it was sent. */
 let server: Bun.Server<undefined>
@@ -85,21 +82,4 @@ test("push endpoints must use https on port 443", async () => {
   expect(await endpointAllowed("https://push.example.test:443/sub", resolve)).toBe(true)
   expect(await endpointAllowed("https://push.example.test:8443/sub", resolve)).toBe(false)
   expect(await endpointAllowed("http://push.example.test/sub", resolve)).toBe(false)
-})
-
-test("an AI provider request connects to the address its check accepted", async () => {
-  const host = `models.invalid:${server.port}`
-  const status = await Effect.runPromise(
-    Effect.gen(function* () {
-      const http = yield* HttpClient.HttpClient
-      const guarded = guardedHttp(http, {
-        allowPrivate: true,
-        resolve: async () => ["127.0.0.1"],
-      })
-      const response = yield* guarded.post(`http://${host}/v1/chat/completions`)
-      return response.status
-    }).pipe(Effect.provide(outboundHttp)),
-  )
-  expect(status).toBe(201)
-  expect(seenHosts.at(-1)).toBe(host)
 })

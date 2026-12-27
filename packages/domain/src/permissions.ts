@@ -62,7 +62,6 @@ const coreDefaults = {
   "invites.create": ["owner", "admin", "member"],
   "invites.manage": ["owner", "admin"],
   "teams.manage": ["owner", "admin"],
-  "ai.configure": ["owner", "admin"],
   "trail.read": ["owner", "admin"],
   "projects.create": ["owner", "admin", "member"],
   "channels.create_public": ["owner", "admin", "member"],
@@ -90,8 +89,11 @@ export const isWorkspaceCapability = (value: string): value is WorkspaceCapabili
 export const hasCapability = (role: WorkspaceRole, capability: WorkspaceCapability): boolean =>
   (coreDefaults[capability] as ReadonlyArray<WorkspaceRole>).includes(role)
 
-/** The only workspace capabilities the AI may use on a user's behalf; admin actions never. */
-export const aiCapabilities: Partial<Record<WorkspaceCapability, true>> = {
+/**
+ * The only workspace capabilities a component, and the assistant, may use on a person's behalf;
+ * admin actions never.
+ */
+export const delegatedCapabilities: Partial<Record<WorkspaceCapability, true>> = {
   "projects.create": true,
   "channels.create_public": true,
 }
@@ -141,7 +143,6 @@ export const NEVER_GRANTABLE: Partial<Record<string, true>> = {
   "access.override": true,
   "roles.manage": true,
   "components.manage": true,
-  "ai.configure": true,
 }
 
 /** `NEVER_GRANTABLE`, plus every `workspace.*` and `auth.*` capability, now or added later. */

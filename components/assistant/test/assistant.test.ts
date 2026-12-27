@@ -296,6 +296,22 @@ describe("provider keys are the component's secrets", () => {
     expect(world.model.authorizations).toContain(`Bearer ${API_KEY}`)
   })
 
+  test("a failed connection test never echoes what the provider answered", async () => {
+    const [provider] = (await call(world, world.owner, "GET", "/admin/providers")).body as Array<{
+      id: string
+    }>
+    world.model.script.push({
+      refuse: { status: 401, body: "upstream echo SECRET-ECHO-4242 with internal detail" },
+    })
+    const tested = await call(world, world.owner, "POST", `/admin/providers/${provider?.id}/test`)
+    expect(tested.body).toMatchObject({ ok: false })
+    const listed = await call(world, world.owner, "GET", "/admin/providers")
+    for (const shown of [tested.body, listed.body]) {
+      expect(JSON.stringify(shown)).not.toContain("SECRET-ECHO")
+      expect(JSON.stringify(shown)).not.toContain("internal detail")
+    }
+  })
+
   test("moving a provider to another address needs its key again", async () => {
     const created = await call(world, world.owner, "POST", "/admin/providers", {
       kind: "openai_compatible",

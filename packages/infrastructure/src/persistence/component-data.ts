@@ -192,9 +192,11 @@ export const ComponentDataLive = Layer.effect(
               restricted: boolean
               deleted: boolean
               replies: ReadonlyArray<{ id: string; text: string }>
+              doc_content: unknown
             }>(sql`
               select e.id, e.type, e.title, e.search_text, e.parent_id, e.project_id, e.restricted,
                 e.deleted_at is not null as deleted,
+                (select d.content from docs d where d.id = e.id) as doc_content,
                 coalesce((
                   select json_agg(json_build_object('id', r.id, 'text', re.search_text) order by r.id)
                   from messages r join entities re on re.id = r.id
@@ -215,6 +217,7 @@ export const ComponentDataLive = Layer.effect(
                     id: reply.id as EntityId,
                     text: reply.text,
                   })),
+                  docContent: row.doc_content,
                 })),
               ),
             ),

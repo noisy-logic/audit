@@ -36,7 +36,6 @@ type NotificationKindName =
   | "invite_accepted"
   | "account_linked"
   | "identity_linked"
-  | "ai_proposal"
   | "component"
   | `${string}:${string}`
   // A bare kind a bundled component kept from the built-in feature it replaced (`event_reminder`).
@@ -188,9 +187,7 @@ export const comments = pgTable(
     }),
     resolvedAt: timestamptz("resolved_at"),
     editedAt: timestamptz("edited_at"),
-    /** Set on comments the AI wrote (doc upkeep findings); see `ai/doc-upkeep`. */
-    ai: jsonb("ai").$type<Record<string, unknown>>(),
-    /** The assistant that wrote it for its author: a component's id, `assistant` for the built-in AI. */
+    /** The assistant that wrote it for its author: the id of the component that wrote it (`assistant`). */
     assistedBy: text("assisted_by"),
   },
   (t) => [index("comments_target_idx").on(t.targetId, t.id)],

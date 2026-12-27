@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test"
 import { mkdir } from "node:fs/promises"
-import { api, BASE_URL, randomProjectKey, unique } from "./helpers.ts"
+import {
+  api,
+  ASSISTANT_API,
+  BASE_URL,
+  enableAssistant,
+  randomProjectKey,
+  unique,
+} from "./helpers.ts"
 import { startMockOpenAi } from "./support/mock-openai.ts"
 
 interface Provider {
@@ -66,9 +73,10 @@ const openAssistant = async (page: Page) => {
 test("answers with a generated table, chart and button; each switch turns them off", async ({
   page,
 }) => {
+  await enableAssistant(page.request)
   const mock = startMockOpenAi()
   // Other specs set AI up from the off state, so it is put back as it was.
-  const previous = await api<Settings>(page.request, "GET", "/api/admin/ai/settings")
+  const previous = await api<Settings>(page.request, "GET", `${ASSISTANT_API}/admin/settings`)
   // Nothing the app does may reach a host other than its own.
   const outside: Array<string> = []
   page.on("request", (request) => {
@@ -82,7 +90,7 @@ test("answers with a generated table, chart and button; each switch turns them o
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ reply: ANSWER, noTool: true }),
     })
-    const provider = await api<Provider>(page.request, "POST", "/api/admin/ai/providers", {
+    const provider = await api<Provider>(page.request, "POST", `${ASSISTANT_API}/admin/providers`, {
       kind: "openai_compatible",
       name: unique("Generative mock"),
       baseUrl: `${mock.url}/v1`,
@@ -99,8 +107,8 @@ test("answers with a generated table, chart and button; each switch turns them o
       features: { ...previous.features, assistant: true },
       generativeUi: true,
     }
-    await api(page.request, "PATCH", "/api/admin/ai/settings", settings)
-    await api(page.request, "PATCH", "/api/ai/preferences", { generativeUi: true })
+    await api(page.request, "PUT", `${ASSISTANT_API}/admin/settings`, settings)
+    await api(page.request, "PATCH", `${ASSISTANT_API}/preferences`, { generativeUi: true })
 
     await openAssistant(page)
     await ask(page, "How is the work going?")
@@ -145,7 +153,7 @@ test("answers with a generated table, chart and button; each switch turns them o
 
     // Off for this person: no instructions, and earlier answers read as text.
     await page.keyboard.press("Escape")
-    await page.goto("/settings/assistant")
+    await page.goto("/x/assistant/settings")
     const personal = page.getByRole("switch", { name: "Generated answers", exact: true })
     await expect(personal).toBeChecked()
     await shoot(page, "settings-personal", true)
@@ -160,21 +168,21 @@ test("answers with a generated table, chart and button; each switch turns them o
     ).toBeVisible()
 
     // Off for the workspace: the personal switch is disabled with the reason, nobody gets them.
-    await api(page.request, "PATCH", "/api/ai/preferences", { generativeUi: true })
+    await api(page.request, "PATCH", `${ASSISTANT_API}/preferences`, { generativeUi: true })
     await page.keyboard.press("Escape")
-    await page.goto("/admin/ai")
+    await page.goto("/x/assistant/admin")
     await page.getByRole("heading", { name: "Answers" }).scrollIntoViewIfNeeded()
     await shoot(page, "settings-admin")
     await page.getByRole("switch", { name: "Generated answers", exact: true }).click()
     await page.getByRole("button", { name: "Save", exact: true }).click()
     await expect(page.getByText("AI settings saved", { exact: true })).toBeVisible()
-    await page.goto("/settings/assistant")
+    await page.goto("/x/assistant/settings")
     await expect(page.getByText(/Generated answers are off for this workspace/)).toBeVisible()
     await expect(
       page.getByRole("switch", { name: "Generated answers", exact: true }),
     ).toBeDisabled()
     await shoot(page, "settings-personal-workspace-off", true)
-    const refused = await page.request.fetch("/api/ai/preferences", {
+    const refused = await page.request.fetch(`${ASSISTANT_API}/preferences`, {
       method: "PATCH",
       data: { generativeUi: true },
       headers: { origin: BASE_URL },
@@ -186,7 +194,7 @@ test("answers with a generated table, chart and button; each switch turns them o
 
     expect(outside).toEqual([])
   } finally {
-    await api(page.request, "PATCH", "/api/admin/ai/settings", previous)
+    await api(page.request, "PUT", `${ASSISTANT_API}/admin/settings`, previous)
     mock.stop()
   }
 })

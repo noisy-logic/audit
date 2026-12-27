@@ -52,7 +52,7 @@ export const spaceTree = () =>
     return { folders: folders.map(toFolderNode), docs: docs.map(toNode) } satisfies DocTree
   })
 
-/** One doc with the caller's role on it (null for system and AI actors). */
+/** One doc with the caller's role on it (null for the system and components). */
 export const getDoc = (docId: DocId) =>
   Effect.gen(function* () {
     const authz = yield* Authz

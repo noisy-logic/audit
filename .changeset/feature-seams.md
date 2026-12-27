@@ -16,7 +16,7 @@ For administrators:
 - A bundled component that takes over a built-in feature's data at start records `component.adopted`, by the system, even when the server stops right after the take-over: the entry is then written at the next start. The component list shows when (`adoptedAt`).
 - `COMPONENT_PRIVATE_HOSTS` lets a component reach a server on your own network. Each entry names one component, one host and one port, `<component>=<host>:<port>` (such as `assistant=ollama:11434`). Any other form stops the server at start with a message that shows the right one.
 - A live update connection now closes when the person's role or permissions changed, also when the notice from another instance was lost, and the app reconnects under the new rights. Before, only the session was checked again, so someone who lost access to a restricted project could keep seeing who was looking at it.
-- Messages and comments that an assistant wrote for a person carry `assistedBy` (the component's id, or `assistant` for the built-in AI) in the app and in the person's export.
+- Messages and comments that an assistant wrote for a person carry `assistedBy` (the component's id, such as `assistant`) in the app and in the person's export.
 
 For component authors:
 

@@ -37,7 +37,7 @@ export interface SourceSessionOptions {
   /** The doc's title now, read by the `[[` completion when it runs: a rename keeps the editor. */
   readonly docTitle: () => string
   readonly onState: (state: SourceSyncState) => void
-  /** The editor as the header's surface (Copy as Markdown, AI actions); `null` once it is gone. */
+  /** The editor as the header's surface (Copy as Markdown, components' text actions); `null` once it is gone. */
   readonly onSurface?: (surface: TextSurface | null) => void
 }
 

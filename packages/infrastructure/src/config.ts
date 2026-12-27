@@ -61,6 +61,20 @@ const readStorage = (dataDir: string) =>
     } satisfies StorageConfig
   })
 
+/** Variables an earlier version read and this one does not, with what replaces each. */
+const RETIRED_SETTINGS: Readonly<Record<string, string>> = {
+  AI_ALLOW_PRIVATE_BASE_URL:
+    "AI_ALLOW_PRIVATE_BASE_URL is no longer read: the assistant is a component now and reaches a model server on your own network only where COMPONENT_PRIVATE_HOSTS lists it, as assistant=<host>:<port> (such as assistant=ollama:11434). Until then it reaches public https providers only. Remove AI_ALLOW_PRIVATE_BASE_URL.",
+}
+
+/** What to tell an operator whose environment still sets a retired variable, one line each. */
+export const retiredSettingWarnings = (
+  env: Readonly<Record<string, string | undefined>>,
+): ReadonlyArray<string> =>
+  Object.entries(RETIRED_SETTINGS).flatMap(([name, warning]) =>
+    env[name] === undefined ? [] : [warning],
+  )
+
 export const readAppConfig = Effect.gen(function* () {
   const dataDir = yield* Config.String("DATA_DIR").pipe(Config.withDefault("./data"))
   const secretKey = yield* Config.Redacted("AUDIT_SECRET_KEY")

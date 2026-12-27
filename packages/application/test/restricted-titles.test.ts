@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { loadChunks } from "@audit/application/ai/sources"
 import * as chat from "@audit/application/chat/commands"
 import { messagePage } from "@audit/application/chat/queries"
 import {
@@ -10,7 +9,7 @@ import {
   restoreDocVersion,
   setDocRestricted,
 } from "@audit/application/docs/commands"
-import { getDocById, getTask } from "@audit/application/ai/tool-commands"
+import { itemTexts } from "@audit/application/components/services"
 import { threadToDoc } from "@audit/application/chat/thread-doc"
 import {
   createDocComment,
@@ -209,10 +208,10 @@ describe("titles of targets a reader may not see", () => {
     expect(leaks(await runAs(database, ana.actor)(listAnchors(notes)))).toBe(false)
   })
 
-  test("AI retrieval chunks hold no hidden title", async () => {
-    const chunks = await runAs(database, system)(loadChunks(notes))
-    expect(chunks?.chunks.length).toBeGreaterThan(0)
-    expect(leaks(chunks)).toBe(false)
+  test("the text components index, a doc's sections too, holds no hidden title", async () => {
+    const [item] = await runAs(database, system)(itemTexts([notes]))
+    expect(item?.sections?.length).toBeGreaterThan(0)
+    expect(leaks(item)).toBe(false)
   })
 
   test("an edit by a person who reads the titles masked stores the real ones", async () => {
@@ -228,7 +227,7 @@ describe("titles of targets a reader may not see", () => {
     expect(stored).toContain("ana")
   })
 
-  test("a reindex cleans search text, snippets and chunks older versions wrote", async () => {
+  test("a reindex cleans search text and snippets older versions wrote", async () => {
     // A doc in the trash holding the same links: the rebuild must neither fail on it nor skip it.
     const trashed = await newDoc("Trashed")
     await runAs(
@@ -239,9 +238,6 @@ describe("titles of targets a reader may not see", () => {
     for (const id of [notes, trashed]) {
       await database.superuser`update entities set search_text = ${`quartz ${SECRET}`} where id = ${id}`
       await database.superuser`update docs set content_text = ${`quartz ${SECRET}`} where id = ${id}`
-      await database.superuser`insert into embeddings (entity_id, chunk, text, content_hash)
-        values (${id}, 0, ${`quartz ${SECRET}`}, 'old') on conflict (entity_id, chunk)
-        do update set text = excluded.text, content_hash = excluded.content_hash`
     }
     await database.superuser`update "references" set snippet = ${`quartz ${SECRET} Roadmap`}
       where source_id = ${notes} and target_id = ${roadmap}`
@@ -264,12 +260,6 @@ describe("titles of targets a reader may not see", () => {
       select id from entities where search_text like ${`%${SECRET}%`}
       union all select id from docs where content_text like ${`%${SECRET}%`}`
     expect(left.length).toBe(0)
-    const chunks = await database.superuser<{ entity_id: string; text: string }[]>`
-      select entity_id, text from embeddings where entity_id in (${notes}, ${trashed})`
-    // The live doc's chunks are rebuilt without the title; the trashed doc's are removed.
-    expect(chunks.length).toBeGreaterThan(0)
-    expect(chunks.every((chunk) => chunk.entity_id === notes)).toBe(true)
-    expect(leaks(chunks)).toBe(false)
     const done = await database.superuser<{ name: string }[]>`select name from derived_upgrades`
     expect(done.map((upgrade) => upgrade.name)).toEqual(["references-shared-text-2"])
   })
@@ -318,10 +308,9 @@ describe("titles of targets a reader may not see", () => {
       database,
       owner.actor,
     )(deleteProject.execute({ projectId: project.id as ProjectId, confirm: "GONE" }))
-    // As an older version left it: its text quoting the hidden title, its chunks gone.
+    // As an older version left it: its text quoting the hidden title.
     await database.superuser`update entities set search_text = ${`quartz ${SECRET}`} where id = ${doc.id}`
     await database.superuser`update docs set content_text = ${`quartz ${SECRET}`} where id = ${doc.id}`
-    await database.superuser`delete from embeddings where entity_id = ${doc.id}`
 
     await runAs(
       database,
@@ -333,10 +322,6 @@ describe("titles of targets a reader may not see", () => {
       where e.id = ${doc.id}`
     expect(row?.search_text).toContain("quartz")
     expect(leaks(row)).toBe(false)
-    const chunks = await database.superuser<{ text: string }[]>`
-      select text from embeddings where entity_id = ${doc.id}`
-    expect(chunks.length).toBeGreaterThan(0)
-    expect(leaks(chunks)).toBe(false)
     const hits = await runAs(database, ana.actor)(search({ q: "quartz" }))
     expect(hits.hits.map((hit) => hit.entityId)).toContain(doc.id)
   })
@@ -444,11 +429,6 @@ describe("a person without access guessing ids", () => {
     )(restoreDocVersion.execute({ docId: draft, versionId: version.id }))
     expectStoredBlind(await stored("docs", "content", draft))
     expect(await stored("docs", "content_text", draft)).not.toContain(ALIAS)
-  })
-
-  test("the assistant reads docs and tasks masked", async () => {
-    expect(leaks(await runAs(database, ana.actor)(getDocById({ docId: notes })))).toBe(false)
-    expect(leaks(await runAs(database, ana.actor)(getTask({ taskId })))).toBe(false)
   })
 })
 

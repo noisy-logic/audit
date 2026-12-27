@@ -40,7 +40,7 @@ describe("source mode as the header's surface", () => {
     expect(jsonToMarkdown(surface.doc())).toBe("Saved text\n")
   })
 
-  test("AI actions read the selection without syntax or ids, and insert into the Markdown", () => {
+  test("text actions read the selection without syntax or ids, and insert into the Markdown", () => {
     const view = open()
     const surface = sourceSurface(view, jsonToYdoc(fromSource(TEXT).toJSON()))
     const from = TEXT.indexOf("See")

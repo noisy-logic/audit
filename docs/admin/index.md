@@ -143,21 +143,12 @@ Message purging keeps pinned messages; replies to purged messages become tombsto
 - **Rebalance boards**: re-sequences task positions on every board.
 - **Compact docs**: merges stored document updates to reduce size.
 - **Reindex search**: rebuilds full-text search entries.
-- **Reembed**: regenerates semantic-search vectors for the current embedding provider.
 - **Export**: downloads a full NDJSON export of the workspace (`POST /api/admin/export`).
 
 ## AI
 
-- **Settings**: enable AI for the workspace, choose allowed roles (default `owner`, `admin`,
-  `member`), turn each feature on or off, set an optional monthly token budget, and set conversation
-  retention (1–3650 days, default 90). **Generated answers** (on by default) lets answers include
-  tables, charts, figures and buttons; turning it off makes every answer text for everyone, and
-  nobody can turn it back on for themselves.
-- **Providers**: add, edit, delete and test providers (`openai`, `anthropic`, `google`, `openrouter`,
-  `openai_compatible`). Keys are sealed; only the last four characters are displayed.
-- **Usage**: monthly token usage.
-
-AI is off until you enable it. See the [AI assistant guide](/user/assistant) for what each feature does.
+The AI assistant is a component: its settings, providers, usage and reembedding are on its own
+admin page. See [AI assistant](assistant.md).
 
 ## Channels
 

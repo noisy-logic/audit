@@ -32,7 +32,7 @@ export const randomProjectKey = () =>
 /** Calls the JSON API as the signed-in user of `request`'s context. Throws on a non-2xx status. */
 export const api = async <T>(
   request: APIRequestContext,
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   data?: unknown,
 ): Promise<T> => {
@@ -56,6 +56,16 @@ export const CALENDAR_API = "/api/components/calendar"
  */
 export const enableCalendar = async (request: APIRequestContext): Promise<void> => {
   await api(request, "POST", "/api/admin/components/calendar/enable", { password: OWNER.password })
+}
+
+/** The bundled assistant's routes. */
+export const ASSISTANT_API = "/api/components/assistant"
+
+/**
+ * Turns the bundled assistant on as the owner: a fresh workspace has it installed but off.
+ */
+export const enableAssistant = async (request: APIRequestContext): Promise<void> => {
+  await api(request, "POST", "/api/admin/components/assistant/enable", { password: OWNER.password })
 }
 
 /** Signs the browser in through the login form and waits for the app shell. */

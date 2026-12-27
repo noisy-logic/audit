@@ -5,7 +5,7 @@
 import { policedFetchWith, resolvePublicWith } from "@audit/infrastructure/components/runtime"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import type { ComponentPrivateHost } from "@audit/application/shared/config"
-import { parseComponentPrivateHosts } from "@audit/infrastructure/config"
+import { parseComponentPrivateHosts, retiredSettingWarnings } from "@audit/infrastructure/config"
 import { Effect } from "effect"
 
 const codeOf = (promise: Promise<unknown>) =>
@@ -171,4 +171,12 @@ describe("limits", () => {
     expect(await read(hung(slowBody, { timeoutMs: 300 }))).toBe("timeout")
     expect(await read(local()(slowBody, { timeoutMs: 10 * 60_000 }))).toBe("refused")
   })
+})
+
+test("an installation still setting AI_ALLOW_PRIVATE_BASE_URL hears what replaces it", () => {
+  expect(retiredSettingWarnings({})).toEqual([])
+  const [warning, ...more] = retiredSettingWarnings({ AI_ALLOW_PRIVATE_BASE_URL: "true" })
+  expect(more).toEqual([])
+  expect(warning).toContain("COMPONENT_PRIVATE_HOSTS")
+  expect(warning).toContain("assistant=<host>:<port>")
 })

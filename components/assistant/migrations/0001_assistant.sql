@@ -17,7 +17,7 @@
 -- Rows go with their person and their item: the keys to core's tables cascade as they did.
 
 create table ai_providers (
-  id uuid not null,
+  id uuid default uuidv7() not null,
   kind text not null,
   name text not null,
   base_url text default ''::text not null,
@@ -67,7 +67,7 @@ create table ai_user_preferences (
 );
 
 create table ai_conversations (
-  id uuid not null,
+  id uuid default uuidv7() not null,
   user_id uuid not null,
   title text default ''::text not null,
   context_entity_id uuid,
@@ -77,11 +77,11 @@ create table ai_conversations (
   constraint ai_conversations_user_id_user_id_fkey foreign key (user_id) references public."user" (id) on delete cascade,
   constraint ai_conversations_context_entity_id_entities_id_fkey foreign key (context_entity_id) references public.entities (id) on delete set null
 );
-create index ai_conversations_user_idx on ai_conversations using btree (user_id, updated_at desc);
+create index ai_conversations_user_idx on ai_conversations using btree (user_id, updated_at desc nulls last);
 create index ai_conversations_updated_idx on ai_conversations using btree (updated_at);
 
 create table ai_messages (
-  id uuid not null,
+  id uuid default uuidv7() not null,
   conversation_id uuid not null,
   role text not null,
   parts jsonb default '[]'::jsonb not null,
@@ -93,7 +93,7 @@ create table ai_messages (
 create index ai_messages_conversation_idx on ai_messages using btree (conversation_id, created_at);
 
 create table ai_proposals (
-  id uuid not null,
+  id uuid default uuidv7() not null,
   user_id uuid not null,
   conversation_id uuid,
   command text not null,
@@ -110,12 +110,12 @@ create table ai_proposals (
   constraint ai_proposals_user_id_user_id_fkey foreign key (user_id) references public."user" (id) on delete cascade,
   constraint ai_proposals_conversation_id_ai_conversations_id_fkey foreign key (conversation_id) references ai_conversations (id) on delete cascade
 );
-create index ai_proposals_user_idx on ai_proposals using btree (user_id, status, created_at desc);
+create index ai_proposals_user_idx on ai_proposals using btree (user_id, status, created_at desc nulls last);
 create index ai_proposals_pending_expires_idx on ai_proposals using btree (expires_at) where (status = 'pending'::text);
 
 -- One row per model call; the tokens feed each person's monthly budget.
 create table ai_usage (
-  id uuid not null,
+  id uuid default uuidv7() not null,
   user_id uuid,
   provider_id uuid,
   feature text not null,
@@ -135,7 +135,7 @@ create index ai_usage_created_idx on ai_usage using btree (created_at);
 -- words without an embedding model; `vector` and `model` are set once a chunk is embedded. The
 -- dimension follows the embedding model: changing it empties the table and retypes the column.
 create table embeddings (
-  id uuid not null,
+  id uuid default uuidv7() not null,
   entity_id uuid not null,
   chunk integer default 0 not null,
   text text default ''::text not null,

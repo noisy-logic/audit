@@ -19,7 +19,7 @@
  *   tests are not scanned.
  */
 import { describe, expect, test } from "bun:test"
-import { readdirSync, readFileSync, statSync } from "node:fs"
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 
 const root = resolve(import.meta.dir, "../../..")
@@ -69,13 +69,7 @@ const allowOnly =
   (specifier: string, target: string | undefined): string | undefined =>
     target !== undefined || allowed(specifier) ? undefined : specifier
 
-const APPLICATION_ALLOWED = [
-  "@audit/domain",
-  "@audit/editor",
-  "@audit/genui",
-  "@audit/i18n",
-  "rrule-temporal",
-]
+const APPLICATION_ALLOWED = ["@audit/domain", "@audit/editor", "@audit/i18n", "rrule-temporal"]
 
 const INFRASTRUCTURE_FORBIDDEN = ["@audit/contracts", "@audit/server", "@audit/web", "hono"]
 
@@ -104,9 +98,7 @@ const PRESENTATION_ENTRIES = [
   "realtime/websocket.ts",
   "socket-data.ts",
   // What the feature registration (`features.ts`) wires: each built-in feature's API and routes.
-  "http/api/ai.ts",
   "http/api/graph.ts",
-  "realtime/ai-rpc.ts",
 ].map((entry) => join(presentation, entry))
 
 /** Shared web and server libraries: no workspace package, no runtime. */
@@ -515,23 +507,12 @@ const FEATURES: ReadonlyArray<{
     ],
     names: /\b(GraphReads|GraphHttpApi|GraphNodeType|callGraphApi|graphKeys|graphWebFeature)\b/,
   },
+  // A component now: all of it is in `components/assistant`; core keeps no table, key or name of it.
   {
     name: "assistant",
-    paths: [
-      "packages/domain/src/ai",
-      "packages/contracts/src/ai",
-      "packages/application/src/ai",
-      "packages/infrastructure/src/ai",
-      "packages/infrastructure/src/persistence/ai",
-      "packages/db/src/schema/ai.ts",
-      "apps/server/src/presentation/http/api/ai.ts",
-      "apps/server/src/presentation/http/api/ai-admin.ts",
-      "apps/server/src/presentation/realtime/ai-rpc.ts",
-      "packages/web-core/src/ai.ts",
-      "packages/web-core/src/ai-feature.ts",
-    ],
+    paths: ["components/assistant"],
     names:
-      /\b(AiModels|AiProviderGateway|AiConfigStore|AiConversationStore|AiProposalStore|AiIndexStore|AiUpkeepStore|AiUsageStore|AiReads|AiHttpApi|AiRpcs|AiUnavailable|AiEndpointPolicy|aiProviders|aiConversations|aiMessages|aiProposals|aiSettings|aiUsage|aiUserPreferences|embeddings|callAssistantApi|aiKeys|assistantWebFeature)\b/,
+      /\b(AiModels|AiProviderGateway|AiConfigStore|AiConversationStore|AiProposalStore|AiIndexStore|AiUpkeepStore|AiUsageStore|AiReads|AiHttpApi|AiRpcs|AiUnavailable|AiEndpointPolicy|AiActor|aiProviders|aiConversations|aiMessages|aiProposals|aiSettings|aiUsage|aiUserPreferences|aiKeys|ai_providers|ai_settings|ai_conversations|ai_messages|ai_proposals|ai_usage|ai_user_preferences|ai_digest|ai_proposal|embeddings|callAssistantApi|assistantWebFeature|component_assistant|component-assistant)\b/,
   },
 ]
 
@@ -540,14 +521,6 @@ const FEATURE_REGISTRATIONS = [
   join(root, "apps/server/src/features.ts"),
   join(root, "packages/web-core/src/built-in-features.ts"),
 ]
-
-/**
- * Where core still names a feature's table until its data moves into the feature's component
- * schema: the schema barrel drizzle-kit reads, and a column on a core table.
- */
-const UNTIL_DATA_MOVES: Readonly<Record<string, RegExp>> = {
-  "packages/db/src/schema/index.ts": /\.\/ai\.ts/,
-}
 
 /** Core, on the server and the web logic every interface shares. */
 const CORE_DIRS = [
@@ -584,16 +557,13 @@ const featureViolations = (file: string, text: string): ReadonlyArray<string> =>
   for (const specifier of specifiersOf(text, file)) {
     const target = resolveSpecifier(file, specifier)
     const feature = target === undefined ? undefined : featureOf(target)
-    if (feature !== undefined && UNTIL_DATA_MOVES[relative(root, file)]?.test(specifier) !== true)
-      found.push(`imports ${feature.name}: ${specifier}`)
+    if (feature !== undefined) found.push(`imports ${feature.name}: ${specifier}`)
   }
-  const exempt = UNTIL_DATA_MOVES[relative(root, file)]
   const code = withoutComments(text)
   for (const feature of FEATURES) {
     for (const line of code.split("\n")) {
       const name = feature.names.exec(line)?.[0]
-      if (name !== undefined && !(exempt?.test(line) ?? false))
-        found.push(`names ${feature.name}: ${name}`)
+      if (name !== undefined) found.push(`names ${feature.name}: ${name}`)
     }
   }
   return [...new Set(found)]
@@ -620,20 +590,59 @@ describe("built-in features stay out of core", () => {
   test("an import or a name of a feature in core is caught", () => {
     const file = join(root, "packages/application/src/search/example.ts")
     const source = [
-      `import { AiRpcs } from "@audit/contracts/ai/rpc"`,
+      `import { createToolbox } from "../../../../components/assistant/src/toolbox.ts"`,
       `import type { GraphReads } from "../graph/ports.ts"`,
       `import { watchCalendar } from "../../../../components/calendar/src/web/live.ts"`,
       `// AiModels in a comment is prose`,
       `const table = aiProviders`,
+      `await sql\`select 1 from component_assistant.ai_settings\``,
     ].join("\n")
     expect(featureViolations(file, source)).toEqual([
-      "imports assistant: @audit/contracts/ai/rpc",
+      "imports assistant: ../../../../components/assistant/src/toolbox.ts",
       "imports graph: ../graph/ports.ts",
       "imports calendar: ../../../../components/calendar/src/web/live.ts",
       "names calendar: watchCalendar",
       "names graph: GraphReads",
-      "names assistant: AiRpcs",
       "names assistant: aiProviders",
+      "names assistant: component_assistant",
     ])
+  })
+})
+
+/** A library that is AI: a model client, generated interfaces, or the assistant's own code. */
+const AI_LIBRARY =
+  /\/node_modules\/(?:@effect\/ai[^/]*|@ai-sdk\/|ai\/|openai\/|@anthropic-ai\/|effect\/dist\/ai\/)|\/packages\/genui\/|\/components\/assistant\//
+
+/** Every module `entries` load, following the workspace's own files; third-party ones are leaves. */
+const importGraph = (entries: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const seen = new Set<string>()
+  const queue = [...entries]
+  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+    if (seen.has(file)) continue
+    seen.add(file)
+    if (file.includes("/node_modules/") || !SOURCE.test(file)) continue
+    for (const specifier of specifiersOf(readFileSync(file, "utf8"), file)) {
+      if (specifier.startsWith("bun") || specifier.startsWith("node:")) continue
+      let resolved: string
+      try {
+        resolved = realpathSync(Bun.resolveSync(specifier, dirname(file)))
+      } catch {
+        continue
+      }
+      if (!seen.has(resolved)) queue.push(resolved)
+    }
+  }
+  return [...seen]
+}
+
+describe("the base without AI", () => {
+  test("the server and its CLI load no AI library: a model client comes only with a component", () => {
+    const loaded = importGraph(
+      ["apps/server/src/main.ts", "apps/server/src/cli.ts"].map((entry) => join(root, entry)),
+    )
+    expect(loaded.length).toBeGreaterThan(100)
+    expect(
+      loaded.filter((path) => AI_LIBRARY.test(path)).map((path) => relative(root, path)),
+    ).toEqual([])
   })
 })

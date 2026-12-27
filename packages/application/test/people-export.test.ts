@@ -47,7 +47,7 @@ describe("people.exportMine", () => {
     expect(row?.n).toBeGreaterThanOrEqual(1)
   })
 
-  test("includes the caller's AI conversations, authored docs and uploaded files", async () => {
+  test("includes the caller's authored docs and uploaded files", async () => {
     const doc = await runAs(
       database,
       member.actor,
@@ -68,29 +68,8 @@ describe("people.exportMine", () => {
         content: new Blob([new TextEncoder().encode("Fay's file")]),
       }),
     )
-    const [conversation] = await database.superuser`
-      insert into ai_conversations (user_id, title) values (${member.userId}, 'Planning')
-      returning id`
-    await database.superuser`
-      insert into ai_messages (conversation_id, role, parts)
-      values (${conversation.id}, 'user', '[{"type":"text","text":"plan my week"}]'::jsonb)`
-    await database.superuser`
-      insert into ai_conversations (user_id, title) values (${owner.userId}, 'Not Fay''s')`
-
     const bundle = await runAs(database, member.actor)(people.exportMine.execute(undefined))
 
-    expect(bundle.aiConversations).toEqual([
-      expect.objectContaining({
-        id: conversation.id,
-        title: "Planning",
-        messages: [
-          expect.objectContaining({
-            role: "user",
-            parts: [{ type: "text", text: "plan my week" }],
-          }),
-        ],
-      }),
-    ])
     expect(bundle.docs).toEqual([expect.objectContaining({ id: doc.id, title: "Fay's notes" })])
     expect(bundle.docs[0]?.contentText).toContain("Remember the milk.")
     expect(bundle.files).toEqual([

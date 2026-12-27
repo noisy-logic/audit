@@ -166,7 +166,8 @@ export interface ComponentSchemasShape {
    * `baseline` files as run with their real hashes (the core migration already made what they
    * make, by moving the feature's tables into the component's schema), runs its later files and
    * grants the app role its schema. `enabled` is a boolean or a query answering one row with a
-   * boolean `enabled`, run as the owner after the move.
+   * boolean `enabled`, run as the owner after the move. `move`, when the data was moved, runs
+   * in the same transaction once the baseline is recorded and before the later files.
    */
   readonly adopt: (
     row: Omit<ComponentPackageRow, "source" | "installedBy">,
@@ -174,8 +175,30 @@ export interface ComponentSchemasShape {
       readonly baseline: ReadonlyArray<string>
       readonly enabled: boolean | string
       readonly files: ReadonlyArray<ComponentMigrationFile>
+      readonly move?: ((tx: AdoptionTransaction) => Promise<void>) | undefined
     },
   ) => Effect.Effect<AdoptOutcome, ComponentMigrationFailed>
+}
+
+/**
+ * What an adoption's own step does in the adoption's transaction, as the owner: what the core
+ * migration could not move in SQL.
+ */
+export interface AdoptionTransaction {
+  /** One statement with `$1…` parameters; the rows it answers. */
+  readonly query: (
+    sql: string,
+    params?: ReadonlyArray<unknown>,
+  ) => Promise<ReadonlyArray<Record<string, unknown>>>
+  /**
+   * A value core sealed for the purpose `from`, sealed again for `to`, its plain text never
+   * leaving the host; `null` when it does not open with the server secret.
+   */
+  readonly reseal: (
+    sealed: { readonly ciphertext: string; readonly nonce: string },
+    from: string,
+    to: string,
+  ) => Promise<{ readonly ciphertext: string; readonly nonce: string } | null>
 }
 
 export type AdoptOutcome =
@@ -350,6 +373,8 @@ export interface ItemTextRow {
   readonly restricted: boolean
   readonly deleted: boolean
   readonly replies: ReadonlyArray<{ readonly id: EntityId; readonly text: string }>
+  /** A doc's stored JSON content, which `itemTexts` cuts into sections; null for anything else. */
+  readonly docContent: unknown
 }
 
 export interface ComponentDataShape {

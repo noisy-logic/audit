@@ -392,6 +392,56 @@ describe("jobs", () => {
     expect(await parkedCopies()).toEqual(copies)
   })
 
+  test("a job parked while its component starts runs once it is running, not an hour later", async () => {
+    expect((await install(await worker("late-park", 0))).status).toBe(200)
+    expect((await api.post("/api/admin/components/late-park/disable", cookie)).status).toBe(200)
+    // The worker's parked copy waits on a lock this test holds until the component has started.
+    // The trigger sits on the queue's own table: on the partitioned parent, creating and dropping
+    // it would lock every queue's table, and could deadlock with the server's own job writes.
+    const [queue] = await sql<{ table_name: string }>(
+      "select table_name from pgboss.queue where name = 'component.job'",
+    )
+    const table = `pgboss.${queue!.table_name}`
+    const held = await db.superuser.reserve()
+    await held`select pg_advisory_lock(4242)`
+    await sql(`
+      create function hold_park() returns trigger language plpgsql as $$
+        begin perform pg_advisory_xact_lock(4242); return new; end $$;
+      create trigger hold_park before insert on ${table} for each row
+        when (new.data->>'component' = 'late-park' and new.data->>'parked' = 'true')
+        execute function hold_park();`)
+    try {
+      const boss = new PgBoss({
+        connectionString: Redacted.value(db.config.databaseUrl),
+        schema: "pgboss",
+        supervise: false,
+        schedule: false,
+      })
+      await boss.start()
+      try {
+        await boss.send("component.job", { component: "late-park", job: "work", data: {} })
+      } finally {
+        await boss.stop({ graceful: false, close: true })
+      }
+      await eventually(async () => {
+        const [waiting] = await sql<{ n: number }>(`
+          select count(*)::int as n from pg_locks
+          where locktype = 'advisory' and objid = 4242 and not granted`)
+        return waiting!.n > 0 ? true : undefined
+      })
+      expect((await api.confirmed("/api/admin/components/late-park/enable", cookie)).status).toBe(
+        200,
+      )
+    } finally {
+      await held`select pg_advisory_unlock_all()`
+      held.release()
+      await sql(`
+        drop trigger hold_park on ${table};
+        drop function hold_park();`)
+    }
+    await eventually(async () => (probe["late-parkDone"] !== undefined ? true : undefined))
+  }, 30_000)
+
   const overrun = () =>
     buildCustom(
       bundled,

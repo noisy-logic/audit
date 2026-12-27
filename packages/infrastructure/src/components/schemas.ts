@@ -14,6 +14,7 @@ import { AppConfig } from "@audit/application/shared/config"
 import { componentSchemaName } from "@audit/domain/components/manifest"
 import { SQL, type TransactionSQL } from "bun"
 import { Effect, Layer, Redacted } from "effect"
+import { makeSecrets } from "../crypto.ts"
 import { APP_ROLE } from "../database.ts"
 
 const lockKey = (id: string) => `audit:component:${id}`
@@ -83,6 +84,21 @@ export const componentSchemasLayer = Layer.effect(
   ComponentSchemas,
   Effect.gen(function* () {
     const config = yield* AppConfig
+    const secrets = makeSecrets(config.secretKey)
+    /** Opens with the server secret and seals again; `null` for a value that does not open. */
+    const reseal = async (
+      sealed: { readonly ciphertext: string; readonly nonce: string },
+      from: string,
+      to: string,
+    ) => {
+      let plain: Redacted.Redacted<string>
+      try {
+        plain = await Effect.runPromise(secrets.open(from, sealed))
+      } catch {
+        return null
+      }
+      return Effect.runPromise(secrets.seal(to, Redacted.value(plain)))
+    }
     /** A short-lived owner connection per change: these are rare, and the app's pool stays as is. */
     const asOwner = async <A>(work: (db: SQL) => Promise<A>): Promise<A> => {
       const db = new SQL(Redacted.value(config.databaseMigratorUrl), { max: 1 })
@@ -157,6 +173,13 @@ export const componentSchemasLayer = Layer.effect(
                   await tx`
                     insert into public.component_migrations (component_id, name, hash)
                     values (${id}, ${file.name}, ${file.hash})`
+                }
+                if (moved && adoption.move !== undefined) {
+                  await adoption.move({
+                    query: (statement, params = []) =>
+                      tx.unsafe<Array<Record<string, unknown>>>(statement, [...params]),
+                    reseal,
+                  })
                 }
                 await runPending(tx, id, adoption.files)
                 return { _tag: "Adopted" }

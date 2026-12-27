@@ -17,7 +17,6 @@ import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { BoardId, ChannelId, DocId, EntityId, ProjectId, TaskId } from "@audit/domain/ids"
 import { type Person, runAs } from "@audit/testkit/fixtures"
 import { eventually } from "@audit/server/test/component-helpers.ts"
-import { join } from "node:path"
 import { scriptedModel } from "./support/model.ts"
 
 setDefaultTimeout(60_000)
@@ -132,7 +131,7 @@ const notified = async (userId: string, text: string) =>
 beforeAll(async () => {
   models = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: model.handle })
   server = await startTestServer({
-    components: [join(import.meta.dir, "..")],
+    enable: ["assistant"],
     privateHosts: [`assistant=127.0.0.1:${models.port}`],
   })
   ana = await server.addMember("Ana Admin", "admin")
@@ -395,6 +394,32 @@ describe("doc upkeep", () => {
     model.script.push({ text: JSON.stringify({ findings: [finding] }) })
     await runReviews(mine)
     expect(await comments(mine)).toHaveLength(1)
+  })
+
+  test("a passage across paragraphs stays a comment, never an edit", async () => {
+    const span = await doc(
+      mia.person,
+      "Span plan",
+      "Sprint 12 is due Friday.\n\nThe launch follows on Tuesday. See [[UPK-1]].",
+    )
+    const pending = (await upkeepProposals(mia.cookie)).length
+    await as(server.owner)(updateTask.execute({ taskId: deadline, title: "Sprint 12 deadline." }))
+    model.script.push({
+      text: JSON.stringify({
+        findings: [
+          {
+            quote: "due Friday. The launch",
+            replacement: "due Monday. The launch",
+            reason: "The deadline moved.",
+          },
+        ],
+      }),
+    })
+    await runReviews(span)
+    const shown = await comments(span)
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toMatchObject({ assisted_by: "assistant", resolved: false })
+    expect(await upkeepProposals(mia.cookie)).toHaveLength(pending)
   })
 
   test("a source a reader of the doc cannot read is never sent to the model", async () => {

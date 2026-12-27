@@ -1214,8 +1214,8 @@ msgstr "Admins manage members, invites and workspace settings, and can read priv
 #~ msgstr "Agenda"
 
 #: ../web-core/src/ai-feature.ts
-msgid "AI"
-msgstr "AI"
+#~ msgid "AI"
+#~ msgstr "AI"
 
 #: ../../apps/web/src/components/chat/channel-ai-menu.tsx
 #~ msgid "AI actions"
@@ -1607,8 +1607,8 @@ msgstr "Assign to"
 #~ msgstr "Assignments"
 
 #: ../web-core/src/ai-feature.ts
-msgid "Assistant"
-msgstr "Assistant"
+#~ msgid "Assistant"
+#~ msgstr "Assistant"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #~ msgid "Assistant settings"

@@ -5,8 +5,9 @@ The inbox lists notifications, newest first, up to the latest 100.
 ## Kinds
 
 Tasks (due soon, overdue, assigned, unassigned, changed), mentions, direct messages, thread replies,
-comments, document review due, invitations accepted, AI proposals, and those of the components the
-workspace runs, such as the [calendar](calendar.md)'s invitations, changes and event reminders.
+comments, document review due, invitations accepted, and those of the components the workspace
+runs, such as the [calendar](calendar.md)'s invitations, changes and event reminders, and the
+[assistant](assistant.md)'s proposals and weekly digests that stopped.
 
 ## Channels
 

@@ -40,6 +40,7 @@ import { applyUpkeepEdit, blockFingerprint, locateQuote } from "../docs/block-ed
 import { createDocComment } from "../docs/comments.ts"
 import { applyDocEdit, createDoc, importDoc, renameDoc } from "../docs/commands.ts"
 import { contentFingerprint } from "../docs/content.ts"
+import { type DocSection, docSections } from "../docs/sections.ts"
 import { type Placement, resolveLinks, vetLinkTargets } from "../docs/links.ts"
 import { DocsReads } from "../docs/ports.ts"
 import { getDoc } from "../docs/queries.ts"
@@ -55,7 +56,7 @@ import { createComment, createTask, linkTask, moveTask, updateTask } from "../ta
 import { taskByNumber, taskDetail } from "../tasks/queries.ts"
 import { record } from "../trail.ts"
 import { InstanceSignals } from "../shared/signals.ts"
-import { ComponentData, type ComponentDelegationRow } from "./ports.ts"
+import { ComponentData, type ComponentDelegationRow, type ItemTextRow } from "./ports.ts"
 
 const invalid = (message: string, field?: string) =>
   new ValidationError(field === undefined ? { message } : { message, field })
@@ -808,7 +809,15 @@ export const itemTexts = (ids: ReadonlyArray<string>) =>
     if (ids.length > ITEM_TEXTS_MAX) {
       return yield* invalid(`At most ${ITEM_TEXTS_MAX} items per call`, "itemIds")
     }
-    return yield* (yield* ComponentData).itemTexts(entityIds(ids))
+    const rows = yield* (yield* ComponentData).itemTexts(entityIds(ids))
+    // The stored JSON never leaves: a doc's sections are cut from it as shared text.
+    return rows.map(
+      ({
+        docContent,
+        ...row
+      }): Omit<ItemTextRow, "docContent"> & { readonly sections?: ReadonlyArray<DocSection> } =>
+        row.type === "doc" ? { ...row, sections: docSections(docContent) } : row,
+    )
   })
 
 /** At most this many ids per `host.items.scan` page. */

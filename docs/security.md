@@ -43,20 +43,21 @@ rights only.
 
 Default permissions of the built-in roles (an upgraded workspace keeps exactly what it had):
 
-| Permission                                                                                                | owner | admin | member                           | guest | In a role |
-| --------------------------------------------------------------------------------------------------------- | ----- | ----- | -------------------------------- | ----- | --------- |
-| `workspace.settings`, `members.manage`, `ai.configure`, `private.read`, `access.override`, `roles.manage` | yes   | yes   | no                               | no    | never     |
-| `invites.manage`, `teams.manage`, `trail.read`                                                            | yes   | yes   | no                               | no    | yes       |
-| `invites.create`                                                                                          | yes   | yes   | only if `membersCanInvite` is on | no    | yes       |
-| `projects.create`, `channels.create_public`                                                               | yes   | yes   | yes                              | no    | yes       |
-| `workspace.transfer`, `workspace.delete`, `members.delete`, `components.manage`                           | yes   | no    | no                               | no    | never     |
+| Permission                                                                                | owner | admin | member                           | guest | In a role |
+| ----------------------------------------------------------------------------------------- | ----- | ----- | -------------------------------- | ----- | --------- |
+| `workspace.settings`, `members.manage`, `private.read`, `access.override`, `roles.manage` | yes   | yes   | no                               | no    | never     |
+| `invites.manage`, `teams.manage`, `trail.read`                                            | yes   | yes   | no                               | no    | yes       |
+| `invites.create`                                                                          | yes   | yes   | only if `membersCanInvite` is on | no    | yes       |
+| `projects.create`, `channels.create_public`                                               | yes   | yes   | yes                              | no    | yes       |
+| `workspace.transfer`, `workspace.delete`, `members.delete`, `components.manage`           | yes   | no    | no                               | no    | never     |
 
 The owner holds every permission, a component's too. Whoever holds `invites.manage` invites whatever
 `membersCanInvite` says.
 
-**Never in a role:** member management, private reads, access overrides, workspace settings, AI
-configuration, role management, components, every `workspace.*` and `auth.*` permission. Only the
-built-in roles hold them, so no custom or component role can make someone an admin in all but name.
+**Never in a role:** member management, private reads, access overrides, workspace settings, role
+management, components, every `workspace.*` and `auth.*` permission. Only the built-in roles hold
+them, so no custom or component role can make someone an admin in all but name. Configuring AI is
+the assistant component's permission, `assistant:configure`, which owners and admins hold.
 
 **Nobody gives what they do not hold:**
 
@@ -79,7 +80,7 @@ guests.
 deleted when it is purged, along with their assignments and their place in custom roles. A
 component update that would add permissions to one of its roles that is assigned keeps the role as
 it was until the owner confirms the change (`POST /api/roles/<id>/confirm`); removing permissions
-applies at once. The AI never uses a component's permission.
+applies at once. The assistant, writing for a person, never uses a component's permission.
 
 Rights resolve once per request, in one query. Every change to a role, its permissions or its
 assignments is in the audit trail with what was before and after (`role.created`, `role.updated`,
@@ -379,10 +380,11 @@ signup is a `member`. Invited accounts take the role on the invite (`member` or 
 
 ## Secrets at rest
 
-- `AUDIT_SECRET_KEY` derives keys with HKDF. AI provider API keys and generated VAPID private keys are
-  sealed with AES-256-GCM. Only the last four characters of an AI key are shown.
+- `AUDIT_SECRET_KEY` derives keys with HKDF. Component secrets (the assistant's provider API keys
+  among them, each sealed for its component) and generated VAPID private keys are sealed with
+  AES-256-GCM. Only the last four characters of an AI key are shown.
 - Calendar subscription tokens are stored as SHA-256 hashes.
-- `audit rotate-secret` reseals AI keys, VAPID keys, the trail HMAC key, and the TOTP secrets and
+- `audit rotate-secret` reseals component secrets, VAPID keys, the trail HMAC key, and the TOTP secrets and
   backup codes of two-factor enrolments under a new secret, in one transaction. It reads the previous
   secret from `AUDIT_PREVIOUS_SECRET_KEY` or the first line on stdin, never from its arguments.
   It raises the auth epoch, so every session ends, and every trusted device is asked for the
@@ -482,7 +484,7 @@ any host. There is no sandbox; the permissions a manifest lists are not enforced
   document open in the editor receives its shared editing state as stored, so the titles its
   links were written with reach every reader of that document. Masking them per reader would
   change the stored document format.
-- After an upgrade the server rebuilds search text, references and assistant chunks once in the
+- After an upgrade the server rebuilds search text, references and the assistant's passages once in the
   background, documents in the trash included; until that finishes, search shows results without
   snippets. A row that cannot be rebuilt is logged and left as it was while the rest goes on; the
   rebuild runs again later when the failure may pass (a database error) and retries remain.
@@ -497,8 +499,13 @@ tool results the user can already see, and embedding chunks of indexed items. Ea
 until an admin enables it. Write actions from the assistant become proposals that a user must
 approve; they run with that user's permissions. See the [AI assistant guide](/user/assistant).
 
-**Known gap:** outbound requests to an AI provider `baseUrl` and to `SMTP_URL` are not restricted by
-host or address. Only trusted administrators should set them.
+The assistant is a component: it reaches providers only through the host's network policy, public
+`https` addresses or a host and port the operator lists for it in `COMPONENT_PRIVATE_HOSTS`. A
+provider's answer to a failed call is never shown or stored, only its kind and HTTP status. No
+provider is asked anything during an upgrade or while the assistant is off.
+
+**Known gap:** outbound requests to `SMTP_URL` are not restricted by host or address. Only trusted
+administrators should set it.
 
 ### Generated answers
 
