@@ -54,9 +54,30 @@ export const patchArchived = (queryClient: QueryClient, ids: ReadonlySet<string>
   void queryClient.invalidateQueries({ queryKey: keys.notificationList(true), refetchType: "none" })
 }
 
-/** After a failed write: the lists and the badge as the server has them. */
+/** The lists and the badge as the server has them. */
 const refresh = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: keys.notifications })
+
+/**
+ * Patches the cache, then writes. An answer asked for before the change still holds the old state
+ * and would put it back when it lands (an item archived a moment ago returns), so it is dropped
+ * first and asked for again once the write is through.
+ */
+export const patchThen = async (
+  queryClient: QueryClient,
+  patch: () => void,
+  write: () => Promise<unknown> = () => Promise.resolve(),
+): Promise<unknown> => {
+  const asked = { queryKey: keys.notifications }
+  const onTheWay = queryClient.isFetching(asked) > 0
+  if (onTheWay) await queryClient.cancelQueries(asked)
+  patch()
+  try {
+    return await write()
+  } finally {
+    if (onTheWay) void refresh(queryClient)
+  }
+}
 
 const each = (
   queryClient: QueryClient,
@@ -76,25 +97,33 @@ export const setNotificationsRead = (
 ): Promise<unknown> => {
   if (read) {
     const unread = items.filter((item) => item.readAt === null)
-    patchRead(queryClient, new Set(unread.map((item) => item.id)))
-    return each(queryClient, unread, (notificationId) =>
-      callApi((api) => api.notifications.read({ params: { notificationId } })),
+    return patchThen(
+      queryClient,
+      () => patchRead(queryClient, new Set(unread.map((item) => item.id))),
+      () =>
+        each(queryClient, unread, (notificationId) =>
+          callApi((api) => api.notifications.read({ params: { notificationId } })),
+        ),
     )
   }
   const ids = new Set(items.map((item) => item.id))
   const now = items.filter((item) => item.readAt !== null)
-  queryClient.setQueryData<{ unread: number }>(keys.notificationUnreadCount, (badge) =>
-    badge === undefined || items[0]?.archivedAt != null
-      ? badge
-      : { unread: badge.unread + now.length },
-  )
-  for (const archived of [false, true]) {
-    queryClient.setQueryData<List>(keys.notificationList(archived), (list) =>
-      list?.map((item) => (ids.has(item.id) ? { ...item, readAt: null } : item)),
+  const patch = () => {
+    queryClient.setQueryData<{ unread: number }>(keys.notificationUnreadCount, (badge) =>
+      badge === undefined || items[0]?.archivedAt != null
+        ? badge
+        : { unread: badge.unread + now.length },
     )
+    for (const archived of [false, true]) {
+      queryClient.setQueryData<List>(keys.notificationList(archived), (list) =>
+        list?.map((item) => (ids.has(item.id) ? { ...item, readAt: null } : item)),
+      )
+    }
   }
-  return each(queryClient, now, (notificationId) =>
-    callApi((api) => api.notifications.unread({ params: { notificationId } })),
+  return patchThen(queryClient, patch, () =>
+    each(queryClient, now, (notificationId) =>
+      callApi((api) => api.notifications.unread({ params: { notificationId } })),
+    ),
   )
 }
 
@@ -106,29 +135,42 @@ export const setNotificationsArchived = (
 ): Promise<unknown> => {
   const ids = new Set(items.map((item) => item.id))
   if (archived) {
-    patchArchived(queryClient, ids)
-    return each(queryClient, items, (notificationId) =>
-      callApi((api) => api.notifications.archive({ params: { notificationId } })),
+    return patchThen(
+      queryClient,
+      () => patchArchived(queryClient, ids),
+      () =>
+        each(queryClient, items, (notificationId) =>
+          callApi((api) => api.notifications.archive({ params: { notificationId } })),
+        ),
     )
   }
-  queryClient.setQueryData<List>(keys.notificationList(true), (list) =>
-    list?.filter((item) => !ids.has(item.id)),
-  )
-  // Back in the inbox, in its place by date: the open list is asked again.
-  return each(queryClient, items, (notificationId) =>
-    callApi((api) => api.notifications.unarchive({ params: { notificationId } })),
+  return patchThen(
+    queryClient,
+    () =>
+      queryClient.setQueryData<List>(keys.notificationList(true), (list) =>
+        list?.filter((item) => !ids.has(item.id)),
+      ),
+    () =>
+      each(queryClient, items, (notificationId) =>
+        callApi((api) => api.notifications.unarchive({ params: { notificationId } })),
+      ),
+    // Back in the inbox, in its place by date: the open list is asked again.
   ).then(() => refresh(queryClient))
 }
 
 /** Marks the whole inbox read. */
 export const readAllNotifications = (queryClient: QueryClient): Promise<unknown> => {
   const open = queryClient.getQueryData<List>(keys.notificationList(false)) ?? []
-  patchRead(queryClient, new Set(open.map((item) => item.id)))
-  queryClient.setQueryData<{ unread: number }>(keys.notificationUnreadCount, (badge) =>
-    badge === undefined ? badge : { unread: 0 },
+  const patch = () => {
+    patchRead(queryClient, new Set(open.map((item) => item.id)))
+    queryClient.setQueryData<{ unread: number }>(keys.notificationUnreadCount, (badge) =>
+      badge === undefined ? badge : { unread: 0 },
+    )
+  }
+  return patchThen(queryClient, patch, () =>
+    callApi((api) => api.notifications.readAll()).catch(async (error: unknown) => {
+      await refresh(queryClient)
+      throw error
+    }),
   )
-  return callApi((api) => api.notifications.readAll()).catch(async (error: unknown) => {
-    await refresh(queryClient)
-    throw error
-  })
 }

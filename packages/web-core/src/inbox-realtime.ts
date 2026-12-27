@@ -1,4 +1,4 @@
-import { patchArchived, patchRead } from "./inbox-actions.ts"
+import { patchArchived, patchRead, patchThen } from "./inbox-actions.ts"
 import { keys } from "./queries.ts"
 import type { RealtimeFeature } from "./realtime/cache.ts"
 
@@ -13,8 +13,9 @@ export const inboxRealtime: RealtimeFeature = {
     NotificationChanged: {
       apply: (queryClient, event) => {
         const ids = new Set<string>([event.notificationId])
-        if (event.kind === "read") patchRead(queryClient, ids)
-        if (event.kind === "archived") patchArchived(queryClient, ids)
+        if (event.kind === "read") void patchThen(queryClient, () => patchRead(queryClient, ids))
+        if (event.kind === "archived")
+          void patchThen(queryClient, () => patchArchived(queryClient, ids))
       },
       invalidate: (event) =>
         event.kind === "read" || event.kind === "archived"
