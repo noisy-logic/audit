@@ -152,6 +152,12 @@ export const ColumnView = (props: ColumnViewProps) => {
     const index = props.ids.indexOf(id)
     if (index < 0) return
     setNear(true)
+    // A card already in view stays where it is, and nothing is read from the layout to say so.
+    const item = virtualizer.measurementsCache[index]
+    const top = virtualizer.scrollOffset ?? 0
+    const height = virtualizer.scrollRect?.height ?? 0
+    if (item !== undefined && height > 0 && item.start >= top && item.end - GAP <= top + height)
+      return
     virtualizer.scrollToIndex(index, { align: "auto" })
   })
 

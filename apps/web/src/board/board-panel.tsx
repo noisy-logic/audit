@@ -6,8 +6,10 @@ import { taskHref } from "@audit/web-core/entity-links"
 import { registerShortcut } from "@audit/web-core/shortcuts/keys"
 import { t } from "@lingui/core/macro"
 import ArrowUpRight from "lucide-solid/icons/arrow-up-right"
+import type { TaskCard } from "@audit/domain/tasks/schema"
 import {
   createEffect,
+  createMemo,
   createSignal,
   on,
   onCleanup,
@@ -62,11 +64,46 @@ export const createBoardPanel = (options: {
     const number = scope.search().task
     if (number !== undefined) setPanelTask(number)
   })
+  /**
+   * Each opening of the panel, and each task it moves to while open, is a turn. The task's fields,
+   * which take far longer to build than the panel, are drawn a turn late: opening paints the
+   * panel's frame and a skeleton at once, and the fields right after that paint. Closing is no
+   * turn, so the panel keeps its fields while it slides out.
+   */
+  const opened = createMemo(open)
+  let turns = 0
+  const turn = createMemo((previous: number) => (opened() ? (panelTask(), ++turns) : previous), 0)
+  const [drawnTurn, setDrawnTurn] = createSignal(turn())
+  createEffect(
+    on(
+      turn,
+      (now) => {
+        let timer = 0
+        // After the paint this frame ends with, not before it.
+        const frame = requestAnimationFrame(() => {
+          timer = window.setTimeout(() => setDrawnTurn(now))
+        })
+        onCleanup(() => {
+          cancelAnimationFrame(frame)
+          window.clearTimeout(timer)
+        })
+      },
+      { defer: true },
+    ),
+  )
   const shownKey = () => `${scope.project.key}-${panelTask() ?? ""}`
-  const shownCard = () => {
+  // The card is found by its key once; after that, by its id while it keeps that key.
+  let lastShown: TaskCard | undefined
+  const shownCard = createMemo(() => {
+    if (panelTask() === undefined) return undefined
     const key = shownKey()
-    return [...data.tasks().values()].find((task) => task.key === key)
-  }
+    const tasks = data.tasks()
+    const known = lastShown === undefined ? undefined : tasks.get(lastShown.id)
+    if (known?.key === key) return (lastShown = known)
+    lastShown = undefined
+    for (const task of tasks.values()) if (task.key === key) return (lastShown = task)
+    return undefined
+  })
   const openId = () => (open() ? shownCard()?.id : undefined)
   /** The title of the task the panel loaded, for a task the board does not show (filtered out). */
   const [loadedTitle, setLoadedTitle] = createSignal("")
@@ -259,7 +296,15 @@ export const createBoardPanel = (options: {
       {/* Solid Query suspends while a task first loads: the boundary is here, so the board
           stays on screen behind the panel. */}
       <Suspense fallback={<TaskSkeleton />}>
-        <Show when={panelTask()} keyed>
+        <Show
+          when={drawnTurn() === turn() ? panelTask() : undefined}
+          keyed
+          fallback={
+            <Show when={panelTask() !== undefined}>
+              <TaskSkeleton />
+            </Show>
+          }
+        >
           {(number) => (
             <TaskLoader project={scope.project} number={number}>
               {(task) => {
