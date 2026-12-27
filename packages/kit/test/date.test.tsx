@@ -7,6 +7,7 @@ import {
   DateRangeField,
   parseDate,
   parseTime,
+  readerLocale,
   TimeField,
 } from "../src/date.tsx"
 import { expectFocus, render, settle } from "./dom.ts"
@@ -100,6 +101,18 @@ describe("parseDate", () => {
     expect(parseDate("1.2.2027", "en", today, "de-DE")).toBe("2027-02-01")
     expect(parseDate("1.2.2027", "en", today, "en-US")).toBe("2027-01-02")
     expect(parseDate("2027.01.30", "en", today)).toBe("2027-01-30")
+  })
+
+  test("typed numbers follow the app's language, in the reader's own variant of it", () => {
+    // The app in Spanish, the browser in American English: "5/1" is 5 January, as the cards show.
+    const spanish = readerLocale("es", ["en-US"])
+    expect(parseDate("5/1/2027", "es", "2026-12-27", spanish)).toBe("2027-01-05")
+    expect(dateExample(spanish, "2026-12-27")).toBe("27/12/2026")
+    // A British reader of the English app types the day first; an American one the month.
+    expect(readerLocale("en", ["fr-FR", "en-GB"])).toBe("en-GB")
+    expect(parseDate("5/1/2027", "en", "2026-12-27", readerLocale("en", ["en-US"]))).toBe(
+      "2027-05-01",
+    )
   })
 
   test("the example a refused date offers is today's, in the locale's numbers", () => {
