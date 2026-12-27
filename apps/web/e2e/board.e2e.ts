@@ -835,9 +835,24 @@ test("an open card sits whole beside the panel, the board shows whole columns, a
   // Once the board has finished moving.
   await expect.poll(cut).toBe(false)
 
+  const position = () => scroller.evaluate((element) => element.scrollLeft)
   await page.keyboard.press("Escape")
   await expect(panel).toBeHidden()
-  await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBe(before)
+  await expect.poll(position).toBe(before)
+
+  // Closed while the board is still moving there, and opened again while it is moving back: the
+  // place it goes back to is still the one the person had it at.
+  const title = page.locator(`[data-task-id="${far.id}"] [data-card-title]`)
+  await title.click()
+  await expect.poll(position).toBeGreaterThan(before)
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await title.click()
+  await expect(panel).toBeVisible()
+  await expect.poll(cut).toBe(false)
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect.poll(position).toBe(before)
 })
 
 test("a task added at the end of a long column comes into view", async ({ page }) => {

@@ -29,6 +29,8 @@ import { scrollMotion, type BoardSelection } from "./board-selection.ts"
 /** The task panel's width on this device. */
 const PANEL_WIDTH_KEY = "audit.taskPanel.width"
 const PANEL_WIDTH = 440
+/** Longer than any browser takes to scroll the board back smoothly. */
+const SCROLL_BACK_MS = 800
 
 /** The side panel with the open task, and the room the board makes for it. */
 export interface BoardPanel {
@@ -114,16 +116,25 @@ export const createBoardPanel = (options: {
 
   /** Where the board was before it moved for the open card, and where it moved to. */
   let scrolled: { from: number; to: number } | undefined
+  /**
+   * Where the board is on its way back to, until it is there: a card opened meanwhile finds it at
+   * some place in between, which is not where the person had it.
+   */
+  let returning: number | undefined
   const restoreScroll = () => {
     const moved = scrolled
     scrolled = undefined
     const board = selection.board()
-    // Only when the board is still where it was moved to: a board scrolled by hand stays.
+    // Only when the board is where it was moved to, or still on its way there: a board scrolled
+    // past either end by hand stays.
     if (board === undefined || moved === undefined) return
     const reachable = Math.min(moved.to, board.scrollWidth - board.clientWidth)
-    if (Math.abs(board.scrollLeft - reachable) > 1) return
+    const at = board.scrollLeft
+    if (at < Math.min(moved.from, reachable) - 1 || at > Math.max(moved.from, reachable) + 1) return
+    returning = moved.from
     // After the board took its full width back, so the way back is not cut short.
     requestAnimationFrame(() => board.scrollTo({ left: moved.from, behavior: scrollMotion() }))
+    window.setTimeout(() => (returning = undefined), SCROLL_BACK_MS)
   }
   /** The panel's element, found from its title once it is drawn. */
   let panelTitle: HTMLElement | undefined
@@ -185,8 +196,9 @@ export const createBoardPanel = (options: {
   /**
    * Brings the open card's column fully into view beside the panel, when it is not: the board
    * moves by whole columns, so the first one shown starts at the board's edge, never cut mid-word.
+   * `covered` is what the panel hides of the board while it slides in, before the board makes room.
    */
-  const showBeside = (columnId: string) => {
+  const showBeside = (columnId: string, covered: number) => {
     const board = selection.board()
     if (board === undefined) return
     const column = board.querySelector<HTMLElement>(`[data-column-id="${columnId}"]`)
@@ -194,7 +206,7 @@ export const createBoardPanel = (options: {
     const style = getComputedStyle(board)
     const area = board.getBoundingClientRect()
     const left = area.left + Number.parseFloat(style.paddingInlineStart)
-    const right = area.right - Number.parseFloat(style.paddingInlineEnd)
+    const right = area.right - Number.parseFloat(style.paddingInlineEnd) - covered
     const box = column.getBoundingClientRect()
     if (box.left >= left - 1 && box.right <= right + 1) return
     const current = board.scrollLeft
@@ -211,19 +223,26 @@ export const createBoardPanel = (options: {
         }
       }
     }
-    scrolled = { from: scrolled?.from ?? current, to: target }
+    scrolled = { from: scrolled?.from ?? returning ?? current, to: target }
     board.scrollTo({ left: target, behavior: scrollMotion() })
   }
   // The open card comes into view beside the panel, also when the panel's width changes. The
-  // board moves only when the card would be hidden.
+  // board moves only when the card would be hidden, and together with the panel; once the board
+  // made room it can go further, which only a card near its end needs.
+  const beside = () => (wide() && open() ? width() : 0)
   createEffect(
-    on([openId, room], ([id, space]) => {
+    on([openId, beside, room], ([id, space, made]) => {
       // Below 1280 px the panel covers the board: there is nothing to make visible beside it.
       if (id === undefined || space === 0) return
       const column = locate(data.lanes(), id)
       if (column === undefined) return
       selection.reveals.get(column)?.(id)
-      requestAnimationFrame(() => showBeside(column))
+      // After the paint that shows the panel: measuring the board must not delay it.
+      requestAnimationFrame(() =>
+        window.setTimeout(() => {
+          if (openId() === id) showBeside(column, space - made)
+        }),
+      )
     }),
   )
   // Up and down in the panel open the card above or below in its column.
