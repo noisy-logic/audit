@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro"
+import { plural, t } from "@lingui/core/macro"
 import type { ProjectId } from "@audit/domain/ids"
 import { callApi } from "../api.ts"
 import { invalidateProject } from "../projects/invalidate.ts"
@@ -40,7 +40,8 @@ export const projectActions = (
   const { name, slug } = project
   if (name === null || slug === null) return []
   const archived = project.status === "archived"
-  const href = `/p/${slug}/board`
+  const address = `/p/${slug}`
+  const href = `${address}/board`
   const invalidate = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: keys.projects }),
@@ -95,7 +96,11 @@ export const projectActions = (
             variant: "destructive",
             confirm: {
               title: t`Delete “${name}”?`,
-              description: t`The project and its tasks and docs are removed.`,
+              // The address and size tell it from another project of the same name.
+              description: plural(project.activity?.openTaskCount ?? 0, {
+                one: `${address} · # open task. The project and its tasks and docs are removed.`,
+                other: `${address} · # open tasks. The project and its tasks and docs are removed.`,
+              }),
               confirmLabel: t`Delete`,
               typeToConfirm: name,
             },

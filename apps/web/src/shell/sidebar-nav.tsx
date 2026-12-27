@@ -29,6 +29,7 @@ import { openCommandPalette } from "@audit/web-core/palette/store"
 import { modKey } from "@audit/web-core/platform"
 import { notificationUnreadCountQuery } from "@audit/web-core/queries"
 import { pinnedProjects } from "@audit/web-core/sidebar"
+import { sharesName } from "@audit/web-core/projects/names"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
@@ -198,12 +199,14 @@ const ProjectRows = (props: {
     const first = pinned().flatMap((id) => active.filter((project) => project.id === id))
     return [...first, ...active.filter((project) => !pinned().includes(project.id))]
   })
+  const shared = createMemo(() => sharesName(ordered().slice(0, SHOWN_PROJECTS)))
   return (
     <>
       <For each={ordered().slice(0, SHOWN_PROJECTS)}>
         {(project) => (
           <SidebarSubItem
             label={project.name!}
+            hint={shared()(project) ? `/p/${project.slug!}` : undefined}
             href={`/p/${project.slug!}/board`}
             current={projectSlugFromPath(props.pathname) === project.slug}
           />

@@ -49,6 +49,11 @@ msgstr ""
 #~ msgid "(you)"
 #~ msgstr "(tú)"
 
+#. placeholder {0}: project.activity?.openTaskCount ?? 0
+#: ../web-core/src/actions/projects.ts
+msgid "{0, plural, one {{address} · # open task. The project and its tasks and docs are removed.} other {{address} · # open tasks. The project and its tasks and docs are removed.}}"
+msgstr "{0, plural, one {{address} · # tarea abierta. Se eliminan el proyecto y sus tareas y documentos.} other {{address} · # tareas abiertas. Se eliminan el proyecto y sus tareas y documentos.}}"
+
 #. placeholder {0}: task.assignees.length
 #: ../../apps/web/src/components/list/task-rows.tsx
 #~ msgid "{0, plural, one {# assignee} other {# assignees}}"
@@ -10639,8 +10644,8 @@ msgstr "La página se vuelve a cargar en cuanto vuelva la conexión."
 #~ msgstr "El proyecto y sus tableros y tareas vuelven a ser visibles."
 
 #: ../web-core/src/actions/projects.ts
-msgid "The project and its tasks and docs are removed."
-msgstr "Se eliminan el proyecto y sus tareas y documentos."
+#~ msgid "The project and its tasks and docs are removed."
+#~ msgstr "Se eliminan el proyecto y sus tareas y documentos."
 
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #~ msgid "The project becomes editable again."

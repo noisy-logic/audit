@@ -49,6 +49,11 @@ msgstr ""
 #~ msgid "(you)"
 #~ msgstr "(você)"
 
+#. placeholder {0}: project.activity?.openTaskCount ?? 0
+#: ../web-core/src/actions/projects.ts
+msgid "{0, plural, one {{address} · # open task. The project and its tasks and docs are removed.} other {{address} · # open tasks. The project and its tasks and docs are removed.}}"
+msgstr "{0, plural, one {{address} · # tarefa aberta. O projeto e suas tarefas e documentos são removidos.} other {{address} · # tarefas abertas. O projeto e suas tarefas e documentos são removidos.}}"
+
 #. placeholder {0}: task.assignees.length
 #: ../../apps/web/src/components/list/task-rows.tsx
 #~ msgid "{0, plural, one {# assignee} other {# assignees}}"
@@ -7181,7 +7186,7 @@ msgstr "Não é uma data, então continua {saved}. Digite uma data como {example
 
 #: ../web-core/src/tasks/update.ts
 msgid "Not assigned: that person cannot see this task. Share its project or board with them first."
-msgstr "N�o atribu�do: essa pessoa n�o pode ver esta tarefa. Compartilhe antes o projeto ou o quadro com ela."
+msgstr "N�o atribu�do: essa pessoa n�o pode ver esta tarefa. Compartilhe antes o projeto ou o quadro com ela."
 
 #: ../../apps/web/src/routes/_app.admin.email.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
@@ -10638,8 +10643,8 @@ msgstr "A página carrega de novo assim que a conexão voltar."
 #~ msgstr "O projeto e seus quadros e tarefas voltam a ficar visíveis."
 
 #: ../web-core/src/actions/projects.ts
-msgid "The project and its tasks and docs are removed."
-msgstr "O projeto e suas tarefas e documentos são removidos."
+#~ msgid "The project and its tasks and docs are removed."
+#~ msgstr "O projeto e suas tarefas e documentos são removidos."
 
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #~ msgid "The project becomes editable again."

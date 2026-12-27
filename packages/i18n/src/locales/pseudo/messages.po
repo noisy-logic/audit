@@ -49,6 +49,11 @@ msgstr ""
 #~ msgid "(you)"
 #~ msgstr ""
 
+#. placeholder {0}: project.activity?.openTaskCount ?? 0
+#: ../web-core/src/actions/projects.ts
+msgid "{0, plural, one {{address} · # open task. The project and its tasks and docs are removed.} other {{address} · # open tasks. The project and its tasks and docs are removed.}}"
+msgstr ""
+
 #. placeholder {0}: task.assignees.length
 #: ../../apps/web/src/components/list/task-rows.tsx
 #~ msgid "{0, plural, one {# assignee} other {# assignees}}"
@@ -10476,8 +10481,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/actions/projects.ts
-msgid "The project and its tasks and docs are removed."
-msgstr ""
+#~ msgid "The project and its tasks and docs are removed."
+#~ msgstr ""
 
 #: ../web-core/src/actions/projects.ts
 msgid "The project becomes read-only."

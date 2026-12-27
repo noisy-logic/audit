@@ -11,6 +11,7 @@ import {
 import { setCommandPaletteOpen } from "@audit/web-core/palette/store"
 import type { SearchHit } from "@audit/domain/search/schema"
 import { quickFindQuery, searchResultsQuery } from "@audit/web-core/search"
+import { sharesName } from "@audit/web-core/projects/names"
 import { t } from "@lingui/core/macro"
 import { useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
 import CircleCheck from "lucide-solid/icons/circle-check"
@@ -121,11 +122,13 @@ export const Palette = (props: PaletteProps) => {
 
   const local = createMemo(() => {
     const words = query()
+    const shared = sharesName(props.projects())
     const projectItems: ReadonlyArray<CommandItem> = props.projects().map((project) => ({
       id: `project:${project.id}`,
       label: project.name!,
       icon: FolderKanban,
-      hint: t`Project`,
+      // Two projects of one name differ by their address.
+      hint: shared(project) ? `/p/${project.slug!}` : t`Project`,
       keywords: project.slug === null ? [] : [project.slug],
       onSelect: () => void navigate({ href: `/p/${project.slug!}/board` }),
     }))

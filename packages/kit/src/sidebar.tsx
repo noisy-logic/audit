@@ -372,6 +372,8 @@ export const SidebarItem = (props: SidebarItemProps) => {
 /** A sub-row: 34 px, 13 px medium, no icon, under the guide line. */
 export const SidebarSubItem = (props: {
   label: string
+  /** Quieter text after the label: what tells it from a row of the same label. */
+  hint?: string
   href: string
   current?: boolean
   onClick?: () => void
@@ -386,6 +388,9 @@ export const SidebarSubItem = (props: {
       <span dir="auto" class="min-w-0 flex-1 truncate text-start">
         {props.label}
       </span>
+      <Show when={props.hint}>
+        {(hint) => <bdi class="max-w-1/2 shrink-0 truncate text-xs text-fg-subtle">{hint()}</bdi>}
+      </Show>
     </a>
   </li>
 )

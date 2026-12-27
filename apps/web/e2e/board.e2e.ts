@@ -583,6 +583,49 @@ test("assignees are picked from the keyboard, and someone who cannot see the tas
   )
 })
 
+test("two projects of one name are told apart by their address, also when deleting", async ({
+  page,
+}) => {
+  const name = unique("Twin")
+  const first = await api<ProjectDetail>(page.request, "POST", "/api/projects", { name })
+  const second = await api<ProjectDetail>(page.request, "POST", "/api/projects", { name })
+  expect(second.slug).not.toBe(first.slug)
+
+  await page.goto("/projects")
+  const table = page.getByRole("table", { name: "Projects", exact: true })
+  for (const slug of [first.slug, second.slug]) {
+    await expect(table.getByRole("cell", { name: `${name} /p/${slug}`, exact: true })).toHaveCount(
+      1,
+    )
+  }
+  // Pinned, both are in the sidebar however many projects there are; each shows its address.
+  const sidebar = page.getByRole("navigation", { name: "Workspace", exact: true })
+  for (const slug of [first.slug, second.slug]) {
+    await page
+      .getByRole("button", { name: `More actions: ${name} /p/${slug}`, exact: true })
+      .click()
+    await page.getByRole("menuitem", { name: "Pin to the sidebar", exact: true }).click()
+    await expect(
+      sidebar.getByRole("link", { name: `${name} /p/${slug}`, exact: true }),
+    ).toBeVisible()
+  }
+  // The palette too.
+  await page.locator("body").press("ControlOrMeta+k")
+  await page.getByRole("combobox", { name: "Search or run a command" }).fill(name)
+  await expect(
+    page.getByRole("option", { name: new RegExp(`/p/${second.slug}\\b`) }).first(),
+  ).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  // Deleting one says which: its address, and how many open tasks go with it.
+  await page
+    .getByRole("button", { name: `More actions: ${name} /p/${second.slug}`, exact: true })
+    .click()
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
+  const confirm = page.getByRole("alertdialog")
+  await expect(confirm).toContainText(`/p/${second.slug} · 0 open tasks`)
+})
+
 test("the palette finds a task by its ref, and by its number inside its project", async ({
   page,
 }) => {

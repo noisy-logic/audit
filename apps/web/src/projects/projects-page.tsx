@@ -19,6 +19,7 @@ import { relativeTime } from "@audit/web-core/inbox"
 import Users from "lucide-solid/icons/users"
 import Lock from "lucide-solid/icons/lock"
 import { pinnedProjects, setPinned } from "@audit/web-core/sidebar"
+import { sharesName } from "@audit/web-core/projects/names"
 import { plural, t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import { useNavigate, useRouter } from "@tanstack/solid-router"
@@ -57,6 +58,7 @@ export const ProjectsPage = (props: {
   // No phone title in the top bar: the page's own heading is right under it.
 
   const visible = () => (projects.data ?? []).filter((project) => !project.metadataOnly)
+  const shared = createMemo(() => sharesName(visible()))
   const rows = createMemo(() => {
     const words = search().trim().toLowerCase()
     const statuses = filters()["status"] ?? []
@@ -173,7 +175,9 @@ export const ProjectsPage = (props: {
                 label={t`Projects`}
                 rows={projects.isPending ? undefined : rows()}
                 rowId={(project) => project.id}
-                rowLabel={(project) => project.name!}
+                rowLabel={(project) =>
+                  shared()(project) ? `${project.name!} /p/${project.slug!}` : project.name!
+                }
                 phone="stack"
                 columns={[
                   {
@@ -189,6 +193,9 @@ export const ProjectsPage = (props: {
                         >
                           {project.name}
                         </a>
+                        <Show when={shared()(project)}>
+                          <bdi class="shrink-0 text-sm text-fg-subtle">/p/{project.slug}</bdi>
+                        </Show>
                         <Show when={project.visibility === "restricted"}>
                           <Lock
                             size={14}
