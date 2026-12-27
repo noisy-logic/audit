@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Route } from "@playwright/test"
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test"
 import { anotherMember, api, BASE_URL, openBoard, paragraph, unique } from "./helpers.ts"
 
 interface ProjectDetail {
@@ -1570,6 +1570,74 @@ test("rows keep their own heights after a filter is cleared, and the card menu k
   await expect(done.getByRole("button", { name: "Plain 0", exact: true })).toBeFocused()
 })
 
+/** Where a row does not start at the end of the one above it, in every column on screen. */
+const misplacedRows = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("main ul[aria-label]")].flatMap((list) => {
+      const boxes = [...list.querySelectorAll(":scope > li[data-row-for]")]
+        .map((row) => row.getBoundingClientRect())
+        .toSorted((a, b) => a.top - b.top)
+      return boxes.slice(1).flatMap((box, at) => {
+        const gap = Math.round(box.top - boxes[at]!.bottom)
+        return gap === 0 ? [] : [`${list.getAttribute("aria-label")} row ${at + 2}: ${gap} px`]
+      })
+    }),
+  )
+
+test("on a board of 400 tasks, cards never overlap after a due filter or a search is taken off", async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const board = await projectWithBoard(page.request, "Four hundred")
+  const objects = ["retry policy", "billing export for EU", "the vendor review", "calendar sync"]
+  const columns = [...board.columns.values()]
+  for (let start = 0; start < 400; start += 25) {
+    await Promise.all(
+      Array.from({ length: 25 }, (_, offset) => {
+        const index = start + offset
+        return api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, {
+          // One- to three-line titles: rows of different heights.
+          title: `${index} ${objects[index % 4]}${" and the follow-up it needs".repeat(index % 3)}`,
+          ...(index % 4 === 0
+            ? { dueAt: new Date(Date.now() + (index % 20) * 86_400_000).toISOString() }
+            : {}),
+          columnId: columns[index % columns.length],
+        })
+      }),
+    )
+  }
+  await openBoard(page, board.slug)
+  await expect(page.locator("main li[data-row-for]").first()).toBeVisible()
+  await expect.poll(() => misplacedRows(page)).toEqual([])
+
+  // The reviewer's steps: Due → Next 7 days, then the pill taken off; three times.
+  for (let round = 0; round < 3; round += 1) {
+    await page.getByRole("button", { name: "Filter", exact: true }).click()
+    await page.getByRole("menuitem", { name: "Due" }).click()
+    await page.getByRole("menuitemradio", { name: "Next 7 days" }).click()
+    const pill = page.getByRole("button", { name: /^Remove Due/ })
+    await expect(pill).toBeVisible()
+    await page.waitForTimeout(800)
+    await pill.click()
+    await expect(pill).toHaveCount(0)
+    await expect.poll(() => misplacedRows(page), { message: `due round ${round}` }).toEqual([])
+  }
+
+  // Then a search for `retry`, cleared.
+  const search = page.getByRole("searchbox", { name: "Search this board" })
+  for (let round = 0; round < 3; round += 1) {
+    await search.pressSequentially("retry", { delay: 70 })
+    await page.waitForTimeout(1_200)
+    await page.getByRole("button", { name: "Clear", exact: true }).click()
+    await expect(search).toHaveValue("")
+    await expect.poll(() => misplacedRows(page), { message: `search round ${round}` }).toEqual([])
+  }
+  // Still right once everything has settled.
+  await page.waitForTimeout(3_000)
+  expect(await misplacedRows(page)).toEqual([])
+})
+
 test("cards of many heights never overlap, however often a search is typed and cleared", async ({
   page,
 }) => {
@@ -1610,19 +1678,7 @@ test("cards of many heights never overlap, however often a search is typed and c
   await openBoard(page, board.slug)
   const search = page.getByRole("searchbox", { name: "Search this board" })
   const clear = page.getByRole("button", { name: "Clear", exact: true })
-  /** Where a row does not start at the end of the one above it (its card and the gap). */
-  const misplaced = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll("main ul[aria-label]")].flatMap((list) => {
-        const boxes = [...list.querySelectorAll(":scope > li[data-row-for]")]
-          .map((row) => row.getBoundingClientRect())
-          .toSorted((a, b) => a.top - b.top)
-        return boxes.slice(1).flatMap((box, at) => {
-          const gap = Math.round(box.top - boxes[at]!.bottom)
-          return gap === 0 ? [] : [`${list.getAttribute("aria-label")} row ${at + 2}: ${gap} px`]
-        })
-      }),
-    )
+  const misplaced = () => misplacedRows(page)
   await expect(page.locator("main li[data-row-for]").first()).toBeVisible()
   await expect.poll(misplaced).toEqual([])
   for (let round = 0; round < 10; round += 1) {
