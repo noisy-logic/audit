@@ -70,7 +70,7 @@ export const BoardGrid = (props: {
         },
         // No `columns`: "Move to" is the board's own (below), which moves at once, says so and
         // keeps focus on the card.
-        { kind: "task", task },
+        { kind: "task", task, within: task.projectSlug },
         {
           me: data().session.data ?? undefined,
           task: {

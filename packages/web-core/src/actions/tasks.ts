@@ -5,7 +5,8 @@ import type { TaskId } from "@audit/domain/ids"
 import { callApi } from "../api.ts"
 import { deleteTasksLater } from "../board/delete-later.ts"
 import { bulkActionMutation, updateCardMutation } from "../board/mutations.ts"
-import { taskName, taskPageHref } from "../entity-links.ts"
+import { displayTaskRef } from "@audit/domain/projects/refs"
+import { taskPageHref } from "../entity-links.ts"
 import { membersQuery, taskDetailQuery } from "../queries.ts"
 import {
   type ActionContext,
@@ -49,7 +50,7 @@ export const taskActions = (
   const { queryClient } = context
   const { task } = target
   const href = taskPageHref(task)
-  const name = taskName(task)
+  const name = displayTaskRef(task.projectSlug, task.number, target.within)
   const { ref } = task
   const columns = target.columns ?? []
   const updateCard = updateCardMutation(queryClient, task.boardId)

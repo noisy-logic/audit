@@ -1261,12 +1261,12 @@ msgstr ""
 #~ msgid "Added : "
 #~ msgstr ""
 
-#. placeholder {0}: taskName(task)
+#. placeholder {0}: shortTaskRef(task.number)
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Added {0}"
 msgstr ""
 
-#. placeholder {0}: taskName(task)
+#. placeholder {0}: shortTaskRef(task.number)
 #. placeholder {1}: task.title
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../web-core/src/board/mutations.ts

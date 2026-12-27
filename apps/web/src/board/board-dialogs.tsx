@@ -7,7 +7,7 @@ import type { MenuEntry } from "@audit/kit/menu"
 import { announce } from "@audit/web-core/announce"
 import { callApi } from "@audit/web-core/api"
 import { locate } from "@audit/web-core/board/model"
-import { taskName } from "@audit/web-core/entity-links"
+import { shortTaskRef } from "@audit/domain/projects/refs"
 import { keys } from "@audit/web-core/queries"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
@@ -166,7 +166,7 @@ export const createBoardDialogs = (options: {
     const column = locate(data.lanes(), task.id)
     if (column === undefined) {
       toast({
-        title: t`Added ${taskName(task)}`,
+        title: t`Added ${shortTaskRef(task.number)}`,
         description: task.title,
         action: {
           label: t`Open`,

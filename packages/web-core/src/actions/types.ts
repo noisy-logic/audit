@@ -108,6 +108,8 @@ type CoreTarget =
       readonly task: TaskCard
       /** Columns of the card's board, for "Move to". Omitted when the caller has no board. */
       readonly columns?: ReadonlyArray<MoveColumn> | undefined
+      /** The project whose pages are open: its tasks are named by number alone ("#34"). */
+      readonly within?: string | null | undefined
     }
   | {
       readonly kind: "doc"
