@@ -33,6 +33,8 @@ import { type LinkAnswer, LinkDirectory, proxiedCard } from "@audit/application/
 import { SETTINGS_SIGNAL, type SettingsSignal } from "@audit/application/components/settings"
 import { DELEGATION_REVOKED_SIGNAL } from "@audit/application/components/services"
 import { InstanceSignals } from "@audit/application/shared/signals"
+import { AuthProviders } from "@audit/application/auth/provider"
+import { ProviderHttp } from "@audit/application/auth/provider-http"
 import { Secrets } from "@audit/application/shared/secrets"
 import { type CachedLinkCard, linkText, normalizeCard } from "@audit/domain/components/links"
 import {
@@ -108,6 +110,7 @@ import {
   eventType,
 } from "../persistence/component-events.ts"
 import { compile, limitBody, match, type Route } from "./routes.ts"
+import { componentAuthProvider } from "./auth-provider.ts"
 
 export { type ComponentLimits, defaultComponentLimits } from "./limits.ts"
 
@@ -294,6 +297,8 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       const resolvers = yield* ItemResolvers
       const links = yield* LinkDirectory
       const secrets = yield* Secrets
+      const authProviders = yield* AuthProviders
+      const providerHttp = yield* ProviderHttp
       const running = new Map<string, Running>()
       let headers = emptyHeaders
       // Absolute: modules are imported from it, and a relative DATA_DIR (the default) would be
@@ -491,6 +496,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         compile,
         provider,
         resolvePublic,
+        providerHttp,
         connections: Semaphore.makeUnsafe(limits.transactions),
       }
 
@@ -529,6 +535,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         entry.itemTypes.clear()
         entry.search = undefined
         entry.ranker = undefined
+        entry.signIn = undefined
       }
 
       /**
@@ -899,10 +906,28 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           seed: entry.seeds.length > 0,
           ranker: entry.ranker !== undefined,
           search: entry.search !== undefined,
+          signIn: entry.signIn !== undefined,
           hookPaths: entry.hooks.map((hook) => `/${hook.segments.join("/")}`),
         })
         if (problems.length > 0) {
           throw new Error(`Its code does not match its manifest: it ${problems.join("; it ")}`)
+        }
+        // Its sign-in provider, under its id, until it stops; an id taken (`builtin`) refuses it.
+        if (entry.signIn !== undefined) {
+          await runEffect(
+            authProviders.register(
+              componentAuthProvider({
+                componentId: entry.id,
+                definition: entry.signIn,
+                url: config.url,
+                secrets,
+                timeoutMs: limits.authMs,
+                closed: () => entry.closed,
+                warn: (message, details) => log(entry.id, "warn", message, details),
+              }),
+            ),
+          )
+          entry.removers.push(authProviders.unregister(entry.id))
         }
         // Jobs put back while it was not running are due again; delayed ones keep their time.
         await runEffect(

@@ -1,0 +1,19 @@
+{
+  "manifestVersion": 2,
+  "id": "auth-password-api",
+  "name": "Sign-in with your company's password service",
+  "version": "0.1.0",
+  "description": {
+    "en": "People sign in with the mail and password your company's own service checks, over a small signed JSON API.",
+    "es": "Las personas inician sesión con el correo y la contraseña que comprueba el servicio propio de tu empresa, mediante una pequeña API JSON firmada.",
+    "pt-BR": "As pessoas entram com o e-mail e a senha que o serviço próprio da sua empresa verifica, por uma pequena API JSON assinada."
+  },
+  "author": "audit",
+  "license": "Apache-2.0",
+  "icon": "key-round",
+  "engines": { "audit": ">=2.1.0 <4" },
+  "phase": "boot",
+  "server": "dist/server.js",
+  "permissions": ["network", "secrets"],
+  "contributes": { "signIn": true }
+}

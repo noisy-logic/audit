@@ -12,7 +12,8 @@
  *    the owner are told.
  * 3. An active invite to that (verified, ASCII) address, still checked as when it is accepted:
  *    the account is created with no local credential and linked.
- * 4. Refused: someone has to link the account by hand.
+ * 4. Refused: someone has to link the account by hand. So is an identity whose link the person or
+ *    an admin removed: steps 2 and 3 never apply to it again.
  */
 import { CurrentActor } from "@audit/domain/actor"
 import { BUILTIN_PROVIDER } from "@audit/domain/auth/schema"
@@ -144,6 +145,10 @@ export const resolveIdentity = (input: {
     // An address the provider does not vouch for matches nobody, and says nothing about the
     // account behind it (not even that it is deactivated).
     if (provider === BUILTIN_PROVIDER || identity.email === null || !identity.emailVerified) {
+      return { _tag: "Refused", reason: "needs_admin" } as Resolution
+    }
+    // Someone removed its link: only an admin links it again, never its address.
+    if (yield* store.linkRemoved(provider, identity.issuer, identity.subject)) {
       return { _tag: "Refused", reason: "needs_admin" } as Resolution
     }
     const email = normalizeEmail(identity.email)

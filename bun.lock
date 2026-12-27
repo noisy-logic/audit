@@ -67,6 +67,42 @@
         "workbox-strategies": "7.4.1",
       },
     },
+    "components/auth-better-auth": {
+      "name": "@audit/component-auth-better-auth",
+      "version": "0.1.0",
+      "dependencies": {
+        "@audit/component-sdk": "workspace:*",
+      },
+      "devDependencies": {
+        "@audit/server": "workspace:*",
+        "@audit/testkit": "workspace:*",
+        "better-auth": "1.7.26",
+        "better-auth-scjwt": "github:dark1zinn/better-auth-scjwt#037fbf7f3b5c35cc08d3b58aaa7b447379b6647c",
+      },
+    },
+    "components/auth-oidc": {
+      "name": "@audit/component-auth-oidc",
+      "version": "0.1.0",
+      "dependencies": {
+        "@audit/component-sdk": "workspace:*",
+        "jose": "6.3.1",
+      },
+      "devDependencies": {
+        "@audit/server": "workspace:*",
+        "@audit/testkit": "workspace:*",
+      },
+    },
+    "components/auth-password-api": {
+      "name": "@audit/component-auth-password-api",
+      "version": "0.1.0",
+      "dependencies": {
+        "@audit/component-sdk": "workspace:*",
+      },
+      "devDependencies": {
+        "@audit/server": "workspace:*",
+        "@audit/testkit": "workspace:*",
+      },
+    },
     "components/mail": {
       "name": "@audit/component-mail",
       "version": "0.2.0",
@@ -326,6 +362,12 @@
     "@apideck/better-ajv-errors": ["@apideck/better-ajv-errors@0.3.7", "", { "dependencies": { "jsonpointer": "^5.0.1", "leven": "^3.1.0" }, "peerDependencies": { "ajv": ">=8" } }, "sha512-TajUJwGWbDwkCx/CZi7tRE8PVB7simCvKJfHUsSdvps+aTM/PDPP4gkLmKnc+x3CE//y9i/nj74GqdL/hwk7Iw=="],
 
     "@audit/application": ["@audit/application@workspace:packages/application"],
+
+    "@audit/component-auth-better-auth": ["@audit/component-auth-better-auth@workspace:components/auth-better-auth"],
+
+    "@audit/component-auth-oidc": ["@audit/component-auth-oidc@workspace:components/auth-oidc"],
+
+    "@audit/component-auth-password-api": ["@audit/component-auth-password-api@workspace:components/auth-password-api"],
 
     "@audit/component-example-hello": ["@audit/component-example-hello@workspace:docs/components/example"],
 

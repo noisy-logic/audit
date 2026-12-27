@@ -1,8 +1,12 @@
 /**
  * `ProviderHttp` over `fetch`: resolve, check every address, pin the first, no redirects, limits.
  */
-import { ProviderHttp, type ProviderHttpResponse } from "@audit/application/auth/provider-http"
-import { AuthUnavailable } from "@audit/domain/errors"
+import {
+  ProviderHttp,
+  type ProviderHttpResponse,
+  ProviderUnreachable,
+  type UnreachableReason,
+} from "@audit/application/auth/provider-http"
 import { Effect, Layer } from "effect"
 import {
   hostAddresses,
@@ -23,7 +27,12 @@ export interface ProviderHttpOptions {
   readonly maxBytes?: number
 }
 
-const UNREACHABLE = "The sign-in provider could not be reached"
+/** A refusal of this client, as opposed to the network failing underneath it. */
+class Refused extends Error {
+  constructor(readonly reason: UnreachableReason) {
+    super(reason)
+  }
+}
 
 /** Reads at most `maxBytes` of the body; more is a failure, not a truncation. */
 const readLimited = async (response: Response, maxBytes: number): Promise<string | null> => {
@@ -52,24 +61,36 @@ export const makeProviderHttp = (options: ProviderHttpOptions) => {
     fetch: (url, request = {}) =>
       Effect.tryPromise({
         try: async (signal): Promise<ProviderHttpResponse> => {
-          const target = new URL(url)
-          if (target.protocol !== "https:" && target.protocol !== "http:") throw new Error("scheme")
+          const target = URL.parse(url)
+          if (target === null || (target.protocol !== "https:" && target.protocol !== "http:")) {
+            throw new Refused("invalid_url")
+          }
           // A name server that never answers is down like the provider.
           const addresses = await Promise.race([
-            hostAddresses(normalizeHost(target.hostname), resolve),
+            hostAddresses(normalizeHost(target.hostname), resolve).catch((): never => {
+              throw new Refused("unresolved")
+            }),
             Bun.sleep(timeoutMs).then((): never => {
-              throw new Error("dns timeout")
+              throw new Refused("unresolved")
             }),
           ])
-          if (addresses.length === 0) throw new Error("unresolved")
+          if (addresses.length === 0) throw new Refused("unresolved")
           for (const address of addresses) {
-            if (isLinkLocalAddress(address)) throw new Error("link-local")
-            if (!options.allowPrivate && !isPublicAddress(address)) throw new Error("private")
+            if (isLinkLocalAddress(address)) throw new Refused("link_local")
+            if (
+              (!options.allowPrivate || request.publicOnly === true) &&
+              !isPublicAddress(address)
+            ) {
+              throw new Refused("private")
+            }
             // Plain HTTP only to a private address the server allowed: on the open network anyone
             // on the path could read the passwords or answer as the provider.
-            if (target.protocol === "http:" && isPublicAddress(address)) throw new Error("http")
+            if (target.protocol === "http:" && isPublicAddress(address)) {
+              throw new Refused("plain_http")
+            }
           }
-          const response = await pinnedFetch(addresses[0] ?? "", options.base)(target, {
+          const pinned = addresses[0] ?? ""
+          const response = await pinnedFetch(pinned, options.base)(target, {
             method: request.method ?? "GET",
             headers: request.headers ?? {},
             ...(request.body === undefined ? {} : { body: request.body }),
@@ -78,13 +99,27 @@ export const makeProviderHttp = (options: ProviderHttpOptions) => {
           })
           if (response.status >= 300 && response.status < 400) {
             await response.body?.cancel()
-            throw new Error("redirect")
+            throw new Refused("redirect")
           }
           const body = await readLimited(response, maxBytes)
-          if (body === null) throw new Error("too large")
-          return { status: response.status, headers: response.headers, body }
+          if (body === null) throw new Refused("too_large")
+          return {
+            status: response.status,
+            headers: response.headers,
+            body,
+            private: !isPublicAddress(pinned),
+          }
         },
-        catch: () => new AuthUnavailable({ message: UNREACHABLE }),
+        catch: (error) =>
+          new ProviderUnreachable({
+            reason:
+              error instanceof Refused
+                ? error.reason
+                : error instanceof DOMException &&
+                    (error.name === "TimeoutError" || error.name === "AbortError")
+                  ? "timeout"
+                  : "network",
+          }),
       }),
   })
 }

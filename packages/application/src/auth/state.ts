@@ -6,7 +6,8 @@ import { AuthUnavailable, ValidationError } from "@audit/domain/errors"
 import { Effect } from "effect"
 import { sha256Hex } from "../shared/tokens.ts"
 import { AuthStore, type AuthStateRecord } from "./ports.ts"
-import { type AuthProvider, AuthProviders } from "./provider.ts"
+import { type AuthProvider, AuthProviders, type ProviderSettings } from "./provider.ts"
+import { openSettings } from "./provider-settings.ts"
 
 /** JSON with object keys sorted at every level, so equal settings always hash alike. */
 const canonical = (value: unknown): unknown => {
@@ -29,7 +30,10 @@ export const configDigest = (
   settings: Readonly<Record<string, unknown>>,
 ): string => sha256Hex(JSON.stringify(canonical({ issuer, provider, settings })))
 
-/** The active provider, loaded and usable; `AuthUnavailable` otherwise (a 503, never a 401). */
+/**
+ * The active provider, loaded and usable, with its configuration opened for it (`settings`);
+ * `AuthUnavailable` otherwise (a 503, never a 401).
+ */
 export const activeProvider = Effect.gen(function* () {
   const providers = yield* AuthProviders
   const store = yield* AuthStore
@@ -45,8 +49,20 @@ export const activeProvider = Effect.gen(function* () {
       message: `The sign-in provider "${state.provider}" is not loaded`,
     })
   }
-  return { provider, state } as { readonly provider: AuthProvider; readonly state: AuthStateRecord }
+  const settings = yield* openSettings(provider.id, state.settings)
+  return { provider, state, settings } as {
+    readonly provider: AuthProvider
+    readonly state: AuthStateRecord
+    readonly settings: ProviderSettings
+  }
 })
+
+/** The opened settings `providerId` signs people in with now; null when it is not the active one. */
+export const settingsIfActive = (providerId: string) =>
+  Effect.gen(function* () {
+    const state = yield* (yield* AuthStore).state()
+    return state.provider === providerId ? yield* openSettings(providerId, state.settings) : null
+  })
 
 /**
  * For what only the built-in provider does (a password set on the join page, a reset link, the

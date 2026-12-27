@@ -115,8 +115,10 @@ Exactly one **sign-in provider** is active. A provider only proves who someone i
 identity (an issuer, a stable subject, the email it knows and whether it vouches for it, the time a
 second factor was used). It never names an account. Core does everything after that, for every
 provider: it links the identity to a person, applies limits, writes the audit entries, and issues
-its own session and cookie. The built-in provider (Better Auth in the server) is the default and,
-in this release, the only one; provider components register through the same port.
+its own session and cookie. The built-in provider (Better Auth in the server) is the default.
+Three official components can take its place: a company's Better Auth server, a company's
+password service and an OpenID Connect identity provider (see
+[Provider components](#provider-components) and the [admin guide](./admin/sign-in.md)).
 
 ### Sessions
 
@@ -153,7 +155,10 @@ in this release, the only one; provider components register through the same por
 ### Provider down, recovery
 
 - A provider that is down or not loaded answers `503 AuthUnavailable`, never `401`: sign-in is
-  refused, and existing sessions keep working until `revalidate_after`.
+  refused without counting against anyone, and existing sessions keep working until
+  `revalidate_after`. The same when a proxy, a firewall or a maintenance page answers in the
+  provider's place: a session ends, and a password or code counts as wrong, only on the
+  provider's own explicit answer.
 - **Recovery** happens only from the server. `audit auth recover [--email <owner>]` prints a one-time
   link (valid 15 minutes) that signs the owner into a session limited to the sign-in settings,
   once they press Continue on the page it opens (fetching the link alone, as previews do, uses
@@ -205,9 +210,24 @@ Core applies the same limits to every provider: per client address (`AUTH_SIGNIN
 for sign-ins and passkeys, 5 per minute for second steps and reset requests) and per account (after
 5 failures from one address, that address waits 30 seconds, doubling up to 15 minutes; 50 failures
 from all addresses lock the account except from addresses that signed in to it before; 3 reset
-requests per hour per address). A wrong password, an unknown address, a deactivated person and an
-identity nobody is linked to all get the same answer. Sign-ins, failures, sign-outs, revocations,
-resets, links, recovery links and switches are recorded.
+requests per hour per address). A wrong code at the second step counts against the account whose
+password opened that step, whatever address it comes from: the fifth wrong code locks the account
+for every address, the same 30 seconds doubling up to 15 minutes, and a new right password does
+not reset the count; only a full sign-in does. Only someone who knows the password can get there,
+so nobody else can lock a person out. Core keeps the pending step, and the account it is for,
+sealed in its own cookie for 10 minutes, for every provider, together with the auth epoch and the
+provider's settings it began under: ending every session, a switch or a settings change ends it
+too. A wrong password, an unknown address, a deactivated person and an
+identity nobody is linked to all get the same answer, recorded as a failure, also when the
+password is right and the provider asks for a second step: core checks the person the provider
+names before the step (the password service names them; Better Auth cannot before the step, so
+there core goes by the address typed, and its own site answers the same question). Sign-ins, failures, sign-outs, revocations,
+resets, links, recovery links and switches are recorded. So is a redirect the provider refuses (a
+token that does not check out, another issuer, someone its allow-list leaves out, a callback on
+another issuer's path): as a failed sign-in (`auth.sign_in_failed`, naming the provider and
+issuer), or for a confirmation or a test as a refused confirmation of the person it belongs to
+(`auth.reauthentication_failed`). A session the provider ended there is recorded as the server's
+own act when it ends here (`auth.session_ended`).
 
 ### Second factor
 
@@ -232,7 +252,10 @@ Installing, updating or enabling a component, changing the sign-in settings, man
 changing a member's built-in role, transferring ownership and linking need a fresh proof, asked from the active provider only: the
 built-in one checks the password (an authenticator code only for an account without one); a
 redirect provider signs the person in again; a provider that can do neither is confirmed with a
-one-time code from `audit auth reauth-code <email>`. The proof (`POST /api/auth/reauthenticate`)
+one-time code from `audit auth reauth-code <email>`. A provider confirms only the person the
+session belongs to: a password that opens a second step at a remote server proves whose it is
+only with that step's code (Better Auth), or when the service names the same `id` in it (the
+password service). The proof (`POST /api/auth/reauthenticate`)
 is valid 5 minutes, for one action, in the session that asked, once; it goes in the `Reauth-Proof`
 header. A wrong password on the person's own security pages and a refused test sign-in count as
 refusals too. After 10 refusals within 15 minutes nothing is checked, on those pages either; each
@@ -251,6 +274,9 @@ provider's issuer or base URL) needs:
 3. a confirmed activation: one transaction sets the configuration, raises the auth epoch and ends
    every session; every instance follows at once and open sockets close.
 
+The digest is a plain SHA-256 over the settings, secrets included, so only the owner sees it; the
+audit entries of saving and switching name the provider and issuer, never the digest.
+
 Instances sharing a database tell each other when access is taken away (sessions ended, a member
 changed, roles changed) over Postgres `LISTEN`/`NOTIFY`, ids only, and close the affected live
 updates and editing connections at once. A listener that loses its connection reconnects and then
@@ -267,14 +293,69 @@ For providers that send the browser away and back: the flow starts with a same-o
 answers the URL; `state` is random, stored hashed, used once, valid 10 minutes, and bound to a
 pre-login cookie of this browser, the provider, the epoch and the purpose (sign in, confirm, test).
 PKCE (S256) and a nonce go along. The callback is a query-mode GET that answers `no-store` and
-`Referrer-Policy: no-referrer`; it only returns to a path inside the app.
+`Referrer-Policy: no-referrer`; it only returns to a path inside the app. Each provider and issuer
+comes back to a path of its own (`/api/auth/redirect/callback/<hash of both>`), checked against
+the flow, so a code of the active issuer that arrives with the state of a draft under test is
+refused before any token endpoint sees it, whether or not the issuer sends `iss`.
 
 ### Requests to configured URLs
 
 Requests to the URLs an owner configures for a provider connect to an address checked once and
 pinned, follow no redirect, and are limited in time (10 s) and size (1 MiB). Private and loopback
 addresses need `AUTH_ALLOW_PRIVATE_URLS=true`; link-local addresses (cloud metadata) are always
-refused. Failures only say the provider could not be reached.
+refused. The endpoints an OpenID Connect issuer's discovery names (token, keys, userinfo) may be
+private only when the issuer itself answered from a private address, so an issuer on the open
+network cannot point the server at the private network that setting opened. Failures only say
+the provider could not be reached.
+
+### Provider components
+
+A sign-in provider is a boot component: it loads before the server listens, only from
+`COMPONENTS_DIR`, and an upload can never be one or replace one. The host seals what a provider
+keeps for a session (its token, an ID token) under `AUDIT_SECRET_KEY`, and core keeps a pending
+second step the same way;
+nothing of the provider's reaches the browser readable, and its `Set-Cookie` headers are never
+relayed. Each call is limited to 20 seconds; one that fails or times out is a 503.
+
+- **Better Auth server** (`auth-better-auth`): mail and password go to their `/sign-in/email`
+  and the second step to their two-factor routes. Only the configured session cookie of theirs is
+  ever read or forwarded. Every session is checked with `get-session?disableCookieCache=true`
+  every 5 minutes, so a ban or a deletion there ends it here. Only their explicit answers end it
+  (`null`, `FAILED_TO_GET_SESSION`, a banned or other person) or refuse a sign-in (a `400`, `401`
+  or `403` with one of their refusal codes); any other answer is unavailable. Requests made for a
+  browser carry its
+  user agent, `Sec-CH-UA-Platform` and address, which their better-auth-scjwt binding checks.
+  Their site's session is a cookie on the parent domain, which any host of that domain can set,
+  for a longer path too. When it comes more than once it is refused, and when it comes once the
+  person sees whom it signs in as and confirms ("Continue as …") before a session begins; the
+  identity waits sealed in a cookie of core's for 5 minutes. What remains: someone who controls
+  a sibling host can still offer a browser without a session of its own their account, which the
+  person has to notice on that page.
+- **Password service** (`auth-password-api`): every request is signed with a shared secret
+  (HMAC-SHA256 over the time, a request id, the route and the body); the service refuses old,
+  wrongly signed or repeated requests. Every answer, refusals and `ended` included, is signed back
+  over the request id and the body, so nothing else on the way can say yes, refuse a password or
+  end a session. Anything outside the contract (no answer, a slow, oversized, broken or unsigned
+  one, only a `429` excepted) is unavailable, never a refusal. The subject is the
+  service's stable id, never the address; confirming it is you sends that id.
+- **OpenID Connect** (`auth-oidc`): authorization code flow with PKCE (S256) and the nonce and
+  state core makes. The issuer must match exactly in discovery, in the `iss` sent back with the
+  code (RFC 9207) and in the ID token; multi-tenant issuers are refused. ID tokens must be signed
+  with an asymmetric algorithm the owner listed (`none` and HMAC never pass), with a key from the
+  issuer's JWKS, kept for 10 minutes at most (a withdrawn key stops counting within that time)
+  and fetched again, by one shared request, when a token's key is missing from it or does not
+  check out; a fetch that fails is unavailable, never a refusal. Audience, `azp`, nonce and times
+  are checked; the address counts as verified only when `email_verified` is true, and for Google
+  only for Gmail or a Workspace account (`hd`), since Google also verifies company addresses on
+  personal accounts; an optional allow-list by mail domain (for Google, `hd`) or group decides
+  who may sign in. Entra ID sends no `email_verified`, so its addresses never count as verified.
+  A second factor is read from `amr`
+  or `acr`. Confirming it is you asks with `prompt=login` and `max_age=0` and needs an `auth_time`
+  no older than the request, to the second and without the minute of clock tolerance tokens get,
+  so the issuer's clock must not lag the server's. OpenID Connect cannot say whether a session
+  still holds: a session made through it runs until it ends here.
+- A provider may name a page the browser goes to after signing out here, to end its own session
+  too (OpenID Connect's end-session page): `POST /api/auth/sign-out` answers it as `location`.
 
 ### Passwords and links
 

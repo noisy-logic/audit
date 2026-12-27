@@ -13,6 +13,7 @@
     "apps/server/*.ts",
     "components/*/src",
     "components/*/test",
+    "components/*/example",
     "docs/components/example/src",
     "docs/components/example/test"
   ],

@@ -36,6 +36,8 @@ export interface ComponentLimits {
   readonly hookMs: number
   /** One item resolver or ranker call. */
   readonly resolveMs: number
+  /** One call into a sign-in provider (a sign-in may ask the provider twice). */
+  readonly authMs: number
 }
 
 export const defaultComponentLimits: ComponentLimits = {
@@ -53,6 +55,7 @@ export const defaultComponentLimits: ComponentLimits = {
   serviceMs: 10_000,
   hookMs: BEFORE_HOOK_MS,
   resolveMs: 2_000,
+  authMs: 20_000,
 }
 
 /** A call into a component that passed its time limit. */

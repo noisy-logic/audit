@@ -30,6 +30,7 @@ Start the component with `host.start(server)` and stop with `host.close()`. Then
 | See what it did                          | `host.sql`, `host.logs`, `host.sentNotifications`, `host.published`, `host.trailEntries`, `host.emitted`, `host.calls`, `host.itemStore`, `host.secretValues`, `host.userSecretValues` |
 | Fake the network                         | `host.dns`, `host.resolved`                                                                                                                                                            |
 | Check the manifest against the code      | `host.registered()`, or `checkContributions(manifest, server)`                                                                                                                         |
+| Call its sign-in provider directly       | `host.signInProvider()`: what `host.auth.provider` registered; its `host.auth.fetch` is plain `fetch` here                                                                             |
 
 The [example's test](first-component.md#the-test) is a complete one.
 

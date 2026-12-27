@@ -55,7 +55,7 @@ const storedIdentifiers = async (value: string) => {
 describe("password reset tokens", () => {
   test("a reset the person asks for is stored hashed, works once, and names the account", async () => {
     const before = sent.length
-    await run(builtin.provider.requestPasswordReset!(owner.email, request))
+    await run(builtin.provider.requestPasswordReset!(owner.email, request, {}))
     expect(sent.length).toBe(before + 1)
 
     const link = sent[before]!
@@ -67,8 +67,8 @@ describe("password reset tokens", () => {
     ])
 
     const reset = builtin.provider.resetPassword!
-    expect(await run(reset(token, "a-brand-new-passphrase", request))).toBe(owner.userId)
-    expect(await run(reset(token, "another-passphrase-1", request))).toBeNull()
+    expect(await run(reset(token, "a-brand-new-passphrase", request, {}))).toBe(owner.userId)
+    expect(await run(reset(token, "another-passphrase-1", request, {}))).toBeNull()
     expect(await signsIn(owner.email, "a-brand-new-passphrase")).toBe("Proven")
     expect(await signsIn(owner.email, PASSWORD)).toBe("Invalid")
   })
@@ -84,7 +84,7 @@ describe("password reset tokens", () => {
     const token = tokenOf(text.match(/https?:\/\/\S+/)?.[0] ?? "http://invalid")
 
     const subject = await run(
-      builtin.provider.resetPassword!(token, "member-new-passphrase", request),
+      builtin.provider.resetPassword!(token, "member-new-passphrase", request, {}),
     )
     expect(subject).toBe(member.userId)
     expect(await signsIn(member.email, "member-new-passphrase")).toBe("Proven")

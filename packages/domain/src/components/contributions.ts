@@ -19,6 +19,8 @@ export interface Registered {
   readonly seed: boolean
   readonly ranker: boolean
   readonly search: boolean
+  /** It registered a sign-in provider (`host.auth.provider`). */
+  readonly signIn: boolean
   /** Hook paths it serves (`host.http.hook`), which its aliases must be among. */
   readonly hookPaths: ReadonlyArray<string>
 }
@@ -35,6 +37,7 @@ export const nothingRegistered: Registered = {
   seed: false,
   ranker: false,
   search: false,
+  signIn: false,
   hookPaths: [],
 }
 
@@ -93,6 +96,7 @@ export const contributionProblems = (
     ...flag("demo data", contributes.seed === true, registered.seed),
     ...flag("a search ranker", contributes.ranker === true, registered.ranker),
     ...flag("search results", contributes.search !== undefined, registered.search),
+    ...flag("a sign-in provider", contributes.signIn === true, registered.signIn),
     ...(contributes.aliases ?? [])
       .filter((alias) => !hookPaths.has(alias.path))
       .map((alias) => `declares alias ${alias.path} but registers no hook for that path`),

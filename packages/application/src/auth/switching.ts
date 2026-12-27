@@ -15,6 +15,7 @@ import { CurrentActor } from "@audit/domain/actor"
 import {
   type AuthOverview,
   BUILTIN_ISSUER,
+  type ConnectionReport,
   BUILTIN_PROVIDER,
   type DryRunPerson,
   type DryRunReport,
@@ -33,6 +34,7 @@ import * as Command from "../command.ts"
 import { normalizeEmail } from "../identity/accounts.ts"
 import { IdentityReads, PasswordHasher } from "../identity/ports.ts"
 import { CurrentSession } from "../identity/sessions.ts"
+import { AppConfig } from "../shared/config.ts"
 import { generateToken, sha256Hex } from "../shared/tokens.ts"
 import { emit, record } from "../trail.ts"
 import { emailLinkProblem } from "./linking.ts"
@@ -43,8 +45,16 @@ import {
   capabilities,
   type ProvenIdentity,
   type ProviderRequest,
+  type ProviderSettings,
+  redirectCallbackPath,
 } from "./provider.ts"
 import { consumeProof, countRefusedPassword, passwordGuessesLeft } from "./reauth.ts"
+import {
+  openSettings,
+  sealSettings,
+  visibleSettings,
+  withKeptSecrets,
+} from "./provider-settings.ts"
 import { configDigest } from "./state.ts"
 
 /** How long a test sign-in stands for a switch. */
@@ -71,7 +81,7 @@ const loaded = (id: string) =>
 const draftOf = (provider: AuthProvider) =>
   Effect.gen(function* () {
     const stored = yield* (yield* AuthStore).providerSettings(provider.id)
-    const configured = yield* provider.configure(stored.settings)
+    const configured = yield* provider.configure(yield* openSettings(provider.id, stored.settings))
     return {
       ...stored,
       settings: configured.settings,
@@ -93,6 +103,7 @@ export const authOverview = Effect.gen(function* () {
   yield* requireOwner("auth.settings")
   const store = yield* AuthStore
   const providers = yield* AuthProviders
+  const config = yield* AppConfig
   const state = yield* store.state()
   const infos: Array<ProviderInfo> = []
   for (const provider of providers.list()) {
@@ -104,9 +115,13 @@ export const authOverview = Effect.gen(function* () {
       active: provider.id === state.provider,
       capabilities: capabilities(provider),
       fields: provider.fields,
-      settings: stored.settings,
+      ...visibleSettings(provider, stored.settings),
       issuer: draft._tag === "Some" ? draft.value.issuer : null,
       digest: draft._tag === "Some" ? draft.value.digest : null,
+      redirectUri:
+        draft._tag === "Some" && provider.redirect !== undefined
+          ? new URL(redirectCallbackPath(provider.id, draft.value.issuer), config.url).toString()
+          : null,
       linkByEmail: stored.linkByEmail,
       mfaByProvider: stored.mfaByProvider,
     })
@@ -137,23 +152,40 @@ export const saveProviderSettings = Command.make("auth.provider_settings_updated
       yield* consumeProof(proof, "auth.settings")
       const store = yield* AuthStore
       const provider = yield* loaded(id)
-      const configured = yield* provider.configure(input.settings)
       const before = yield* store.providerSettings(id)
+      const opened = yield* openSettings(id, before.settings)
+      const merged = withKeptSecrets(provider, input.settings, opened)
+      const configured = yield* provider.configure(merged.settings)
+      // A secret goes only to the address it was entered for (an issuer, a service).
+      const [kept] = merged.kept
+      if (kept !== undefined) {
+        const previous = yield* provider.configure(opened).pipe(
+          Effect.map((stored) => stored.issuer),
+          Effect.catch(() => Effect.succeed(null)),
+        )
+        if (previous !== configured.issuer) {
+          return yield* new ValidationError({
+            field: kept,
+            message: "The address changed: enter the secret for it again",
+          })
+        }
+      }
       const next = {
         provider: id,
-        settings: configured.settings,
+        settings: yield* sealSettings(provider, configured.settings),
         linkByEmail: input.linkByEmail ?? before.linkByEmail,
         mfaByProvider: input.mfaByProvider ?? before.mfaByProvider,
       }
       yield* store.saveProviderSettings(next, yield* requireOwner("auth.settings"))
       const digest = configDigest(id, configured.issuer, configured.settings)
       const state = yield* store.state()
+      // No digest in the trail: it is an unkeyed hash over the secrets too, so whoever reads the
+      // trail could test guesses of a weak one offline.
       yield* record({
         action: "auth.provider_settings_updated",
         details: {
           provider: id,
           issuer: configured.issuer,
-          digest,
           linkByEmail: next.linkByEmail,
           mfaByProvider: next.mfaByProvider,
         },
@@ -173,6 +205,8 @@ export const saveProviderSettings = Command.make("auth.provider_settings_updated
 export const recordTest = (input: {
   readonly provider: AuthProvider
   readonly digest: string
+  /** The draft settings tested. */
+  readonly settings: ProviderSettings
   readonly identity: ProvenIdentity
   readonly owner: { readonly userId: UserId; readonly sessionId: string }
   readonly passwordHash: string | null
@@ -182,7 +216,7 @@ export const recordTest = (input: {
     const { provider, identity, owner } = input
     // A test signs nobody in, whatever its outcome: the provider's own session ends at once.
     if (identity.sessionRef !== null && provider.endSession !== undefined) {
-      yield* provider.endSession(identity.sessionRef).pipe(Effect.ignore)
+      yield* provider.endSession(identity.sessionRef, input.settings).pipe(Effect.ignore)
     }
     const bySubject = yield* store.findLinkBySubject(provider.id, identity.issuer, identity.subject)
     if (bySubject !== undefined && bySubject.userId !== owner.userId) return "other_account"
@@ -240,6 +274,7 @@ export const testSignIn = (id: string, input: TestSignInInput, request: Provider
       const problem = yield* recordTest({
         provider,
         digest: draft.digest,
+        settings: draft.settings,
         identity: {
           issuer: BUILTIN_ISSUER,
           subject: ownerId,
@@ -287,6 +322,7 @@ export const testSignIn = (id: string, input: TestSignInInput, request: Provider
     const problem = yield* recordTest({
       provider,
       digest: draft.digest,
+      settings: draft.settings,
       identity: step.identity,
       owner,
       passwordHash: null,
@@ -306,6 +342,36 @@ const refusedTest = (reason: string) =>
         ? "That sign-in belongs to someone else, not to you"
         : "The provider's configuration changed during the test",
     field: "provider",
+  })
+
+/**
+ * The owner's connection test of a provider's draft: what the provider tried and what to change.
+ * A draft its own checks refuse answers with that problem as the one failed step.
+ */
+export const checkConnection = (id: string) =>
+  Effect.gen(function* () {
+    yield* requireOwner("auth.settings")
+    const provider = yield* loaded(id)
+    if (provider.checkConnection === undefined) {
+      return yield* new ValidationError({
+        message: "This sign-in provider has no connection test",
+        field: "provider",
+      })
+    }
+    const draft = yield* draftOf(provider).pipe(Effect.result)
+    if (draft._tag === "Failure") {
+      return {
+        provider: id,
+        ok: false,
+        checks: [{ name: "Settings", ok: false, message: draft.failure.message }],
+      } satisfies ConnectionReport
+    }
+    const checks = yield* provider.checkConnection(draft.success.settings)
+    return {
+      provider: id,
+      ok: checks.every((check) => check.ok),
+      checks,
+    } satisfies ConnectionReport
   })
 
 /** Who could sign in after a switch to the draft, as far as the provider lets anyone tell. */
@@ -343,7 +409,9 @@ export const dryRun = (id: string) =>
         const subject = byEmail.get(person.email)
         if (subject === undefined) entry("no_account")
         else {
-          const problem = yield* emailLinkProblem(subject, draft, person.userId)
+          const problem = (yield* store.linkRemoved(id, draft.issuer, subject.subject))
+            ? "Its link was removed; only an admin links it again"
+            : yield* emailLinkProblem(subject, draft, person.userId)
           if (problem === null) entry("links_by_email")
           else entry("needs_admin", problem)
         }
@@ -406,7 +474,7 @@ export const activateProvider = Command.make("auth.provider_switched", {
       yield* store.updateState({
         provider: id,
         issuer: draft.issuer,
-        settings: draft.settings,
+        settings: yield* sealSettings(provider, draft.settings),
         digest,
         epoch: before.epoch + 1,
       })
@@ -440,8 +508,8 @@ export const activateProvider = Command.make("auth.provider_switched", {
       yield* record({
         action: "auth.provider_switched",
         details: {
-          from: { provider: before.provider, issuer: before.issuer, digest: before.digest },
-          to: { provider: id, issuer: draft.issuer, digest },
+          from: { provider: before.provider, issuer: before.issuer },
+          to: { provider: id, issuer: draft.issuer },
         },
       })
       yield* emit({

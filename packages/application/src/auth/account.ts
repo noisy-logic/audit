@@ -10,6 +10,7 @@ import {
   type PasswordResetInput,
   type ReauthMethod,
   type SessionInfo,
+  type SignedOut,
 } from "@audit/domain/auth/schema"
 import { NotFound, Unauthorized, ValidationError } from "@audit/domain/errors"
 import type { UserId } from "@audit/domain/ids"
@@ -24,7 +25,7 @@ import { emit, record } from "../trail.ts"
 import { AuthStore } from "./ports.ts"
 import { AuthProviders } from "./provider.ts"
 import { countRefusedPassword, passwordGuessesLeft } from "./reauth.ts"
-import { activeProvider } from "./state.ts"
+import { activeProvider, settingsIfActive } from "./state.ts"
 import { cookieValues, sessionCookieName } from "./cookies.ts"
 import type { Issued, SignInRequest } from "./sign-in.ts"
 
@@ -57,8 +58,29 @@ const endProviderSessions = (ended: Ended) =>
     const providers = yield* AuthProviders
     for (const { provider, ref } of ended) {
       const end = providers.get(provider)?.endSession
-      if (ref !== null && end !== undefined) yield* end(ref).pipe(Effect.ignore)
+      if (ref !== null && end !== undefined) {
+        yield* end(ref, yield* settingsIfActive(provider)).pipe(Effect.ignore)
+      }
     }
+  })
+
+/**
+ * Where this browser goes after its sign-out to end the provider's own session too, if the
+ * provider that signed it in is still the active one and offers a page for it.
+ */
+const providerSignOutPage = (ended: Ended) =>
+  Effect.gen(function* () {
+    const providers = yield* AuthProviders
+    const returnTo = new URL("/sign-in", (yield* AppConfig).url).toString()
+    for (const { provider, ref } of ended) {
+      const page = providers.get(provider)?.signOutUrl
+      if (ref === null || page === undefined) continue
+      const settings = yield* settingsIfActive(provider)
+      if (settings === null) continue
+      const location = yield* page(ref, settings, returnTo).pipe(Effect.orElseSucceed(() => null))
+      if (location !== null) return location
+    }
+    return null
   })
 
 export const listOwnSessions = Effect.gen(function* () {
@@ -149,11 +171,13 @@ export const signOut = (headers: Headers) =>
   Effect.gen(function* () {
     const sessions = yield* Sessions
     const resolved = yield* sessions.resolveWithoutRefresh(headers).pipe(Effect.option)
+    let location: string | null = null
     if (resolved._tag === "Some") {
       const ended = yield* signOutCommand
         .execute(resolved.value.sessionId)
         .pipe(Effect.provideService(CurrentActor, resolved.value.actor), Effect.orDie)
       yield* endProviderSessions(ended)
+      location = yield* providerSignOutPage(ended)
     } else {
       // A session that cannot be used right now (waiting to be confirmed with the provider, the
       // server in recovery mode, another browser's binding) still ends: a copied token must not
@@ -174,7 +198,10 @@ export const signOut = (headers: Headers) =>
         yield* endProviderSessions(ended)
       }
     }
-    return { value: undefined, setCookies: [yield* clearSessionCookie] } satisfies Issued<void>
+    return {
+      value: { location },
+      setCookies: [yield* clearSessionCookie],
+    } satisfies Issued<SignedOut>
   })
 
 /**
@@ -244,14 +271,14 @@ const passwordWasReset = Command.make("auth.password_reset", {
 export const resetPassword = (input: PasswordResetInput, request: SignInRequest) =>
   Effect.gen(function* () {
     yield* assertPasswordAllowed(input.password)
-    const { provider, state } = yield* activeProvider
+    const { provider, state, settings } = yield* activeProvider
     if (provider.resetPassword === undefined) {
       return yield* new ValidationError({
         message: "The sign-in provider has no password resets here",
         field: "token",
       })
     }
-    const subject = yield* provider.resetPassword(input.token, input.password, request)
+    const subject = yield* provider.resetPassword(input.token, input.password, request, settings)
     if (subject === null) {
       return yield* new ValidationError({
         message: "The link is invalid or expired",

@@ -48,19 +48,27 @@ const TOTP = { digits: 6, period: 30 } as const
 const USER_VERIFIED_HEADER = "x-audit-user-verified"
 
 /**
- * The only cookies the sign-in steps read: the pending second step, a trusted device and the
- * passkey challenge. Never a session: with one, Better Auth treats a second step as "already
- * signed in" and skips its attempt limits, so a leftover cookie plus a guessed code would sign in.
+ * The only browser cookies the sign-in steps read: a trusted device and the passkey challenge.
+ * Never a session: with one, Better Auth treats a second step as "already signed in" and skips its
+ * attempt limits, so a leftover cookie plus a guessed code would sign in.
  */
-const SIGN_IN_COOKIE =
-  /^(?:__Secure-)?better-auth\.(?:two_factor|trust_device|better-auth-passkey)$/
+const SIGN_IN_COOKIE = /^(?:__Secure-)?better-auth\.(?:trust_device|better-auth-passkey)$/
 
-const signInCookies = (header: string) =>
-  header
-    .split(";")
-    .map((pair) => pair.trim())
-    .filter((pair) => SIGN_IN_COOKIE.test(pair.slice(0, pair.indexOf("="))))
-    .join("; ")
+/**
+ * Better Auth's pending second step. It never reaches the browser: it is the step's `state`, which
+ * core keeps sealed with the account it is for, and it comes back only through core.
+ */
+const TWO_FACTOR_COOKIE = /^(?:__Secure-)?better-auth\.two_factor=/
+
+/** The browser's sign-in cookies, plus the pending second step (`name=value`) when there is one. */
+const signInCookies = (header: string, step: string | undefined) =>
+  [
+    ...header
+      .split(";")
+      .map((pair) => pair.trim())
+      .filter((pair) => SIGN_IN_COOKIE.test(pair.slice(0, pair.indexOf("=")))),
+    ...(step === undefined ? [] : [step]),
+  ].join("; ")
 
 const recordOf = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {}
@@ -266,11 +274,12 @@ export const makeBuiltinProvider = (options: BuiltinOptions): BuiltinProvider =>
     path: string,
     request: ProviderRequest,
     body?: Record<string, unknown>,
+    step?: string,
   ) =>
     Effect.tryPromise({
       try: async () => {
         const headers = new Headers(request.headers)
-        const cookies = signInCookies(headers.get("cookie") ?? "")
+        const cookies = signInCookies(headers.get("cookie") ?? "", step)
         if (cookies === "") headers.delete("cookie")
         else headers.set("cookie", cookies)
         headers.set("origin", config.url.origin)
@@ -442,10 +451,16 @@ export const makeBuiltinProvider = (options: BuiltinOptions): BuiltinProvider =>
         })
         if (!result.response.ok) return refused(result.response)
         if (result.json.twoFactorRedirect === true) {
+          const step = result.response.headers
+            .getSetCookie()
+            .find((cookie) => TWO_FACTOR_COOKIE.test(cookie))
+          if (step === undefined) return yield* unavailable("no pending second step")
           return {
             _tag: "SecondFactor",
             methods: ["totp", "backup_code"],
-            setCookies: result.response.headers.getSetCookie(),
+            state: step.split(";")[0]!,
+            // Its accounts are this app's: the address typed already names the person.
+            subject: null,
           } as SignInStep
         }
         // A device trusted after a second factor skips the step: the factor still counts.
@@ -455,10 +470,13 @@ export const makeBuiltinProvider = (options: BuiltinOptions): BuiltinProvider =>
       Effect.gen(function* () {
         const path =
           input.method === "totp" ? "/two-factor/verify-totp" : "/two-factor/verify-backup-code"
-        const result = yield* call("POST", path, request, {
-          code: input.code,
-          trustDevice: input.trustDevice,
-        })
+        const result = yield* call(
+          "POST",
+          path,
+          request,
+          { code: input.code, trustDevice: input.trustDevice },
+          input.state,
+        )
         if (!result.response.ok) return refused(result.response)
         return yield* proven(result, "passed")
       }),

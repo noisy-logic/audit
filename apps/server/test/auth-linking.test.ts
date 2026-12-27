@@ -68,6 +68,10 @@ beforeAll(async () => {
     ["nora", "Nora New", "member"],
     ["otto", "Otto Promoted", "member"],
     ["vic", "Vic Racing", "member"],
+    ["rex", "Rex Removed", "member"],
+    ["ria", "Ria Unlinked", "member"],
+    ["lou", "Lou Linked", "member"],
+    ["dee", "Dee Deactivated", "member"],
   ] as const) {
     people[key] = await addPerson(db, owner, name, role)
   }
@@ -99,6 +103,7 @@ beforeAll(async () => {
     }),
   )
   await runAs(db, owner.actor)(identity.deactivateMember.execute(people.dora!.userId))
+  await runAs(db, owner.actor)(identity.deactivateMember.execute(people.dee!.userId))
 
   // Someone allowed to invite claims the CEO's invite first, with a built-in password.
   const ceoInvite = await invite("ceo@example.test")
@@ -244,6 +249,37 @@ describe("the resolve order", () => {
     })
     expect(tested.status).toBe(422)
     expect(live()).toBe(before)
+  })
+
+  test("a right password with a second step tells nothing about whom this app does not sign in", async () => {
+    const failures = async (email: string) =>
+      (
+        await db.superuser`select count(*)::int as n from trail_events
+          where action = 'auth.sign_in_failed' and meta->'details'->>'email' = ${email}`
+      )[0].n as number
+    // Someone the provider has and this app does not, and a deactivated person whose address
+    // there is another: the right password gets the same answer as a wrong one, and is recorded.
+    fake.add({ subject: "s-stranger", email: "stranger@example.test", password: "s", totp: "1" })
+    fake.add({ subject: "s-dee-2", email: "dee.there@example.test", password: "d", totp: "1" })
+    await db.superuser`insert into identity_links (provider, issuer, subject, user_id, linked_by)
+      values ('fake', ${ISSUER}, 's-dee-2', ${people.dee!.userId}, 'admin')`
+    for (const [email, password] of [
+      ["stranger@example.test", "s"],
+      ["dee.there@example.test", "d"],
+    ] as const) {
+      const right = await signIn(email, password)
+      const wrong = await signIn(email, "not it")
+      expect({ email, right }).toEqual({ email, right: wrong })
+      expect(await failures(email)).toBe(2)
+    }
+    // Someone linked whose address there is another still gets the second step.
+    fake.add({ subject: "s-lou-2fa", email: "lou.there@example.test", password: "m", totp: "7" })
+    await db.superuser`insert into identity_links (provider, issuer, subject, user_id, linked_by)
+      values ('fake', ${ISSUER}, 's-lou-2fa', ${people.lou!.userId}, 'admin')`
+    expect((await signIn("lou.there@example.test", "m")).body).toEqual({
+      _tag: "SecondFactor",
+      methods: ["totp"],
+    })
   })
 
   test("an address the provider does not vouch for claims no invite", async () => {
@@ -617,6 +653,56 @@ describe("linking by hand", () => {
     const [live] = await db.superuser`
       select count(*)::int as n from auth_sessions where user_id = ${vic.userId} and revoked_at is null`
     expect(live.n).toBe(0)
+  })
+
+  test("a removed link stays removed: the identity does not link itself again by address", async () => {
+    const { rex, ria } = people as Record<"rex" | "ria", Person>
+    fake.add({ subject: "s-rex", email: rex.email, password: "rex" })
+    fake.add({ subject: "s-ria", email: ria.email, password: "ria" })
+    const ownerBrowser = new Browser(origin)
+    await ownerBrowser.signIn(owner.email, "owner")
+
+    // The person removes their own link.
+    const rexBrowser = new Browser(origin)
+    expect((await rexBrowser.signIn(rex.email, "rex")).status).toBe(200)
+    const rexLink = (
+      await rexBrowser.json<Array<{ id: string; provider: string }>>("GET", "/api/auth/identities")
+    ).body.find((row) => row.provider === "fake")
+    expect((await rexBrowser.send("DELETE", `/api/auth/identities/${rexLink!.id}`)).status).toBe(
+      204,
+    )
+    expect((await signIn(rex.email, "rex")).status).toBe(401)
+    expect(await linksOf(rex.userId)).toEqual([])
+
+    // An admin removes someone's link.
+    expect((await signIn(ria.email, "ria")).status).toBe(200)
+    const riaLink = (
+      await ownerBrowser.json<Array<{ id: string; provider: string }>>(
+        "GET",
+        `/api/members/${ria.userId}/identities`,
+      )
+    ).body.find((row) => row.provider === "fake")
+    expect(
+      (await ownerBrowser.send("DELETE", `/api/members/${ria.userId}/identities/${riaLink!.id}`))
+        .status,
+    ).toBe(204)
+    expect((await signIn(ria.email, "ria")).status).toBe(401)
+    expect(await linksOf(ria.userId)).toEqual([])
+
+    // The way back is a link by hand, here the owner's, with a proof.
+    const code = (await runAs(db, system)(issueServerCode(owner.userId))).code
+    const proof = await ownerBrowser.proof("identity.link", { serverCode: code })
+    expect(
+      (
+        await ownerBrowser.send(
+          "POST",
+          `/api/members/${ria.userId}/identities`,
+          { provider: "fake", issuer: ISSUER, subject: "s-ria" },
+          proof,
+        )
+      ).status,
+    ).toBe(204)
+    expect((await signIn(ria.email, "ria")).status).toBe(200)
   })
 
   test("unlinking ends the person's sessions", async () => {

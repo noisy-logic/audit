@@ -38,6 +38,9 @@ const flowWith = (overrides: Partial<SignInDeps>) => {
     assert: async () => ({ id: "k" }),
     passkey: async () => signedIn,
     redirectStart: async () => ({ url: "https://idp.example/authorize" }),
+    continueShow: async () => ({ email: "ana@example.test", name: "Ana", returnTo: "/docs" }),
+    continueConfirm: async () => signedIn,
+    continueDecline: async () => undefined,
     navigate: (url) => navigated.push(url),
     ...overrides,
   }
@@ -55,6 +58,20 @@ test("offers the provider's methods; a password with a second step goes through 
   expect(flow.state()).toMatchObject({ _tag: "SecondStep", methods: ["totp", "backup_code"] })
   await flow.secondFactor("totp", "123456", true)
   expect(flow.state()).toMatchObject({ _tag: "SignedIn", twoFactorRequired: false })
+})
+
+test("a session the browser held signs in only after a yes to whom it continues as", async () => {
+  const declined = flowWith({})
+  await declined.flow.start(null, true)
+  expect(declined.flow.state()).toMatchObject({ _tag: "Continue", email: "ana@example.test" })
+  await declined.flow.decline()
+  expect(declined.flow.state()).toMatchObject({ _tag: "Choose", problem: null })
+
+  const confirmed = flowWith({})
+  await confirmed.flow.start(null, true)
+  await confirmed.flow.continueAs()
+  expect(confirmed.flow.state()).toMatchObject({ _tag: "SignedIn" })
+  expect(confirmed.navigated).toEqual(["/docs"])
 })
 
 test("a wrong password, a wrong code and a limit are told apart from the provider being down", async () => {

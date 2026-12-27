@@ -66,6 +66,7 @@ import type {
   ItemReference,
   ItemTypeImpl,
   LinkProvider,
+  AuthProviderDefinition,
   LinkResolution,
   TaskChangeOptions,
   Person,
@@ -184,6 +185,11 @@ export interface TestHost extends ServerHost {
   ) => Promise<void>
   /** The key the host records for an address, `<id>:<link id>:<key>`, or `null`. */
   readonly linkKey: (address: string) => string | null
+  /**
+   * The sign-in provider it registered (`host.auth.provider`), to call directly. Its `fetch` here
+   * is plain `fetch` without redirects; the server's address rules are tested on the real server.
+   */
+  readonly signInProvider: () => AuthProviderDefinition | undefined
   /**
    * What `userId` sees of `keys` (as `linkKey` gives them), as the host resolves them: one call
    * per provider, cut off at 2 seconds, errors and missing answers hidden, cards cut to what the
@@ -468,6 +474,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
   }
 
   let phase: "register" | "active" = "active"
+  let signIn: AuthProviderDefinition | undefined
   const users = new Map<string, ComponentUser>()
   const secretValues = new Map<string, string>()
   const userSecretValues = new Map<string, string>()
@@ -907,6 +914,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     seed: seeds.length > 0,
     ranker: rankFn !== undefined,
     search: provider !== undefined,
+    signIn: signIn !== undefined,
     hookPaths: hooks.map((hook) => hook.path),
   })
 
@@ -1380,6 +1388,34 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     },
     revokeDelegation,
     cli: { command: (commandName, handler) => void cli.set(commandName, handler) },
+    auth: {
+      provider: (definition) => {
+        if (contributes.signIn !== true || manifest.phase !== "boot") {
+          throw new Error(
+            'A sign-in provider is a boot component declaring it: "phase": "boot" and contributes.signIn',
+          )
+        }
+        if (signIn !== undefined) throw new Error("A component has one sign-in provider")
+        signIn = definition
+      },
+      fetch: async (address, init) => {
+        refuseInTransaction("host.auth.fetch")
+        const response = await fetch(address, {
+          method: init?.method ?? "GET",
+          headers: init?.headers ?? {},
+          ...(init?.body === undefined ? {} : { body: init.body }),
+          redirect: "manual",
+        })
+        // The test host checks no address: nothing counts as private, and `publicOnly` is moot.
+        return {
+          status: response.status,
+          headers: response.headers,
+          body: await response.text(),
+          private: false,
+        }
+      },
+    },
+    signInProvider: () => signIn,
     seed: (handler) => void seeds.push(handler),
     secretValues,
     logs,

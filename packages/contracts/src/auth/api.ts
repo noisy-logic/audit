@@ -5,8 +5,13 @@
  * person (component changes, auth settings, role management, linking a privileged account) carry
  * it in the `Reauth-Proof` header, from `POST /api/auth/reauthenticate`.
  *
+ * A redirect provider whose identity comes from a session the browser already held sends the
+ * browser to `/sign-in?continue=1`: `GET /api/auth/redirect/continue` says whom it continues as,
+ * `POST` signs in after the person's yes, `DELETE` forgets it.
+ *
  * Three routes are not part of this contract, being browser navigations or the provider's own:
- * `GET /api/auth/redirect/callback` (a redirect provider sends the browser back here),
+ * `GET /api/auth/redirect/callback/<tag>` (a redirect provider sends the browser back here, to a
+ * path of its own per provider and issuer: `ProviderInfo.redirectUri`),
  * `GET /api/auth/recover/<token>` (the owner's recovery link from `audit auth recover`), and
  * `/api/auth/builtin/*` (the built-in provider's pages for the person: password, second factor,
  * passkeys; `OwnSecurity.selfServicePath`).
@@ -15,6 +20,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import {
   AuthOverview,
+  ConnectionReport,
   CredentialsSignInInput,
   DryRunReport,
   IdentityLink,
@@ -27,12 +33,14 @@ import {
   ProviderSettingsSaved,
   ReauthenticateInput,
   ReauthProofIssued,
+  RedirectContinue,
   RedirectStarted,
   RedirectStartInput,
   SecondFactorInput,
   SessionInfo,
   SignInDescription,
   SignInResult,
+  SignedOut,
   TestSignInInput,
   TestSignInResult,
   UpdateProviderSettingsInput,
@@ -89,7 +97,25 @@ export const AuthApi = HttpApiGroup.make("auth")
       error: [Forbidden, AuthUnavailable, ValidationError, Unauthorized, RateLimited],
     }),
   )
-  .add(HttpApiEndpoint.post("signOut", "/api/auth/sign-out", { error: [AuthUnavailable] }))
+  .add(
+    HttpApiEndpoint.get("redirectContinueShow", "/api/auth/redirect/continue", {
+      success: RedirectContinue,
+      error: [Unauthorized],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("redirectContinue", "/api/auth/redirect/continue", {
+      success: SignInResult,
+      error: SignInErrors,
+    }),
+  )
+  .add(HttpApiEndpoint.delete("redirectContinueDecline", "/api/auth/redirect/continue"))
+  .add(
+    HttpApiEndpoint.post("signOut", "/api/auth/sign-out", {
+      success: SignedOut,
+      error: [AuthUnavailable],
+    }),
+  )
   .add(
     HttpApiEndpoint.post("requestPasswordReset", "/api/auth/password-reset/request", {
       payload: PasswordResetRequestInput,
@@ -158,9 +184,9 @@ export const AuthSessionApi = HttpApiGroup.make("authSession")
 const providerParams = { params: { providerId: ProviderId } }
 
 /**
- * The owner's sign-in settings: providers, their settings, the test sign-in, the dry run and the
- * switch. Owner only, also from a recovery session; saving and switching need a `Reauth-Proof`
- * for `auth.settings`.
+ * The owner's sign-in settings: providers, their settings, the connection test, the test sign-in,
+ * the dry run and the switch. Owner only, also from a recovery session; saving and switching need
+ * a `Reauth-Proof` for `auth.settings`. Secret settings are never sent back (`secretsSet`).
  */
 export const AuthAdminApi = HttpApiGroup.make("authAdmin")
   .add(
@@ -182,6 +208,13 @@ export const AuthAdminApi = HttpApiGroup.make("authAdmin")
       ...providerParams,
       payload: TestSignInInput,
       success: TestSignInResult,
+      error: [...CommandErrors, AuthUnavailable],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("check", "/api/auth/providers/:providerId/check", {
+      ...providerParams,
+      success: ConnectionReport,
       error: [...CommandErrors, AuthUnavailable],
     }),
   )

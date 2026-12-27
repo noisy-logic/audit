@@ -1,0 +1,19 @@
+{
+  "manifestVersion": 2,
+  "id": "auth-oidc",
+  "name": "Sign-in with OpenID Connect",
+  "version": "0.1.0",
+  "description": {
+    "en": "People sign in with your organization's identity provider (Keycloak, Authentik, Okta, Entra ID, Google Workspace and others) over OpenID Connect.",
+    "es": "Las personas inician sesión con el proveedor de identidad de tu organización (Keycloak, Authentik, Okta, Entra ID, Google Workspace y otros) mediante OpenID Connect.",
+    "pt-BR": "As pessoas entram com o provedor de identidade da sua organização (Keycloak, Authentik, Okta, Entra ID, Google Workspace e outros) via OpenID Connect."
+  },
+  "author": "audit",
+  "license": "Apache-2.0",
+  "icon": "shield-check",
+  "engines": { "audit": ">=2.1.0 <4" },
+  "phase": "boot",
+  "server": "dist/server.js",
+  "permissions": ["network", "secrets"],
+  "contributes": { "signIn": true }
+}

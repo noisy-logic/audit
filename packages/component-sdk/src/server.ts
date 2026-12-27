@@ -877,6 +877,274 @@ export interface DelegationSummary {
   readonly revokedAt: Date | null
 }
 
+// --- Sign-in providers ---------------------------------------------------------------------
+
+export type AuthSettingValue = string | number | boolean | ReadonlyArray<string>
+/** A provider's settings as the owner saved them, `secret` fields opened. */
+export type AuthSettings = Readonly<Record<string, AuthSettingValue>>
+
+/**
+ * One setting the owner fills in on the sign-in page of the admin settings, drawn by the host.
+ * `secret` values are stored sealed under the server secret and never shown again; `list` is a
+ * list of lines. Changing any setting needs the owner's test sign-in before it signs anyone in.
+ */
+export interface AuthSettingField {
+  readonly name: string
+  readonly kind: "text" | "url" | "boolean" | "secret" | "list" | "number"
+  readonly label: LocalizedText
+  /** What to enter and where to find it. */
+  readonly help?: LocalizedText
+  readonly required?: boolean
+}
+
+/** Who the provider proved someone is. It never names an account here: core links it. */
+export interface AuthIdentity {
+  /** Changing it makes every identity new (a switch): the provider's base URL, issuer or tenant. */
+  readonly issuer: string
+  /** The provider's stable id for the person, never their address. */
+  readonly subject: string
+  readonly email: string | null
+  /** The provider vouches that the person controls `email`. */
+  readonly emailVerified: boolean
+  readonly name: string | null
+  /** When this sign-in passed a second factor; `null` for none or unknown. */
+  readonly mfaAt: Date | null
+  /**
+   * The provider's own session behind this sign-in, handed back to `revalidate` and `endSession`.
+   * The host seals it before core stores it, so a token may go here; put in whatever those two
+   * need (such as the address it lives at), since the settings may have changed meanwhile.
+   */
+  readonly sessionRef: string | null
+}
+
+/** The browser's request a sign-in acts for. */
+export interface AuthRequest {
+  /** The browser's address, as the server resolved it (`TRUST_PROXY`). */
+  readonly ip: string | null
+  readonly userAgent: string | null
+  /** `Sec-CH-UA-Platform` as the browser sent it, quotes included; `null` when it sent none. */
+  readonly platform: string | null
+  /**
+   * A cookie the browser sent, by name; `undefined` when it sent none or more than one of that
+   * name (another host of the parent domain can add one). The app's own are never given out.
+   */
+  readonly cookie: (name: string) => string | undefined
+}
+
+export type AuthSecondFactor = "totp" | "backup_code"
+
+export type AuthStep =
+  | { readonly kind: "proven"; readonly identity: AuthIdentity }
+  /**
+   * A second step is needed. `state` is what the provider needs to finish it (such as its
+   * challenge cookie): the host keeps it sealed in a cookie of its own for 10 minutes and hands
+   * it to `secondFactor`; the browser never sees it in the clear. `subject`, when the provider
+   * knows whose password it was: the host then answers like a wrong password for someone it
+   * would not sign in (no account here, deactivated), so a right password tells nobody anything.
+   * Without it the host can go only by the address typed.
+   */
+  | {
+      readonly kind: "second_factor"
+      readonly methods: ReadonlyArray<AuthSecondFactor>
+      readonly state: string
+      readonly subject?: string
+    }
+  /** Wrong credentials, an unknown person or an expired challenge: always the same answer. */
+  | { readonly kind: "invalid" }
+  /** The provider's own limit refused the attempt; core counts no failure. */
+  | { readonly kind: "limited"; readonly retryAfterSeconds: number }
+
+/** A way to sign in, as the sign-in page draws it. */
+export type AuthMethod =
+  /** Mail and password in the app's form; `resetUrl` is where "forgot password" leads. */
+  | { readonly kind: "credentials"; readonly resetUrl?: string }
+  /** A button that sends the browser through `redirect`. */
+  | { readonly kind: "redirect"; readonly label: LocalizedText }
+
+export type AuthConfigured =
+  /** The settings to store (normalised), and the issuer every link of theirs carries. */
+  | { readonly settings: AuthSettings; readonly issuer: string }
+  /** What is wrong, shown next to the field. */
+  | { readonly problem: { readonly field: string; readonly message: string } }
+
+/** One step of the owner's connection test. */
+export interface AuthCheck {
+  readonly name: LocalizedText
+  readonly ok: boolean
+  /** What happened and, when it failed, what to change. Never a secret. */
+  readonly message: LocalizedText
+}
+
+export interface AuthRedirectStart {
+  readonly settings: AuthSettings
+  /** Where the provider sends the browser back to. */
+  readonly redirectUri: string
+  /** Random, single use, checked by core on the way back: pass it through unchanged. */
+  readonly state: string
+  readonly nonce: string
+  /** PKCE S256 challenge; core keeps the verifier. */
+  readonly codeChallenge: string
+  /** Ask the person to sign in again even with a live session (reauthentication, tests). */
+  readonly forceLogin: boolean
+}
+
+export interface AuthRedirectCallback {
+  readonly settings: AuthSettings
+  readonly redirectUri: string
+  /** The callback's query; core has checked `state` already. */
+  readonly query: URLSearchParams
+  readonly nonce: string
+  readonly codeVerifier: string
+  /** For reauthentication: the sign-in must be newer than this. */
+  readonly authenticatedAfter: Date | null
+  readonly request: AuthRequest
+}
+
+/**
+ * A sign-in provider (`contributes.signIn`, `phase: "boot"`), registered under the component's
+ * id. Core does everything after the proof: linking the identity to a person, limits and lockout,
+ * uniform refusals, sessions and its own cookie, the audit trail.
+ *
+ * Every call is time limited (20 seconds). A call that throws or passes the limit means the
+ * provider is unavailable: sign-in answers 503 and existing sessions keep working until they
+ * must be confirmed again. A refusal is a value (`invalid`, `wrong`, `revoked`), never a throw.
+ * Thrown messages go to the server log: keep secrets and passwords out of them.
+ */
+export interface AuthProviderDefinition {
+  readonly label: LocalizedText
+  readonly fields: ReadonlyArray<AuthSettingField>
+  /** Checks and normalises settings, without I/O. */
+  readonly configure: (settings: AuthSettings) => Promise<AuthConfigured>
+  /** How the sign-in page looks under `settings`; synchronous, without I/O. */
+  readonly describe: (settings: AuthSettings) => {
+    readonly methods: ReadonlyArray<AuthMethod>
+    readonly secondFactor: ReadonlyArray<AuthSecondFactor>
+  }
+  /** The provider says per sign-in whether a second factor was used (`mfaAt`). */
+  readonly reportsMfa: boolean
+  /**
+   * For sessions that can end at the provider without the app hearing of it: core asks
+   * `revalidate` this often in the background, and refuses a session it could not confirm for
+   * this long.
+   */
+  readonly revalidateEverySeconds?: number
+  readonly signIn?: (
+    credentials: { readonly email: string; readonly password: string },
+    settings: AuthSettings,
+    request: AuthRequest,
+  ) => Promise<AuthStep>
+  readonly secondFactor?: (
+    input: {
+      readonly method: AuthSecondFactor
+      readonly code: string
+      readonly trustDevice: boolean
+      /** The `state` of the `second_factor` step this browser got. */
+      readonly state: string
+    },
+    settings: AuthSettings,
+    request: AuthRequest,
+  ) => Promise<AuthStep>
+  readonly redirect?: {
+    /**
+     * The identity comes from a session the browser already held (a cookie of a site under the
+     * same parent domain, say), which any host of that domain could have set: the person then
+     * sees whom they continue as and confirms before a session begins.
+     */
+    readonly confirmSignIn?: boolean
+    readonly authorizationUrl: (start: AuthRedirectStart) => Promise<string>
+    /** The identity, or `null` when the provider refused or the answer does not check out. */
+    readonly callback: (callback: AuthRedirectCallback) => Promise<AuthIdentity | null>
+  }
+  /**
+   * Checks the person again before a sensitive action. `email` is their address in the app.
+   * Answer `ok` only for a proven `subject`. `needs_password`: only a password confirms;
+   * `needs_code`: the password needs its second-step code with it to prove whose it is;
+   * `unavailable`: they have no such factor.
+   */
+  readonly reauthenticate?: (
+    person: { readonly subject: string; readonly email: string },
+    proof: { readonly password?: string; readonly code?: string },
+    settings: AuthSettings,
+  ) => Promise<"ok" | "wrong" | "needs_password" | "needs_code" | "unavailable">
+  /**
+   * Ends the provider's session behind a session that ended in the app. Best effort. `settings`
+   * are those it signs people in with now, or `null` once it no longer is the active provider.
+   */
+  readonly endSession?: (sessionRef: string, settings: AuthSettings | null) => Promise<void>
+  /**
+   * Where the browser goes after the person signs out here, to end their session at the provider
+   * as well (OpenID Connect's end-session page); `null` for nowhere. Asked only for a sign-out of
+   * the active provider's session in this browser, after it ended here and after `endSession`.
+   * `returnTo` is the app's sign-in page, where the provider may send the browser back.
+   */
+  readonly signOutUrl?: (
+    sessionRef: string,
+    settings: AuthSettings,
+    returnTo: string,
+  ) => Promise<string | null>
+  /** Whether the provider's session still holds. */
+  readonly revalidate?: (sessionRef: string, settings: AuthSettings) => Promise<"valid" | "revoked">
+  /** Everyone the provider knows, for the dry run before a switch. */
+  readonly listSubjects?: (settings: AuthSettings) => Promise<
+    ReadonlyArray<{
+      readonly subject: string
+      readonly email: string | null
+      readonly emailVerified: boolean
+    }>
+  >
+  /** The owner's connection test: each step tried, and what to change where one failed. */
+  readonly checkConnection?: (settings: AuthSettings) => Promise<ReadonlyArray<AuthCheck>>
+}
+
+export interface AuthFetchResponse {
+  readonly status: number
+  readonly headers: Headers
+  readonly body: string
+  /** Whether it came from a private or loopback address (allowed by `AUTH_ALLOW_PRIVATE_URLS`). */
+  readonly private: boolean
+}
+
+/**
+ * Why `host.auth.fetch` could not get an answer: `invalid_url`, `unresolved`, `link_local`,
+ * `private` (a private address while `AUTH_ALLOW_PRIVATE_URLS` is off, or asked `publicOnly`),
+ * `plain_http` (`http:` to a public address), `redirect` (never followed), `too_large`, `timeout`
+ * or `network`.
+ */
+export interface AuthFetchError extends Error {
+  readonly code:
+    | "invalid_url"
+    | "unresolved"
+    | "link_local"
+    | "private"
+    | "plain_http"
+    | "redirect"
+    | "too_large"
+    | "timeout"
+    | "network"
+}
+
+export interface ComponentAuth {
+  /** Registers the component's sign-in provider, in `register`, once. */
+  readonly provider: (definition: AuthProviderDefinition) => void
+  /**
+   * A request to a URL the owner configured, through the client every provider uses: the address
+   * is checked once and pinned, redirects are refused, an answer is limited to 10 seconds and
+   * 1 MiB. Private addresses need `AUTH_ALLOW_PRIVATE_URLS=true`; link-local ones never pass.
+   * `publicOnly` refuses them even so: for an address a server on the open network named (an
+   * issuer's endpoints, when the issuer's own answer was not `private`).
+   * Rejects with an `AuthFetchError`; an HTTP error status is an answer, not a rejection.
+   */
+  readonly fetch: (
+    url: string,
+    init?: {
+      readonly method?: "GET" | "POST"
+      readonly headers?: Readonly<Record<string, string>>
+      readonly body?: string
+      readonly publicOnly?: boolean
+    },
+  ) => Promise<AuthFetchResponse>
+}
+
 /** An operator command: `audit component <id> <name> [args…]`. */
 export interface ComponentCli {
   readonly command: (
@@ -927,6 +1195,8 @@ export interface ServerHost {
   readonly self: Acting
   readonly delegations: ComponentDelegations
   readonly cli: ComponentCli
+  /** Sign-in providers: only for a `boot` component that declares `contributes.signIn`. */
+  readonly auth: ComponentAuth
   /** Adds demo data when a workspace is seeded with demo content. */
   readonly seed: (run: (as: Acting) => Promise<void>) => void
 }

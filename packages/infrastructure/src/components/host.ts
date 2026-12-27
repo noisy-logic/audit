@@ -60,8 +60,11 @@ import { EventBus } from "@audit/application/shared/event-bus"
 import { Jobs } from "@audit/application/shared/jobs"
 import { Transactions } from "@audit/application/shared/transactions"
 import { CommandScope } from "@audit/application/trail"
+import type { ProviderHttpShape } from "@audit/application/auth/provider-http"
 import type {
   Acting,
+  AuthFetchError,
+  AuthProviderDefinition,
   ComponentChangeReason,
   ComponentDatabase,
   ComponentEvent,
@@ -134,6 +137,8 @@ export interface Registrations {
     (args: ReadonlyArray<string>, io: { readonly print: (line: string) => void }) => Promise<void>
   >
   readonly seeds: Array<(as: Acting) => Promise<void>>
+  /** Its sign-in provider (`host.auth.provider`). */
+  signIn: AuthProviderDefinition | undefined
   /** Link providers by their declared id. */
   readonly links: Map<string, LinkProvider>
   readonly settingsHandlers: Array<(change: SettingsChange) => void | Promise<void>>
@@ -167,6 +172,7 @@ export const emptyRegistrations = (): Registrations => ({
   itemTypes: new Map(),
   cli: new Map(),
   seeds: [],
+  signIn: undefined,
   links: new Map(),
   settingsHandlers: [],
   revokedHandlers: [],
@@ -237,6 +243,8 @@ export interface HostContext {
   /** The running provider of a service, if any. */
   readonly provider: (service: string) => HostEntry | undefined
   readonly resolvePublic: (hostname: string) => Promise<ReadonlyArray<string>>
+  /** The pinned client for sign-in providers' configured URLs (`host.auth.fetch`). */
+  readonly providerHttp: ProviderHttpShape
   /** Shared by every component: `limits.transactions` connections held by their code at once. */
   readonly connections: Semaphore.Semaphore
 }
@@ -895,6 +903,33 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     },
     cli: {
       command: (name, handler) => register("command", () => entry.cli.set(name, handler)),
+    },
+    auth: {
+      provider: (definition) =>
+        register("sign-in provider", () => {
+          if (contributes.signIn !== true || manifest.phase !== "boot") {
+            throw new Error(
+              'A sign-in provider is a boot component declaring it: "phase": "boot" and contributes.signIn',
+            )
+          }
+          if (entry.signIn !== undefined) throw new Error("A component has one sign-in provider")
+          entry.signIn = definition
+        }),
+      fetch: (url, init) =>
+        entry.closed
+          ? Promise.reject(stopped())
+          : entry.phase === "register"
+            ? Promise.reject(registering())
+            : Effect.runPromise(Effect.result(context.providerHttp.fetch(url, init))).then(
+                (result) => {
+                  if (result._tag === "Success") return result.success
+                  const error: AuthFetchError = Object.assign(
+                    new Error(`${url} could not be reached: ${result.failure.reason}`),
+                    { code: result.failure.reason },
+                  )
+                  throw error
+                },
+              ),
     },
     seed: (handler) => register("demo data", () => entry.seeds.push(handler)),
   }

@@ -3,6 +3,7 @@
  * sessions core issues, reauthentication proofs, and the owner's provider settings and switch.
  */
 import { Schema } from "effect"
+import { LocalizedText } from "../components/manifest.ts"
 import { UserId } from "../ids.ts"
 import { Password } from "../identity/schema.ts"
 import { WorkspaceRole } from "../roles.ts"
@@ -33,9 +34,12 @@ export const SignInMethod = Schema.Union([
     fields: Schema.Array(SignInField),
     /** Whether "forgot password" leads anywhere. */
     passwordReset: Schema.Boolean,
+    /** Where people reset their password at the provider itself, when it is not done here. */
+    resetUrl: Schema.optionalKey(Schema.String),
   }),
   Schema.TaggedStruct("Passkey", {}),
-  Schema.TaggedStruct("Redirect", { label: Schema.String }),
+  /** `label` is the provider's own words, one per locale or one for all. */
+  Schema.TaggedStruct("Redirect", { label: LocalizedText }),
 ])
 export type SignInMethod = typeof SignInMethod.Type
 
@@ -49,7 +53,7 @@ export type SignInStatus = typeof SignInStatus.Type
 
 export const SignInDescription = Schema.Struct({
   provider: ProviderId,
-  label: Schema.String,
+  label: LocalizedText,
   status: SignInStatus,
   methods: Schema.Array(SignInMethod),
   /** Second steps the provider may ask for after the first. */
@@ -85,6 +89,13 @@ export const SignInResult = Schema.Union([
 ])
 export type SignInResult = typeof SignInResult.Type
 
+/**
+ * The answer to signing out. `location`: where the browser goes next to end the provider's own
+ * session as well (such as OpenID Connect's end-session page); `null` for the app's sign-in page.
+ */
+export const SignedOut = Schema.Struct({ location: Schema.NullOr(Schema.String) })
+export type SignedOut = typeof SignedOut.Type
+
 /** A path inside the app (`/…`, never `//host` or a backslash), where a redirect ends. */
 export const LocalPath = Schema.String.check(
   Schema.isMaxLength(2048),
@@ -115,6 +126,15 @@ export type RedirectStartInput = typeof RedirectStartInput.Type
 
 export const RedirectStarted = Schema.Struct({ url: Schema.String })
 export type RedirectStarted = typeof RedirectStarted.Type
+
+/** Whom a session the browser already held would sign in as, for the person to confirm. */
+export const RedirectContinue = Schema.Struct({
+  email: Schema.NullOr(Schema.String),
+  name: Schema.NullOr(Schema.String),
+  /** Where the browser goes once signed in. */
+  returnTo: Schema.String,
+})
+export type RedirectContinue = typeof RedirectContinue.Type
 
 export const SessionScope = Schema.Literals(["full", "recovery"])
 export type SessionScope = typeof SessionScope.Type
@@ -189,13 +209,37 @@ export type PasswordResetInput = typeof PasswordResetInput.Type
 
 // --- Owner: providers and switching ------------------------------------------------
 
+/**
+ * One setting of a provider, drawn by the host. `secret` values are stored sealed and never sent
+ * back (`ProviderInfo.secretsSet` says which are set); `list` is a list of lines.
+ */
 export const ProviderSettingField = Schema.Struct({
   name: Schema.String,
-  kind: Schema.Literals(["text", "url", "boolean"]),
-  label: Schema.String,
+  kind: Schema.Literals(["text", "url", "boolean", "secret", "list", "number"]),
+  label: LocalizedText,
+  /** What to enter and where to find it. */
+  help: Schema.optionalKey(LocalizedText),
   required: Schema.Boolean,
 })
 export type ProviderSettingField = typeof ProviderSettingField.Type
+
+/**
+ * One step of a provider's connection test, for the owner: what was tried, whether it worked, and
+ * in the provider's words what to change when it did not.
+ */
+export const ConnectionCheck = Schema.Struct({
+  name: LocalizedText,
+  ok: Schema.Boolean,
+  message: LocalizedText,
+})
+export type ConnectionCheck = typeof ConnectionCheck.Type
+
+export const ConnectionReport = Schema.Struct({
+  provider: ProviderId,
+  ok: Schema.Boolean,
+  checks: Schema.Array(ConnectionCheck),
+})
+export type ConnectionReport = typeof ConnectionReport.Type
 
 export const ProviderCapability = Schema.Literals([
   "credentials",
@@ -211,20 +255,28 @@ export const ProviderCapability = Schema.Literals([
   "list_subjects",
   "revalidate",
   "reports_mfa",
+  "connection_test",
 ])
 export type ProviderCapability = typeof ProviderCapability.Type
 
 export const ProviderInfo = Schema.Struct({
   id: ProviderId,
-  label: Schema.String,
+  label: LocalizedText,
   active: Schema.Boolean,
   capabilities: Schema.Array(ProviderCapability),
   fields: Schema.Array(ProviderSettingField),
-  /** The saved draft; it signs people in only once a switch made it active. */
+  /** The saved draft, without its secrets; it signs people in only once a switch made it active. */
   settings: Schema.Record(Schema.String, Schema.Unknown),
+  /** The `secret` fields that have a value; a save that leaves one out keeps it. */
+  secretsSet: Schema.Array(Schema.String),
   /** The issuer and digest of the draft, or null when it is not valid. */
   issuer: Schema.NullOr(Schema.String),
   digest: Schema.NullOr(Schema.String),
+  /**
+   * For a redirect provider with a valid draft: the redirect address to register at its issuer.
+   * Each issuer has its own; it changes with the issuer.
+   */
+  redirectUri: Schema.NullOr(Schema.String),
   linkByEmail: Schema.Boolean,
   mfaByProvider: Schema.Boolean,
 })

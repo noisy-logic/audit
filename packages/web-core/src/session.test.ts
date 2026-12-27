@@ -65,7 +65,7 @@ describe("sessionQuery", () => {
       request.url.pathname === "/api/me"
         ? Response.json(member)
         : request.url.pathname === "/api/auth/sign-out"
-          ? Response.json({ success: true })
+          ? Response.json({ location: null })
           : undefined,
     )
     expect(await runSession()).toBeNull()

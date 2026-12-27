@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createHmac } from "node:crypto"
 import { issueRecoveryLink } from "@audit/application/auth/account"
+import { redirectCallbackPath } from "@audit/application/auth/provider"
 import { configDigest } from "@audit/application/auth/state"
 import { createOwner, resetPassword } from "@audit/application/admin/operator"
 import { createDoc } from "@audit/application/docs/commands"
@@ -278,7 +279,7 @@ describe("redirect sign-in", () => {
   ) => browser.json<{ url: string }>("POST", "/api/auth/redirect/start", body)
 
   const callback = (browser: Browser, query: URLSearchParams) =>
-    browser.send("GET", `/api/auth/redirect/callback?${query.toString()}`)
+    browser.send("GET", `${redirectCallbackPath("fake", ISSUER)}?${query.toString()}`)
 
   test("signs in once; a replayed or foreign state is refused", async () => {
     const browser = new Browser(origin)
@@ -754,7 +755,7 @@ describe("signing out", () => {
     // Waiting to be confirmed with its provider: a request without refresh refuses it.
     await db.superuser`update auth_sessions set revalidate_after = now() - interval '1 second' where user_id = ${person.userId}`
     const token = browser.cookies.get("audit_session")!
-    expect((await browser.send("POST", "/api/auth/sign-out")).status).toBe(204)
+    expect((await browser.send("POST", "/api/auth/sign-out")).status).toBe(200)
     const [left] = await db.superuser`
       select count(*)::int as n from auth_sessions where user_id = ${person.userId} and revoked_at is null`
     expect(left.n).toBe(0)
@@ -790,7 +791,7 @@ describe("cookies", () => {
     expect(await planted(`${ours}; audit_session=from-a-parent-domain`)).toBe(200)
     expect(await planted("audit_session=from-a-parent-domain")).toBe(401)
     const out = await browser.send("POST", "/api/auth/sign-out")
-    expect(out.status).toBe(204)
+    expect(out.status).toBe(200)
     expect(out.headers.getSetCookie().map((header) => header.split("=")[0])).toEqual([
       "audit_session",
     ])
@@ -814,7 +815,7 @@ describe("unsaved edits at sign-out", () => {
   test("signing out within the save delay still saves them", async () => {
     const { browser, editing } = await editorOf("Ada Afterword")
     editing.type("typed just before signing out")
-    expect((await browser.send("POST", "/api/auth/sign-out")).status).toBe(204)
+    expect((await browser.send("POST", "/api/auth/sign-out")).status).toBe(200)
     expect(await within(editing.closed, 2_000)).not.toBe("pending")
     // The store runs on a 2 s debounce with no event to wait for: real time is the only signal.
     await Bun.sleep(2_500)

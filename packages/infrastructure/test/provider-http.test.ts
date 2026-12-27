@@ -39,7 +39,7 @@ const call = (url: string, options: { allowPrivate: boolean; resolve: () => Prom
       .fetch(url)
       .pipe(
         Effect.map(() => "reached"),
-        Effect.catch(() => Effect.succeed("refused")),
+        Effect.catch((error) => Effect.succeed(error.reason)),
       ),
   )
 
@@ -47,7 +47,7 @@ test("plain HTTP reaches only a private address the server allows", async () => 
   const publicHost = async () => ["93.184.216.34"]
   const privateHost = async () => ["10.0.0.5"]
   expect(await call("http://idp.example/token", { allowPrivate: true, resolve: publicHost })).toBe(
-    "refused",
+    "plain_http",
   )
   expect(
     await call("https://idp.example/token", { allowPrivate: false, resolve: publicHost }),
@@ -55,11 +55,32 @@ test("plain HTTP reaches only a private address the server allows", async () => 
   expect(
     await call("http://idp.internal/token", { allowPrivate: true, resolve: privateHost }),
   ).toBe("reached")
+  expect(
+    await call("https://idp.internal/token", { allowPrivate: false, resolve: privateHost }),
+  ).toBe("private")
+})
+
+/** What a server allowing private addresses answers: which kind of answer, or why none. */
+const fetchOf = (publicOnly: boolean, resolve: () => Promise<string[]>) =>
+  Effect.runPromise(
+    makeProviderHttp({ allowPrivate: true, resolve, base, timeoutMs: 200 })
+      .fetch("https://idp.example/token", { publicOnly })
+      .pipe(
+        Effect.map((response) => (response.private ? "private answer" : "public answer")),
+        Effect.catch((error) => Effect.succeed(error.reason)),
+      ),
+  )
+
+test("publicOnly refuses a private address even where the server allows them", async () => {
+  const privateHost = async () => ["10.0.0.5"]
+  expect(await fetchOf(false, privateHost)).toBe("private answer")
+  expect(await fetchOf(true, privateHost)).toBe("private")
+  expect(await fetchOf(true, async () => ["93.184.216.34"])).toBe("public answer")
 })
 
 test("a name server that never answers counts as the provider being down", async () => {
   const silent = () => new Promise<string[]>(() => {})
   expect(await call("https://idp.example/token", { allowPrivate: false, resolve: silent })).toBe(
-    "refused",
+    "unresolved",
   )
 })

@@ -1,0 +1,19 @@
+{
+  "manifestVersion": 2,
+  "id": "auth-better-auth",
+  "name": "Sign-in with your Better Auth server",
+  "version": "0.1.0",
+  "description": {
+    "en": "People sign in with the accounts of your company's own Better Auth server, with or without better-auth-scjwt: mail and password in this app's form, or the session your own site already set.",
+    "es": "Las personas inician sesión con las cuentas del servidor Better Auth de tu empresa, con o sin better-auth-scjwt: correo y contraseña en el formulario de esta app, o la sesión que tu propio sitio ya abrió.",
+    "pt-BR": "As pessoas entram com as contas do servidor Better Auth da sua empresa, com ou sem better-auth-scjwt: e-mail e senha no formulário deste app, ou a sessão que o seu próprio site já abriu."
+  },
+  "author": "audit",
+  "license": "Apache-2.0",
+  "icon": "key-round",
+  "engines": { "audit": ">=2.1.0 <4" },
+  "phase": "boot",
+  "server": "dist/server.js",
+  "permissions": ["network", "secrets"],
+  "contributes": { "signIn": true }
+}

@@ -13,6 +13,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   smallint,
   text,
   unique,
@@ -101,6 +102,28 @@ export const identityLinks = pgTable(
     index("identity_links_user_idx").on(t.userId),
     check("identity_links_source_check", inList(t.linkedBy, identityLinkSources)),
     check("identity_links_confirmer_check", inList(t.confirmedBy, identityLinkConfirmers)),
+  ],
+)
+
+/**
+ * Identities whose link the person or an admin removed. They never link again by address or
+ * invite, only by hand: otherwise "link by verified email" would undo the removal at the next
+ * sign-in. Gone with the account they were linked to.
+ */
+export const identityLinkRemovals = pgTable(
+  "identity_link_removals",
+  {
+    provider: text("provider").notNull(),
+    issuer: text("issuer").notNull(),
+    subject: text("subject").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    removedAt: timestamptz("removed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.provider, t.issuer, t.subject] }),
+    index("identity_link_removals_user_idx").on(t.userId),
   ],
 )
 

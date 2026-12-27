@@ -1,8 +1,8 @@
 /**
  * Re-encrypts every value sealed under the previous AUDIT_SECRET_KEY with the current one: AI
  * provider keys (purpose `ai-key`), the trail HMAC key, the workspace VAPID private key (purpose
- * `vapid`), component secrets (purpose `component:<id>`) and Better Auth's TOTP secrets and
- * backup codes. One command, so one transaction: either every sealed value moves to the new key or
+ * `vapid`), component secrets (purpose `component:<id>`), sign-in providers' secret settings and
+ * Better Auth's TOTP secrets and backup codes. One command, so one transaction: either every sealed value moves to the new key or
  * none does.
  */
 import { ValidationError } from "@audit/domain/errors"
@@ -16,6 +16,8 @@ import { AuthCipher, type AuthCipherShape } from "../identity/ports.ts"
 import { AdminReads, AdminStore } from "./ports.ts"
 import { componentSecretPurpose } from "../components/host.ts"
 import { ComponentStore } from "../components/ports.ts"
+import { AuthStore } from "../auth/ports.ts"
+import { resealSettings } from "../auth/provider-settings.ts"
 
 const AI_KEY_PURPOSE = "ai-key"
 const VAPID_PURPOSE = "vapid"
@@ -73,6 +75,7 @@ export const rotateSecrets = (previous: Redacted.Redacted<string>) =>
       vapid: Schema.Boolean,
       twoFactor: Schema.Number,
       componentSecrets: Schema.Number,
+      providerSecrets: Schema.Number,
     }),
     authorize: () => requireSystem,
     run: () =>
@@ -142,6 +145,23 @@ export const rotateSecrets = (previous: Redacted.Redacted<string>) =>
           yield* components.saveSecret(secret, sealed)
         }
 
+        // Sign-in provider secrets (a client secret, a shared key), in the drafts and the active
+        // configuration.
+        const auth = yield* AuthStore
+        const resealing = (purpose: string, sealed: Sealed, what: string) =>
+          reseal(old, current, purpose, sealed, what)
+        let providerSecrets = 0
+        for (const draft of yield* auth.listProviderSettings()) {
+          const resealed = yield* resealSettings(draft.provider, draft.settings, resealing)
+          if (resealed.count === 0) continue
+          yield* auth.replaceSettings(draft.provider, resealed.settings)
+          providerSecrets += resealed.count
+        }
+        const state = yield* auth.lockState()
+        const active = yield* resealSettings(state.provider, state.settings, resealing)
+        if (active.count > 0) yield* auth.replaceSettings(null, active.settings)
+        providerSecrets += active.count
+
         // Better Auth encrypts TOTP secrets and backup codes under the server secret too; left
         // behind, every 2FA user would be locked out after the rotation.
         const authOld = authCurrent.withKey(previous)
@@ -157,6 +177,7 @@ export const rotateSecrets = (previous: Redacted.Redacted<string>) =>
           vapid,
           twoFactor: twoFactors.length,
           componentSecrets: componentSecrets.length,
+          providerSecrets,
         }
         yield* record({ action: "secret.rotated", details: counts })
         return counts

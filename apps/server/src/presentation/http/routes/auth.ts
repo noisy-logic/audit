@@ -1,7 +1,7 @@
 /**
  * Sign-in routes that are browser navigations or belong to a provider, so plain HTTP:
  *
- *   GET /api/auth/redirect/callback   a redirect provider sends the browser back here
+ *   GET /api/auth/redirect/callback/<tag>   a redirect provider sends the browser back here
  *   GET /api/auth/recover/<token>     the owner's one-time recovery link (`audit auth recover`)
  *   /api/auth/<provider>/…           the active provider's own pages for the signed-in person
  *
@@ -9,7 +9,8 @@
  * code nor the token leaves through a later page.
  */
 import { RECOVERY_PATH, selfService, useRecoveryLink } from "@audit/application/auth/account"
-import { finishRedirect, REDIRECT_CALLBACK_PATH } from "@audit/application/auth/redirect"
+import { REDIRECT_CALLBACK_PATH } from "@audit/application/auth/provider"
+import { finishRedirect } from "@audit/application/auth/redirect"
 import { RequestMeta } from "@audit/application/request"
 import { Sessions } from "@audit/application/identity/sessions"
 import { errorStatus } from "@audit/contracts/errors"
@@ -48,7 +49,7 @@ export const authRoutes = (
   ) =>
     runResponse(runtime, c, span, effect.pipe(Effect.provideService(RequestMeta, requestMeta(c))))
 
-  app.get(REDIRECT_CALLBACK_PATH, (c) =>
+  app.get(`${REDIRECT_CALLBACK_PATH}/:tag`, (c) =>
     run(
       c,
       "http GET /api/auth/redirect/callback",
@@ -63,7 +64,8 @@ export const authRoutes = (
                 sessionId: session.value.sessionId,
                 role: session.value.actor.role,
               }
-        const outcome = yield* finishRedirect(new URL(c.req.url).searchParams, { headers }, owner)
+        const url = new URL(c.req.url)
+        const outcome = yield* finishRedirect(url.pathname, url.searchParams, { headers }, owner)
         return redirect(outcome.location, outcome.setCookies)
       }).pipe(
         Effect.catchTags({

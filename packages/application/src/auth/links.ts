@@ -229,7 +229,7 @@ export const unlinkIdentity = Command.make("auth.identity_unlinked", {
       const store = yield* AuthStore
       const link = yield* findOwnLink(userId, linkId)
       yield* guardTarget(link.userId, "auth.identity_unlinked", proof, false)
-      yield* store.deleteLink(linkId)
+      yield* store.removeLink(link, new Date())
       // The built-in subject is the account: without its link its password, passkeys and second
       // factor are dead weight, and nothing may link it again from them.
       if (link.provider === BUILTIN_PROVIDER) yield* store.revokeCredentials(link.userId)
@@ -298,7 +298,7 @@ export const removeOwnIdentityLink = Command.make("auth.identity_unlinked", {
       const store = yield* AuthStore
       const userId = yield* self("auth.identity_unlinked")
       const link = yield* findOwnLink(userId, linkId)
-      yield* store.deleteLink(link.id)
+      yield* store.removeLink(link, new Date())
       if (link.provider === BUILTIN_PROVIDER) yield* store.revokeCredentials(userId)
       const ended = yield* store.revokeLinkSessions(userId, link, new Date())
       yield* record({

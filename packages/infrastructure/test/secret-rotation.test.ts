@@ -130,7 +130,13 @@ afterAll(() => database.drop())
 
 test("rotation re-encrypts AI keys and the VAPID key under the current secret", async () => {
   const result = await runAs(database, system)(rotateSecrets(OLD).execute({}))
-  expect(result).toEqual({ aiKeys: 1, vapid: true, twoFactor: 0, componentSecrets: 0 })
+  expect(result).toEqual({
+    aiKeys: 1,
+    vapid: true,
+    twoFactor: 0,
+    componentSecrets: 0,
+    providerSecrets: 0,
+  })
 
   const [row] = await runAs(
     database,
@@ -236,7 +242,13 @@ test("rotation re-seals the trail HMAC key under the current secret", async () =
   )
 
   const result = await runAs(database, system)(rotateSecrets(other).execute({}))
-  expect(result).toEqual({ aiKeys: 1, vapid: true, twoFactor: 0, componentSecrets: 0 })
+  expect(result).toEqual({
+    aiKeys: 1,
+    vapid: true,
+    twoFactor: 0,
+    componentSecrets: 0,
+    providerSecrets: 0,
+  })
 
   const [row] = await runAs(
     database,
@@ -257,4 +269,27 @@ test("rotation re-seals the trail HMAC key under the current secret", async () =
       nonce: row?.nonce ?? "",
     }),
   ).toBe(plaintext)
+})
+
+test("rotation re-seals sign-in providers' secret settings, drafts and the active one", async () => {
+  // From the current secret to itself: every other stored value opens, and these are counted.
+  const other = database.config.secretKey
+  const purpose = "auth-provider-setting:auth-password-api:secret"
+  const sealed = await Effect.runPromise(makeSecrets(other).seal(purpose, "the shared secret"))
+  const settings = JSON.stringify({ baseUrl: "https://login.example", secret: { $sealed: sealed } })
+  await database.superuser`
+    insert into auth_provider_settings (provider, settings) values ('auth-password-api', (${settings}::text)::jsonb)`
+  await database.superuser`update auth_state set provider = 'auth-password-api', settings = (${settings}::text)::jsonb`
+  try {
+    const result = await runAs(database, system)(rotateSecrets(other).execute({}))
+    expect(result.providerSecrets).toBe(2)
+    const rows = await database.superuser`
+      select settings->'secret'->'$sealed' as sealed from auth_provider_settings where provider = 'auth-password-api'
+      union all select settings->'secret'->'$sealed' from auth_state`
+    for (const row of rows) {
+      expect(await openCurrent(purpose, row.sealed as Sealed)).toBe("the shared secret")
+    }
+  } finally {
+    await database.superuser`update auth_state set provider = 'builtin', settings = '{}'::jsonb`
+  }
 })

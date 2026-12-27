@@ -4,7 +4,7 @@
  *   /collab      → Hocuspocus co-editing over WebSocket
  *   /rpc         → Effect RPC over WebSocket
  *   /api/*       → the AuditApi contract (sign-in included), uploads and exports
- *   /api/auth/redirect/callback, /api/auth/recover/<token>, /api/auth/<provider>/* → sign-in
+ *   /api/auth/redirect/callback/<tag>, /api/auth/recover/<token>, /api/auth/<provider>/* → sign-in
  *   /api/components/<id>/*, /hooks/<id>/*, /components/<id>/<version>/<file> → components
  *   /files/*, /ical/*, /healthz, /readyz
  *   /*           → the built SPA

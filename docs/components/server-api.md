@@ -259,3 +259,57 @@ back; `host.services.optional(ref).current` is `undefined` while an optional one
 `host.net.resolvePublic(hostname)` resolves a name and rejects when it points at a private
 address, so a component that fetches addresses people give it does not reach the server's own
 network. Connect to the address it returns.
+
+## Sign people in
+
+A component with `"phase": "boot"` and `contributes.signIn: true` is a sign-in provider: it proves
+who someone is, and the app does everything after that (linking the identity to a person, limits
+and lockout, uniform refusals, its own sessions and cookie, the audit trail). It loads before the
+server listens and only from the server's bundled folder; an upload can neither be one nor
+replace one. The official ones are `auth-better-auth`, `auth-password-api` and `auth-oidc`.
+
+In `register`, `host.auth.provider(definition)` registers it once, under the component's id:
+
+- `label`, `fields` (each `{ name, kind, label, help?, required? }`, kinds `text`, `url`,
+  `boolean`, `secret`, `list`, `number`): the owner's settings, drawn by the host. `secret` values
+  are stored sealed and never shown again; a save that leaves one empty keeps it.
+- `configure(settings)` checks and normalises them, without I/O: `{ settings, issuer }`, or
+  `{ problem: { field, message } }`. The issuer is part of every link: changing it (the base URL,
+  the tenant) makes everyone new, so it is a switch.
+- `describe(settings)`: the ways in (`{ kind: "credentials", resetUrl? }`,
+  `{ kind: "redirect", label }`) and the second steps it may ask for.
+- `signIn`, `secondFactor`, `redirect: { authorizationUrl, callback }`: each answers a step,
+  `proven` with an identity (`issuer`, `subject` never the address, `email`, `emailVerified`,
+  `name`, `mfaAt`, `sessionRef`), `second_factor` with a `state` and, when the provider knows
+  whose password it was, its `subject`, `invalid` or `limited`. Core answers a `second_factor`
+  like a wrong password when it would not sign that person in afterwards (no account or open
+  invite here, a deactivated account, a link someone removed), so a right password tells nobody
+  anything; without a `subject` it can go only by the address typed. Core
+  keeps a second step's `state` in a sealed cookie of its own for 10 minutes, with the account
+  whose password opened it, and counts wrong codes against that account; the host seals
+  `sessionRef` before it is stored, so a token of another server can go in either.
+- `reauthenticate`, `revalidate` (with `revalidateEverySeconds`), `endSession`, `listSubjects`
+  and `checkConnection` (the owner's connection test: `{ name, ok, message }` steps) are optional.
+- `signOutUrl(sessionRef, settings, returnTo)` is optional too: a page of the provider the browser
+  goes to after signing out here, to end its session there as well (OpenID Connect's end-session
+  page), or `null`. It is asked only when a browser signs itself out of a session of the active
+  provider; `POST /api/auth/sign-out` answers it as `{ location }`. `returnTo` is the app's
+  `/sign-in`.
+
+Every call is time limited (20 seconds). One that throws or passes the limit means the provider
+is unavailable: sign-in answers 503 and sessions keep working until they must be confirmed again.
+A refusal is a value, never a throw. Thrown messages go to the server log: keep passwords and
+tokens out of them. The `request` a call gets has the browser's `ip`, `userAgent`, `platform`
+(`Sec-CH-UA-Platform`) and `cookie(name)`, which never gives out the app's own cookies.
+
+`host.auth.fetch(url, init?)` reaches the URLs the owner configured through the client every
+provider uses: the address is checked and pinned, redirects are refused, an answer is limited to
+10 seconds and 1 MiB, private addresses need `AUTH_ALLOW_PRIVATE_URLS=true` and link-local ones
+never pass. It rejects with a `code` (`unresolved`, `private`, `plain_http`, `redirect`,
+`timeout`, …) a connection test can explain; an HTTP error status is an answer. An answer says
+whether it came from a `private` address. Pass `publicOnly: true` for an address a server on the
+open network named (an issuer's endpoints, when the issuer's own answer was not `private`): it
+refuses private addresses even where the setting allows them.
+
+While a provider signs people in, its component cannot be disabled, uninstalled or purged. Its
+updates are stored at once and take effect at the next start, migrations included.

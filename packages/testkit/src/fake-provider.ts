@@ -174,7 +174,8 @@ export const makeFakeProvider = (options: FakeOptions = {}): FakeProvider => {
                 return {
                   _tag: "SecondFactor",
                   methods: ["totp"],
-                  setCookies: [`fake_challenge=${account.subject}; Path=/; HttpOnly`],
+                  state: account.subject,
+                  subject: account.subject,
                 }
               }
               return {
@@ -187,12 +188,9 @@ export const makeFakeProvider = (options: FakeOptions = {}): FakeProvider => {
                 setCookies: [],
               }
             }),
-          secondFactor: (input, request) =>
+          secondFactor: (input) =>
             call((): SignInStep => {
-              const subject = /fake_challenge=([^;]+)/.exec(
-                request.headers.get("cookie") ?? "",
-              )?.[1]
-              const account = [...control.accounts.values()].find((a) => a.subject === subject)
+              const account = [...control.accounts.values()].find((a) => a.subject === input.state)
               if (account?.totp === undefined || account.totp !== input.code)
                 return { _tag: "Invalid" }
               return {
@@ -205,6 +203,7 @@ export const makeFakeProvider = (options: FakeOptions = {}): FakeProvider => {
     ...(options.redirect === true
       ? {
           redirect: {
+            confirmSignIn: false,
             authorizationUrl: (start) =>
               call(() => {
                 control.issuer = issuerOf(start.settings)

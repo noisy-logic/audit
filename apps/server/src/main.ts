@@ -146,6 +146,7 @@ export const startServer = async (
   // One registry for every runtime below (they share the memo map), filled before the server
   // listens; provider components register into it the same way.
   const providers = AuthProviders.layer({ recoveryMode: config.authRecovery })
+  const providerHttp = providerHttpLayer({ allowPrivate: config.authAllowPrivateUrls })
   const sessions = sessionsLayer.pipe(Layer.provideMerge(providers))
 
   // Shares the memo map so Db, Authz and EventBus are the same instances as in `runtime`.
@@ -181,15 +182,16 @@ export const startServer = async (
       ...LINK_RATE_BUCKETS,
     }),
     SignInGuard.layer,
-    providerHttpLayer({ allowPrivate: config.authAllowPrivateUrls }),
+    providerHttp,
     Presence.layer,
     Realtime.layer,
     jobWorkersLayer,
+    // Provider components register into the same registry as the built-in provider.
     componentRuntimeLayer({
       version: pkg.version,
       ...(componentLimits === undefined ? {} : { limits: componentLimits }),
       ...(componentDelivery === undefined ? {} : { delivery: componentDelivery }),
-    }),
+    }).pipe(Layer.provide(Layer.merge(providers, providerHttp))),
   ).pipe(Layer.provideMerge(liveDocuments), Layer.provideMerge(infrastructure))
 
   const serverRuntime = ManagedRuntime.make(rpcLayer.pipe(Layer.provideMerge(serverLayer)), {

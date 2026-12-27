@@ -1,0 +1,14 @@
+{
+  "manifestVersion": 2,
+  "id": "gatekeeper",
+  "name": "Gatekeeper",
+  "version": "1.0.0",
+  "description": { "en": "A sign-in provider for the tests of provider components." },
+  "author": "audit tests",
+  "license": "Apache-2.0",
+  "engines": { "audit": ">=2.0.0 <4" },
+  "phase": "boot",
+  "server": "server.js",
+  "permissions": ["network", "secrets"],
+  "contributes": { "signIn": true }
+}

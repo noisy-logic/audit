@@ -5,9 +5,15 @@
  * - per email across all addresses: a much looser cap that throttles guessing spread over many
  *   addresses. It does not apply to addresses that signed in to the account successfully before,
  *   so the owner keeps access from their own address while the account is under attack.
+ * Wrong codes at a second step come only from someone who knows the password, so they count per
+ * account, whatever address they come from, and lock it for every address, the owner's too. A
+ * right password does not reset that count; only a full sign-in does. Nobody without the
+ * password can lock the owner out.
  * In memory, like the other limiters: one process serves the workspace.
  */
 const PAIR_FREE_ATTEMPTS = 5
+/** The fifth wrong code in a row locks the account. */
+const CODE_FREE_ATTEMPTS = 4
 const EMAIL_FREE_ATTEMPTS = 50
 const BASE_LOCK_MS = 30_000
 const MAX_LOCK_MS = 15 * 60_000
@@ -25,7 +31,12 @@ export interface SignInLockout {
   /** Seconds until this address may try this email again, or null when it may. */
   readonly lockedFor: (email: string, ip: string | undefined) => number | null
   readonly recordFailure: (email: string, ip: string | undefined) => void
-  /** A correct sign-in: clears the address's count and remembers the address for the account. */
+  /** A wrong second-step code for the account whose password was right, from any address. */
+  readonly recordWrongCode: (email: string) => void
+  /**
+   * A correct sign-in: clears the address's count and the account's wrong codes, and remembers
+   * the address for the account.
+   */
   readonly recordSuccess: (email: string, ip: string | undefined) => void
 }
 
@@ -37,6 +48,7 @@ const pairKey = (email: string, ip: string | undefined) =>
 export const makeSignInLockout = (now: () => number = Date.now): SignInLockout => {
   const pairs = new Map<string, Entry>()
   const emails = new Map<string, Entry>()
+  const codes = new Map<string, Entry>()
   /** Addresses that signed in successfully, per email, with the time of the last success. */
   const known = new Map<string, Map<string, number>>()
 
@@ -73,7 +85,8 @@ export const makeSignInLockout = (now: () => number = Date.now): SignInLockout =
       const normalized = normalize(email)
       const pair = remaining(pairs.get(pairKey(email, ip)), at)
       const wide = isKnown(normalized, ip, at) ? null : remaining(emails.get(normalized), at)
-      const longest = Math.max(pair ?? 0, wide ?? 0)
+      const code = remaining(codes.get(normalized), at)
+      const longest = Math.max(pair ?? 0, wide ?? 0, code ?? 0)
       return longest === 0 ? null : Math.ceil(longest / 1000)
     },
     recordFailure(email, ip) {
@@ -81,10 +94,14 @@ export const makeSignInLockout = (now: () => number = Date.now): SignInLockout =
       fail(pairs, pairKey(email, ip), PAIR_FREE_ATTEMPTS, at)
       fail(emails, normalize(email), EMAIL_FREE_ATTEMPTS, at)
     },
+    recordWrongCode(email) {
+      fail(codes, normalize(email), CODE_FREE_ATTEMPTS, now())
+    },
     recordSuccess(email, ip) {
       const at = now()
       const normalized = normalize(email)
       pairs.delete(pairKey(email, ip))
+      codes.delete(normalized)
       const addresses = known.get(normalized) ?? new Map<string, number>()
       addresses.set(addressOf(ip), at)
       known.set(normalized, addresses)

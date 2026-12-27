@@ -130,6 +130,13 @@ export interface AuthStoreShape {
   readonly raiseEpoch: () => Effect.Effect<number>
 
   readonly providerSettings: (provider: string) => Effect.Effect<ProviderSettingsRecord>
+  /** Every provider's saved draft, for `audit rotate-secret`. */
+  readonly listProviderSettings: () => Effect.Effect<ReadonlyArray<ProviderSettingsRecord>>
+  /** Replaces stored settings as they are (resealed), the draft's or the active one's (`null`). */
+  readonly replaceSettings: (
+    provider: string | null,
+    settings: Readonly<Record<string, unknown>>,
+  ) => Effect.Effect<void>
   readonly saveProviderSettings: (
     record: ProviderSettingsRecord,
     updatedBy: UserId | null,
@@ -188,6 +195,14 @@ export interface AuthStoreShape {
   /** Fails with `UniqueViolation` when the subject or the person is already linked there. */
   readonly insertLink: (link: NewIdentityLink) => Effect.Effect<LinkRecord, UniqueViolation>
   readonly deleteLink: (id: string) => Effect.Effect<void>
+  /** Deletes a link someone removed and remembers its identity: it then links only by hand. */
+  readonly removeLink: (link: LinkRecord, at: Date) => Effect.Effect<void>
+  /** Whether someone removed this identity's link, so nothing may link it again by itself. */
+  readonly linkRemoved: (
+    provider: string,
+    issuer: string,
+    subject: string,
+  ) => Effect.Effect<boolean>
   readonly confirmLink: (
     id: string,
     by: NonNullable<IdentityLink["confirmedBy"]>,
