@@ -304,7 +304,12 @@ export const liveLinkText = (json: JsonNode) =>
     return {
       resolveTitle: ({ targetType, targetId }: LinkTarget) => {
         const ref = targetId === null ? undefined : visible(targetId)
-        return targetType === "task" ? ref?.ref : ref?.title
+        // A project is written by its slug, the name links read (`[[engineering/]]`).
+        return targetType === "task"
+          ? ref?.ref
+          : targetType === "project"
+            ? ref?.projectSlug
+            : ref?.title
       },
       resolveAnchor: ({ targetId, anchor }: LinkTarget & { readonly anchor: string }) =>
         targetId === null ? undefined : headings.get(targetId)?.get(anchor),

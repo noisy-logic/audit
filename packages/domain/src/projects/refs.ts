@@ -21,6 +21,7 @@ const NUMBER = String.raw`[1-9][0-9]{0,8}`
 const FULL_TASK = new RegExp(String.raw`^(${SLUG_TYPED})#(${NUMBER})$`, "u")
 const SHORT_TASK = new RegExp(String.raw`^#(${NUMBER})$`, "u")
 const ITEM = new RegExp(String.raw`^(${SLUG_TYPED})/(.+)$`, "su")
+const PROJECT = new RegExp(String.raw`^${SLUG_TYPED}$`, "u")
 const SCOPE = new RegExp(String.raw`^(${SLUG_TYPED})([#/])(.*)$`, "su")
 
 export interface TaskRefParts {
@@ -150,6 +151,13 @@ export const findTaskRefs = (
   }
   return found
 }
+
+/**
+ * `Engineering` → `"engineering"`: text that may name a project by its slug, as `[[engineering]]`
+ * and `[[engineering/]]` do; `null` when it cannot.
+ */
+export const parseProjectRef = (text: string): string | null =>
+  PROJECT.test(text) ? readSlug(text) : null
 
 /** `engineering/Guides/Onboarding` → `{ slug: "engineering", path: "Guides/Onboarding" }`. */
 export const parseItemRef = (text: string): ItemRefParts | null => {

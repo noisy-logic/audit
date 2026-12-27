@@ -2,18 +2,36 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import * as chat from "@audit/application/chat/commands"
 import { createDoc, importDoc } from "@audit/application/docs/commands"
 import { loadDocState } from "@audit/application/docs/content"
-import { createFolder } from "@audit/application/docs/folders"
+import {
+  createFolder,
+  deleteFolder,
+  renameFolder,
+  setFolderRestricted,
+} from "@audit/application/docs/folders"
+import { resolveDocLink } from "@audit/application/docs/link-resolve"
+import { uploadFile } from "@audit/application/files/commands"
+import { graph } from "@audit/application/graph/queries"
+import { backlinks, resolveEntities } from "@audit/application/references"
 import { createProject, updateProject } from "@audit/application/projects/commands"
 import { defaultBoardId } from "@audit/application/projects/read"
 import { createComment, createTask } from "@audit/application/tasks/commands"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
-import type { BoardId, ChannelId, DocId, EntityId, ProjectId, TaskId } from "@audit/domain/ids"
+import type {
+  BoardId,
+  ChannelId,
+  DocId,
+  EntityId,
+  FolderId,
+  ProjectId,
+  TaskId,
+} from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { extractLinks } from "@audit/editor/links"
 import { markdownToJson } from "@audit/editor/markdown"
 import { jsonToText } from "@audit/editor/text"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { addPerson, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
+import { addPerson, exitAs, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
+import { Exit } from "effect"
 
 let database: TestDatabase
 let owner: Person
@@ -178,5 +196,129 @@ describe("refs in comments and chat", () => {
     const [posted] = await database.superuser`select body from messages where id = ${message.id}`
     expect(extractLinks(posted.body).map((link) => link.targetId)).toEqual([write, fix])
     expect(JSON.stringify(posted.body)).toContain(", not #9.")
+  })
+})
+
+describe("folders, files and the project itself", () => {
+  let design: EntityId
+  let guides: EntityId
+  let old: EntityId
+  let drafts: readonly [EntityId, EntityId]
+  let budget: string
+  let shut: EntityId
+  let shutFile: string
+  const folder = async (parentId: EntityId, title: string) =>
+    ((await as(owner)(createFolder.execute({ parentId, title }))) as { readonly id: EntityId }).id
+  const file = async (parentId: EntityId, name: string) =>
+    (
+      await as(owner)(
+        uploadFile.execute({ parentId, name, content: new Blob([new Uint8Array([1, 2, 3])]) }),
+      )
+    ).id as string
+
+  beforeAll(async () => {
+    design = await newProject("Design", "workspace")
+    guides = await folder(design, "Guides")
+    const archive = await folder(design, "Archive")
+    old = await folder(archive, "Old")
+    drafts = [await folder(archive, "Drafts"), await folder(guides, "Drafts")]
+    budget = await file((await newDoc(guides, "Plan")) as EntityId, "budget.xlsx")
+    shut = await folder(design, "Board only")
+    await as(owner)(setFolderRestricted.execute({ folderId: shut as FolderId, restricted: true }))
+    shutFile = await file(shut, "salaries.xlsx")
+  }, 60_000)
+
+  test("[[design/Guides]] and [[design/budget.xlsx]] name a folder and a file at any depth", async () => {
+    const result = await imported(
+      owner,
+      spaceId,
+      "[[design/Guides]] [[design/Old]] [[design/Archive/Old/]] [[design/budget.xlsx]]\n\n![[design/Guides/budget.xlsx]]\n",
+    )
+    expect(result.links).toEqual([
+      ["folder", guides, "Guides"],
+      ["folder", old, "Old"],
+      ["file", budget, "budget.xlsx"],
+      ["file", budget, "budget.xlsx"],
+    ])
+  })
+
+  test("a doc of the name wins over a folder; the folder's form names the folder", async () => {
+    const doc = await newDoc(design, "Guides")
+    const result = await imported(owner, spaceId, "[[design/Guides]] [[design/Guides/]]\n")
+    expect(result.links).toEqual([
+      ["doc", doc, "Guides"],
+      ["folder", guides, "Guides"],
+    ])
+  })
+
+  test("two folders as close are ambiguous; opening such a link says so", async () => {
+    const result = await imported(
+      owner,
+      design,
+      "[[design/Drafts]] [[Drafts]] [[design/Guides/Drafts/]]\n",
+    )
+    expect(result.links).toEqual([
+      ["doc", null, "design/Drafts"],
+      ["doc", null, "Drafts"],
+      ["folder", drafts[1], "Drafts"],
+    ])
+    expect(result.issues).toContainEqual({ code: "ambiguous_link", path: "", subject: "Drafts" })
+    const source = await newDoc(design, "Index")
+    const opened = await exitAs(
+      database,
+      owner.actor,
+    )(resolveDocLink({ docId: source as DocId, title: "Drafts" }))
+    expect(Exit.isFailure(opened)).toBe(true)
+    expect(JSON.stringify(opened)).toContain("Several things are called")
+  })
+
+  test("[[design]] and [[design/]] are the project, unless a doc has its name", async () => {
+    for (const markdown of ["[[design]]\n", "[[Design/]]\n"]) {
+      expect((await imported(owner, spaceId, markdown)).links).toEqual([
+        ["project", design, "design"],
+      ])
+    }
+    // The doc called `engineering` in the space wins; its folder's form names the project.
+    const named = await imported(owner, spaceId, "[[engineering]] [[engineering/]]\n")
+    expect(named.links.map(([type]) => type)).toEqual(["doc", "project"])
+    const forAna = await imported(ana, spaceId, "[[secret]] [[secret/]]\n")
+    expect(forAna.links).toEqual([
+      ["doc", null, "secret"],
+      ["folder", null, "secret"],
+    ])
+  })
+
+  test("a hidden folder or file names nothing and shows nowhere", async () => {
+    const forAna = await imported(ana, spaceId, "[[design/Board only]] [[salaries.xlsx]]\n")
+    expect(forAna.links).toEqual([
+      ["doc", null, "design/Board only"],
+      ["file", null, "salaries.xlsx"],
+    ])
+    const forOwner = await imported(owner, spaceId, "[[design/Board only]] [[salaries.xlsx]]\n")
+    expect(forOwner.links).toEqual([
+      ["folder", shut, "Board only"],
+      ["file", shutFile, "salaries.xlsx"],
+    ])
+  })
+
+  test("backlinks and the graph count a folder; rename and deletion follow it", async () => {
+    const linking = await as(owner)(
+      importDoc.execute({
+        parentId: design,
+        title: "Links Old",
+        markdown: "See [[design/Old]].\n",
+      }),
+    )
+    const groups = await as(owner)(backlinks(old))
+    expect(groups.flatMap((group) => group.items.map((item) => item.sourceId))).toContain(
+      linking.id,
+    )
+    const local = await as(owner)(graph({ root: old }))
+    expect(local.nodes.map((node) => node.id)).toEqual(expect.arrayContaining([old, linking.id]))
+    await as(owner)(renameFolder.execute({ folderId: old as FolderId, title: "Older" }))
+    expect((await as(owner)(resolveEntities([old])))[old]?.title).toBe("Older")
+    expect((await as(ana)(backlinks(old))).length).toBeGreaterThan(0)
+    await as(owner)(deleteFolder.execute({ folderId: old as FolderId }))
+    expect((await as(owner)(resolveEntities([old])))[old]?.deleted).toBe(true)
   })
 })

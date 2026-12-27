@@ -81,6 +81,7 @@ export const nodeTypeLabels = (): Readonly<Record<GraphNodeType, string>> => ({
   user: t`Person`,
   channel: t`Channel`,
   file: t`File`,
+  folder: t`Folder`,
   tag: t`Tag`,
 })
 

@@ -4559,10 +4559,9 @@ msgstr "Plegar {label}"
 #~ msgid "Fold or unfold the section at the cursor"
 #~ msgstr "Plegar o desplegar la sección donde está el cursor"
 
-#: ../../apps/web/src/components/graph/global-graph.tsx
-#: ../../apps/web/src/components/search/entity-type.tsx
-#~ msgid "Folder"
-#~ msgstr "Carpeta"
+#: ../web-core/src/graph/canvas.ts
+msgid "Folder"
+msgstr "Carpeta"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "Folders"

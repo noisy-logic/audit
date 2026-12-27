@@ -10,6 +10,7 @@ import {
   type DocPrincipal,
   type FolderRow,
   type TitledDocRow,
+  type TitledPlaceRow,
   type TreeItemRow,
 } from "@audit/application/docs/ports"
 import {
@@ -901,6 +902,43 @@ export const DocsReadsLive = Layer.effect(
           const byId = new Map(paths.rows.map((row) => [row.id, row.folders]))
           return rows.map((row): TitledDocRow => ({ ...row, folders: byId.get(row.id) ?? [] }))
         }),
+
+      listVisiblePlacesTitled: (viewer, titles) => {
+        if (titles.length === 0) return Effect.succeed([])
+        const lower = titles.map((title) => title.toLowerCase())
+        // A file sits where the doc it is attached to does; one whose item is gone is not named.
+        return db
+          .execute<{
+            id: string
+            type: "folder" | "file"
+            title: string
+            parent_id: string
+            project_id: string | null
+            folders: string[]
+          }>(
+            sql`select e.id, e.type, e.title, e.project_id,
+                case when p.type = 'doc' then p.parent_id else e.parent_id end as parent_id,
+                ${folderTitles(viewer, sql`case when p.type = 'doc' then p.id else e.id end`, sql`''`)} as folders
+              from entities e
+              join entities p on p.id = e.parent_id and p.deleted_at is null
+              where e.type in ('folder', 'file') and e.deleted_at is null
+                and lower(e.title) in ${lower}
+                and ${visibilityCondition(viewer, sql`e.id`)}`,
+          )
+          .pipe(
+            Effect.map((result) =>
+              result.rows.map((row): TitledPlaceRow => ({
+                id: row.id as EntityId,
+                type: row.type,
+                title: row.title,
+                parentId: row.parent_id as EntityId,
+                projectId: row.project_id as ProjectId | null,
+                folders: row.folders,
+              })),
+            ),
+            Effect.orDie,
+          )
+      },
     })
   }),
 )
