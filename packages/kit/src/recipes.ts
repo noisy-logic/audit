@@ -54,7 +54,9 @@ const buttonVariants: Record<ButtonVariant, string> = {
 const press =
   "relative inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap " +
   "transition-transform active:scale-98 disabled:pointer-events-none disabled:opacity-50 " +
-  "aria-disabled:pointer-events-none aria-disabled:opacity-50"
+  "aria-disabled:pointer-events-none aria-disabled:opacity-50 " +
+  // A button at work is blocked, not off: it keeps its full colour.
+  "disabled:aria-busy:opacity-100"
 
 export const button = (variant: ButtonVariant = "secondary", size: Size = "base") =>
   cx(press, buttonSizes[size], buttonVariants[variant], coarse)

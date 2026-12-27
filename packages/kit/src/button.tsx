@@ -68,13 +68,32 @@ export const Button = (props: ButtonProps) => {
       aria-busy={local.loading || undefined}
       disabled={rest.disabled || local.loading}
     >
+      {/* The spinner takes the icon's place, or without one sits over the hidden label: the
+          button keeps its width, so nothing beside it moves. */}
       <Show
         when={local.loading}
         fallback={local.icon && <local.icon size={size()} aria-hidden="true" />}
       >
-        <Spinner size={size()} />
+        <Show
+          when={local.icon}
+          fallback={
+            <span class="absolute inset-0 flex items-center justify-center">
+              <Spinner size={size()} />
+            </span>
+          }
+        >
+          <Spinner size={size()} />
+        </Show>
       </Show>
-      <span class={local.collapse ? "truncate max-sm:sr-only" : "truncate"}>{local.children}</span>
+      <span
+        class={cx(
+          "truncate",
+          local.collapse && "max-sm:sr-only",
+          local.loading && !local.icon && "opacity-0",
+        )}
+      >
+        {local.children}
+      </span>
       {local.trailing && (
         <local.trailing size={size()} class="shrink-0 opacity-60" aria-hidden="true" />
       )}

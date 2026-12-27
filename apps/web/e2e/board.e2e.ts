@@ -722,6 +722,27 @@ test("New task starts in its title, and refuses an empty title or a due date tha
   await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0)
 })
 
+test("while New task saves, its buttons keep their width and place", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Slow create")
+  await page.goto(`/p/${board.key}/board?new=task`)
+  const dialog = page.getByRole("dialog", { name: "New task", exact: true })
+  await dialog.getByLabel("Task title", { exact: true }).fill(unique("Slow"))
+  const create = dialog.getByRole("button", { name: "Create task" })
+  const cancel = dialog.getByRole("button", { name: "Cancel", exact: true })
+  const before = { create: await create.boundingBox(), cancel: await cancel.boundingBox() }
+  await page.route("**/api/**", async (route) => {
+    if (route.request().method() === "POST")
+      await new Promise((resolve) => setTimeout(resolve, 1_500))
+    await route.continue()
+  })
+  await create.click()
+  await expect(create).toHaveAttribute("aria-busy", "true")
+  expect(await create.boundingBox()).toEqual(before.create)
+  expect(await cancel.boundingBox()).toEqual(before.cancel)
+  expect(await create.evaluate((element) => getComputedStyle(element).opacity)).toBe("1")
+  await expect(dialog).toBeHidden()
+})
+
 test("the card menu moves a card up, down, to the top and to the bottom of its column", async ({
   page,
 }) => {
