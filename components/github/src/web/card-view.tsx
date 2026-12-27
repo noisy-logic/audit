@@ -240,6 +240,9 @@ const Visible = (props: {
               </Show>
             </ul>
           </Show>
+          <Show when={props.actions !== undefined && (kind() === "issue" || kind() === "pull")}>
+            <div class="gh-actions">{props.actions?.(props.card)}</div>
+          </Show>
         </div>
         <Show when={labels().length > 0}>
           <ul class="gh-labels">
@@ -285,9 +288,6 @@ const Visible = (props: {
               }}
             </For>
           </ul>
-        </Show>
-        <Show when={props.actions !== undefined && (kind() === "issue" || kind() === "pull")}>
-          <div class="gh-actions">{props.actions?.(props.card)}</div>
         </Show>
       </article>
     </Show>

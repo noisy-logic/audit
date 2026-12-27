@@ -9,6 +9,7 @@ import GripVertical from "lucide-solid/icons/grip-vertical"
 import Check from "lucide-solid/icons/check"
 import { Show } from "solid-js"
 import { dueLabel } from "./dates.ts"
+import { TaskMarks } from "./task-marks.tsx"
 
 // On every card: copied, not built anew for each card.
 const gripIcon = iconCopies(GripVertical, 14)
@@ -118,6 +119,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
             : undefined
         }
         tags={tags()}
+        marks={<TaskMarks taskId={props.task.id} />}
         titleButton={{
           id: `board-card-${props.task.id}`,
           tabIndex: tabIndex(),

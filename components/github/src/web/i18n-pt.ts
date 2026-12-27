@@ -55,6 +55,25 @@ export const table: Table = {
     "O quadro não tem coluna para onde mover a tarefa. Escolha uma nas configurações do GitHub do projeto.",
   trackedBy: "Move a tarefa quando é fechado ou mesclado",
   readOnly: "O Audit só lê o GitHub: acompanhar move esta tarefa, nunca a issue.",
+  hiddenItem: "Um item que você não pode ver no GitHub",
+  stopTrackingHidden: "Parar de acompanhar este item",
+  privateItem: "Privado",
+  shareLabel: "Compartilhar o título e os responsáveis com a tarefa",
+  shareHelp:
+    "Ligado: a tarefa pode receber o título e os responsáveis deste item, e todos que veem a tarefa ({count} pessoas) vão vê-los.",
+  shareHelpMore:
+    "Ligado: a tarefa pode receber o título e os responsáveis deste item, e todos que veem a tarefa ({count} pessoas ou mais) vão vê-los.",
+  sharedToast: "O título e os responsáveis são compartilhados com a tarefa",
+  unsharedToast: "Não é mais compartilhado",
+  markPaused: "Acompanhamento do GitHub pausado",
+  markIssueOpen: "Issue aberta",
+  markIssueClosed: "Issue fechada",
+  markPullOpen: "Pull request aberto",
+  markPullMerged: "Pull request mesclado",
+  markPullClosed: "Pull request fechado sem mesclar",
+  markUnknown: "Acompanha um item do GitHub",
+  markItems: "{count} itens do GitHub, {open} abertos",
+  markItemsDone: "{count} itens do GitHub, todos terminados",
   accountTitle: "Sua conta do GitHub",
   accountWhat:
     "Com sua própria conta do GitHub você vê cartões de repositórios privados que sua conta pode ler, e as tarefas podem acompanhar issues e pull requests. O Audit só lê do GitHub; nunca escreve nele.",
@@ -90,6 +109,14 @@ export const table: Table = {
   readOnlyText:
     "O app pede permissões somente de leitura. O Audit mostra cartões e move tarefas aqui; nunca comenta, rotula, fecha nem altera nada no GitHub.",
   registerTitle: "Registrar um GitHub App",
+  setupWhat:
+    "Um GitHub App é a forma como o GitHub deixa um serviço como o Audit ler repositórios, com permissões que você concede e pode retirar a qualquer momento. A configuração tem três passos:",
+  setupStep1:
+    "Registre o app. O GitHub abre com as configurações preenchidas; escolha Create GitHub App lá e você volta para cá.",
+  setupStep2:
+    "Instale-o na organização ou conta cujos repositórios o Audit pode ler e escolha quais.",
+  setupStep3:
+    "Depois, cada pessoa conecta a própria conta do GitHub, para ver cartões de repositórios privados.",
   registerText:
     "Seu navegador vai ao GitHub com as configurações do app preenchidas e volta aqui com as chaves.",
   host: "Host",

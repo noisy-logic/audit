@@ -322,7 +322,8 @@ test("a tracked issue moves its task to the chosen column after GitHub's webhook
     )
     .toBe(target.id)
 
-  const task = await newTask(page, unique("Tracks"))
+  const title = unique("Tracks")
+  const task = await newTask(page, title)
   await page.goto(`/p/${projectSlug}/t/${task.number}`)
   await page.getByLabel("Issue or pull request").fill(address(pub, items.tracked!))
   await page.getByRole("button", { name: "Track" }).click()
@@ -341,6 +342,55 @@ test("a tracked issue moves its task to the chosen column after GitHub's webhook
     .toBe(target.id)
   // The card follows without a reload.
   await expect(row.getByText("Closed as completed")).toBeVisible({ timeout: 30_000 })
+
+  // Its card on the board carries the item's state, read out with the card.
+  await page.goto(`/p/${projectSlug}/board`)
+  const card = page.getByRole("listitem").filter({ hasText: title })
+  await expect(card.locator('[data-task-mark="github:tracking"]')).toHaveAttribute(
+    "title",
+    "Issue closed",
+  )
+  await expect(card).toContainText("Issue closed")
+})
+
+test("the tracker of a private item may share its title with the task; others learn nothing of it", async ({
+  page,
+  browser,
+}) => {
+  const title = unique("Shares")
+  const task = await newTask(page, title)
+  await page.goto(`/p/${projectSlug}/t/${task.number}`)
+  await page.getByLabel("Issue or pull request").fill(address(vault, items.secret!))
+  await page.getByRole("button", { name: "Track" }).click()
+  const list = page.getByRole("list", { name: "Tracked issues and pull requests" })
+  await expect(list.getByText(items.secret!.title)).toBeVisible()
+  const share = list.getByRole("switch", { name: "Share its title and assignees with the task" })
+  await expect(share).not.toBeChecked()
+  await expect(list.getByText(/everyone who can see the task \(\d+ people/)).toBeVisible()
+
+  // Someone who may not see it: that something is tracked, not what, on the task and the board.
+  const member = await newMember(page, browser, "Unshared")
+  await member.page.goto(`/p/${projectSlug}/t/${task.number}`)
+  await expect(member.page.getByText("An item you cannot see on GitHub")).toBeVisible()
+  await expect(member.page.getByRole("switch")).toHaveCount(0)
+  expect(await member.page.content()).not.toContain(items.secret!.title)
+  await member.page.goto(`/p/${projectSlug}/board`)
+  await expect(
+    member.page
+      .getByRole("listitem")
+      .filter({ hasText: title })
+      .locator('[data-task-mark="github:tracking"]'),
+  ).toHaveCount(0)
+  await member.context.close()
+
+  // The switch's input is hidden behind its drawing; its label turns it, as a person would.
+  await list.getByText("Share its title and assignees with the task").click()
+  await expect(page.getByText("Its title and assignees are shared with the task")).toBeVisible()
+  await expect(share).toBeChecked()
+  await page.reload()
+  await expect(
+    page.getByRole("switch", { name: "Share its title and assignees with the task" }),
+  ).toBeChecked()
 })
 
 test("tracking pauses, and says why, when the tracker's account loses access", async ({ page }) => {
@@ -364,6 +414,15 @@ test("tracking pauses, and says why, when the tracker's account loses access", a
   await expect(page.getByText(/lost access to an item/)).toBeVisible()
   // The card is gone for the admin too: nothing of the item shows any more.
   await expect(page.getByText(items.secretTracked!.title)).toHaveCount(0, { timeout: 30_000 })
+
+  // Access back: tracking resumes.
+  vault.collaborators.add(octo.id)
+  await delivered("member", {
+    action: "added",
+    repository: fake.repoPayload(vault),
+    member: { id: octo.id, login: octo.login },
+  })
+  await expect(page.getByText("Tracking is paused")).toHaveCount(0, { timeout: 30_000 })
 })
 
 /**
@@ -395,10 +454,22 @@ test("pictures of the cards, a task's section, the set-up and an account", async
   await page.getByLabel("Issue or pull request").fill(address(pub, items.open!))
   await page.getByRole("button", { name: "Track" }).click()
   await expect(page.getByText(/Tracking acme\/api#/)).toBeVisible()
+  // A task tracking a private item: its tracker sees the sharing switch, others a quiet line.
+  const secret = await newTask(page, unique("Private work"))
+  await page.goto(`/p/${projectSlug}/t/${secret.number}`)
+  await page.getByLabel("Issue or pull request").fill(address(vault, items.secret!))
+  await page.getByRole("button", { name: "Track" }).click()
+  await expect(page.getByRole("switch", { name: /Share its title/ })).toBeVisible()
 
   const member = await newMember(page, browser, "Viewer")
   const places: ReadonlyArray<readonly [string, Page, string]> = [
     ["task", page, `/p/${projectSlug}/t/${task.number}`],
+    ["private-task", page, `/p/${projectSlug}/t/${secret.number}`],
+    ["board", page, `/p/${projectSlug}/board`],
+    ["list", page, `/p/${projectSlug}/list`],
+    ["admin-settings", page, "/admin/x/github"],
+    ["member-private-task", member.page, `/p/${projectSlug}/t/${secret.number}`],
+    ["member-board", member.page, `/p/${projectSlug}/board`],
     ["setup", page, "/x/github/"],
     ["account", page, "/settings/x/github"],
     ["find", page, "/x/github/find?q=Stream"],

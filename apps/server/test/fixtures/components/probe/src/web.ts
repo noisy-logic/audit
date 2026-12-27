@@ -2,7 +2,7 @@
  * The probe's web module, for the host's tests: plain DOM, no framework, so it shows a slot needs
  * nothing of the app's. A page (with a part loaded on demand, so the package holds a chunk beside
  * `web.js`), its settings panels, a doc block, a slash command, a section on home, a view of every
- * project and a badge kept by realtime.
+ * project, a badge kept by realtime and a mark on every task card.
  */
 import {
   defineWeb,
@@ -11,6 +11,7 @@ import {
   type PageProps,
   type ProjectViewProps,
   type Slot,
+  type TaskMark,
   type WebContext,
   writable,
 } from "@audit/component-sdk/web"
@@ -169,6 +170,36 @@ export default defineWeb({
           return () => {
             stopCount()
             stopRealtime()
+          }
+        },
+      }
+    },
+  },
+  taskMarks: {
+    // Every card gets one, so a board shows marks at their most; a realtime push changes them.
+    status: (context, taskIds) => {
+      const marks = writable<ReadonlyMap<string, TaskMark>>(new Map())
+      const refresh = () =>
+        void context.api
+          .json<{ generation: number; marking: boolean }>("POST", "/marks", { taskIds })
+          .then(
+            ({ generation, marking }) => {
+              if (!marking) return marks.set(new Map())
+              const mark: TaskMark =
+                generation % 2 === 0
+                  ? { icon: "circle-dot", label: `Probe mark ${generation}` }
+                  : { icon: "circle-check", label: `Probe mark ${generation}`, tone: "success" }
+              marks.set(new Map(taskIds.map((id) => [id, mark])))
+            },
+            () => {},
+          )
+      return {
+        get: marks.get,
+        subscribe: (listener) => {
+          const stops = [marks.subscribe(listener), context.onRealtime("marks", refresh)]
+          refresh()
+          return () => {
+            for (const stop of stops) stop()
           }
         },
       }

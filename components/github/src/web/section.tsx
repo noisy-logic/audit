@@ -1,15 +1,19 @@
 /**
  * The GitHub section of a task: the issues and pull requests it tracks, each in its compact form
- * with its state, why tracking is paused when it is, adding one by address or by words, and the
- * items on GitHub that mention the task. The cards come from the host, as the reader may see them;
- * the list follows the server's `github.tracking` pushes and the host's `links.changed`.
+ * with its state (one the reader may not see says only that it is there), why tracking is paused
+ * when it is, adding one by address or by words, and the items on GitHub that mention the task.
+ * The tracker of a private item may share its title and assignees with the task, told first who
+ * will see them. The cards come from the host, as the reader may see them; the list follows the
+ * server's `github.tracking` pushes and the host's `links.changed`.
  */
 import { LINKS_CHANGED, type SectionProps } from "@audit/component-sdk/web"
 import { solid } from "@audit/component-sdk/web/solid"
 import { Banner } from "@audit/kit/banner"
 import { Button, IconButton } from "@audit/kit/button"
+import { Switch } from "@audit/kit/choice"
 import { Input } from "@audit/kit/field"
 import Plus from "lucide-solid/icons/plus"
+import Search from "lucide-solid/icons/search"
 import X from "lucide-solid/icons/x"
 import { createMemo, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js"
 import {
@@ -17,6 +21,7 @@ import {
   GitHubScope,
   keys,
   messageOf,
+  type TaskItem,
   type TrackedItem,
   type TrackingView,
   useGitHub,
@@ -32,8 +37,58 @@ const nameOf = (url: string) => {
   return match === null ? url : `${match[1]}#${match[2]}`
 }
 
-const itemPath = (taskId: string, item: TrackedItem) =>
-  `/tasks/${taskId}/tracking/${encodeURIComponent(item.host)}/${item.repository}/${item.number}`
+/**
+ * The switch that lets a private item's title and assignees reach the task, off until its tracker
+ * turns it on, with who would then see them.
+ */
+const Share = (props: {
+  readonly taskId: string
+  readonly item: Extract<TaskItem, { visible: true }>
+  readonly onChanged: () => void
+}) => {
+  const { context, t } = useGitHub()
+  const audience = createQuery(context, () => ({
+    queryKey: keys.audience(props.taskId),
+    queryFn: () =>
+      context.api.json<{ people: ReadonlyArray<unknown>; more: boolean }>(
+        "GET",
+        `/tasks/${props.taskId}/tracking/audience`,
+      ),
+    staleTime: 60_000,
+  }))
+  const [busy, setBusy] = createSignal(false)
+  const change = async (share: boolean) => {
+    setBusy(true)
+    try {
+      await context.api.json("PUT", `/tasks/${props.taskId}/tracking/${props.item.id}/share`, {
+        share,
+      })
+      props.onChanged()
+      context.toast({ title: share ? t("sharedToast") : t("unsharedToast") })
+    } catch (failure) {
+      context.toast({ title: messageOf(failure, t), tone: "error" })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div class="gh-share">
+      <Switch
+        label={t("shareLabel")}
+        checked={props.item.shared}
+        disabled={busy()}
+        onChange={(share) => void change(share)}
+      />
+      <p class="gh-help">
+        <Show when={audience().data} fallback={t("shareHelp", { count: "…" })}>
+          {(seen) =>
+            t(seen().more ? "shareHelpMore" : "shareHelp", { count: seen().people.length })
+          }
+        </Show>
+      </p>
+    </div>
+  )
+}
 
 const Tracking = (props: { readonly taskId: string }) => {
   const { context, t } = useGitHub()
@@ -43,7 +98,7 @@ const Tracking = (props: { readonly taskId: string }) => {
   }))
   const urls = createMemo(
     () => [
-      ...(tracking().data?.items ?? []).map((item) => item.url),
+      ...(tracking().data?.items ?? []).flatMap((item) => (item.visible ? [item.url] : [])),
       ...(tracking().data?.suggestions ?? []).map((item) => item.url),
     ],
     [],
@@ -121,9 +176,9 @@ const Tracking = (props: { readonly taskId: string }) => {
     }
   }
 
-  const untrack = async (item: TrackedItem) => {
+  const untrack = async (item: TaskItem) => {
     try {
-      await context.api.json("DELETE", itemPath(props.taskId, item))
+      await context.api.json("DELETE", `/tasks/${props.taskId}/tracking/${item.id}`)
       refresh()
       context.toast({ title: t("stopped") })
     } catch (failure) {
@@ -162,16 +217,38 @@ const Tracking = (props: { readonly taskId: string }) => {
         <ul class="gh-list" aria-label={t("tracked")}>
           <For each={tracking().data?.items}>
             {(item) => (
-              <li class="gh-row">
-                <div class="gh-row-card">
-                  <CardView url={item.url} view={viewOf(item.url)} variant="inline" />
+              <li class="gh-tracked">
+                <div class="gh-row">
+                  <Show
+                    when={item.visible ? item : undefined}
+                    fallback={<p class="gh-row-card gh-help">{t("hiddenItem")}</p>}
+                  >
+                    {(seen) => (
+                      <div class="gh-row-card">
+                        <CardView url={seen().url} view={viewOf(seen().url)} variant="inline" />
+                      </div>
+                    )}
+                  </Show>
+                  <IconButton
+                    size="sm"
+                    icon={X}
+                    label={
+                      item.visible
+                        ? t("stopTracking", { name: nameOf(item.url) })
+                        : t("stopTrackingHidden")
+                    }
+                    onClick={() => void untrack(item)}
+                  />
                 </div>
-                <IconButton
-                  size="sm"
-                  icon={X}
-                  label={t("stopTracking", { name: nameOf(item.url) })}
-                  onClick={() => void untrack(item)}
-                />
+                <Show
+                  when={
+                    item.visible && item.private && item.trackedBy === context.user?.id
+                      ? item
+                      : undefined
+                  }
+                >
+                  {(mine) => <Share taskId={props.taskId} item={mine()} onChanged={refresh} />}
+                </Show>
               </li>
             )}
           </For>
@@ -194,7 +271,12 @@ const Tracking = (props: { readonly taskId: string }) => {
             setError(null)
           }}
         />
-        <Button type="submit" size="base" icon={Plus} loading={busy()}>
+        <Button
+          type="submit"
+          size="base"
+          icon={/^https?:\/\//i.test(text().trim()) ? Plus : Search}
+          loading={busy()}
+        >
           {/^https?:\/\//i.test(text().trim()) ? t("track") : t("search")}
         </Button>
       </form>

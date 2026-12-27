@@ -58,6 +58,7 @@
         "keywords": ["probe"]
       }
     ],
+    "taskMarks": [{ "id": "status" }],
     "docBlocks": [
       {
         "type": "note",

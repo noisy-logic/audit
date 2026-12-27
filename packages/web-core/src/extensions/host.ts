@@ -93,6 +93,7 @@ const declared = (
   linkCards: contributes.links?.filter((link) => link.card === true).map((link) => link.id) ?? [],
   sideViews: contributes.sideViews?.map((view) => view.id) ?? [],
   projectViews: contributes.projectViews?.map((view) => view.id) ?? [],
+  taskMarks: contributes.taskMarks?.map((mark) => mark.id) ?? [],
   badges: contributes.navigation?.filter((entry) => entry.badge === true).map((e) => e.page) ?? [],
   commands: contributes.commands?.map((command) => command.id) ?? [],
   slashCommands: contributes.slashCommands?.map((command) => command.id) ?? [],
@@ -265,6 +266,10 @@ export const featureOf = (
     projectViews: (contributes.projectViews ?? []).map((view) => ({
       id: `x/${id}/${view.id}`,
       label: text(view.title),
+    })),
+    taskMarks: (contributes.taskMarks ?? []).map((mark) => ({
+      id: `${id}:${mark.id}`,
+      marks: (taskIds) => guarded(id, () => web.taskMarks?.[mark.id]?.(context, taskIds)),
     })),
   }
 }

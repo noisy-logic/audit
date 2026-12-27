@@ -38,7 +38,7 @@ The same place shows which account is linked, since when, whether Audit uses it,
   access on GitHub, the card turns back into a plain address.
 - Other people see what their own access allows. Someone who cannot read the repository sees only
   the address that was written, never the title or the state, unless you track the item on a task
-  and agree to share its title and assignees there (see below).
+  and turn on sharing its title and assignees there (see below).
 - Your token is encrypted for you alone. Disconnecting revokes it at GitHub; if GitHub cannot be
   reached then, Audit tries again until it can.
 
@@ -57,7 +57,14 @@ A task can track one or more issues or pull requests. In the task's **GitHub** s
 item's address or search for it by words, then choose **Track**; the cross beside an item stops
 tracking it. You can add only items your own GitHub account sees, on tasks you may move. A task
 tracks at most 20 items, and one person at most 500. Each tracked item shows its state, and changes
-on GitHub show at once.
+on GitHub show at once. Someone who cannot see an item reads only **An item you cannot see on
+GitHub**: not its address, title or state.
+
+The task's card on the board, in My tasks and in the task list carries a small sign of what it
+tracks, read out by screen readers and shown on hover in the list: the issue's or pull request's
+state (open, closed, merged, closed without merging), how many of several items are still open, or
+that tracking is paused. Each state has its own icon. You see the sign only for items you may see
+yourself.
 
 From then on the task follows them, as your project's managers chose in the project's GitHub
 settings:
@@ -68,9 +75,11 @@ settings:
 - Optionally, the task's title and assignees follow the first item. Assignees are the item's
   assignees who linked their GitHub account and can see the task; people assigned in Audit who
   never linked one stay assigned. For an item of a private repository this happens only once the
-  person who added it agrees, for that item: before asking, Audit shows them who can see the task,
-  because the title then reaches all of them, and the task's history, search and exports. They can
-  take it back at any time; what was already written stays.
+  person who added it turns on **Share its title and assignees with the task** under that item in
+  the GitHub section. It is off by default, and only they see the switch; the sentence under it
+  says how many people can see the task, because the title then reaches all of them, and the task's
+  history, search and exports. Nothing else of the item is shared. They can turn it off at any time;
+  what was already written stays.
 
 These changes are made by the GitHub component on behalf of the person who added the item, and
 appear so in the task's history. If you move the task yourself after an item changed, your move

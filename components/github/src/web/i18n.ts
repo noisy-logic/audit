@@ -60,6 +60,26 @@ const en = {
     "The board has no column to move the task to. Pick one in the project's GitHub settings.",
   trackedBy: "Moves the task when it is closed or merged",
   readOnly: "Audit only reads GitHub: tracking moves this task, never the issue.",
+  hiddenItem: "An item you cannot see on GitHub",
+  stopTrackingHidden: "Stop tracking this item",
+  privateItem: "Private",
+  shareLabel: "Share its title and assignees with the task",
+  shareHelp:
+    "On: the task may take this item's title and assignees, and everyone who can see the task ({count} people) will see them.",
+  shareHelpMore:
+    "On: the task may take this item's title and assignees, and everyone who can see the task ({count} people or more) will see them.",
+  sharedToast: "Its title and assignees are shared with the task",
+  unsharedToast: "No longer shared",
+  // Marks on tasks' cards
+  markPaused: "GitHub tracking paused",
+  markIssueOpen: "Issue open",
+  markIssueClosed: "Issue closed",
+  markPullOpen: "Pull request open",
+  markPullMerged: "Pull request merged",
+  markPullClosed: "Pull request closed without merging",
+  markUnknown: "Tracks an item on GitHub",
+  markItems: "{count} GitHub items, {open} open",
+  markItemsDone: "{count} GitHub items, all finished",
   // The person's account
   accountTitle: "Your GitHub account",
   accountWhat:
@@ -96,6 +116,14 @@ const en = {
   readOnlyText:
     "The app asks for read-only permissions. Audit shows cards and moves tasks here; it never comments, labels, closes or changes anything on GitHub.",
   registerTitle: "Register a GitHub App",
+  setupWhat:
+    "A GitHub App is how GitHub lets a service such as Audit read repositories, with permissions you grant and can take back at any time. Setting it up takes three steps:",
+  setupStep1:
+    "Register the app. GitHub opens with its settings filled in; choose Create GitHub App there and you come back here.",
+  setupStep2:
+    "Install it on the organization or account whose repositories Audit may read, and choose which ones.",
+  setupStep3:
+    "Each person then connects their own GitHub account, to see cards of private repositories.",
   registerText:
     "Your browser goes to GitHub with the app's settings filled in, and comes back here with its keys.",
   host: "Host",

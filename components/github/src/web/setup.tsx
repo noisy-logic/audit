@@ -57,6 +57,15 @@ const Register = (props: { readonly hosts: ReadonlyArray<string> }) => {
   return (
     <SettingsSection title={t("registerTitle")} description={t("registerText")}>
       <form class="gh-form gh-pad" onSubmit={(event) => void submit(event)}>
+        {/* For someone who has never made a GitHub App: what it is and what comes next. */}
+        <div class="gh-steps-intro">
+          <p>{t("setupWhat")}</p>
+          <ol class="gh-steps">
+            <li>{t("setupStep1")}</li>
+            <li>{t("setupStep2")}</li>
+            <li>{t("setupStep3")}</li>
+          </ol>
+        </div>
         <Show when={props.hosts.length > 1}>
           <Select
             label={t("host")}
@@ -213,21 +222,17 @@ const AppSection = (props: { readonly app: App }) => {
     >
       <Show when={personal()}>
         <div class="gh-pad">
-          <Banner
-            tone="warning"
-            title={t("personalWarningTitle")}
-            action={
-              <a
-                class="gh-link"
-                href={`${webOf(props.app.host)}/settings/apps/${props.app.slug}/advanced`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t("transfer")}
-              </a>
-            }
-          >
-            {t("personalWarning", { owner: props.app.owner })}
+          {/* The link under the text, not beside it: on a phone the text keeps the width. */}
+          <Banner tone="warning" title={t("personalWarningTitle")}>
+            <p class="gh-banner-text">{t("personalWarning", { owner: props.app.owner })}</p>
+            <a
+              class="gh-link"
+              href={`${webOf(props.app.host)}/settings/apps/${props.app.slug}/advanced`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("transfer")}
+            </a>
           </Banner>
         </div>
       </Show>

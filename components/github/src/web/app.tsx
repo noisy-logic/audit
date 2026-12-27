@@ -192,9 +192,25 @@ export interface TrackedItem {
   readonly number: number
 }
 
+/**
+ * An item a task tracks, as the reader may see it: one they may not see is only its id, so they
+ * learn nothing of it, not even its address.
+ */
+export type TaskItem =
+  | { readonly id: string; readonly visible: false }
+  | {
+      readonly id: string
+      readonly visible: true
+      readonly url: string
+      readonly private: boolean
+      readonly trackedBy: string
+      /** Its tracker agreed that the task may take its title and assignees. */
+      readonly shared: boolean
+    }
+
 export interface TrackingView {
   readonly paused: PauseReason | null
-  readonly items: ReadonlyArray<TrackedItem & { readonly trackedBy: string }>
+  readonly items: ReadonlyArray<TaskItem>
   readonly suggestions: ReadonlyArray<TrackedItem>
 }
 
@@ -204,5 +220,6 @@ export const keys = {
   me: ["github", "me"] as const,
   projects: ["github", "projects"] as const,
   tracking: (taskId: string) => ["github", "tracking", taskId] as const,
+  audience: (taskId: string) => ["github", "audience", taskId] as const,
   previews: (urls: ReadonlyArray<string>) => ["github", "previews", ...urls] as const,
 }

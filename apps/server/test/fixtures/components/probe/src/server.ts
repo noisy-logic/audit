@@ -101,6 +101,31 @@ const server: ComponentServer = {
       await host.realtime.publish({ to: "user", userId: params.userId! }, "notes", { count: 1 })
       return new Response(null, { status: 204 })
     })
+    // Marks on tasks' cards: every task gets one, of the current generation; `/marks/next` changes
+    // them live. Refuses more than the 100 tasks a call may hold, and counts what was asked.
+    let generation = 0
+    let marking = true
+    const asked = { calls: 0, tasks: 0, largest: 0 }
+    host.http.route("POST", "/marks", async ({ request }) => {
+      const { taskIds } = (await request.json()) as { taskIds: ReadonlyArray<string> }
+      if (taskIds.length > 100) return json({ error: "too many" }, 400)
+      asked.calls++
+      asked.tasks += taskIds.length
+      asked.largest = Math.max(asked.largest, taskIds.length)
+      return json({ generation, marking })
+    })
+    host.http.route("GET", "/marks/asked", async () => json(asked))
+    // Off, it answers no marks, still asked: a board with the component and without its marks.
+    host.http.route("POST", "/marks/mode", async ({ request, user }) => {
+      marking = ((await request.json()) as { on: boolean }).on
+      await host.realtime.publish({ to: "user", userId: user.id }, "marks", { marking })
+      return new Response(null, { status: 204 })
+    })
+    host.http.route("POST", "/marks/next", async ({ user }) => {
+      generation++
+      await host.realtime.publish({ to: "user", userId: user.id }, "marks", { generation })
+      return new Response(null, { status: 204 })
+    })
     host.http.route("GET", "/resolve/:host", async ({ params }) => {
       try {
         return json({ addresses: await host.net.resolvePublic(params.host!) })

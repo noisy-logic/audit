@@ -33,7 +33,7 @@ import type { Apps } from "./apps.ts"
 import { type Credential, endpoints } from "./client.ts"
 import { formatKey, isRepoName, parseAddress, type RepoName } from "./keys.ts"
 import type { Policy } from "./policy.ts"
-import { pathOf, type Repositories, type RestRepository } from "./repositories.ts"
+import { pathOf, type Repositories, type Repository, type RestRepository } from "./repositories.ts"
 import { LINK } from "./events.ts"
 import type { Visibility } from "./visibility.ts"
 
@@ -61,6 +61,7 @@ interface Seen {
 }
 
 interface TrackedRow {
+  readonly id: string
   readonly task_id: string
   readonly host: string
   readonly repository: string
@@ -324,20 +325,13 @@ export class Tracking {
    * The tracker agrees (or no longer does) that the title and assignees of a private item they
    * track may be written to the task. Agreeing follows them from the next look on.
    */
-  async share(
-    userId: string,
-    taskId: string,
-    hostName: string,
-    repository: number,
-    number: number,
-    share: boolean,
-  ): Promise<boolean> {
+  async share(userId: string, taskId: string, id: string, share: boolean): Promise<boolean> {
     const changed = await this.host.db.query(
-      `update tracked set share = $6, title_hash = case when $6 then null else title_hash end,
-         assignees = case when $6 then null else assignees end
-       where task_id = $1 and host = $2 and repository = $3 and number = $4 and tracked_by = $5
+      `update tracked set share = $4, title_hash = case when $4 then null else title_hash end,
+         assignees = case when $4 then null else assignees end
+       where task_id = $1 and id = $2 and tracked_by = $3
        returning 1`,
-      [taskId, hostName, repository, number, userId, share],
+      [taskId, id, userId, share],
     )
     if (changed.length === 0) return false
     await this.sync(taskId)
@@ -360,19 +354,12 @@ export class Tracking {
     return { people, more: members.length === AUDIENCE }
   }
 
-  async remove(
-    userId: string,
-    taskId: string,
-    hostName: string,
-    repository: number,
-    number: number,
-  ): Promise<boolean> {
+  /** By the item's own id: who may move the task may stop tracking an item they cannot see. */
+  async remove(userId: string, taskId: string, id: string): Promise<boolean> {
     if (!(await this.host.people.can(userId, "task.move", taskId))) return false
-    await this.host.db.query(
-      "delete from tracked where task_id = $1 and host = $2 and repository = $3 and number = $4",
-      [taskId, hostName, repository, number],
-    )
+    await this.host.db.query("delete from tracked where task_id = $1 and id = $2", [taskId, id])
     await this.sync(taskId)
+    await this.host.realtime.publish({ to: "readers", itemId: taskId }, TRACKING_TOPIC, { taskId })
     return true
   }
 
@@ -444,6 +431,11 @@ export class Tracking {
         ],
       )
     }
+    // The task's section and its card's mark show the states.
+    if (looks.some(({ row, seen }) => row.state !== seen.state))
+      await this.host.realtime.publish({ to: "readers", itemId: taskId }, TRACKING_TOPIC, {
+        taskId,
+      })
     await this.pause(taskId, null, tracking!.paused_reason)
   }
 
@@ -827,9 +819,85 @@ export class Tracking {
   }
 
   /**
-   * The task's tracking as one person may see it: the items' keys and addresses (their cards, with
-   * their state, come from the links API, per viewer), why it is paused, and suggestions of items
-   * the person may see. `null` when they may not read the task.
+   * The repository when the person may see it (public, or their own token sees it), else `null`;
+   * `known` keeps the answers of one request.
+   */
+  private async seenRepository(
+    userId: string,
+    hostName: string,
+    id: string | number,
+    known: Map<string, Repository | null>,
+  ): Promise<Repository | null> {
+    const cacheKey = `${hostName}:${id}`
+    const kept = known.get(cacheKey)
+    if (kept !== undefined) return kept
+    const repository = await this.repositories.byId(hostName, Number(id))
+    let seen: Repository | null = null
+    if (repository !== null) {
+      try {
+        const answer = await this.visibility.of(userId, repository, AbortSignal.timeout(5000))
+        if (answer === "visible" || answer === "public") seen = repository
+      } catch {
+        // Not known now: hidden, and nothing kept.
+      }
+    }
+    known.set(cacheKey, seen)
+    return seen
+  }
+
+  /**
+   * What the cards of `taskIds` show of their tracking, as `userId` may see it: for each task they
+   * may read, why its tracking is paused and the kind and state of each item they may see. Tasks
+   * with nothing to show are left out; an item they may not see is not even counted.
+   */
+  async marks(userId: string, taskIds: ReadonlyArray<string>) {
+    const rows = await this.host.db.query<
+      Pick<TrackedRow, "task_id" | "host" | "repository" | "url" | "state">
+    >(
+      `select task_id, host, repository, url, state from tracked
+       where task_id = any($1::text[]) order by added_at, repository, number`,
+      [taskIds],
+    )
+    const paused = await this.host.db.query<{ task_id: string; paused_reason: PauseReason }>(
+      "select task_id, paused_reason from task_tracking where task_id = any($1::text[]) and paused_reason is not null",
+      [taskIds],
+    )
+    const readable = new Map<string, boolean>()
+    const reads = async (taskId: string) => {
+      let answer = readable.get(taskId)
+      if (answer === undefined) {
+        answer = (await this.host.tasks.get(userId, taskId)) !== null
+        readable.set(taskId, answer)
+      }
+      return answer
+    }
+    const known = new Map<string, Repository | null>()
+    const marks: Record<
+      string,
+      {
+        paused: PauseReason | null
+        items: Array<{ readonly kind: "issue" | "pull"; readonly state: ItemState | null }>
+      }
+    > = {}
+    for (const row of paused) {
+      if (await reads(row.task_id)) marks[row.task_id] = { paused: row.paused_reason, items: [] }
+    }
+    for (const row of rows) {
+      if (!(await reads(row.task_id))) continue
+      if ((await this.seenRepository(userId, row.host, row.repository, known)) === null) continue
+      ;(marks[row.task_id] ??= { paused: null, items: [] }).items.push({
+        kind: /\/pull\/\d+$/.test(row.url) ? "pull" : "issue",
+        state: row.state,
+      })
+    }
+    return marks
+  }
+
+  /**
+   * The task's tracking as one person may see it: the items they may see by key and address (their
+   * cards, with their state, come from the links API, per viewer), the others by their id alone;
+   * why it is paused, and suggestions of items the person may see. `null` when they may not read
+   * the task.
    */
   async view(userId: string, taskId: string) {
     const task = await this.host.tasks.get(userId, taskId)
@@ -862,15 +930,10 @@ export class Tracking {
       repository: number
       number: number
     }> = []
+    const known = new Map<string, Repository | null>()
     for (const item of suggested) {
-      const repository = await this.repositories.byId(item.host, Number(item.repository))
+      const repository = await this.seenRepository(userId, item.host, item.repository, known)
       if (repository === null) continue
-      try {
-        const seen = await this.visibility.of(userId, repository, AbortSignal.timeout(5000))
-        if (seen !== "visible" && seen !== "public") continue
-      } catch {
-        continue
-      }
       suggestions.push({
         key: this.keyOf(item.url),
         url: item.url,
@@ -879,18 +942,23 @@ export class Tracking {
         number: item.number,
       })
     }
-    return {
-      paused: tracking?.paused_reason ?? null,
-      items: rows.map((row) => ({
-        key: this.keyOf(row.url),
-        url: row.url,
-        host: row.host,
-        repository: Number(row.repository),
-        number: row.number,
-        trackedBy: row.tracked_by,
-        shared: row.share,
-      })),
-      suggestions,
+    const items = []
+    for (const row of rows) {
+      const repository = await this.seenRepository(userId, row.host, row.repository, known)
+      items.push(
+        repository === null
+          ? { id: row.id, visible: false as const }
+          : {
+              id: row.id,
+              visible: true as const,
+              key: this.keyOf(row.url),
+              url: row.url,
+              private: repository.private !== false,
+              trackedBy: row.tracked_by,
+              shared: row.share,
+            },
+      )
     }
+    return { paused: tracking?.paused_reason ?? null, items, suggestions }
   }
 }

@@ -63,14 +63,16 @@
 
 /* --- Cards ------------------------------------------------------------------------------------ */
 
+/* Part of the text around it: no fill of its own, a thin edge, tight padding; its one action
+   sits at the end of its first row, not on a row of its own. */
 .gh-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: transparent;
   box-shadow: 0 0 0 1px var(--line);
 }
 
@@ -305,8 +307,10 @@
 
 .gh-actions {
   display: flex;
-  justify-content: flex-end;
+  flex: none;
+  align-items: center;
   gap: 8px;
+  margin-block: -4px;
 }
 
 /* One row: a comment's address, a tracked item. Its height is the neutral line's. */
@@ -376,6 +380,44 @@
 .gh-row-card {
   flex: 1;
   min-width: 0;
+}
+
+.gh-tracked {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* The sharing switch of a private item, under its row: its sentence says who will see what. */
+.gh-share {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block-end: 4px;
+  /* Under the item it belongs to, aligned with its title. */
+  padding-inline-start: 26px;
+}
+
+.gh-steps-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  color: var(--fg);
+}
+
+.gh-steps-intro p {
+  margin: 0;
+}
+
+.gh-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: decimal;
 }
 
 .gh-row-actions {
@@ -458,4 +500,9 @@
   .gh-row {
     min-height: 44px;
   }
+}
+
+/* A banner's text with its link on the line below. */
+.gh-banner-text {
+  margin: 0 0 4px;
 }

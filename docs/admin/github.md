@@ -193,10 +193,17 @@ task when an item is closed or merged (to a column picked from the project's boa
 done column), moving it back
 when reopened, waiting until every item is finished, and whether the title and assignees follow the
 first item. For an item of a private repository, the title and assignees follow only once the
-person who tracks it agreed for that item, after being shown who can see the task; a manager cannot
-turn this on for them. By default only the moves on close and reopen are on. If the chosen column
+person who tracks it turned on **Share its title and assignees with the task** for that item, under
+a sentence that says how many people can see the task; it is off by default and a manager cannot
+turn it on for them. Nothing else of the item is shared: someone who cannot see it gets, from the
+task's section, its card's sign and every other answer, only that the task tracks an item, by an
+id of its own, never its address, title or state. By default only the moves on close and reopen are on. If the chosen column
 is deleted or changes category, the first column of its former category is used; if the board has
 none, tracking pauses with that reason.
+
+Tasks' cards on the board, in My tasks and in the task list show the state of what they track. The
+app asks the component only for the cards on screen, at most 100 tasks at a time, and each person
+gets only the states of items they may see.
 
 Changes are made by the component on behalf of the person who added the item, through a delegation
 they give when they first track something; they can revoke it like any other. Automatic moves show
