@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/solid-router"
-import { AdminWorkspacePage } from "../admin/workspace-pages.tsx"
+import { AdminWorkspacePage } from "../admin/workspace-page.tsx"
 
 export const Route = createFileRoute("/_app/admin/workspace")({
   staticData: { screen: true },

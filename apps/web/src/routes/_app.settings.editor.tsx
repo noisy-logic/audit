@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/solid-router"
-import { EditorPage } from "../settings/editor-privacy-pages.tsx"
+import { EditorPage } from "../settings/editor-page.tsx"
 
 export const Route = createFileRoute("/_app/settings/editor")({
   staticData: { screen: true },
