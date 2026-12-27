@@ -1429,6 +1429,72 @@ test("rows keep their own heights after a filter is cleared, and the card menu k
   await expect(done.getByRole("button", { name: "Plain 0", exact: true })).toBeFocused()
 })
 
+test("cards of many heights never overlap, however often a search is typed and cleared", async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  // A board shaped like the demo's: a long first column of one- and two-line titles, some with a
+  // due date, every priority, longer than the screen.
+  const board = await projectWithBoard(page.request, "Search rounds")
+  const verbs = ["Review", "Draft", "Fix", "Refactor", "Document", "Test", "Ship", "Plan", "Audit"]
+  const objects = [
+    "the billing export",
+    "the onboarding flow",
+    "search ranking",
+    "the invoice template",
+    "retry policy",
+    "the audit trail",
+    "mobile navigation",
+    "the release checklist",
+    "calendar sync",
+    "the vendor review",
+    "data retention",
+    "the metrics dashboard",
+  ]
+  const areas = ["for Q3", "before launch", "in staging", "with support", "for EU customers"]
+  const priorities = ["none", "low", "medium", "high", "urgent"]
+  const columns = [...board.columns.values()]
+  for (let index = 0, seed = 0; index < 70; index += 1) {
+    seed = (seed * 7 + 3) % 97
+    await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, {
+      title: `${verbs[seed % 9]} ${objects[(seed + index) % 12]} ${areas[index % 5]}`,
+      priority: priorities[(seed + index) % 5],
+      ...(index % 3 === 0
+        ? { dueAt: new Date(Date.now() + index * 86_400_000).toISOString() }
+        : {}),
+      columnId: columns[index % 3 === 0 ? 0 : index % columns.length],
+    })
+  }
+  await openBoard(page, board.slug)
+  const search = page.getByRole("searchbox", { name: "Search this board" })
+  const clear = page.getByRole("button", { name: "Clear", exact: true })
+  /** Where a row does not start at the end of the one above it (its card and the gap). */
+  const misplaced = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("main ul[aria-label]")].flatMap((list) => {
+        const boxes = [...list.querySelectorAll(":scope > li[data-row-for]")]
+          .map((row) => row.getBoundingClientRect())
+          .toSorted((a, b) => a.top - b.top)
+        return boxes.slice(1).flatMap((box, at) => {
+          const gap = Math.round(box.top - boxes[at]!.bottom)
+          return gap === 0 ? [] : [`${list.getAttribute("aria-label")} row ${at + 2}: ${gap} px`]
+        })
+      }),
+    )
+  await expect(page.locator("main li[data-row-for]").first()).toBeVisible()
+  await expect.poll(misplaced).toEqual([])
+  for (let round = 0; round < 10; round += 1) {
+    await search.pressSequentially(round % 2 === 0 ? "vendor" : "audit", { delay: 70 })
+    // Cleared once the matching cards are in on most rounds, at once on the others.
+    if (round % 3 !== 2) await page.waitForTimeout(1_200)
+    if (round % 4 === 3) await search.fill("")
+    else await clear.click()
+    await expect(search).toHaveValue("")
+    await expect.poll(misplaced, { message: `round ${round}` }).toEqual([])
+  }
+})
+
 test("a search says how many of the board's tasks it shows once the total is in, and its end says the board is whole", async ({
   page,
 }) => {
