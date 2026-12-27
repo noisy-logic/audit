@@ -217,6 +217,11 @@ export interface ComponentManifest {
   readonly requires?: Readonly<Record<string, string>>
   /** Services it uses when present. */
   readonly optional?: Readonly<Record<string, string>>
+  /**
+   * Extension points of other components it implements, by id and the range of the owner's version:
+   * `{ "assistant.tools": "^1.0.0" }`. Many components may implement one.
+   */
+  readonly implements?: Readonly<Record<string, string>>
   /** Services it offers, `<own id>.<name>` to version. */
   readonly provides?: Readonly<Record<string, string>>
   readonly contributes?: ComponentContributions

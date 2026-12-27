@@ -58,6 +58,7 @@ import type {
   ComponentEventOptions,
   ComponentJobContext,
   EventRef,
+  ExtensionRef,
   ComponentMethod,
   ComponentNotification,
   ComponentQueries,
@@ -255,6 +256,12 @@ export interface TestHost extends ServerHost {
   readonly resolved: Array<string>
   /** A handle for a member, as a route gets one in `request.person`. */
   readonly personFor: (userId: string) => Person
+  /**
+   * A member's handle as another component's service call hands it over (`assistant: true` for
+   * one made with `person.assistant()` there): an assistant handle that crossed needs no
+   * `assistant` permission in this component, as on the server.
+   */
+  readonly crossedPersonFor: (userId: string, options?: { readonly assistant?: boolean }) => Person
   /** Calls a member route as `user`. */
   readonly call: (
     user: ComponentUser,
@@ -322,6 +329,19 @@ export interface TestHost extends ServerHost {
   readonly provideService: <T extends object>(ref: ServiceRef<T>, impl: T) => void
   /** Stops offering it: calls reject with `ServiceUnavailable`. */
   readonly withdrawService: (id: string) => void
+  /**
+   * Implements one of the component's own extension points as another component would: what
+   * `host.services.implementations(ref)` lists, under `componentId`.
+   */
+  readonly provideImplementation: <I extends object>(
+    ref: ExtensionRef<I>,
+    componentId: string,
+    impl: I,
+  ) => void
+  /** That component stops: its implementation leaves the list and its calls reject. */
+  readonly withdrawImplementation: (service: string, componentId: string) => void
+  /** What the component itself implements of another's extension point (`implement`). */
+  readonly implementation: <I extends object>(ref: ExtensionRef<I>) => I
   readonly runCommand: (name: string, args?: ReadonlyArray<string>) => Promise<Array<string>>
   /** Runs its demo data as `ownerId`, the workspace's owner, who must be among `people`. */
   readonly runSeeds: (ownerId: string) => Promise<void>
@@ -508,11 +528,14 @@ const insideTransaction = <A>(name: string, body: () => A): A => {
 }
 
 /**
- * Core's tables a component's migration may reference (calendar's keys to people, items, projects
- * and teams), with only their ids: the people this host knows and the items it made. Projects and
- * teams are never in memory, so theirs stay empty.
+ * Core's extensions (pgvector's `halfvec`, `pg_trgm`) and the tables a component's migration may
+ * reference (calendar's keys to people, items, projects and teams), with only their ids: the
+ * people this host knows and the items it made. Projects and teams are never in memory, so theirs
+ * stay empty.
  */
 const CORE_TABLES = `
+  create extension if not exists vector schema public;
+  create extension if not exists pg_trgm schema public;
   create table public."user" (id uuid primary key);
   create table public.entities (id uuid primary key);
   create table public.projects (id uuid primary key);
@@ -594,6 +617,9 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
   const transformers = new Map<string, (value: never, context: never) => Promise<unknown>>()
   const provided = new Map<string, object>()
   const external = new Map<string, object>()
+  const implemented = new Map<string, object>()
+  /** Fake implementations of its own extension points, by service, then by component. */
+  const implementers = new Map<string, Map<string, object>>()
   const itemTypes = new Map<string, ItemTypeImpl>()
   const cli = new Map<
     string,
@@ -638,6 +664,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       assistant: boolean
       signal?: AbortSignal
       delegationId?: string
+      /** An assistant handle another component made: its permission was checked there. */
+      crossed?: boolean
     }
   >()
   let provider:
@@ -672,13 +700,14 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     userId: string,
     assistant = false,
     origin: { signal?: AbortSignal; delegationId?: string } = {},
+    crossed = false,
   ): Person => {
     const handle: Person = Object.freeze({
       kind: assistant ? ("assistant" as const) : ("person" as const),
       userId,
-      assistant: () => person(userId, true, origin),
+      assistant: () => person(userId, true, origin, assistant && crossed),
     })
-    handles.set(handle, { userId, assistant, ...origin })
+    handles.set(handle, { userId, assistant, ...origin, crossed: assistant && crossed })
     return handle
   }
   const self: Acting = Object.freeze({ kind: "component" as const, userId: null })
@@ -696,7 +725,9 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     ) {
       throw new Error(`Components may not run ${command}`)
     }
-    if (handle.assistant) requirePermission("assistant", "Acting as the assistant")
+    if (handle.assistant && handle.crossed !== true) {
+      requirePermission("assistant", "Acting as the assistant")
+    }
     if (handle.signal?.aborted === true) {
       throw new Error(
         "This person's handle ended with the request it came from (the response ended, or their session or access did)",
@@ -762,12 +793,15 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         })
   }
 
-  const serviceProxy = <T extends object>(service: string): T =>
+  const serviceProxy = <T extends object>(
+    service: string,
+    target: () => object | undefined = () => external.get(service),
+  ): T =>
     new Proxy({} as T, {
       get: (_target, property) => {
         if (property === "then" || typeof property !== "string") return undefined
         return async (...args: ReadonlyArray<unknown>) => {
-          const impl = external.get(service) as Record<string, unknown> | undefined
+          const impl = target() as Record<string, unknown> | undefined
           if (impl === undefined) throw new ServiceUnavailable(service)
           const method = impl[property]
           if (typeof method !== "function")
@@ -926,6 +960,18 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
               ]
         })
       }),
+    scan: async (page: { readonly after: string | null; readonly limit: number }) =>
+      io(async () => {
+        requirePermission("content.read_all", "host.items.scan")
+        if (!Number.isInteger(page.limit) || page.limit < 1 || page.limit > 1000) {
+          throw Object.assign(new Error("limit is 1 to 1000"), { _tag: "ValidationError" })
+        }
+        return [...itemStore.values()]
+          .filter((item) => !item.deleted && (page.after === null || item.id > page.after))
+          .toSorted((a, b) => (a.id < b.id ? -1 : 1))
+          .slice(0, page.limit)
+          .map((item) => ({ id: item.id, type: item.type }))
+      }),
     /** `text` kept to what the person may read; `readable` already leaves deleted items out. */
     textFor: async (userId: string, itemIds: ReadonlyArray<string>) => {
       const texts = await items.text(itemIds)
@@ -952,6 +998,22 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       }),
     reindex: async (itemIds: ReadonlyArray<string>) =>
       io(async () => void record("items", "reindex", null, [itemIds])),
+    /** Every person of the host who reads `itemId` reads each kept id too. */
+    sharedWithReadersOf: async (itemId: string, itemIds: ReadonlyArray<string>) =>
+      io(async () => {
+        requirePermission("content.read_all", "host.items.sharedWithReadersOf")
+        const audience = itemStore.get(itemId)
+        if (audience === undefined || audience.deleted) return []
+        const readers = [...users.keys()].filter((userId) => readsItem(userId, audience))
+        return [...new Set(itemIds)].filter((candidate) => {
+          const item = itemStore.get(candidate)
+          return (
+            item !== undefined &&
+            !item.deleted &&
+            readers.every((userId) => readsItem(userId, item))
+          )
+        })
+      }),
     titled: async (type: string, titles: ReadonlyArray<string>) =>
       io(async () => {
         if (titles.length > 100) throw new Error("At most 100 titles per call")
@@ -1037,8 +1099,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           boardId: input.boardId,
           columnId: input.columnId ?? crypto.randomUUID(),
           done: false,
+          priority: "none",
           dueAt: input.dueAt ?? null,
           assignees: [...(input.assignees ?? [])],
+          updatedAt: new Date(),
         } satisfies TaskSummary
       }),
     update: async (acting, taskId, patch, changeOptions) =>
@@ -1057,8 +1121,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           boardId: "",
           columnId: "",
           done: false,
+          priority: "none",
           dueAt: patch.dueAt ?? null,
           assignees: [...(patch.assignees ?? [])],
+          updatedAt: new Date(),
         } satisfies TaskSummary
       }),
     move: async (acting, taskId, columnId, changeOptions) =>
@@ -1077,8 +1143,10 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           boardId: "",
           columnId,
           done: false,
+          priority: "none",
           dueAt: null,
           assignees: [],
+          updatedAt: new Date(),
         } satisfies TaskSummary
       }),
     comment: async (acting, taskId, markdown) =>
@@ -1086,6 +1154,13 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         record("tasks", "comment", actingAs(acting), [taskId, markdown])
         return { id: crypto.randomUUID() }
       }),
+    list: async (userId, query) =>
+      io(async () => (record("tasks", "list", userId, [query]), [] as Array<TaskSummary>)),
+    link: async (acting, taskId, targetId, kind) =>
+      io(
+        async () =>
+          void record("tasks", "link", actingAs(acting, "task.link"), [taskId, targetId, kind]),
+      ),
   }
 
   const docs: ServerHost["docs"] = {
@@ -1105,6 +1180,38 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         record("docs", "rename", actingAs(acting), [docId, title])
         return { id: docId, title, parentId: "", projectId: null } satisfies DocSummary
       }),
+    content: async (userId, docId) =>
+      io(async () => (record("docs", "content", userId, [docId]), null)),
+    edit: async (acting, docId, input) =>
+      io(async () => {
+        record("docs", "edit", actingAs(acting, "doc.edit.apply"), [docId, input])
+        return { id: docId, title: "", parentId: "", projectId: null } satisfies DocSummary
+      }),
+    comment: async (acting, docId, input) =>
+      io(async () => {
+        record("docs", "comment", actingAs(acting, "doc.comment.create"), [docId, input])
+        return { id: crypto.randomUUID() }
+      }),
+    paragraph: async (userId, docId, quote) =>
+      io(async () => (record("docs", "paragraph", userId, [docId, quote]), null)),
+    editParagraph: async (acting, docId, input) =>
+      io(
+        async () =>
+          void record("docs", "editParagraph", actingAs(acting, "doc.upkeep.apply"), [
+            docId,
+            input,
+          ]),
+      ),
+    unlinkedMentions: async (userId, docId) =>
+      io(async () => (record("docs", "unlinkedMentions", userId, [docId]), null)),
+    linkMention: async (acting, docId, sourceId) =>
+      io(
+        async () =>
+          void record("docs", "linkMention", actingAs(acting, "doc.mention.link"), [
+            docId,
+            sourceId,
+          ]),
+      ),
   }
 
   const chat: ServerHost["chat"] = {
@@ -1120,6 +1227,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         async () =>
           void record("chat", "edit", actingAs(acting, "message.edit"), [messageId, markdown]),
       ),
+    recent: async (userId, channelId, limit) =>
+      io(async () => (record("chat", "recent", userId, [channelId, limit]), null)),
   }
 
   const emitEvent = async (eventName: string, data: Readonly<Record<string, unknown>>) => {
@@ -1183,6 +1292,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       list.map((entry) => ({ type, durable: entry.durable })),
     ),
     services: [...provided.keys()],
+    implementations: [...implemented.keys()],
     cli: [...cli.keys()],
     seed: seeds.length > 0,
     ranker: rankFn !== undefined,
@@ -1621,6 +1731,21 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           },
         }
       },
+      implement: (ref, impl) => {
+        if (manifest.implements?.[ref.id] === undefined) {
+          throw new Error(`Extension point ${ref.id} is not declared in implements`)
+        }
+        implemented.set(ref.id, impl)
+      },
+      implementations: <I extends object>(ref: ExtensionRef<I>) => {
+        if (manifest.provides?.[ref.id] === undefined) {
+          throw new Error(`Extension point ${ref.id} is not declared in provides`)
+        }
+        return [...(implementers.get(ref.id)?.keys() ?? [])].map((componentId) => ({
+          componentId,
+          service: serviceProxy<I>(ref.id, () => implementers.get(ref.id)?.get(componentId)),
+        }))
+      },
     },
     hooks: {
       before: (hookName, handler, hookOptions) => {
@@ -1665,6 +1790,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         io(async () => (record("richText", "mask", userId, []), texts)),
       store: async (acting, text) =>
         io(async () => (record("richText", "store", actingAs(acting), []), text)),
+      resolveLinks: async (userId, markdown) =>
+        io(async () => (record("richText", "resolveLinks", userId, []), markdown)),
     },
     references: {
       ...setReferences,
@@ -1686,6 +1813,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         io(async () => (record("projects", "get", userId, [projectId]), null)),
       list: async (userId) =>
         io(async () => (record("projects", "list", userId, []), [] as Array<ProjectSummary>)),
+      channel: async (userId, projectId) =>
+        io(async () => (record("projects", "channel", userId, [projectId]), null)),
     },
     files: {
       get: async (userId, fileId) =>
@@ -1780,6 +1909,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     jobQueue,
     scheduled,
     personFor: (userId) => person(userId),
+    crossedPersonFor: (userId, crossing) =>
+      person(userId, crossing?.assistant === true, {}, crossing?.assistant === true),
     call: async (user, method, path, init = {}) => {
       if ((await host.people.get(user.id)) === null) return new Response(null, { status: 403 })
       const found = dispatch(routes, method, path)
@@ -1923,6 +2054,18 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     },
     provideService: (ref, impl) => void external.set(ref.id, impl),
     withdrawService: (service) => void external.delete(service),
+    provideImplementation: (ref, componentId, impl) => {
+      const list = implementers.get(ref.id) ?? new Map<string, object>()
+      list.set(componentId, impl)
+      implementers.set(ref.id, list)
+    },
+    withdrawImplementation: (service, componentId) =>
+      void implementers.get(service)?.delete(componentId),
+    implementation: <I extends object>(ref: ExtensionRef<I>) => {
+      const impl = implemented.get(ref.id)
+      if (impl === undefined) throw new Error(`It does not implement ${ref.id}`)
+      return impl as I
+    },
     runCommand: async (commandName, args = []) => {
       const command = cli.get(commandName)
       if (command === undefined) throw new Error(`No command ${commandName}`)

@@ -3,7 +3,7 @@ import { createDoc, grantDocAccess, setDocRestricted } from "@audit/application/
 import { createFolder, setFolderRestricted } from "@audit/application/docs/folders"
 import { loadDocState, saveDocContent } from "@audit/application/docs/content"
 import { graph } from "@audit/application/graph/queries"
-import { linkUnlinkedMention, unlinkedMentions } from "@audit/application/graph/unlinked"
+import { linkUnlinkedMention, unlinkedMentions } from "@audit/application/docs/unlinked"
 import { createProject } from "@audit/application/projects/commands"
 import { defaultBoardId } from "@audit/application/projects/read"
 import { backlinks } from "@audit/application/references"

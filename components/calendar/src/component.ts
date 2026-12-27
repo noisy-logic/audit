@@ -5,7 +5,9 @@
  * `createCalendarServer(options)` takes the clock as a test seam; the package's entry
  * (`server.ts`) passes none.
  */
-import type { ComponentServer, ServerHost } from "@audit/component-sdk/server"
+import type { AssistantToolProvider } from "@audit/component-assistant/tools"
+import { type ComponentServer, extensionRef, type ServerHost } from "@audit/component-sdk/server"
+import { calendarAssistantTools } from "./assistant.ts"
 import { type Announcement, createCalendarService } from "./calendar.ts"
 import { createFeed } from "./feed.ts"
 import { defineItems } from "./items.ts"
@@ -34,6 +36,11 @@ export const createCalendarServer = (options: CalendarOptions = {}): ComponentSe
 
     defineItems(host)
     calendarRoutes(host, calendar, feed)
+    // The assistant, where it runs, may list the person's events and propose new ones.
+    host.services.implement(
+      extensionRef<AssistantToolProvider>("assistant.tools"),
+      calendarAssistantTools(calendar),
+    )
     host.jobs.handle(REMINDER_JOB, (data) => reminders.run(data))
 
     // Every project gets a calendar, also those made before the component ran.

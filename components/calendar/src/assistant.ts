@@ -1,9 +1,10 @@
 /**
  * What an assistant may do with the calendar, as plain functions on the calendar's service: list
  * a person's events, and propose an event that the person accepts before it is made. They hold
- * the rules the built-in assistant's `list_events` and `create_event` tools had, ready to be
- * offered to an assistant component as its tools.
+ * the rules the built-in assistant's `list_events` and `create_event` tools had;
+ * `calendarAssistantTools` offers them to the assistant component through `assistant.tools`.
  */
+import type { AssistantToolInfo, AssistantToolProvider } from "@audit/component-assistant/tools"
 import type { Person } from "@audit/component-sdk/server"
 import { type CalendarService, MAX_WINDOW_MS } from "./calendar.ts"
 import { notFound } from "./http/respond.ts"
@@ -106,3 +107,118 @@ export const createProposedEvent = (
     attendees: [],
     reminders: [],
   })
+
+/** The calendar's tools as `assistant.tools` offers them to the assistant. */
+const TOOLS: ReadonlyArray<AssistantToolInfo> = [
+  {
+    name: "list_calendars",
+    description: "List the calendars the user can see, with their ids.",
+    input: { type: "object", properties: {} },
+    mode: "read",
+  },
+  {
+    name: "list_events",
+    description: "List calendar events in a time range (ISO 8601 dates, at most a year).",
+    input: {
+      type: "object",
+      properties: { from: { type: "string" }, to: { type: "string" } },
+      required: ["from", "to"],
+    },
+    mode: "read",
+  },
+  {
+    name: "create_event",
+    description:
+      "Propose creating a calendar event in one of the user's calendars. Times are ISO 8601.",
+    input: {
+      type: "object",
+      properties: {
+        calendarId: { type: "string" },
+        title: { type: "string" },
+        startsAt: { type: "string" },
+        endsAt: { type: "string" },
+      },
+      required: ["calendarId", "title", "startsAt", "endsAt"],
+    },
+    mode: "propose",
+  },
+]
+
+const text = (input: Record<string, unknown>, field: string): string => {
+  const value = input[field]
+  if (typeof value !== "string") throw new Invalid(field, "is required")
+  return value
+}
+
+const objectOf = (input: unknown): Record<string, unknown> =>
+  typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {}
+
+const eventRequest = (input: unknown): EventRequest => {
+  const fields = objectOf(input)
+  return {
+    calendarId: text(fields, "calendarId"),
+    title: text(fields, "title"),
+    startsAt: text(fields, "startsAt"),
+    endsAt: text(fields, "endsAt"),
+  }
+}
+
+/**
+ * What the calendar implements of `assistant.tools`: its calendars and events as the person sees
+ * them, and events proposed in their calendars, made as the assistant once they accept.
+ */
+export const calendarAssistantTools = (calendar: CalendarService): AssistantToolProvider => ({
+  tools: async () => TOOLS,
+  run: async (name, person, input) => {
+    switch (name) {
+      case "list_calendars": {
+        const calendars = await calendar.listCalendars(person.userId)
+        return {
+          kind: "result",
+          output: calendars.map((one) => ({ calendarId: one.id, name: one.name })),
+          itemIds: calendars.map((one) => one.id),
+        }
+      }
+      case "list_events": {
+        const fields = objectOf(input)
+        const events = await listEventsAs(calendar, person.userId, {
+          from: text(fields, "from"),
+          to: text(fields, "to"),
+        })
+        return {
+          kind: "result",
+          output: events.map((event) => ({
+            eventId: event.eventId,
+            calendarId: event.calendarId,
+            title: event.title,
+            startsAt: event.startsAt.toISOString(),
+            endsAt: event.endsAt.toISOString(),
+            allDay: event.allDay,
+            location: event.location,
+          })),
+          itemIds: [...new Set(events.map((event) => event.eventId))],
+        }
+      }
+      case "create_event": {
+        const proposal = await proposeEvent(calendar, person.userId, eventRequest(input))
+        return {
+          kind: "proposal",
+          summary: proposal.preview.summary,
+          fields: proposal.preview.fields,
+          input: proposal.input,
+          itemIds: [proposal.input.calendarId],
+        }
+      }
+      default:
+        throw new Invalid("name", `has no tool ${name}`)
+    }
+  },
+  apply: async (name, person, input) => {
+    if (name !== "create_event") throw new Invalid("name", `has no proposal ${name}`)
+    const made = await createProposedEvent(calendar, person, eventRequest(input))
+    return {
+      output: { eventId: made.eventId, title: made.title, startsAt: made.startsAt.toISOString() },
+      itemIds: [made.eventId],
+    }
+  },
+})

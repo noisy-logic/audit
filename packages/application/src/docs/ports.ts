@@ -26,6 +26,14 @@ import type { ProjectStatus } from "@audit/domain/projects/schema"
 import type { ResourceRole, WorkspaceRole } from "@audit/domain/roles"
 import { Context, type Effect } from "effect"
 
+/** A doc that may name another in its text: its stored JSON content. */
+export interface MentionCandidateRow {
+  readonly id: DocId
+  readonly title: string
+  readonly projectKey: string | null
+  readonly content: unknown
+}
+
 /** A live doc with its entity fields, as stored. */
 export interface DocRow {
   readonly id: DocId
@@ -208,6 +216,8 @@ export interface NewDocComment {
   readonly body: Record<string, unknown>
   readonly bodyText: string
   readonly parentCommentId: CommentId | null
+  /** The assistant writing it for its author (`assistedBy`), or `null`. */
+  readonly assistedBy: string | null
 }
 
 export interface DocCommentPatch {
@@ -348,16 +358,37 @@ export interface DocsReadsShape {
    */
   readonly accessChange: (id: EntityId, parentId: EntityId) => Effect.Effect<AccessChange>
   readonly findDocState: (docId: DocId) => Effect.Effect<DocState>
-  /** The doc's title, JSON content, properties and aliases, live or soft-deleted. */
+  /**
+   * The doc's title, JSON content, properties and aliases, live or soft-deleted, and who answers
+   * for its content: the person who last edited it, else its owner.
+   */
   readonly findDocContent: (docId: DocId) => Effect.Effect<
     | {
         readonly title: string
         readonly content: unknown
         readonly properties: DocProperties
         readonly aliases: ReadonlyArray<string>
+        readonly author: UserId | null
       }
     | undefined
   >
+  /** A live doc's title and aliases. */
+  readonly findDocNames: (
+    docId: DocId,
+  ) => Effect.Effect<
+    { readonly title: string; readonly aliases: ReadonlyArray<string> } | undefined
+  >
+  /**
+   * Live docs other than `docId` that `viewer` can see, with no reference to `docId`, whose text
+   * holds one of `phrases` as whole words (full-text search, then a word-boundary check), best
+   * ranked first, at most `limit`.
+   */
+  readonly listMentionCandidates: (
+    viewer: Actor,
+    docId: DocId,
+    phrases: ReadonlyArray<string>,
+    limit: number,
+  ) => Effect.Effect<ReadonlyArray<MentionCandidateRow>>
   /** The status of the doc's project; null for a space doc, a missing project or doc. */
   readonly findDocProjectStatus: (docId: DocId) => Effect.Effect<ProjectStatus | null>
   /** Versions of a doc, newest first. */

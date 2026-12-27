@@ -35,7 +35,13 @@ test("a reader gets the board's columns in order, with their categories", async 
   expect(columns).not.toBeNull()
   expect(columns!.length).toBeGreaterThan(1)
   expect(columns!.some((column) => column.category === "done")).toBe(true)
-  expect(Object.keys(columns![0]!).toSorted()).toEqual(["category", "id", "name"])
+  expect(Object.keys(columns![0]!).toSorted()).toEqual([
+    "category",
+    "id",
+    "name",
+    "taskCount",
+    "wipLimit",
+  ])
 })
 
 test("someone who may not read the board, or no board at all, gets null", async () => {

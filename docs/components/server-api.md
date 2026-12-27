@@ -198,15 +198,62 @@ that existed before it was installed, so the handler must be idempotent.
 - `host.references.from` and `to`, and `host.tags.of`, read links and tags as a person may see
   them.
 
-Core's own data is reached the same way, as a person: `host.tasks` (`get`, `findByKey`,
-`columns`, `create`, `update`, `move`, `comment`), `host.docs` (`get`, `create`, `rename`),
-`host.chat` (`get`, `post`, `edit`), `host.projects` (`get`, `list`) and `host.files` (`get`).
-`host.chat.get` answers a message's channel and the root of the thread it replies in
-(`threadRootId`, `null` for a message that is not a reply).
+Core's own data is reached the same way, as a person: `host.tasks` (`get`, `findByKey`, `list`,
+`columns`, `create`, `update`, `move`, `comment`, `link`), `host.docs` (`get`, `content`,
+`paragraph`, `create`, `rename`, `edit`, `editParagraph`, `comment`, `unlinkedMentions`,
+`linkMention`), `host.chat` (`get`,
+`recent`, `post`, `edit`), `host.projects`
+(`get`, `list`, `channel`) and `host.files` (`get`). `host.chat.get` answers a message's channel
+and the root of the thread it replies in (`threadRootId`, `null` for a message that is not a
+reply).
+
+- `host.tasks.list(userId, query)` lists the live tasks the person sees that match every condition
+  of `query`, most recently changed first: `assignee` (a person's id), `open` (not done),
+  `projectId`, `boardId`, `updatedFrom` and `updatedTo` (changed in that window), and `limit` (1 to
+  200, 50 by default). `{ assignee: userId, open: true }` is the person's own work; `{ projectId,
+  updatedFrom }` what changed in a project lately. Each task has its `priority` and `updatedAt`.
+- `host.tasks.link(as, taskId, targetId, kind)` links two tasks as the task panel does (`blocks`,
+  `relates` or `duplicates`): `as` needs to edit `taskId` and read `targetId`.
+- `host.docs.content(userId, docId)` reads a doc as the person may: its `markdown` (links to what
+  they may not read keep their place and lose their title), plain `text`, a `contentHash`, and its
+  `author`: who answers for its content (the person who last edited it, else its owner, else
+  `null`); `null` when they may not read it. `host.docs.edit(as, docId, { markdown, baseContentHash? })`
+  replaces its content, kept as a version in its history; with the hash it read, an edit of a doc
+  changed since fails with `_tag: "Conflict"`.
+- `host.docs.paragraph(userId, docId, quote)` finds the paragraph (heading, list item…) holding a
+  passage: its `blockId`, a `blockHash` and its text; `null` when the doc does not hold it.
+  `host.docs.editParagraph(as, docId, { blockId, blockHash, quote, replacement, commentId? })`
+  replaces the passage inside that paragraph only, while the paragraph is unchanged: changes
+  elsewhere in the doc do not matter, and a changed or removed paragraph fails with
+  `_tag: "Conflict"`. With `commentId`, the comment on the doc that suggested the edit is resolved
+  once it is made, so a suggestion shows as done where it sits in the doc.
+- `host.docs.comment(as, docId, { markdown, quote? })` comments on a doc, on a passage when
+  `quote` is given. Made as `person.assistant()`, the comment shows that the assistant wrote it for
+  them: the way a component leaves a suggestion visible in the doc.
+- `host.docs.unlinkedMentions(userId, docId)` lists the other docs the person may read that name
+  the doc (its title or an alias) in plain text without linking it, best match first, as the
+  doc's side panel does: each with its `sourceId`, `sourceTitle`, the name as written, a
+  `snippet`, how often (`count`) and whether the person may edit it (`canLink`); `null` when they
+  may not read the doc. `host.docs.linkMention(as, docId, sourceId)` turns the first one in
+  `sourceId` into a `[[wikilink]]`, as the panel's Link does; it fails with `_tag: "Conflict"`
+  once the source no longer names it unlinked. Both rewrite what people wrote, so neither
+  `editParagraph` nor `linkMention` is the assistant's to do on its own.
+- `host.chat.recent(userId, channelId, limit)` reads the latest messages with text of a channel
+  (1 to 100) as the channel shows them, each with its author's name and plain text; `null` when
+  the person may not read it.
+- `host.projects.channel(userId, projectId)` answers the project's channel (its first public one)
+  while the person may read both; `null` otherwise.
+- Markdown written through these services (a task's description, a comment, a message, a doc's
+  content) resolves its `[[wikilinks]]` among what the acting person may read, from the place it
+  is written in: `[[Doc title]]`, `[[Doc title#Heading]]`, `[[ENG-142]]`, `[[@Name]]`,
+  `[[~channel]]`. A target id written into it that they may not see is dropped, and the link stays
+  unresolved, as for pasted or imported Markdown. `host.richText.resolveLinks(userId, markdown)`
+  does the same for text the component keeps itself (an answer): it returns lossless Markdown
+  whose link comments carry the targets, or the text unchanged when nothing resolved.
 
 `host.tasks.columns(userId, boardId)` lists a board's columns in order, each with its `id`, `name`
-and `category` (`backlog`, `todo`, `in_progress`, `done`, `canceled`), or `null` when the person
-may not read the board. Columns are renamed, moved and deleted: keep a column's id only as a
+and `category` (`backlog`, `todo`, `in_progress`, `done`, `canceled`), its `wipLimit` (`null`
+without one) and `taskCount`, or `null` when the person may not read the board. Columns are renamed, moved and deleted: keep a column's id only as a
 preference, and look for a column of the category you want when it is gone.
 
 `host.tasks.update` and `move` take an optional `{ reason }` that the task's history shows with
@@ -358,6 +405,38 @@ Calls have a time limit of 10 seconds and reject with `code: "service_unavailabl
 provider stops. A consumer whose required provider is missing is _blocked_ and starts when it is
 back; `host.services.optional(ref).current` is `undefined` while an optional one is missing.
 
+### Extension points
+
+Some services go the other way: one component owns a contract and many implement it, such as
+the tools each component offers the assistant. The owner declares it in `provides` with its
+version; each implementer declares `implements` with the range it was written for and registers
+its functions:
+
+```ts
+// In the calendar: the assistant may list events and propose new ones.
+const tools = extensionRef<AssistantToolProvider>("assistant.tools")
+host.services.implement(tools, { list: async () => …, run: async (name, person, input) => … })
+```
+
+The owner asks for the running implementations whenever it needs them:
+
+```ts
+for (const { componentId, service } of host.services.implementations(tools)) {
+  await service.list()
+}
+```
+
+`host.services.implementations(ref)` lists those of running components whose range accepts the
+owner's version; a component that stops drops out, and a call into it rejects with
+`service_unavailable`. Calls have the same time limit as other services.
+
+A person's handle passed in a service call, either way, arrives as the called component's own
+handle for that person, from the same request or delegation: the callee acts as them through its
+own host, which checks their rights at that moment, and the handle ends when the caller's would.
+An assistant's handle (`person.assistant()`) stays the assistant's, with its shorter list, also
+where the callee has no `assistant` permission of its own; a person's handle never becomes the
+assistant's in a component without it. `host.self` and handles of a third component do not cross.
+
 ## Reach other servers
 
 `host.net.fetch(url, init?)` sends a request under the address policy and needs the `network`
@@ -390,9 +469,16 @@ may read. Each of these needs a permission in `permissions`, which the owner see
   in it is filtered: before a person sees anything drawn from it, keep only what
   `host.items.readable(userId, itemIds)` returns for them; for its own tables,
   `host.items.readableSql(userId, column)` does the same inside a query.
+- `host.items.scan({ after, limit })` (`content.read_all`) pages through every live item of a
+  searchable type by id, 1 to 1,000 at a time: what an index of its own is built or rebuilt from.
+  Only ids and types; read their text with `text`.
 - `host.items.textFor(userId, itemIds)` (`content.read_all`) is `text` filtered by the host:
   only the items the person may read and that are not deleted, and of a thread only the replies
   they may read. Use it whenever the text goes into an answer for one person.
+- `host.items.sharedWithReadersOf(itemId, itemIds)` (`content.read_all`) keeps the ids that every
+  person who may read `itemId` may read too, at most 200: what a text posted where many read it
+  (a summary in a channel, a comment on a doc) may draw on without showing anyone what they could
+  not read.
 - `ItemsIndexed` (`content.read_all`) tells it which items had their text derived again and why:
   `changed` (an edit), `reindex` (an admin rebuilt the search index) or `restored` (back from
   the bin), or that they are gone for good: `purged` (retention emptied them from the bin; delete
@@ -409,12 +495,14 @@ may read. Each of these needs a permission in `permissions`, which the owner see
 - `person.assistant()` (`assistant`) acts as the AI on the person's behalf, and the history and
   audit log show the change as the AI's, for that person. Text it read can steer it, so it has a
   shorter list than the person: it may create and update tasks, comments, docs, messages and the
-  component's own items, move tasks, import and rename docs and send notifications; it may not
-  grant or revoke access, give delegations, delete, edit messages, or write audit entries
-  (`host.trail.record`, `host.items.record`). Messages and comments it writes carry
-  `assistedBy` (the component's id) wherever the app returns them and in the person's export, so
-  readers see the assistant wrote them for that person. Anything beyond that list needs the
-  person to do it themselves.
+  component's own items, move and link tasks, import and rename docs and send notifications; it
+  may not grant or revoke access, give delegations, delete, edit messages or docs' content, or
+  write audit entries (`host.trail.record`, `host.items.record`). Messages and comments it writes
+  carry `assistedBy` (the component's id) wherever the app returns them and in the person's
+  export, so readers see the assistant wrote them for that person. Anything beyond that list needs
+  the person to do it themselves: a change the assistant prepared that rewrites what people wrote
+  (`host.docs.edit`) is made through the person's own handle once they accepted it, never on its
+  own.
 
 ## Sign people in
 

@@ -15,6 +15,7 @@
   "server": "dist/server.js",
   "migrations": "migrations",
   "permissions": ["members.read", "content.read", "content.write", "notifications"],
+  "implements": { "assistant.tools": "^1.0.0" },
   "contributes": {
     "itemTypes": [
       {

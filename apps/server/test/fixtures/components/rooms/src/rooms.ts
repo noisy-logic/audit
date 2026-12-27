@@ -418,6 +418,16 @@ const register = (host: ServerHost) => {
   )
 
   // Reads the items as the system, then answers from those the person may read.
+  // Every live item, a page at a time: what its own index would be built from.
+  host.http.route("GET", "/scan", async ({ query }) =>
+    json(
+      await host.items.scan({
+        after: query.get("after"),
+        limit: Number(query.get("limit") ?? "1000"),
+      }),
+    ),
+  )
+
   host.http.route("POST", "/ask", async ({ request, user }) => {
     const { itemIds } = (await request.json()) as { itemIds: ReadonlyArray<string> }
     const texts = await host.items.text(itemIds)

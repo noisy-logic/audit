@@ -395,11 +395,20 @@ export interface ComponentDataShape {
    * component holding `content.read_all`. A thread root comes with its live replies.
    */
   readonly itemTexts: (ids: ReadonlyArray<EntityId>) => Effect.Effect<ReadonlyArray<ItemTextRow>>
+  /** Live items of searchable types after `after`, by id, at most `limit`. */
+  readonly itemScan: (
+    after: EntityId | null,
+    limit: number,
+  ) => Effect.Effect<ReadonlyArray<{ readonly id: EntityId; readonly type: string }>>
   /** Which of `ids` the person may read. */
   readonly readable: (
     userId: UserId,
     ids: ReadonlyArray<EntityId>,
   ) => Effect.Effect<ReadonlyArray<EntityId>>
+  /** Every active person who may read the item. */
+  readonly readers: (itemId: EntityId) => Effect.Effect<ReadonlyArray<UserId>>
+  /** A project's first public live channel, whoever may read it. */
+  readonly projectChannel: (projectId: ProjectId) => Effect.Effect<EntityId | undefined>
   /** A SQL condition, true where the person may read the item whose id is in `column`. */
   readonly readableCondition: (userId: UserId, column: string) => string
   /** References from (`from`) or to (`to`) `ids` whose both ends the person may read. */

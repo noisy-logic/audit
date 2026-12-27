@@ -585,6 +585,32 @@ export function serviceRef(
   return version === undefined ? { id } : { id, version }
 }
 
+/**
+ * A typed reference to an extension point: a service one component owns (it is in the owner's
+ * `provides`, with its version) and many others implement (`implements` in theirs). `I` is what
+ * each implementation offers.
+ */
+export interface ExtensionRef<I> {
+  /** `<owner id>.<name>`, as in the manifests. */
+  readonly id: string
+  readonly extension: true
+  readonly __type?: (value: I) => I
+}
+
+/** `extensionRef<I>(id)`, for the owner and for every implementation alike. */
+export const extensionRef = <I extends object>(id: string): ExtensionRef<I> => ({
+  id,
+  extension: true,
+})
+
+/** One running implementation of an extension point, as its owner reaches it. */
+export interface Implementation<I> {
+  /** The component that implements it. */
+  readonly componentId: string
+  /** Its functions: each call is time limited and rejects once that component stops. */
+  readonly service: I
+}
+
 /** A typed reference to another component's event, `<component id>:<name>`. */
 export interface EventRef<Data> {
   readonly type: `${string}:${string}`
@@ -618,6 +644,19 @@ export interface ComponentServices {
   readonly require: <T extends object>(ref: ServiceRef<T>) => T
   /** A service the manifest lists as `optional`: `current` is `undefined` while it is missing. */
   readonly optional: <T extends object>(ref: ServiceRef<T>) => { readonly current: T | undefined }
+  /**
+   * Implements another component's extension point, declared in the manifest's `implements`.
+   * Functions only; the owner calls them, each call time limited.
+   */
+  readonly implement: <I extends object>(ref: ExtensionRef<I>, impl: I) => void
+  /**
+   * The running implementations of one of its own extension points (in its `provides`): those of
+   * enabled components whose `implements` range accepts the version it provides, at this moment.
+   * Ask again on every use; a component that stops drops out.
+   */
+  readonly implementations: <I extends object>(
+    ref: ExtensionRef<I>,
+  ) => ReadonlyArray<Implementation<I>>
 }
 
 // --- Hooks -----------------------------------------------------------------------------------
@@ -820,6 +859,15 @@ export interface ItemsService {
     itemIds: ReadonlyArray<string>,
   ) => Promise<ReadonlyArray<ItemText>>
   /**
+   * Every live item of a searchable type, core's and components', by id from `after` (exclusive),
+   * at most `limit` (1 to 1,000) per page: what an index of its own starts from, or is rebuilt
+   * from. Needs `content.read_all`; the ids alone, read their text with `text`.
+   */
+  readonly scan: (page: {
+    readonly after: string | null
+    readonly limit: number
+  }) => Promise<ReadonlyArray<{ readonly id: string; readonly type: string }>>
+  /**
    * A SQL condition, true where the person may read the item whose id is in `column` (such as
    * `t.item_id`), for the component's own list queries: `where ${host.items.readableSql(...)}`.
    */
@@ -842,6 +890,15 @@ export interface ItemsService {
     type: string,
     titles: ReadonlyArray<string>,
   ) => Promise<ReadonlyArray<{ readonly id: string; readonly title: string }>>
+  /**
+   * The ids among `itemIds` (at most 200) that every person who may read `itemId` may read too:
+   * what a text posted in it, such as a summary in a channel, may draw on without showing anyone
+   * what they could not read. Needs `content.read_all`.
+   */
+  readonly sharedWithReadersOf: (
+    itemId: string,
+    itemIds: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<string>>
   /**
    * Its own items among `itemIds` as core keeps them, deleted ones too (at most 1,000 per call):
    * the title, version and creator of each, for its own lists. Show them only to people its
@@ -877,6 +934,15 @@ export interface RichTextService {
    * the titles they could not see put back from `previous`, the stored text it replaces.
    */
   readonly store: (as: Acting, text: unknown, previous?: unknown) => Promise<unknown>
+  /**
+   * Markdown (at most 200,000 characters) with its `[[wikilinks]]` resolved for the person among
+   * what they may read: `[[Doc title]]`, `[[Doc title#Heading]]`, `[[ENG-142]]`, `[[@Name]]`,
+   * `[[~channel]]`. Ids written into it that they may not see are dropped and the link stays
+   * unresolved. The answer is lossless Markdown whose link comments carry the targets, or the text
+   * itself when nothing resolved: what an answer to that person is stored as. Text that tasks,
+   * comments, messages and docs get through these services resolves its links the same way.
+   */
+  readonly resolveLinks: (userId: string, markdown: string) => Promise<string>
 }
 
 /** A reference between items as a reader may see it. */
@@ -928,9 +994,30 @@ export interface TaskSummary {
   readonly boardId: string
   readonly columnId: string
   readonly done: boolean
+  readonly priority: "none" | "low" | "medium" | "high" | "urgent"
   readonly dueAt: Date | null
   readonly assignees: ReadonlyArray<string>
+  /** When it last changed. */
+  readonly updatedAt: Date
 }
+
+/** Which tasks `tasks.list` answers: those matching every condition given. */
+export interface TaskQuery {
+  /** Assigned to this person. */
+  readonly assignee?: string
+  /** Only those not done. */
+  readonly open?: boolean
+  readonly projectId?: string
+  readonly boardId?: string
+  /** Changed in `[updatedFrom, updatedTo)`. */
+  readonly updatedFrom?: Date
+  readonly updatedTo?: Date
+  /** 1 to 200; 50 when not given. */
+  readonly limit?: number
+}
+
+/** How one task relates to another, as the task panel links them. */
+export type TaskRelation = "blocks" | "relates" | "duplicates"
 
 /**
  * Why a component changes something, shown in its history as the component's change. `text` is
@@ -952,6 +1039,10 @@ export interface ColumnSummary {
   readonly id: string
   readonly name: string
   readonly category: "backlog" | "todo" | "in_progress" | "done" | "canceled"
+  /** How many tasks it should hold at most; `null` without a limit. Over it is a warning only. */
+  readonly wipLimit: number | null
+  /** How many tasks it holds. */
+  readonly taskCount: number
 }
 
 export interface TasksService {
@@ -966,6 +1057,11 @@ export interface TasksService {
   ) => Promise<ReadonlyArray<TaskSummary>>
   /** By its key, such as `ENG-142`. */
   readonly findByKey: (userId: string, key: string) => Promise<TaskSummary | null>
+  /**
+   * The live tasks the person sees that match `query`, most recently changed first: theirs
+   * (`{ assignee: userId, open: true }`), a board's, or a project's changed in a week.
+   */
+  readonly list: (userId: string, query: TaskQuery) => Promise<ReadonlyArray<TaskSummary>>
   /** A board's columns in their order, as the person sees the board; `null` when they cannot. */
   readonly columns: (
     userId: string,
@@ -1004,6 +1100,44 @@ export interface TasksService {
     taskId: string,
     markdown: string,
   ) => Promise<{ readonly id: string }>
+  /**
+   * Links `taskId` to another task, as `as`, who needs to edit `taskId` and read `targetId`. The
+   * assistant may do it for a person (`person.assistant()`): a link widens no access.
+   */
+  readonly link: (as: Acting, taskId: string, targetId: string, kind: TaskRelation) => Promise<void>
+}
+
+/** A doc's content as a person may read it. */
+export interface DocContent {
+  readonly id: string
+  readonly title: string
+  /** Its content as Markdown; links to what they may not read keep their place, without title. */
+  readonly markdown: string
+  /** Its plain text. */
+  readonly text: string
+  /** Changes whenever its content does: `docs.edit` refuses an edit made from another one. */
+  readonly contentHash: string
+  /**
+   * Who answers for its content: the person who last edited it, else its owner; `null` when
+   * neither is known.
+   */
+  readonly author: string | null
+}
+
+/** Another doc that names a doc (its title or an alias) in plain text without linking it. */
+export interface UnlinkedMention {
+  /** The doc that names it. */
+  readonly sourceId: string
+  readonly sourceTitle: string
+  readonly projectKey: string | null
+  /** The name as written there. */
+  readonly text: string
+  /** The words around it. */
+  readonly snippet: string
+  /** Its unlinked occurrences there, at most 20 counted. */
+  readonly count: number
+  /** The person may edit the source, so may link it (`docs.linkMention`). */
+  readonly canLink: boolean
 }
 
 export interface DocSummary {
@@ -1025,6 +1159,86 @@ export interface DocsService {
     input: { readonly parentId: string; readonly title: string; readonly markdown?: string },
   ) => Promise<DocSummary>
   readonly rename: (as: Acting, docId: string, title: string) => Promise<DocSummary>
+  /** Its content as the person may read it; `null` when they may not, or it is gone. */
+  readonly content: (userId: string, docId: string) => Promise<DocContent | null>
+  /**
+   * Replaces its content with Markdown `as` wrote (links resolved for them, from the doc's place),
+   * as the doc's history keeps an edit. With `baseContentHash`, an edit of a doc whose content
+   * changed since fails with an error whose `_tag` is `"Conflict"`. It rewrites what people wrote,
+   * so the assistant may not make it on its own: act as the person who accepted it.
+   */
+  readonly edit: (
+    as: Acting,
+    docId: string,
+    input: { readonly markdown: string; readonly baseContentHash?: string },
+  ) => Promise<DocSummary>
+  /** A comment on the doc (Markdown, links resolved for `as`), on the passage `quote` if given. */
+  readonly comment: (
+    as: Acting,
+    docId: string,
+    input: { readonly markdown: string; readonly quote?: string },
+  ) => Promise<{ readonly id: string }>
+  /**
+   * The paragraph holding `quote` in a doc the person may read; `null` when the doc does not hold
+   * it, or holds it outside a paragraph with an id.
+   */
+  readonly paragraph: (userId: string, docId: string, quote: string) => Promise<DocParagraph | null>
+  /**
+   * Replaces the first `quote` with `replacement` inside that one paragraph, kept as a version in
+   * the doc's history, while the paragraph is unchanged (`blockHash`); a change elsewhere in the
+   * doc does not matter. Fails with `_tag: "Conflict"` once the paragraph changed or is gone. It
+   * rewrites what people wrote: not the assistant's to do on its own.
+   */
+  readonly editParagraph: (
+    as: Acting,
+    docId: string,
+    input: {
+      readonly blockId: string
+      readonly blockHash: string
+      readonly quote: string
+      readonly replacement: string
+      /**
+       * The comment on this doc that suggested the edit (from `docs.comment`): resolved once the
+       * edit is made, so the suggestion shows as done where it sits in the doc.
+       */
+      readonly commentId?: string
+    },
+  ) => Promise<void>
+  /**
+   * Other docs the person may read that name this one in plain text without linking it, best
+   * match first (at most 30), as the doc's side panel lists them; `null` when they may not read
+   * the doc, or it is gone.
+   */
+  readonly unlinkedMentions: (
+    userId: string,
+    docId: string,
+  ) => Promise<ReadonlyArray<UnlinkedMention> | null>
+  /**
+   * Turns the first unlinked mention of `docId` in `sourceId` into a `[[wikilink]]`, as the side
+   * panel's Link does: `as` needs to read the doc and edit the source. Fails with
+   * `_tag: "Conflict"` once the source no longer names it unlinked. It rewrites what people wrote:
+   * not the assistant's to do on its own.
+   */
+  readonly linkMention: (as: Acting, docId: string, sourceId: string) => Promise<void>
+}
+
+/** The paragraph (heading, list item…) holding a passage, as `docs.paragraph` finds it. */
+export interface DocParagraph {
+  readonly blockId: string
+  /** Changes whenever the paragraph does: `docs.editParagraph` refuses an edit from another. */
+  readonly blockHash: string
+  /** Its text as the person may read it. */
+  readonly text: string
+}
+
+/** A chat message as `chat.recent` reads it. */
+export interface RecentMessage {
+  readonly id: string
+  readonly authorId: string
+  readonly authorName: string
+  /** Its plain text. */
+  readonly text: string
+  readonly createdAt: Date
 }
 
 /** A chat message as a person may see it. */
@@ -1045,6 +1259,15 @@ export interface ChatService {
     options?: { readonly threadRootId?: string },
   ) => Promise<{ readonly messageId: string }>
   readonly edit: (as: Acting, messageId: string, markdown: string) => Promise<void>
+  /**
+   * The latest `limit` (1 to 100) messages with text of a channel the person may read, as the
+   * channel shows them; `null` when they may not read it.
+   */
+  readonly recent: (
+    userId: string,
+    channelId: string,
+    limit: number,
+  ) => Promise<ReadonlyArray<RecentMessage> | null>
 }
 
 export interface ProjectSummary {
@@ -1059,6 +1282,11 @@ export interface ProjectSummary {
 export interface ProjectsService {
   readonly get: (userId: string, projectId: string) => Promise<ProjectSummary | null>
   readonly list: (userId: string) => Promise<ReadonlyArray<ProjectSummary>>
+  /**
+   * The project's channel (its first public channel) while the person may read the project and
+   * that channel; `null` otherwise.
+   */
+  readonly channel: (userId: string, projectId: string) => Promise<string | null>
 }
 
 export interface FileSummary {

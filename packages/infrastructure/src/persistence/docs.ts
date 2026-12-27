@@ -32,6 +32,10 @@ import { Db } from "../database.ts"
 import { accessChange } from "./access.ts"
 import { visibilityCondition } from "./authz.ts"
 
+/** A Postgres regex matching `phrase` as whole words (no letter, digit or `_` either side). */
+const wordPattern = (phrase: string) =>
+  `(^|[^[:alnum:]_])${phrase.replace(/[\\^$.|?*+()[\]{}]/g, "\\$&")}($|[^[:alnum:]_])`
+
 /** Docs of a daily-notes scope: a person's private docs, or a project's shared ones. */
 const dailyScope = (scope: DailyScope) =>
   scope.ownerId === undefined
@@ -339,6 +343,7 @@ export const DocsStoreLive = Layer.effect(
             body: comment.body,
             bodyText: comment.bodyText,
             parentCommentId: comment.parentCommentId,
+            assistedBy: comment.assistedBy,
           })
           .pipe(Effect.asVoid, Effect.orDie),
 
@@ -662,6 +667,7 @@ export const DocsReadsLive = Layer.effect(
             content: docs.content,
             properties: docs.properties,
             aliases: docs.aliases,
+            author: sql<string | null>`coalesce(${docs.lastEditedBy}, ${docs.ownerUserId})`,
           })
           .from(docs)
           .innerJoin(entities, eq(entities.id, docs.id))
@@ -670,10 +676,63 @@ export const DocsReadsLive = Layer.effect(
             Effect.map(([row]) =>
               row === undefined
                 ? undefined
-                : { ...row, properties: row.properties as DocProperties },
+                : {
+                    ...row,
+                    properties: row.properties as DocProperties,
+                    author: row.author as UserId | null,
+                  },
             ),
             Effect.orDie,
           ),
+
+      findDocNames: (docId) =>
+        db
+          .execute<{ title: string; aliases: ReadonlyArray<string> }>(sql`
+            select e.title, d.aliases from docs d join entities e on e.id = d.id
+            where d.id = ${docId} and e.deleted_at is null`)
+          .pipe(
+            Effect.map((result) => result.rows[0]),
+            Effect.orDie,
+          ),
+
+      listMentionCandidates: (viewer, docId, phrases, limit) => {
+        if (phrases.length === 0) return Effect.succeed([])
+        const query = sql.join(
+          phrases.map((phrase) => sql`phraseto_tsquery(audit_search_config(), ${phrase})`),
+          sql` || `,
+        )
+        const words = sql.join(
+          phrases.map((phrase) => sql`e.search_text ~* ${wordPattern(phrase)}`),
+          sql` or `,
+        )
+        return db
+          .execute<{ id: string; title: string; project_key: string | null; content: unknown }>(sql`
+            with q as (select ${query} as tsq)
+            select e.id, e.title, p.key as project_key, d.content
+            from entities e
+            join docs d on d.id = e.id
+            left join projects p on p.id = d.project_id
+            cross join q
+            where e.type = 'doc' and e.deleted_at is null and e.id <> ${docId}
+              and (numnode(q.tsq) = 0 or e.search @@ q.tsq)
+              and (${words})
+              and not exists (
+                select 1 from "references" r where r.source_id = e.id and r.target_id = ${docId})
+              and ${visibilityCondition(viewer, sql`e.id`)}
+            order by ts_rank(e.search, q.tsq) desc, e.updated_at desc, e.id
+            limit ${limit}`)
+          .pipe(
+            Effect.map((result) =>
+              result.rows.map((row) => ({
+                id: row.id as DocId,
+                title: row.title,
+                projectKey: row.project_key,
+                content: row.content,
+              })),
+            ),
+            Effect.orDie,
+          )
+      },
 
       findDocProjectStatus: (docId) =>
         db
@@ -725,6 +784,7 @@ export const DocsReadsLive = Layer.effect(
             editedAt: comments.editedAt,
             createdAt: entities.createdAt,
             version: entities.version,
+            assistedBy: comments.assistedBy,
           })
           .from(comments)
           .innerJoin(entities, eq(entities.id, comments.id))
@@ -745,6 +805,7 @@ export const DocsReadsLive = Layer.effect(
                     editedAt: row.editedAt,
                     createdAt: row.createdAt,
                     version: row.version,
+                    assistedBy: row.assistedBy,
                   } satisfies DocComment),
             ),
             Effect.orDie,

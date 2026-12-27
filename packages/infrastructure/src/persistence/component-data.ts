@@ -218,6 +218,14 @@ export const ComponentDataLive = Layer.effect(
                 })),
               ),
             ),
+      itemScan: (after, limit) =>
+        rows<{ id: string; type: string }>(sql`
+          select e.id, e.type from entities e join entity_types t on t.type = e.type
+          where t.searchable and e.deleted_at is null
+            ${after === null ? sql`` : sql`and e.id > ${after}::uuid`}
+          order by e.id limit ${limit}`).pipe(
+          Effect.map((found) => found.map((row) => ({ id: row.id as EntityId, type: row.type }))),
+        ),
       readable: (userId, ids) =>
         ids.length === 0
           ? Effect.succeed([])
@@ -226,6 +234,18 @@ export const ComponentDataLive = Layer.effect(
               where ${visibleTo(userId, sql`r.id`)}`).pipe(
               Effect.map((found) => found.map((row) => row.id as EntityId)),
             ),
+      readers: (itemId) =>
+        rows<{ id: string }>(sql`
+          select u.id from "user" u where ${visibleTo(sql`u.id`, sql`${itemId}::uuid`)}`).pipe(
+          Effect.map((found) => found.map((row) => row.id as UserId)),
+        ),
+      projectChannel: (projectId) =>
+        rows<{ id: string }>(sql`
+          select c.id from channels c join entities e on e.id = c.id
+          where c.project_id = ${projectId}::uuid and c.kind = 'public' and e.deleted_at is null
+          order by e.created_at limit 1`).pipe(
+          Effect.map(([row]) => row?.id as EntityId | undefined),
+        ),
       readableCondition,
       references: (userId, ids, direction) =>
         ids.length === 0

@@ -9,10 +9,17 @@ import type { ChangeReason } from "@audit/domain/components/links"
 import type { ComponentId } from "@audit/domain/components/manifest"
 import type { ComponentDelegation } from "@audit/domain/components/schema"
 import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
+import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
+import { type Priority, RelationKind } from "@audit/domain/tasks/schema"
+import { jsonToMarkdown, markdownToJson } from "@audit/editor/markdown"
+import { isJsonNode } from "@audit/editor/json"
+import { jsonToSharedText, jsonToText } from "@audit/editor/text"
+import type { RichDocKind } from "@audit/editor/sanitize"
 import {
   BoardId,
   ChannelId,
   ColumnId,
+  CommentId,
   DocId,
   EntityId,
   MessageId,
@@ -26,18 +33,25 @@ import { isPrivileged } from "@audit/domain/permissions"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import { editMessage, postMessage } from "../chat/commands.ts"
-import { visibleMessageRow } from "../chat/queries.ts"
+import { messagePage, visibleMessageRow } from "../chat/queries.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
-import { createDoc, importDoc, renameDoc } from "../docs/commands.ts"
+import { applyUpkeepEdit, blockFingerprint, locateQuote } from "../docs/block-edit.ts"
+import { createDocComment } from "../docs/comments.ts"
+import { applyDocEdit, createDoc, importDoc, renameDoc } from "../docs/commands.ts"
+import { contentFingerprint } from "../docs/content.ts"
+import { type Placement, resolveLinks, vetLinkTargets } from "../docs/links.ts"
+import { DocsReads } from "../docs/ports.ts"
 import { getDoc } from "../docs/queries.ts"
+import { loadDoc } from "../docs/read.ts"
+import { linkUnlinkedMention, unlinkedMentions } from "../docs/unlinked.ts"
 import { IdentityReads } from "../identity/ports.ts"
 import { ProjectStore } from "../projects/ports.ts"
 import { boardFor, sidebarProjects } from "../projects/queries.ts"
-import { maskRichTexts } from "../references.ts"
+import { maskRichText, maskRichTexts } from "../references.ts"
 import { markdownDoc, storedRichDoc } from "../rich-text.ts"
 import { taskRows, toCards } from "../tasks/cards.ts"
-import { createComment, createTask, moveTask, updateTask } from "../tasks/commands.ts"
+import { createComment, createTask, linkTask, moveTask, updateTask } from "../tasks/commands.ts"
 import { taskByNumber, taskDetail } from "../tasks/queries.ts"
 import { record } from "../trail.ts"
 import { InstanceSignals } from "../shared/signals.ts"
@@ -111,8 +125,10 @@ const taskSummary = (card: {
   readonly boardId: string
   readonly columnId: string
   readonly columnCategory: string
+  readonly priority: Priority
   readonly dueAt: Date | null
   readonly assignees: ReadonlyArray<string>
+  readonly updatedAt: Date
 }) => ({
   id: card.id,
   key: card.key,
@@ -121,9 +137,67 @@ const taskSummary = (card: {
   boardId: card.boardId,
   columnId: card.columnId,
   done: card.columnCategory === "done",
+  priority: card.priority,
   dueAt: card.dueAt,
   assignees: [...card.assignees],
+  updatedAt: card.updatedAt,
 })
+
+// --- Links in what a component writes --------------------------------------------------------
+
+/**
+ * Where links in text written into `itemId` (a board, a task, a channel) resolve from: docs at the
+ * top of its project come first, then the rest of the project, then the workspace.
+ */
+const placementOf = (itemId: string) =>
+  Effect.gen(function* () {
+    const item = Schema.is(EntityId)(itemId)
+      ? yield* (yield* ComponentData).findItem(itemId, { lock: false })
+      : undefined
+    const projectId = (item?.projectId as string | null | undefined) ?? null
+    return {
+      parentId: (projectId ?? (item === undefined ? WORKSPACE_SPACE_ID : itemId)) as EntityId,
+      projectId,
+    } satisfies Placement
+  })
+
+/**
+ * Markdown a component writes for the acting person, as clean rich text: ids written into it that
+ * the person may not see are dropped (the link stays, unresolved), then `[[wikilinks]]` resolve by
+ * name among what they may see, as an import from `placement` would.
+ */
+const writtenMarkdown = (
+  markdown: string,
+  field: string,
+  kind: RichDocKind,
+  placement: Placement,
+) =>
+  Effect.gen(function* () {
+    const parsed = yield* markdownDoc(markdown, field, kind)
+    return (yield* resolveLinks(yield* vetLinkTargets(null, parsed), placement)).json
+  })
+
+/** The most characters `linkedMarkdownFor` resolves. */
+const LINKED_MARKDOWN_MAX = 200_000
+
+/**
+ * Markdown with its `[[wikilinks]]` resolved for the actor among what they may see, as lossless
+ * Markdown whose link comments carry the targets; the text itself when nothing resolved. Text
+ * that is filed nowhere (an answer) resolves doc links from the workspace space.
+ */
+export const linkedMarkdownFor = (markdown: string) =>
+  Effect.gen(function* () {
+    if (markdown.length > LINKED_MARKDOWN_MAX) {
+      return yield* invalid(`At most ${LINKED_MARKDOWN_MAX} characters`, "markdown")
+    }
+    const parsed = markdownToJson(markdown)
+    const vetted = yield* vetLinkTargets(null, parsed)
+    const resolved = (yield* resolveLinks(vetted, {
+      parentId: WORKSPACE_SPACE_ID as EntityId,
+      projectId: null,
+    })).json
+    return resolved === parsed ? markdown : jsonToMarkdown(resolved, { mode: "lossless" })
+  })
 
 export const getTask = (taskId: string) =>
   Effect.gen(function* () {
@@ -161,6 +235,60 @@ export const dueTasksFor = (input: {
       }),
     )
     return cards.map(taskSummary)
+  })
+
+/** The most tasks one `tasksFor` call answers. */
+const TASK_LIST_MAX = 200
+
+/**
+ * The live tasks the actor sees that match every condition given, most recently changed first:
+ * assigned to a person, open only, in a project or on a board, changed in `[updatedFrom,
+ * updatedTo)`. At most `limit` (1 to 200, 50 when not given).
+ */
+export const tasksFor = (query: {
+  readonly assignee?: string | undefined
+  readonly open?: boolean | undefined
+  readonly projectId?: string | undefined
+  readonly boardId?: string | undefined
+  readonly updatedFrom?: Date | undefined
+  readonly updatedTo?: Date | undefined
+  readonly limit?: number | undefined
+}) =>
+  Effect.gen(function* () {
+    const limit = query.limit ?? 50
+    if (!Number.isInteger(limit) || limit < 1 || limit > TASK_LIST_MAX) {
+      return yield* invalid(`limit is 1 to ${TASK_LIST_MAX}`, "limit")
+    }
+    for (const [field, date] of [
+      ["updatedFrom", query.updatedFrom],
+      ["updatedTo", query.updatedTo],
+    ] as const) {
+      if (date !== undefined && Number.isNaN(date.getTime())) {
+        return yield* invalid(`${field} is not a date`, field)
+      }
+    }
+    // An id that is not one matches nothing, as a missing one would.
+    if (
+      (query.assignee !== undefined && !Schema.is(UserId)(query.assignee)) ||
+      (query.projectId !== undefined && !Schema.is(ProjectId)(query.projectId)) ||
+      (query.boardId !== undefined && !Schema.is(BoardId)(query.boardId))
+    ) {
+      return []
+    }
+    const cards = yield* toCards(
+      yield* taskRows({
+        ...(query.assignee === undefined ? {} : { assigneeId: query.assignee as UserId }),
+        ...(query.open === true ? { open: true as const } : {}),
+        ...(query.projectId === undefined ? {} : { projectId: query.projectId as ProjectId }),
+        ...(query.boardId === undefined ? {} : { boardId: query.boardId as BoardId }),
+        ...(query.updatedFrom === undefined ? {} : { updatedFrom: query.updatedFrom }),
+        ...(query.updatedTo === undefined ? {} : { updatedTo: query.updatedTo }),
+      }),
+    )
+    return cards
+      .toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? -1 : 1))
+      .slice(0, limit)
+      .map(taskSummary)
   })
 
 /**
@@ -239,6 +367,8 @@ export const boardColumnsFor = (boardId: string) =>
           id: column.id as string,
           name: column.name,
           category: column.category,
+          wipLimit: column.wipLimit,
+          taskCount: column.taskCount,
         }))
   })
 
@@ -256,10 +386,19 @@ export const findTaskByKey = (key: string) =>
     return detail === null ? null : taskSummary(detail)
   })
 
-const description = (markdown: string | undefined) =>
+/** A task's description as the acting person wrote it, links resolved from `placementFrom`. */
+const description = (markdown: string | undefined, placementFrom: string) =>
   markdown === undefined
     ? Effect.succeed({})
-    : Effect.map(markdownDoc(markdown, "markdown"), (json) => ({ description: json }))
+    : Effect.gen(function* () {
+        const json = yield* writtenMarkdown(
+          markdown,
+          "markdown",
+          "doc",
+          yield* placementOf(placementFrom),
+        )
+        return { description: json }
+      })
 
 export const createTaskFor = (input: {
   readonly boardId: string
@@ -280,7 +419,7 @@ export const createTaskFor = (input: {
     const card = yield* createTask.execute({
       boardId,
       title: input.title,
-      ...(yield* description(input.markdown)),
+      ...(yield* description(input.markdown, boardId)),
       ...(columnId === undefined ? {} : { columnId }),
       ...(assignees === undefined ? {} : { assignees }),
       ...(input.dueAt === undefined ? {} : { dueAt: input.dueAt }),
@@ -307,7 +446,7 @@ export const updateTaskFor = (
     const card = yield* updateTask.execute({
       taskId: id,
       ...(patch.title === undefined ? {} : { title: patch.title }),
-      ...(yield* description(patch.markdown)),
+      ...(yield* description(patch.markdown, id)),
       ...(assignees === undefined ? {} : { assignees }),
       ...(patch.dueAt === undefined ? {} : { dueAt: patch.dueAt }),
       ...(reason === undefined ? {} : { reason }),
@@ -328,11 +467,25 @@ export const moveTaskFor = (taskId: string, columnId: string, reason?: ChangeRea
 
 export const commentOnTask = (taskId: string, markdown: string) =>
   Effect.gen(function* () {
+    const id = yield* idOf(TaskId, taskId, "taskId")
     const comment = yield* createComment.execute({
-      taskId: yield* idOf(TaskId, taskId, "taskId"),
-      body: yield* markdownDoc(markdown, "markdown"),
+      taskId: id,
+      body: yield* writtenMarkdown(markdown, "markdown", "doc", yield* placementOf(id)),
     })
     return { id: comment.id as string }
+  })
+
+/** Links two tasks (`blocks`, `relates` or `duplicates`), as the task panel does. */
+export const linkTaskFor = (taskId: string, targetId: string, kind: string) =>
+  Effect.gen(function* () {
+    if (!Schema.is(RelationKind)(kind)) {
+      return yield* invalid("kind is blocks, relates or duplicates", "kind")
+    }
+    yield* linkTask.execute({
+      taskId: yield* idOf(TaskId, taskId, "taskId"),
+      targetId: yield* idOf(TaskId, targetId, "targetId"),
+      kind,
+    })
   })
 
 // --- Docs ------------------------------------------------------------------------------------
@@ -369,6 +522,137 @@ export const createDocFor = (input: {
     return docSummary(doc)
   })
 
+/**
+ * A doc's content as the actor may read it: Markdown (links to what they may not read keep their
+ * place and lose their title), its plain text, and a fingerprint of the stored content that
+ * `editDocFor` compares to refuse an edit of a doc changed since.
+ */
+export const docContentFor = (docId: string) =>
+  Effect.gen(function* () {
+    if (!Schema.is(DocId)(docId)) return null
+    const doc = yield* orNull(getDoc(docId))
+    if (doc === null) return null
+    const stored = yield* (yield* DocsReads).findDocContent(docId)
+    if (stored === undefined) return null
+    const masked = (yield* maskRichText(stored.content)) as Parameters<typeof jsonToMarkdown>[0]
+    return {
+      id: doc.id as string,
+      title: doc.title,
+      markdown: jsonToMarkdown(masked),
+      text: jsonToText(masked),
+      contentHash: contentFingerprint(stored.content),
+      author: stored.author as string | null,
+    }
+  })
+
+/**
+ * Replaces a doc's content with Markdown the actor wrote, its links resolved among what they may
+ * see from the doc's place, as the doc's own history records an AI edit. With `baseContentHash`
+ * (from `docContentFor`), a doc changed since fails with a `Conflict`.
+ */
+export const editDocFor = (
+  docId: string,
+  input: { readonly markdown: string; readonly baseContentHash?: string | undefined },
+) =>
+  Effect.gen(function* () {
+    const id = yield* idOf(DocId, docId, "docId")
+    const json = yield* writtenMarkdown(input.markdown, "markdown", "doc", yield* loadDoc(id))
+    yield* applyDocEdit.execute({
+      docId: id,
+      markdown: jsonToMarkdown(json, { mode: "lossless" }),
+      ...(input.baseContentHash === undefined ? {} : { baseContentHash: input.baseContentHash }),
+    })
+    const doc = yield* getDoc(id)
+    return docSummary(doc)
+  })
+
+/** A comment on a doc, on the passage `quote` when given; links resolved for the actor. */
+export const commentOnDocFor = (
+  docId: string,
+  input: { readonly markdown: string; readonly quote?: string | undefined },
+) =>
+  Effect.gen(function* () {
+    const id = yield* idOf(DocId, docId, "docId")
+    const comment = yield* createDocComment.execute({
+      docId: id,
+      body: (yield* writtenMarkdown(
+        input.markdown,
+        "markdown",
+        "doc",
+        yield* loadDoc(id),
+      )) as never,
+      ...(input.quote === undefined
+        ? {}
+        : {
+            anchor: {
+              type: "doc",
+              content: [{ type: "paragraph", content: [{ type: "text", text: input.quote }] }],
+            } as never,
+          }),
+    })
+    return { id: comment.id as string }
+  })
+
+/**
+ * The paragraph (heading, list item…) of a doc the actor may read that holds `quote`, with a
+ * fingerprint `editParagraphFor` pins to; `null` when the quote is not in a block with an id.
+ */
+export const paragraphFor = (docId: string, quote: string) =>
+  Effect.gen(function* () {
+    if (!Schema.is(DocId)(docId) || quote.length === 0) return null
+    if ((yield* orNull(getDoc(docId))) === null) return null
+    const stored = yield* (yield* DocsReads).findDocContent(docId)
+    if (stored === undefined || !isJsonNode(stored.content)) return null
+    const located = locateQuote(stored.content, quote)
+    if (located === null) return null
+    const masked = (yield* maskRichText(located.block)) as Parameters<typeof jsonToSharedText>[0]
+    return {
+      blockId: located.blockId,
+      blockHash: blockFingerprint(located.block),
+      text: jsonToSharedText(masked),
+    }
+  })
+
+/**
+ * Replaces the first `quote` with `replacement` inside exactly that paragraph, while it is
+ * unchanged since `paragraphFor` read it; a `Conflict` otherwise, so the edit lands nowhere else.
+ */
+export const editParagraphFor = (
+  docId: string,
+  input: {
+    readonly blockId: string
+    readonly blockHash: string
+    readonly quote: string
+    readonly replacement: string
+    readonly commentId?: string | undefined
+  },
+) =>
+  Effect.gen(function* () {
+    yield* applyUpkeepEdit.execute({
+      docId: yield* idOf(DocId, docId, "docId"),
+      blockId: input.blockId,
+      blockHash: input.blockHash,
+      quote: input.quote,
+      replacement: input.replacement,
+      ...(input.commentId === undefined
+        ? {}
+        : { commentId: yield* idOf(CommentId, input.commentId, "commentId") }),
+    })
+  })
+
+/** The doc's unlinked mentions as the actor's side panel lists them; `null` when unreadable. */
+export const unlinkedMentionsFor = (docId: string) =>
+  Schema.is(DocId)(docId) ? orNull(unlinkedMentions(docId)) : Effect.succeed(null)
+
+/** Links the first unlinked mention of `docId` in `sourceId`, as the side panel's Link does. */
+export const linkMentionFor = (docId: string, sourceId: string) =>
+  Effect.gen(function* () {
+    yield* linkUnlinkedMention.execute({
+      docId: yield* idOf(DocId, docId, "docId"),
+      sourceId: yield* idOf(DocId, sourceId, "sourceId"),
+    })
+  })
+
 export const renameDocFor = (docId: string, title: string) =>
   Effect.gen(function* () {
     const doc = yield* renameDoc.execute({ docId: yield* idOf(DocId, docId, "docId"), title })
@@ -383,9 +667,10 @@ export const postMessageFor = (
   threadRootId: string | undefined,
 ) =>
   Effect.gen(function* () {
+    const id = yield* idOf(ChannelId, channelId, "channelId")
     const message = yield* postMessage.execute({
-      channelId: yield* idOf(ChannelId, channelId, "channelId"),
-      body: yield* markdownDoc(markdown, "markdown", "message"),
+      channelId: id,
+      body: yield* writtenMarkdown(markdown, "markdown", "message", yield* placementOf(id)),
       ...(threadRootId === undefined
         ? {}
         : { threadRootId: yield* idOf(MessageId, threadRootId, "threadRootId") }),
@@ -409,10 +694,43 @@ export const getMessageFor = (messageId: string) =>
 
 export const editMessageFor = (messageId: string, markdown: string) =>
   Effect.gen(function* () {
+    const id = yield* idOf(MessageId, messageId, "messageId")
+    const row = yield* orNull(visibleMessageRow(id))
     yield* editMessage.execute({
-      messageId: yield* idOf(MessageId, messageId, "messageId"),
-      body: yield* markdownDoc(markdown, "markdown", "message"),
+      messageId: id,
+      body: yield* writtenMarkdown(
+        markdown,
+        "markdown",
+        "message",
+        yield* placementOf((row?.channelId as string | undefined) ?? id),
+      ),
     })
+  })
+
+/** The most messages one `recentMessagesFor` call answers. */
+const RECENT_MESSAGES_MAX = 100
+
+/**
+ * The latest live messages of a channel the person may read, oldest first, with their authors'
+ * names and plain text; `null` when they may not read the channel.
+ */
+export const recentMessagesFor = (userId: string, channelId: string, limit: number) =>
+  Effect.gen(function* () {
+    if (!Number.isInteger(limit) || limit < 1 || limit > RECENT_MESSAGES_MAX) {
+      return yield* invalid(`limit is 1 to ${RECENT_MESSAGES_MAX}`, "limit")
+    }
+    if (!Schema.is(ChannelId)(channelId) || !Schema.is(UserId)(userId)) return null
+    const page = yield* orNull(messagePage(channelId, { limit }, userId))
+    if (page === null) return null
+    return page.messages
+      .filter((message) => message.bodyText.trim().length > 0)
+      .map((message) => ({
+        id: message.id as string,
+        authorId: message.author.id as string,
+        authorName: message.author.name,
+        text: message.bodyText,
+        createdAt: message.createdAt,
+      }))
   })
 
 // --- Projects, files, references, tags -------------------------------------------------------
@@ -433,6 +751,20 @@ export const listProjectsFor = Effect.gen(function* () {
 export const getProjectFor = (projectId: string) =>
   Effect.map(listProjectsFor, (projects) => projects.find((p) => p.id === projectId) ?? null)
 
+/**
+ * A project's channel: its first public channel, while the person may read the project and that
+ * channel; `null` otherwise.
+ */
+export const projectChannelFor = (userId: string, projectId: string) =>
+  Effect.gen(function* () {
+    if (!Schema.is(UserId)(userId) || !Schema.is(ProjectId)(projectId)) return null
+    const data = yield* ComponentData
+    const channelId = yield* data.projectChannel(projectId)
+    if (channelId === undefined) return null
+    const readable = yield* data.readable(userId, [projectId as string as EntityId, channelId])
+    return readable.length === 2 ? (channelId as string) : null
+  })
+
 /** The ids a component passed that are ids at all; the others can never be readable. */
 const entityIds = (ids: ReadonlyArray<string>) => ids.filter(Schema.is(EntityId))
 
@@ -441,6 +773,27 @@ export const readableItems = (userId: string, ids: ReadonlyArray<string>) =>
     if (!Schema.is(UserId)(userId)) return []
     const data = yield* ComponentData
     return (yield* data.readable(userId, entityIds(ids))) as ReadonlyArray<string>
+  })
+
+/** At most this many ids per `sharedWithReadersOf` call. */
+const SHARED_MAX = 200
+
+/**
+ * The ids among `ids` that every person who may read `itemId` may read too: what a text posted in
+ * it (a digest in a channel) may draw on without showing anyone what they could not read.
+ */
+export const sharedWithReadersOf = (itemId: string, ids: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    if (ids.length > SHARED_MAX) return yield* invalid(`At most ${SHARED_MAX} ids`, "itemIds")
+    if (!Schema.is(EntityId)(itemId)) return []
+    const data = yield* ComponentData
+    let allowed = entityIds(ids)
+    for (const reader of yield* data.readers(itemId)) {
+      if (allowed.length === 0) break
+      const readable = new Set<string>(yield* data.readable(reader, allowed))
+      allowed = allowed.filter((id) => readable.has(id))
+    }
+    return [...new Set(allowed)] as ReadonlyArray<string>
   })
 
 /** At most this many items per `host.items.text` call: one query, bounded. */
@@ -456,6 +809,22 @@ export const itemTexts = (ids: ReadonlyArray<string>) =>
       return yield* invalid(`At most ${ITEM_TEXTS_MAX} items per call`, "itemIds")
     }
     return yield* (yield* ComponentData).itemTexts(entityIds(ids))
+  })
+
+/** At most this many ids per `host.items.scan` page. */
+const ITEM_SCAN_MAX = 1000
+
+/** Every live item of a searchable type, a page at a time by id (`content.read_all`). */
+export const itemScan = (page: { readonly after: string | null; readonly limit: number }) =>
+  Effect.gen(function* () {
+    if (!Number.isInteger(page.limit) || page.limit < 1 || page.limit > ITEM_SCAN_MAX) {
+      return yield* invalid(`limit is 1 to ${ITEM_SCAN_MAX}`, "limit")
+    }
+    const after = page.after === null ? null : yield* idOf(EntityId, page.after, "after")
+    return (yield* (yield* ComponentData).itemScan(after, page.limit)) as ReadonlyArray<{
+      readonly id: string
+      readonly type: string
+    }>
   })
 
 /**

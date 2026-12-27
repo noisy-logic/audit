@@ -33,10 +33,14 @@ import { ComponentData } from "@audit/application/components/ports"
 import {
   commentOnTask,
   componentActor,
+  commentOnDocFor,
   createDocFor,
   createTaskFor,
+  docContentFor,
   dueTasksFor,
+  editDocFor,
   editMessageFor,
+  editParagraphFor,
   fileFor,
   findTaskByKey,
   boardColumnsFor,
@@ -48,18 +52,28 @@ import {
   itemDetailsOf,
   itemFor,
   itemReferences,
+  itemScan,
   itemTexts,
   itemTextsFor,
   itemTags,
+  linkedMarkdownFor,
+  linkMentionFor,
+  linkTaskFor,
   listProjectsFor,
   maskedTexts,
   moveTaskFor,
+  paragraphFor,
   postMessageFor,
+  projectChannelFor,
   readableItems,
+  recentMessagesFor,
   renameDocFor,
   revokeDelegation,
+  unlinkedMentionsFor,
   componentDelegations,
+  sharedWithReadersOf,
   storedText,
+  tasksFor,
   teamFor,
   titledItemsOf,
   updateTaskFor,
@@ -90,6 +104,7 @@ import type {
   Person,
   RankedItem,
   ServerHost,
+  ExtensionRef,
   ServiceRef,
   SettingsChange,
   SettingsScope,
@@ -145,6 +160,8 @@ export interface Registrations {
   readonly beforeHooks: Array<BeforeHookEntry>
   readonly transformers: Map<TransformerName, (value: never, context: never) => Promise<unknown>>
   readonly services: Map<string, object>
+  /** Its implementations of other components' extension points, by their id. */
+  readonly implementations: Map<string, object>
   readonly itemTypes: Map<string, ItemTypeImpl>
   readonly cli: Map<
     string,
@@ -185,6 +202,7 @@ export const emptyRegistrations = (): Registrations => ({
   beforeHooks: [],
   transformers: new Map(),
   services: new Map(),
+  implementations: new Map(),
   itemTypes: new Map(),
   cli: new Map(),
   seeds: [],
@@ -231,6 +249,11 @@ interface Handle extends PersonOrigin {
   readonly componentId: ComponentId
   readonly userId: string | null
   readonly assistant: boolean
+  /**
+   * The component whose handle this one was made from, when a person's handle crossed into a
+   * service call: an assistant handle then needs the `assistant` permission there, not here.
+   */
+  readonly from?: ComponentId
 }
 
 /** Every handle the host gave out: a component can act only through one of its own. */
@@ -247,15 +270,61 @@ export const makePerson = (
   userId: string,
   assistant: boolean,
   origin: PersonOrigin,
+  from?: ComponentId,
 ): Person => {
   const person: Person = Object.freeze({
     kind: assistant ? ("assistant" as const) : ("person" as const),
     userId,
-    assistant: () => makePerson(componentId, userId, true, origin),
+    // Only an assistant handle that crossed keeps where its permission came from; a person's
+    // handle turned into the assistant here needs this component's own permission.
+    assistant: () => makePerson(componentId, userId, true, origin, assistant ? from : undefined),
   })
-  handles.set(person, { componentId, userId, assistant, ...origin })
+  handles.set(person, {
+    componentId,
+    userId,
+    assistant,
+    ...origin,
+    ...(from === undefined ? {} : { from }),
+  })
   return person
 }
+
+/**
+ * A service call's arguments as the called component gets them: a person's handle the caller
+ * passes becomes the called component's handle for the same person, from the same request or
+ * delegation, so the callee acts as that person through its own host and is checked there. Other
+ * values pass unchanged; a handle of another component or `host.self` stays foreign and is refused
+ * where it is used.
+ */
+const crossHandles = (
+  caller: { readonly id: ComponentId; readonly permissions: ReadonlyArray<string> },
+  callee: ComponentId,
+  args: ReadonlyArray<unknown>,
+): ReadonlyArray<unknown> =>
+  args.map((arg) => {
+    const handle = typeof arg === "object" && arg !== null ? handles.get(arg) : undefined
+    if (handle === undefined || handle.componentId !== caller.id || handle.userId === null) {
+      return arg
+    }
+    if (
+      handle.assistant &&
+      handle.from === undefined &&
+      !caller.permissions.includes("assistant")
+    ) {
+      throw new Error("Acting as the assistant needs the assistant permission")
+    }
+    const origin: PersonOrigin = {
+      ...(handle.signal === undefined ? {} : { signal: handle.signal }),
+      ...(handle.delegationId === undefined ? {} : { delegationId: handle.delegationId }),
+    }
+    return makePerson(
+      callee,
+      handle.userId,
+      handle.assistant,
+      origin,
+      handle.assistant ? (handle.from ?? caller.id) : undefined,
+    )
+  })
 
 export interface HostContext {
   readonly limits: ComponentLimits
@@ -272,6 +341,8 @@ export interface HostContext {
   readonly compile: RouteCompiler
   /** The running provider of a service, if any. */
   readonly provider: (service: string) => HostEntry | undefined
+  /** The running components that implement an extension point. */
+  readonly implementers: (service: string) => ReadonlyArray<HostEntry>
   readonly resolvePublic: (hostname: string) => Promise<ReadonlyArray<string>>
   /** The pinned client for sign-in providers' configured URLs (`host.auth.fetch`). */
   readonly providerHttp: ProviderHttpShape
@@ -337,7 +408,11 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       if (handle === undefined || handle.componentId !== id) {
         return Effect.die(new Error("Act through request.person, a delegation or host.self"))
       }
-      if (handle.assistant && !manifest.permissions.includes("assistant")) {
+      if (
+        handle.assistant &&
+        handle.from === undefined &&
+        !manifest.permissions.includes("assistant")
+      ) {
         return Effect.die(new Error("Acting as the assistant needs the assistant permission"))
       }
       if (handle.signal?.aborted === true) {
@@ -554,6 +629,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       declared("content.read_all", "host.items.textFor")
       return exec(itemTextsFor(userId, itemIds))
     },
+    scan: async (page: { readonly after: string | null; readonly limit: number }) => {
+      declared("content.read_all", "host.items.scan")
+      return exec(itemScan(page))
+    },
     record: (
       acting: Acting,
       itemId: string,
@@ -568,6 +647,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       ),
     reindex: (itemIds: ReadonlyArray<string>) => exec(reindexing(itemIds)),
     details: (itemIds: ReadonlyArray<string>) => exec(itemDetailsOf(id, itemIds)),
+    sharedWithReadersOf: async (itemId: string, itemIds: ReadonlyArray<string>) => {
+      declared("content.read_all", "host.items.sharedWithReadersOf")
+      return exec(sharedWithReadersOf(itemId, itemIds))
+    },
   })
 
   const setReferences = (exec: Exec) => ({
@@ -609,6 +692,8 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       window: { readonly from: Date; readonly to: Date; readonly projectId?: string },
     ) => exec(viewing(userId, dueTasksFor(window))),
     findByKey: (userId: string, key: string) => exec(viewing(userId, findTaskByKey(key))),
+    list: (userId: string, query: Parameters<ServerHost["tasks"]["list"]>[1]) =>
+      exec(viewing(userId, tasksFor(query))),
     columns: (userId: string, boardId: string) => exec(viewing(userId, boardColumnsFor(boardId))),
     create: (acting: Acting, input: Parameters<ServerHost["tasks"]["create"]>[1]) =>
       exec(as(acting, createTaskFor(input))),
@@ -622,6 +707,8 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       exec(as(acting, moveTaskFor(taskId, columnId, storedReason(options?.reason)))),
     comment: (acting: Acting, taskId: string, markdown: string) =>
       exec(as(acting, commentOnTask(taskId, markdown))),
+    link: (acting: Acting, taskId: string, targetId: string, kind: string) =>
+      exec(as(acting, linkTaskFor(taskId, targetId, kind))),
   })
 
   const docsService = (exec: Exec) => ({
@@ -630,6 +717,28 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       exec(as(acting, createDocFor(input))),
     rename: (acting: Acting, docId: string, title: string) =>
       exec(as(acting, renameDocFor(docId, title))),
+    content: (userId: string, docId: string) => exec(viewing(userId, docContentFor(docId))),
+    comment: (
+      acting: Acting,
+      docId: string,
+      input: { readonly markdown: string; readonly quote?: string },
+    ) => exec(as(acting, commentOnDocFor(docId, input))),
+    paragraph: (userId: string, docId: string, quote: string) =>
+      exec(viewing(userId, paragraphFor(docId, quote))),
+    editParagraph: (
+      acting: Acting,
+      docId: string,
+      input: Parameters<ServerHost["docs"]["editParagraph"]>[2],
+    ) => exec(as(acting, editParagraphFor(docId, input))),
+    unlinkedMentions: (userId: string, docId: string) =>
+      exec(viewing(userId, unlinkedMentionsFor(docId))),
+    linkMention: (acting: Acting, docId: string, sourceId: string) =>
+      exec(as(acting, linkMentionFor(docId, sourceId))),
+    edit: (
+      acting: Acting,
+      docId: string,
+      input: { readonly markdown: string; readonly baseContentHash?: string },
+    ) => exec(as(acting, editDocFor(docId, input))),
   })
 
   const chatService = (exec: Exec) => ({
@@ -642,6 +751,8 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     ) => exec(as(acting, postMessageFor(channelId, markdown, options?.threadRootId))),
     edit: (acting: Acting, messageId: string, markdown: string) =>
       exec(as(acting, editMessageFor(messageId, markdown))),
+    recent: (userId: string, channelId: string, limit: number) =>
+      exec(viewing(userId, recentMessagesFor(userId, channelId, limit))),
   })
 
   /** Outside a component transaction: each call is its own command. */
@@ -719,33 +830,37 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     return range
   }
 
-  /** Calls into a provider's service, time limited, refused once it stops. */
-  const serviceProxy = <T extends object>(service: string, range: string): T =>
+  /**
+   * Calls into another component's functions (`target` answers them at call time, `undefined`
+   * once they are gone): time limited, refused once it stops, a person's handle among the
+   * arguments made that component's own.
+   */
+  const callProxy = <T extends object>(
+    service: string,
+    target: () =>
+      | { readonly entry: HostEntry; readonly impl: Record<string, unknown> | undefined }
+      | undefined,
+  ): T =>
     new Proxy({} as T, {
       get: (_target, property) => {
         // Not a thenable: `await host.services.require(ref)` gives the proxy itself.
         if (property === "then" || typeof property !== "string") return undefined
         return (...args: ReadonlyArray<unknown>) => {
-          const provider = context.provider(service)
-          const impl = provider?.services.get(service) as Record<string, unknown> | undefined
-          const version = parseVersion(provider?.manifest.provides?.[service] ?? "")
-          const wanted = parseRange(range)
-          if (
-            provider === undefined ||
-            provider.closed ||
-            impl === undefined ||
-            version === null ||
-            wanted === null ||
-            !satisfies(version, wanted)
-          ) {
+          const found = target()
+          if (found === undefined || found.entry.closed || found.impl === undefined) {
             return Promise.reject(new ServiceUnavailable(service))
           }
+          const { entry: callee, impl } = found
           const method = impl[property]
           if (typeof method !== "function") {
             return Promise.reject(new Error(`${service} has no function ${property}`))
           }
           return withTimeout(
-            () => method.apply(impl, args) as Promise<unknown>,
+            async () =>
+              (await method.apply(
+                impl,
+                crossHandles({ id, permissions: manifest.permissions }, callee.id, args),
+              )) as unknown,
             limits.serviceMs,
             `${service}.${property}`,
           ).catch((error: unknown) => {
@@ -756,6 +871,23 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
           })
         }
       },
+    })
+
+  /** Calls into a provider's service whose version `range` accepts. */
+  const serviceProxy = <T extends object>(service: string, range: string): T =>
+    callProxy<T>(service, () => {
+      const provider = context.provider(service)
+      const version = parseVersion(provider?.manifest.provides?.[service] ?? "")
+      const wanted = parseRange(range)
+      return provider === undefined ||
+        version === null ||
+        wanted === null ||
+        !satisfies(version, wanted)
+        ? undefined
+        : {
+            entry: provider,
+            impl: provider.services.get(service) as Record<string, unknown> | undefined,
+          }
     })
 
   return {
@@ -999,6 +1131,39 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
           },
         }
       },
+      implement: (ref, impl) =>
+        register("implementation", () => {
+          if (manifest.implements?.[ref.id] === undefined) {
+            throw new Error(`Extension point ${ref.id} is not declared in implements`)
+          }
+          entry.implementations.set(ref.id, impl)
+        }),
+      implementations: <I extends object>(ref: ExtensionRef<I>) => {
+        const version = parseVersion(manifest.provides?.[ref.id] ?? "")
+        if (version === null) {
+          throw new Error(`Extension point ${ref.id} is not declared in provides`)
+        }
+        return context
+          .implementers(ref.id)
+          .filter((implementer) => {
+            const wanted = parseRange(implementer.manifest.implements?.[ref.id] ?? "")
+            return !implementer.closed && wanted !== null && satisfies(version, wanted)
+          })
+          .map((implementer) => ({
+            componentId: implementer.id,
+            service: callProxy<I>(ref.id, () => {
+              const current = context.implementers(ref.id).find((one) => one === implementer)
+              return current === undefined
+                ? undefined
+                : {
+                    entry: current,
+                    impl: current.implementations.get(ref.id) as
+                      | Record<string, unknown>
+                      | undefined,
+                  }
+            }),
+          }))
+      },
     },
     hooks: {
       before: (name, handler, options) =>
@@ -1037,6 +1202,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     richText: {
       mask: (userId, texts) => run(viewing(userId, maskedTexts(texts))),
       store: (acting, text, previous) => run(as(acting, storedText(text, previous))),
+      resolveLinks: (userId, markdown) => run(viewing(userId, linkedMarkdownFor(markdown))),
     },
     references: {
       ...setReferences(direct),
@@ -1050,6 +1216,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     projects: {
       get: (userId, projectId) => run(viewing(userId, getProjectFor(projectId))),
       list: (userId) => run(viewing(userId, listProjectsFor)),
+      channel: (userId, projectId) => run(projectChannelFor(userId, projectId)),
     },
     files: { get: (userId, fileId) => run(fileFor(userId, fileId)) },
     self,

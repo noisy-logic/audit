@@ -534,6 +534,12 @@ const ManifestFields = Schema.Struct({
   requires: Schema.optionalKey(Services),
   /** Services it uses when they are there. */
   optional: Schema.optionalKey(Services),
+  /**
+   * Extension points of other components it implements, by id and the range of the owner's
+   * version it was written for: `{ "assistant.tools": "^1.0.0" }`. Many components may implement
+   * one; the owner lists the running ones (`host.services.implementations`).
+   */
+  implements: Schema.optionalKey(Services),
   /** Services it offers others, by id and its version. */
   provides: Schema.optionalKey(
     Schema.Record(ServiceId, SemanticVersion).check(
@@ -566,6 +572,9 @@ const manifestProblem = (manifest: typeof ManifestFields.Type): string | undefin
     ...Object.keys(manifest.optional ?? {}),
   ]) {
     if (service.startsWith(`${manifest.id}.`)) return `requires its own service ${service}`
+  }
+  for (const service of Object.keys(manifest.implements ?? {})) {
+    if (service.startsWith(`${manifest.id}.`)) return `implements its own service ${service}`
   }
   const lists: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
     ["itemTypes", contributes.itemTypes?.map((type) => type.name) ?? []],

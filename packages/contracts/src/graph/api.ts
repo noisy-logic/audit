@@ -3,8 +3,8 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { CommandErrors } from "../errors.ts"
 import { Authentication } from "../http.ts"
 import { DocId } from "@audit/domain/ids"
-import { DocNode } from "@audit/domain/docs/schema"
-import { Graph, GraphQuery, LinkMentionInput, UnlinkedMention } from "@audit/domain/graph/schema"
+import { DocNode, LinkMentionInput, UnlinkedMention } from "@audit/domain/docs/schema"
+import { Graph, GraphQuery } from "@audit/domain/graph/schema"
 
 /** The permission-filtered graph, and a doc's unlinked mentions. */
 export const GraphApi = HttpApiGroup.make("graph")

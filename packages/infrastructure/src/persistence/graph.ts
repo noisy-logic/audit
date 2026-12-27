@@ -4,7 +4,7 @@
  */
 import { GraphReads, type GraphEntityRow } from "@audit/application/graph/ports"
 import type { EntityType, ReferenceKind } from "@audit/domain/entity"
-import type { DocId, EntityId } from "@audit/domain/ids"
+import type { EntityId } from "@audit/domain/ids"
 import { type SQL, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
@@ -29,10 +29,6 @@ const idValues = (ids: ReadonlyArray<string>) =>
   )})`
 
 const likeEscape = (text: string) => text.replace(/[\\%_]/g, "\\$&")
-
-/** A Postgres regex matching `phrase` as whole words (no letter, digit or `_` either side). */
-const wordPattern = (phrase: string) =>
-  `(^|[^[:alnum:]_])${phrase.replace(/[\\^$.|?*+()[\]{}]/g, "\\$&")}($|[^[:alnum:]_])`
 
 interface EntityRow {
   readonly id: string
@@ -184,55 +180,6 @@ export const GraphReadsLive = Layer.effect(
                 ),
                 Effect.orDie,
               ),
-
-      findDocNames: (docId) =>
-        db
-          .execute<{ title: string; aliases: ReadonlyArray<string> }>(sql`
-            select e.title, d.aliases from docs d join entities e on e.id = d.id
-            where d.id = ${docId} and e.deleted_at is null`)
-          .pipe(
-            Effect.map((result) => result.rows[0]),
-            Effect.orDie,
-          ),
-
-      listMentionCandidates: (viewer, docId, phrases, limit) => {
-        if (phrases.length === 0) return Effect.succeed([])
-        const query = sql.join(
-          phrases.map((phrase) => sql`phraseto_tsquery(audit_search_config(), ${phrase})`),
-          sql` || `,
-        )
-        const words = sql.join(
-          phrases.map((phrase) => sql`e.search_text ~* ${wordPattern(phrase)}`),
-          sql` or `,
-        )
-        return db
-          .execute<{ id: string; title: string; project_key: string | null; content: unknown }>(sql`
-            with q as (select ${query} as tsq)
-            select e.id, e.title, p.key as project_key, d.content
-            from entities e
-            join docs d on d.id = e.id
-            left join projects p on p.id = d.project_id
-            cross join q
-            where e.type = 'doc' and e.deleted_at is null and e.id <> ${docId}
-              and (numnode(q.tsq) = 0 or e.search @@ q.tsq)
-              and (${words})
-              and not exists (
-                select 1 from "references" r where r.source_id = e.id and r.target_id = ${docId})
-              and ${visibilityCondition(viewer, sql`e.id`)}
-            order by ts_rank(e.search, q.tsq) desc, e.updated_at desc, e.id
-            limit ${limit}`)
-          .pipe(
-            Effect.map((result) =>
-              result.rows.map((row) => ({
-                id: row.id as DocId,
-                title: row.title,
-                projectKey: row.project_key,
-                content: row.content,
-              })),
-            ),
-            Effect.orDie,
-          )
-      },
     })
   }),
 )

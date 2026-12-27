@@ -698,7 +698,10 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
       )
       await replaceAttendees(tx, eventId, attendees)
       await store(tx).replaceReminders(eventId, reminders)
-      await tx.items.record(person, eventId, "event.created", { title: input.title })
+      // The assistant writes no history entries of its own; core recorded the creation as its.
+      if (person.kind !== "assistant") {
+        await tx.items.record(person, eventId, "event.created", { title: input.title })
+      }
       await tx.emit("event.changed", { kind: "created", calendarId, eventId })
       return eventId
     })

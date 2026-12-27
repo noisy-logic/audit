@@ -475,6 +475,10 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           (entry) => entry.services.has(service) && !entry.closed,
         )
 
+      /** The running components that implement an extension point. */
+      const implementers = (service: string) =>
+        [...running.values()].filter((entry) => entry.implementations.has(service) && !entry.closed)
+
       /**
        * Why `manifest` cannot start beside the running components: one of its aliases is served,
        * or one of its link patterns claimed, by another.
@@ -515,6 +519,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         log,
         compile,
         provider,
+        implementers,
         resolvePublic,
         providerHttp,
         connections: Semaphore.makeUnsafe(limits.transactions),
@@ -553,6 +558,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         entry.beforeHooks.length = 0
         entry.transformers.clear()
         entry.services.clear()
+        entry.implementations.clear()
         entry.itemTypes.clear()
         entry.search = undefined
         entry.ranker = undefined
@@ -953,6 +959,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
             handlers.map((handler) => ({ type, durable: handler.durable })),
           ),
           services: [...entry.services.keys()],
+          implementations: [...entry.implementations.keys()],
           cli: [...entry.cli.keys()],
           seed: entry.seeds.length > 0,
           ranker: entry.ranker !== undefined,

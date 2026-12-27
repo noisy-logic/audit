@@ -15,6 +15,8 @@ export interface Registered {
   /** Event subscriptions, `durable` or not. */
   readonly events: ReadonlyArray<{ readonly type: string; readonly durable: boolean }>
   readonly services: ReadonlyArray<string>
+  /** Extension points of other components it implements (`host.services.implement`). */
+  readonly implementations: ReadonlyArray<string>
   readonly cli: ReadonlyArray<string>
   readonly seed: boolean
   readonly ranker: boolean
@@ -33,6 +35,7 @@ export const nothingRegistered: Registered = {
   jobs: [],
   events: [],
   services: [],
+  implementations: [],
   cli: [],
   seed: false,
   ranker: false,
@@ -92,6 +95,11 @@ export const contributionProblems = (
     ...compare("event", events(false), registeredEvents(false)),
     ...compare("durable event", events(true), registeredEvents(true)),
     ...compare("service", Object.keys(manifest.provides ?? {}), registered.services),
+    ...compare(
+      "implementation of",
+      Object.keys(manifest.implements ?? {}),
+      registered.implementations,
+    ),
     ...compare("command", contributes.cli?.map((command) => command.name) ?? [], registered.cli),
     ...flag("demo data", contributes.seed === true, registered.seed),
     ...flag("a search ranker", contributes.ranker === true, registered.ranker),
