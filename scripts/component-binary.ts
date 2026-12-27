@@ -252,7 +252,15 @@ try {
   if (probeWeb.style === null) throw new Error("the probe is listed without its stylesheet")
   await served(probeWeb.style, "text/css")
   // Solid and the kit's button come from the app, not from a copy inside the bundle.
-  const exampleCode = await served(webOf("hello").web!, "text/javascript")
+  // Its page and the shims it shares with the entry are chunks beside `web.js`.
+  const exampleWeb = new URL(webOf("hello").web!, origin)
+  const exampleEntry = await served(exampleWeb.pathname, "text/javascript")
+  const exampleChunks = await Promise.all(
+    [...new Set(exampleEntry.match(/chunks\/[\w.-]+\.js/g) ?? [])].map((path) =>
+      served(new URL(`./${path}`, exampleWeb).pathname, "text/javascript"),
+    ),
+  )
+  const exampleCode = [exampleEntry, ...exampleChunks].join("\n")
   if (!exampleCode.includes(RUNTIME_KEY))
     throw new Error("the example's bundle does not read the app's modules")
   for (const shared of ["solid-js", "@audit/kit/button"])
