@@ -37,7 +37,14 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
         page={ref()}
       />
     ),
-    phone: { title: ref(), back: { label: t`Board`, href: `/p/${project().slug!}/board` } },
+    phone: {
+      get title() {
+        return ref()
+      },
+      get back() {
+        return { label: t`Board`, href: `/p/${project().slug!}/board` }
+      },
+    },
   })
   return (
     <div class={cx(page.frame, page.directory, "flex flex-col gap-4")}>

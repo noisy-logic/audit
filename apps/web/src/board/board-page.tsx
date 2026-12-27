@@ -159,7 +159,12 @@ const BoardScreen = (
         />
       </Show>
     ),
-    phone: { title: props.project.name!, back: { label: t`Projects`, href: "/projects" } },
+    phone: {
+      get title() {
+        return props.project.name!
+      },
+      back: { label: t`Projects`, href: "/projects" },
+    },
   })
 
   return (

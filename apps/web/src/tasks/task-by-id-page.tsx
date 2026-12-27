@@ -63,7 +63,12 @@ export const TaskByIdPage = (props: { taskId: string; comment?: string }) => {
         page={name()}
       />
     ),
-    phone: { title: name(), back: { label: t`Projects`, href: "/projects" } },
+    phone: {
+      get title() {
+        return name()
+      },
+      back: { label: t`Projects`, href: "/projects" },
+    },
   })
   const missing = () => {
     const kind = errorKind(task.error)
