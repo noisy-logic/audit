@@ -7,6 +7,8 @@ import { patchBoardView } from "../tasks/realtime.ts"
 import {
   dropPosition,
   keyboardTarget,
+  laneOf,
+  lanesOf,
   optimisticMove,
   placeCard,
   validateBoardSearch,
@@ -94,7 +96,7 @@ describe("board view cache", () => {
       version: 1,
       columnCategory: "in_progress" as const,
     }
-    const optimistic = optimisticMove(view(), request)
+    const optimistic = optimisticMove(view(), request).view
     const confirmed = placeCard(optimistic, { ...card("a", doing, "d"), version: 2 })
     expect(shape(confirmed)).toEqual({ ids: ["b", "c", "a"], counts: [3, 2] })
     expect(confirmed.columns[0]!.overWipLimit).toBe(false)
@@ -120,6 +122,28 @@ describe("board view cache", () => {
       counts: [3, 2],
     })
   })
+  test("a move leaves the columns it does not touch as they were, and their order is not worked out again", () => {
+    const before = view()
+    const third = {
+      ...before.columns[1]!,
+      id: "col-done" as ColumnId,
+      tasks: [card("x", "col-done" as ColumnId, "x")],
+    }
+    const board = { ...before, columns: [...before.columns, third] }
+    const lane = laneOf(third.tasks)
+    const moved = placeCard(board, card("a", doing, "d"))
+    expect(moved.columns[2]).toBe(third)
+    expect(laneOf(moved.columns[2]!.tasks)).toBe(lane)
+    expect(lanesOf(moved)).toEqual({ [todo]: ["b"], [doing]: ["c", "a"], "col-done": ["x"] })
+  })
+
+  test("a card lands after the cards of its position, as a full sort would put it", () => {
+    const tied = placeCard(view(), card("a", doing, "c"))
+    expect(tied.columns[1]!.tasks.map((task): string => task.id)).toEqual(["c", "a"])
+    const first = placeCard(view(), card("b", doing, "0"))
+    expect(first.columns[1]!.tasks.map((task): string => task.id)).toEqual(["b", "c"])
+  })
+
   test("a card the view does not show is left to its page instead of being added", () => {
     const unloaded = placeCard(view(), card("z", todo, "z"))
     expect(shape(unloaded)).toEqual(shape(view()))

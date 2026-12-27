@@ -4,7 +4,7 @@ import type { Label, ProjectSummary } from "@audit/domain/projects/schema"
 import type { TagCount } from "@audit/domain/tags/schema"
 import type { BoardView, ListTasksQuery, SavedFilter, TaskCard } from "@audit/domain/tasks/schema"
 import { waitingDeletes, withoutTasks } from "@audit/web-core/board/delete-later"
-import { lanesOf, type MoveRequest } from "@audit/web-core/board/model"
+import { laneOf, type MoveRequest } from "@audit/web-core/board/model"
 import {
   type BulkAction,
   type NewTaskInput,
@@ -25,6 +25,7 @@ import { tagTreeQuery } from "@audit/web-core/tags/queries"
 import { countActiveFilters } from "@audit/web-core/tasks/search"
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/solid-query"
 import { createMemo, createSignal, type Accessor } from "solid-js"
+import { useQuerySignal, type QuerySignal } from "../lib/query-signal.ts"
 import { fromStore } from "../lib/reactive.ts"
 import { filtersOf, type BoardSearch } from "./board-search.ts"
 import { boardColumnsQuery } from "./columns-query.ts"
@@ -46,7 +47,7 @@ export interface BoardData {
   /** The address's filters, the same object while they do not change. */
   readonly filters: Accessor<ListTasksQuery>
   readonly filtered: Accessor<boolean>
-  readonly view: UseQueryResult<BoardView>
+  readonly view: QuerySignal<BoardView>
   readonly members: UseQueryResult<ReadonlyArray<Member>>
   readonly labels: UseQueryResult<ReadonlyArray<Label>>
   readonly savedViews: UseQueryResult<ReadonlyArray<SavedFilter>>
@@ -88,10 +89,14 @@ export const useBoardData = (props: BoardScope): BoardData => {
     equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   })
   const filtered = () => countActiveFilters(filters()) > 0
-  const view = useQuery(() => ({
+  // The cache's own object, never copied: a change of one card costs the columns it touched.
+  const view = useQuerySignal(() => ({
     ...boardViewQuery(props.boardId, filters()),
     // A change of filters keeps the board on screen until the matching cards are in.
     placeholderData: (previous: BoardView | undefined) => previous,
+    // The board's writes keep each column they leave alone; comparing thousands of cards on
+    // every write would cost more than the redraw it saves.
+    structuralSharing: false,
   }))
   // The board's size without filters, for "Showing N of M": one card per column is enough.
   const total = useQuery(() => ({ ...boardColumnsQuery(props.boardId), enabled: filtered() }))
@@ -109,27 +114,52 @@ export const useBoardData = (props: BoardScope): BoardData => {
   const column = (id: string | undefined): BoardColumn | undefined =>
     columns().find((candidate) => candidate.id === id)
   // A column whose cards did not change keeps its array, so only the columns a change touched
-  // lay their rows out again.
+  // lay their rows out again; a column whose cards array is the same is not even looked at. When
+  // no column's order changed, the lanes stay the same object and nothing that reads them runs.
   const lanes = createMemo<Lanes>((previous) => {
-    const current = shownView()
-    if (current === undefined) return {}
-    const next: Record<string, ReadonlyArray<string>> = { ...lanesOf(current) }
-    for (const [id, ids] of Object.entries(next)) {
-      const before = previous[id]
-      if (
+    let same = Object.keys(previous).length === columns().length
+    const next: Record<string, ReadonlyArray<string>> = {}
+    for (const entry of columns()) {
+      const ids = laneOf(entry.tasks)
+      const before = previous[entry.id]
+      const kept =
         before !== undefined &&
-        before.length === ids.length &&
-        before.every((card, at) => card === ids[at])
-      )
-        next[id] = before
+        (before === ids ||
+          (before.length === ids.length && before.every((card, at) => card === ids[at])))
+          ? before
+          : ids
+      if (kept !== before) same = false
+      next[entry.id] = kept
     }
-    return next
+    return same ? previous : next
   }, {})
-  const tasks = createMemo(() => {
-    const byId = new Map<string, TaskCard>()
-    for (const entry of columns()) for (const task of entry.tasks) byId.set(task.id, task)
-    return byId
-  })
+  // Cards by id, kept up to date column by column: a column whose cards array did not change is
+  // not walked again. The map is the same object throughout, so it says when it changed itself.
+  const byId = new Map<string, TaskCard>()
+  let indexed = new Map<string, ReadonlyArray<TaskCard>>()
+  let changedCards = false
+  const tasks = createMemo<ReadonlyMap<string, TaskCard>>(
+    () => {
+      const now = new Map(columns().map((entry) => [entry.id as string, entry.tasks]))
+      changedCards = false
+      // Every card that left first, then every card now shown: a card that moved from a column
+      // to another is in the map once, in its new place.
+      for (const [id, list] of indexed)
+        if (now.get(id) !== list) {
+          changedCards = true
+          for (const task of list) byId.delete(task.id)
+        }
+      for (const [id, list] of now)
+        if (indexed.get(id) !== list) {
+          changedCards = true
+          for (const task of list) byId.set(task.id, task)
+        }
+      indexed = now
+      return byId
+    },
+    byId,
+    { equals: () => !changedCards },
+  )
   const shown = () => columns().reduce((sum, entry) => sum + entry.taskCount, 0)
   const all = () =>
     filtered()

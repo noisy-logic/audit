@@ -67,8 +67,8 @@ export const createBoardKeyboard = (options: {
 
   // A card moves away under the keyboard (someone else moved it, or the menu did): focus goes to
   // the card now at its place in the column, else the board's tab stop, and the move is said.
-  /** The card holding focus, where it was. */
-  let focused: { id: string; column: string; index: number } | undefined
+  /** The card holding focus, where it was, and its key, to name it once it has left the board. */
+  let focused: { id: string; key: string; column: string; index: number } | undefined
   /** The card that last held focus, where it was; kept when focus leaves, for `keep`. */
   let last: typeof focused
   const notePlace = (id: string) => {
@@ -76,7 +76,12 @@ export const createBoardKeyboard = (options: {
     focused =
       column === undefined
         ? undefined
-        : { id, column, index: (data.lanes()[column] ?? []).indexOf(id) }
+        : {
+            id,
+            key: data.taskKey(id) || (focused?.id === id ? focused.key : ""),
+            column,
+            index: (data.lanes()[column] ?? []).indexOf(id),
+          }
     if (focused !== undefined) last = focused
   }
   const onFocusIn = (event: FocusEvent) => {
@@ -115,7 +120,7 @@ export const createBoardKeyboard = (options: {
         if (active !== null && active !== document.body) return
         const lane = now[was.column] ?? []
         const next = lane[Math.min(was.index, lane.length - 1)] ?? selection.tabStop()
-        const key = data.taskKey(was.id) || cardKeys.get(was.id) || ""
+        const key = data.taskKey(was.id) || was.key
         const name = data.column(column)?.name
         announce(name === undefined ? t`${key} left the board.` : t`${key} moved to ${name}.`)
         focused = undefined
@@ -124,12 +129,6 @@ export const createBoardKeyboard = (options: {
       { defer: true },
     ),
   )
-  /** Keys of the cards last on the board, for a card that has just left it. */
-  const cardKeys = new Map<string, string>()
-  createEffect(() => {
-    for (const [id, task] of data.tasks()) cardKeys.set(id, task.key)
-  })
-
   const keep = (id: string) => {
     const place = last?.id === id ? last : undefined
     let frames = 0
