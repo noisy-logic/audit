@@ -20,8 +20,29 @@ import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppSplatRouteImport } from './routes/_app.$'
 import { Route as AppMyTasksRouteImport } from './routes/_app.my-tasks'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
+import { Route as AppAdminIndexRouteImport } from './routes/_app.admin.index'
+import { Route as AppAdminAccessRouteImport } from './routes/_app.admin.access'
+import { Route as AppAdminAuditRouteImport } from './routes/_app.admin.audit'
+import { Route as AppAdminBrandingRouteImport } from './routes/_app.admin.branding'
+import { Route as AppAdminEmailRouteImport } from './routes/_app.admin.email'
+import { Route as AppAdminInvitesRouteImport } from './routes/_app.admin.invites'
+import { Route as AppAdminMaintenanceRouteImport } from './routes/_app.admin.maintenance'
+import { Route as AppAdminMembersRouteImport } from './routes/_app.admin.members'
+import { Route as AppAdminProjectsRouteImport } from './routes/_app.admin.projects'
+import { Route as AppAdminRetentionRouteImport } from './routes/_app.admin.retention'
+import { Route as AppAdminRolesRouteImport } from './routes/_app.admin.roles'
+import { Route as AppAdminSecurityRouteImport } from './routes/_app.admin.security'
+import { Route as AppAdminStorageRouteImport } from './routes/_app.admin.storage'
+import { Route as AppAdminTeamsRouteImport } from './routes/_app.admin.teams'
+import { Route as AppAdminWorkspaceRouteImport } from './routes/_app.admin.workspace'
 import { Route as AppPSlugRouteImport } from './routes/_app.p.$slug'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app.projects.index'
+import { Route as AppSettingsIndexRouteImport } from './routes/_app.settings.index'
+import { Route as AppSettingsEditorRouteImport } from './routes/_app.settings.editor'
+import { Route as AppSettingsNotificationsRouteImport } from './routes/_app.settings.notifications'
+import { Route as AppSettingsPrivacyRouteImport } from './routes/_app.settings.privacy'
+import { Route as AppSettingsProfileRouteImport } from './routes/_app.settings.profile'
+import { Route as AppSettingsSecurityRouteImport } from './routes/_app.settings.security'
 import { Route as AppTTaskIdRouteImport } from './routes/_app.t.$taskId'
 import { Route as AppAdminXComponentRouteImport } from './routes/_app.admin.x.$component'
 import { Route as AppPSlugBoardRouteImport } from './routes/_app.p.$slug.board'
@@ -85,6 +106,81 @@ const JoinTokenRoute = JoinTokenRouteImport.update({
   path: '/join/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminAccessRoute = AppAdminAccessRouteImport.update({
+  id: '/admin/access',
+  path: '/admin/access',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
+  id: '/admin/audit',
+  path: '/admin/audit',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminBrandingRoute = AppAdminBrandingRouteImport.update({
+  id: '/admin/branding',
+  path: '/admin/branding',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminEmailRoute = AppAdminEmailRouteImport.update({
+  id: '/admin/email',
+  path: '/admin/email',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminInvitesRoute = AppAdminInvitesRouteImport.update({
+  id: '/admin/invites',
+  path: '/admin/invites',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminMaintenanceRoute = AppAdminMaintenanceRouteImport.update({
+  id: '/admin/maintenance',
+  path: '/admin/maintenance',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminMembersRoute = AppAdminMembersRouteImport.update({
+  id: '/admin/members',
+  path: '/admin/members',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminProjectsRoute = AppAdminProjectsRouteImport.update({
+  id: '/admin/projects',
+  path: '/admin/projects',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminRetentionRoute = AppAdminRetentionRouteImport.update({
+  id: '/admin/retention',
+  path: '/admin/retention',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminRolesRoute = AppAdminRolesRouteImport.update({
+  id: '/admin/roles',
+  path: '/admin/roles',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminSecurityRoute = AppAdminSecurityRouteImport.update({
+  id: '/admin/security',
+  path: '/admin/security',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminStorageRoute = AppAdminStorageRouteImport.update({
+  id: '/admin/storage',
+  path: '/admin/storage',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminTeamsRoute = AppAdminTeamsRouteImport.update({
+  id: '/admin/teams',
+  path: '/admin/teams',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminWorkspaceRoute = AppAdminWorkspaceRouteImport.update({
+  id: '/admin/workspace',
+  path: '/admin/workspace',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPSlugRoute = AppPSlugRouteImport.update({
   id: '/p/$slug',
   path: '/p/$slug',
@@ -93,6 +189,37 @@ const AppPSlugRoute = AppPSlugRouteImport.update({
 const AppProjectsIndexRoute = AppProjectsIndexRouteImport.update({
   id: '/projects/',
   path: '/projects/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsEditorRoute = AppSettingsEditorRouteImport.update({
+  id: '/settings/editor',
+  path: '/settings/editor',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsNotificationsRoute =
+  AppSettingsNotificationsRouteImport.update({
+    id: '/settings/notifications',
+    path: '/settings/notifications',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSettingsPrivacyRoute = AppSettingsPrivacyRouteImport.update({
+  id: '/settings/privacy',
+  path: '/settings/privacy',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsProfileRoute = AppSettingsProfileRouteImport.update({
+  id: '/settings/profile',
+  path: '/settings/profile',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsSecurityRoute = AppSettingsSecurityRouteImport.update({
+  id: '/settings/security',
+  path: '/settings/security',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTTaskIdRoute = AppTTaskIdRouteImport.update({
@@ -147,9 +274,30 @@ export interface FileRoutesByFullPath {
   '/$': typeof AppSplatRoute
   '/my-tasks': typeof AppMyTasksRoute
   '/join/$token': typeof JoinTokenRoute
+  '/admin/access': typeof AppAdminAccessRoute
+  '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/branding': typeof AppAdminBrandingRoute
+  '/admin/email': typeof AppAdminEmailRoute
+  '/admin/invites': typeof AppAdminInvitesRoute
+  '/admin/maintenance': typeof AppAdminMaintenanceRoute
+  '/admin/members': typeof AppAdminMembersRoute
+  '/admin/projects': typeof AppAdminProjectsRoute
+  '/admin/retention': typeof AppAdminRetentionRoute
+  '/admin/roles': typeof AppAdminRolesRoute
+  '/admin/security': typeof AppAdminSecurityRoute
+  '/admin/storage': typeof AppAdminStorageRoute
+  '/admin/teams': typeof AppAdminTeamsRoute
+  '/admin/workspace': typeof AppAdminWorkspaceRoute
   '/p/$slug': typeof AppPSlugRouteWithChildren
+  '/settings/editor': typeof AppSettingsEditorRoute
+  '/settings/notifications': typeof AppSettingsNotificationsRoute
+  '/settings/privacy': typeof AppSettingsPrivacyRoute
+  '/settings/profile': typeof AppSettingsProfileRoute
+  '/settings/security': typeof AppSettingsSecurityRoute
   '/t/$taskId': typeof AppTTaskIdRoute
+  '/admin/': typeof AppAdminIndexRoute
   '/projects/': typeof AppProjectsIndexRoute
+  '/settings/': typeof AppSettingsIndexRoute
   '/admin/x/$component': typeof AppAdminXComponentRoute
   '/p/$slug/board': typeof AppPSlugBoardRoute
   '/p/$slug/list': typeof AppPSlugListRoute
@@ -169,9 +317,30 @@ export interface FileRoutesByTo {
   '/my-tasks': typeof AppMyTasksRoute
   '/join/$token': typeof JoinTokenRoute
   '/': typeof AppIndexRoute
+  '/admin/access': typeof AppAdminAccessRoute
+  '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/branding': typeof AppAdminBrandingRoute
+  '/admin/email': typeof AppAdminEmailRoute
+  '/admin/invites': typeof AppAdminInvitesRoute
+  '/admin/maintenance': typeof AppAdminMaintenanceRoute
+  '/admin/members': typeof AppAdminMembersRoute
+  '/admin/projects': typeof AppAdminProjectsRoute
+  '/admin/retention': typeof AppAdminRetentionRoute
+  '/admin/roles': typeof AppAdminRolesRoute
+  '/admin/security': typeof AppAdminSecurityRoute
+  '/admin/storage': typeof AppAdminStorageRoute
+  '/admin/teams': typeof AppAdminTeamsRoute
+  '/admin/workspace': typeof AppAdminWorkspaceRoute
   '/p/$slug': typeof AppPSlugRouteWithChildren
+  '/settings/editor': typeof AppSettingsEditorRoute
+  '/settings/notifications': typeof AppSettingsNotificationsRoute
+  '/settings/privacy': typeof AppSettingsPrivacyRoute
+  '/settings/profile': typeof AppSettingsProfileRoute
+  '/settings/security': typeof AppSettingsSecurityRoute
   '/t/$taskId': typeof AppTTaskIdRoute
+  '/admin': typeof AppAdminIndexRoute
   '/projects': typeof AppProjectsIndexRoute
+  '/settings': typeof AppSettingsIndexRoute
   '/admin/x/$component': typeof AppAdminXComponentRoute
   '/p/$slug/board': typeof AppPSlugBoardRoute
   '/p/$slug/list': typeof AppPSlugListRoute
@@ -193,9 +362,30 @@ export interface FileRoutesById {
   '/_app/my-tasks': typeof AppMyTasksRoute
   '/join/$token': typeof JoinTokenRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/admin/access': typeof AppAdminAccessRoute
+  '/_app/admin/audit': typeof AppAdminAuditRoute
+  '/_app/admin/branding': typeof AppAdminBrandingRoute
+  '/_app/admin/email': typeof AppAdminEmailRoute
+  '/_app/admin/invites': typeof AppAdminInvitesRoute
+  '/_app/admin/maintenance': typeof AppAdminMaintenanceRoute
+  '/_app/admin/members': typeof AppAdminMembersRoute
+  '/_app/admin/projects': typeof AppAdminProjectsRoute
+  '/_app/admin/retention': typeof AppAdminRetentionRoute
+  '/_app/admin/roles': typeof AppAdminRolesRoute
+  '/_app/admin/security': typeof AppAdminSecurityRoute
+  '/_app/admin/storage': typeof AppAdminStorageRoute
+  '/_app/admin/teams': typeof AppAdminTeamsRoute
+  '/_app/admin/workspace': typeof AppAdminWorkspaceRoute
   '/_app/p/$slug': typeof AppPSlugRouteWithChildren
+  '/_app/settings/editor': typeof AppSettingsEditorRoute
+  '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
+  '/_app/settings/privacy': typeof AppSettingsPrivacyRoute
+  '/_app/settings/profile': typeof AppSettingsProfileRoute
+  '/_app/settings/security': typeof AppSettingsSecurityRoute
   '/_app/t/$taskId': typeof AppTTaskIdRoute
+  '/_app/admin/': typeof AppAdminIndexRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
+  '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/admin/x/$component': typeof AppAdminXComponentRoute
   '/_app/p/$slug/board': typeof AppPSlugBoardRoute
   '/_app/p/$slug/list': typeof AppPSlugListRoute
@@ -217,9 +407,30 @@ export interface FileRouteTypes {
     | '/$'
     | '/my-tasks'
     | '/join/$token'
+    | '/admin/access'
+    | '/admin/audit'
+    | '/admin/branding'
+    | '/admin/email'
+    | '/admin/invites'
+    | '/admin/maintenance'
+    | '/admin/members'
+    | '/admin/projects'
+    | '/admin/retention'
+    | '/admin/roles'
+    | '/admin/security'
+    | '/admin/storage'
+    | '/admin/teams'
+    | '/admin/workspace'
     | '/p/$slug'
+    | '/settings/editor'
+    | '/settings/notifications'
+    | '/settings/privacy'
+    | '/settings/profile'
+    | '/settings/security'
     | '/t/$taskId'
+    | '/admin/'
     | '/projects/'
+    | '/settings/'
     | '/admin/x/$component'
     | '/p/$slug/board'
     | '/p/$slug/list'
@@ -239,9 +450,30 @@ export interface FileRouteTypes {
     | '/my-tasks'
     | '/join/$token'
     | '/'
+    | '/admin/access'
+    | '/admin/audit'
+    | '/admin/branding'
+    | '/admin/email'
+    | '/admin/invites'
+    | '/admin/maintenance'
+    | '/admin/members'
+    | '/admin/projects'
+    | '/admin/retention'
+    | '/admin/roles'
+    | '/admin/security'
+    | '/admin/storage'
+    | '/admin/teams'
+    | '/admin/workspace'
     | '/p/$slug'
+    | '/settings/editor'
+    | '/settings/notifications'
+    | '/settings/privacy'
+    | '/settings/profile'
+    | '/settings/security'
     | '/t/$taskId'
+    | '/admin'
     | '/projects'
+    | '/settings'
     | '/admin/x/$component'
     | '/p/$slug/board'
     | '/p/$slug/list'
@@ -262,9 +494,30 @@ export interface FileRouteTypes {
     | '/_app/my-tasks'
     | '/join/$token'
     | '/_app/'
+    | '/_app/admin/access'
+    | '/_app/admin/audit'
+    | '/_app/admin/branding'
+    | '/_app/admin/email'
+    | '/_app/admin/invites'
+    | '/_app/admin/maintenance'
+    | '/_app/admin/members'
+    | '/_app/admin/projects'
+    | '/_app/admin/retention'
+    | '/_app/admin/roles'
+    | '/_app/admin/security'
+    | '/_app/admin/storage'
+    | '/_app/admin/teams'
+    | '/_app/admin/workspace'
     | '/_app/p/$slug'
+    | '/_app/settings/editor'
+    | '/_app/settings/notifications'
+    | '/_app/settings/privacy'
+    | '/_app/settings/profile'
+    | '/_app/settings/security'
     | '/_app/t/$taskId'
+    | '/_app/admin/'
     | '/_app/projects/'
+    | '/_app/settings/'
     | '/_app/admin/x/$component'
     | '/_app/p/$slug/board'
     | '/_app/p/$slug/list'
@@ -364,6 +617,111 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof JoinTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/admin/': {
+      id: '/_app/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AppAdminIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/access': {
+      id: '/_app/admin/access'
+      path: '/admin/access'
+      fullPath: '/admin/access'
+      preLoaderRoute: typeof AppAdminAccessRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/audit': {
+      id: '/_app/admin/audit'
+      path: '/admin/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AppAdminAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/branding': {
+      id: '/_app/admin/branding'
+      path: '/admin/branding'
+      fullPath: '/admin/branding'
+      preLoaderRoute: typeof AppAdminBrandingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/email': {
+      id: '/_app/admin/email'
+      path: '/admin/email'
+      fullPath: '/admin/email'
+      preLoaderRoute: typeof AppAdminEmailRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/invites': {
+      id: '/_app/admin/invites'
+      path: '/admin/invites'
+      fullPath: '/admin/invites'
+      preLoaderRoute: typeof AppAdminInvitesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/maintenance': {
+      id: '/_app/admin/maintenance'
+      path: '/admin/maintenance'
+      fullPath: '/admin/maintenance'
+      preLoaderRoute: typeof AppAdminMaintenanceRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/members': {
+      id: '/_app/admin/members'
+      path: '/admin/members'
+      fullPath: '/admin/members'
+      preLoaderRoute: typeof AppAdminMembersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/projects': {
+      id: '/_app/admin/projects'
+      path: '/admin/projects'
+      fullPath: '/admin/projects'
+      preLoaderRoute: typeof AppAdminProjectsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/retention': {
+      id: '/_app/admin/retention'
+      path: '/admin/retention'
+      fullPath: '/admin/retention'
+      preLoaderRoute: typeof AppAdminRetentionRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/roles': {
+      id: '/_app/admin/roles'
+      path: '/admin/roles'
+      fullPath: '/admin/roles'
+      preLoaderRoute: typeof AppAdminRolesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/security': {
+      id: '/_app/admin/security'
+      path: '/admin/security'
+      fullPath: '/admin/security'
+      preLoaderRoute: typeof AppAdminSecurityRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/storage': {
+      id: '/_app/admin/storage'
+      path: '/admin/storage'
+      fullPath: '/admin/storage'
+      preLoaderRoute: typeof AppAdminStorageRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/teams': {
+      id: '/_app/admin/teams'
+      path: '/admin/teams'
+      fullPath: '/admin/teams'
+      preLoaderRoute: typeof AppAdminTeamsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/workspace': {
+      id: '/_app/admin/workspace'
+      path: '/admin/workspace'
+      fullPath: '/admin/workspace'
+      preLoaderRoute: typeof AppAdminWorkspaceRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/p/$slug': {
       id: '/_app/p/$slug'
       path: '/p/$slug'
@@ -376,6 +734,48 @@ declare module '@tanstack/solid-router' {
       path: '/projects'
       fullPath: '/projects/'
       preLoaderRoute: typeof AppProjectsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/': {
+      id: '/_app/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/editor': {
+      id: '/_app/settings/editor'
+      path: '/settings/editor'
+      fullPath: '/settings/editor'
+      preLoaderRoute: typeof AppSettingsEditorRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/notifications': {
+      id: '/_app/settings/notifications'
+      path: '/settings/notifications'
+      fullPath: '/settings/notifications'
+      preLoaderRoute: typeof AppSettingsNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/privacy': {
+      id: '/_app/settings/privacy'
+      path: '/settings/privacy'
+      fullPath: '/settings/privacy'
+      preLoaderRoute: typeof AppSettingsPrivacyRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/profile': {
+      id: '/_app/settings/profile'
+      path: '/settings/profile'
+      fullPath: '/settings/profile'
+      preLoaderRoute: typeof AppSettingsProfileRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/security': {
+      id: '/_app/settings/security'
+      path: '/settings/security'
+      fullPath: '/settings/security'
+      preLoaderRoute: typeof AppSettingsSecurityRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/t/$taskId': {
@@ -459,9 +859,30 @@ interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppMyTasksRoute: typeof AppMyTasksRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppAdminAccessRoute: typeof AppAdminAccessRoute
+  AppAdminAuditRoute: typeof AppAdminAuditRoute
+  AppAdminBrandingRoute: typeof AppAdminBrandingRoute
+  AppAdminEmailRoute: typeof AppAdminEmailRoute
+  AppAdminInvitesRoute: typeof AppAdminInvitesRoute
+  AppAdminMaintenanceRoute: typeof AppAdminMaintenanceRoute
+  AppAdminMembersRoute: typeof AppAdminMembersRoute
+  AppAdminProjectsRoute: typeof AppAdminProjectsRoute
+  AppAdminRetentionRoute: typeof AppAdminRetentionRoute
+  AppAdminRolesRoute: typeof AppAdminRolesRoute
+  AppAdminSecurityRoute: typeof AppAdminSecurityRoute
+  AppAdminStorageRoute: typeof AppAdminStorageRoute
+  AppAdminTeamsRoute: typeof AppAdminTeamsRoute
+  AppAdminWorkspaceRoute: typeof AppAdminWorkspaceRoute
   AppPSlugRoute: typeof AppPSlugRouteWithChildren
+  AppSettingsEditorRoute: typeof AppSettingsEditorRoute
+  AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
+  AppSettingsPrivacyRoute: typeof AppSettingsPrivacyRoute
+  AppSettingsProfileRoute: typeof AppSettingsProfileRoute
+  AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
   AppTTaskIdRoute: typeof AppTTaskIdRoute
+  AppAdminIndexRoute: typeof AppAdminIndexRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppAdminXComponentRoute: typeof AppAdminXComponentRoute
   AppSettingsXComponentRoute: typeof AppSettingsXComponentRoute
   AppXComponentSplatRoute: typeof AppXComponentSplatRoute
@@ -471,9 +892,30 @@ const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppMyTasksRoute: AppMyTasksRoute,
   AppIndexRoute: AppIndexRoute,
+  AppAdminAccessRoute: AppAdminAccessRoute,
+  AppAdminAuditRoute: AppAdminAuditRoute,
+  AppAdminBrandingRoute: AppAdminBrandingRoute,
+  AppAdminEmailRoute: AppAdminEmailRoute,
+  AppAdminInvitesRoute: AppAdminInvitesRoute,
+  AppAdminMaintenanceRoute: AppAdminMaintenanceRoute,
+  AppAdminMembersRoute: AppAdminMembersRoute,
+  AppAdminProjectsRoute: AppAdminProjectsRoute,
+  AppAdminRetentionRoute: AppAdminRetentionRoute,
+  AppAdminRolesRoute: AppAdminRolesRoute,
+  AppAdminSecurityRoute: AppAdminSecurityRoute,
+  AppAdminStorageRoute: AppAdminStorageRoute,
+  AppAdminTeamsRoute: AppAdminTeamsRoute,
+  AppAdminWorkspaceRoute: AppAdminWorkspaceRoute,
   AppPSlugRoute: AppPSlugRouteWithChildren,
+  AppSettingsEditorRoute: AppSettingsEditorRoute,
+  AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
+  AppSettingsPrivacyRoute: AppSettingsPrivacyRoute,
+  AppSettingsProfileRoute: AppSettingsProfileRoute,
+  AppSettingsSecurityRoute: AppSettingsSecurityRoute,
   AppTTaskIdRoute: AppTTaskIdRoute,
+  AppAdminIndexRoute: AppAdminIndexRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppAdminXComponentRoute: AppAdminXComponentRoute,
   AppSettingsXComponentRoute: AppSettingsXComponentRoute,
   AppXComponentSplatRoute: AppXComponentSplatRoute,
