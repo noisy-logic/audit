@@ -44,6 +44,7 @@ import { calendarReminder, calendarReminderJob } from "@audit/application/calend
 import { deliverNotification } from "@audit/application/notifications/deliver"
 import { deliverJobs } from "@audit/application/notifications/notify"
 import { inviteMailJob, sendInviteEmail } from "@audit/application/notifications/account-mail"
+import { backfillExternalLinks, linkBackfillJob } from "@audit/application/components/link-backfill"
 import { CurrentActor } from "@audit/domain/actor"
 import type { ApplicationServices } from "@audit/application/services"
 import type { DocId } from "@audit/domain/ids"
@@ -126,6 +127,9 @@ export const jobWorkersLayer = Layer.effectDiscard(
       )
     }
     yield* jobs.work(inviteMailJob, (data) => sendInviteEmail(data).pipe(Effect.provide(context)))
+    yield* jobs.work(linkBackfillJob, (data) =>
+      backfillExternalLinks(data.componentId).pipe(Effect.provide(context)),
+    )
     yield* jobs.work(trailRetentionJob, () =>
       purgeTrail.execute({}).pipe(asSystem, Effect.provide(context)),
     )

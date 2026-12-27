@@ -1,0 +1,10 @@
+{
+  "name": "@audit/component-example-hello",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@audit/component-sdk": "workspace:*"
+  }
+}

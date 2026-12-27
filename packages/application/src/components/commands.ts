@@ -35,6 +35,7 @@ import { AppConfig } from "../shared/config.ts"
 import { RoleStore } from "../roles/ports.ts"
 import { RateLimiter } from "../shared/rate-limiter.ts"
 import { emit, record } from "../trail.ts"
+import { queueLinkBackfill } from "./link-backfill.ts"
 import { inspectPackage, type InspectedPackage } from "./package.ts"
 import {
   ComponentBundles,
@@ -264,7 +265,7 @@ const retryBlocked = Effect.gen(function* () {
 /**
  * Activates a stored component; on failure records it and leaves it `onFailure`. One whose
  * required services are missing is left `blocked`, which is not a failure. One that starts may
- * unblock others.
+ * unblock others, and one with link providers picks up the addresses written before it ran.
  */
 const activateOrMark = (row: StoredComponent, onFailure: "failed" | "disabled", prefix = "") =>
   Effect.flatMap(ComponentRuntime, (runtime) => runtime.activate(row)).pipe(
@@ -276,7 +277,14 @@ const activateOrMark = (row: StoredComponent, onFailure: "failed" | "disabled", 
     Effect.flatMap((outcome) =>
       outcome._tag === "Blocked"
         ? markBlocked(row.id, outcome.message).pipe(Effect.as(false))
-        : retryBlocked.pipe(Effect.as(true)),
+        : retryBlocked.pipe(
+            Effect.andThen(
+              (row.manifest.contributes?.links ?? []).length > 0
+                ? queueLinkBackfill(row.id)
+                : Effect.void,
+            ),
+            Effect.as(true),
+          ),
     ),
   )
 

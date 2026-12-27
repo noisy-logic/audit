@@ -19,6 +19,13 @@ export interface ComponentLimits {
   /** One `host.db` statement, and a transaction left idle. */
   readonly statementMs: number
   /**
+   * `host.db` statements and transactions of all components at once. Each holds one of the
+   * server's database connections (10) while it runs, so components together never hold them all.
+   */
+  readonly transactions: number
+  /** One `host.transaction` or `host.db.transaction`, start to end: it holds a connection. */
+  readonly transactionMs: number
+  /**
    * How long a job run that passed its limit keeps its component's job slot while it winds down.
    * With `jobMaxMs` it stays under pg-boss's 15-minute expiry.
    */
@@ -40,6 +47,8 @@ export const defaultComponentLimits: ComponentLimits = {
   jobMaxMs: 10 * 60_000,
   searchMs: 2_000,
   statementMs: 30_000,
+  transactions: 4,
+  transactionMs: 60_000,
   jobOverrunMs: 4 * 60_000,
   serviceMs: 10_000,
   hookMs: BEFORE_HOOK_MS,

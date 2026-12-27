@@ -41,6 +41,7 @@ import {
   getProjectFor,
   getTask,
   grantDelegation,
+  itemFor,
   itemReferences,
   itemTags,
   listProjectsFor,
@@ -49,6 +50,7 @@ import {
   readableItems,
   renameDocFor,
   revokeDelegation,
+  componentDelegations,
   updateTaskFor,
   useDelegation,
 } from "@audit/application/components/services"
@@ -60,20 +62,33 @@ import { Transactions } from "@audit/application/shared/transactions"
 import { CommandScope } from "@audit/application/trail"
 import type {
   Acting,
+  ComponentChangeReason,
   ComponentDatabase,
   ComponentEvent,
+  ComponentEventOptions,
+  EventRef,
   ComponentQueries,
   ComponentSearchHit,
   ComponentTransaction,
   ItemTypeImpl,
+  LinkProvider,
   Person,
   RankedItem,
   ServerHost,
   ServiceRef,
+  SettingsChange,
+  SettingsScope,
+  SettingValue,
+  TaskChangeOptions,
 } from "@audit/component-sdk/server"
+import { invalidateComponentLinks } from "@audit/application/components/links"
+import { componentSettingsValues } from "@audit/application/components/settings"
+import type { SettingsOwner } from "@audit/application/components/ports"
+import { ProjectId, UserId } from "@audit/domain/ids"
 import { CurrentActor } from "@audit/domain/actor"
 import type { BeforeHookName, TransformerName } from "@audit/domain/components/hooks"
 import { jobNameProblem } from "@audit/domain/components/host-rules"
+import { type ChangeReason, externalKey, isLocalLinkKey } from "@audit/domain/components/links"
 import {
   type ComponentId,
   type ComponentManifest,
@@ -83,7 +98,7 @@ import { parseRange, parseVersion, satisfies } from "@audit/domain/components/se
 import type { DomainEvent } from "@audit/domain/events"
 import type { EntityId } from "@audit/domain/ids"
 import type { Permission } from "@audit/domain/permissions"
-import { type Context, Effect } from "effect"
+import { type Context, Effect, Schema, type Semaphore } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
 import { readableCondition } from "../persistence/component-data.ts"
@@ -119,6 +134,12 @@ export interface Registrations {
     (args: ReadonlyArray<string>, io: { readonly print: (line: string) => void }) => Promise<void>
   >
   readonly seeds: Array<(as: Acting) => Promise<void>>
+  /** Link providers by their declared id. */
+  readonly links: Map<string, LinkProvider>
+  readonly settingsHandlers: Array<(change: SettingsChange) => void | Promise<void>>
+  readonly revokedHandlers: Array<
+    (revoked: { readonly delegationId: string; readonly userId: string }) => void | Promise<void>
+  >
   search:
     | ((input: {
         userId: string
@@ -146,6 +167,9 @@ export const emptyRegistrations = (): Registrations => ({
   itemTypes: new Map(),
   cli: new Map(),
   seeds: [],
+  links: new Map(),
+  settingsHandlers: [],
+  revokedHandlers: [],
   search: undefined,
   ranker: undefined,
 })
@@ -213,6 +237,8 @@ export interface HostContext {
   /** The running provider of a service, if any. */
   readonly provider: (service: string) => HostEntry | undefined
   readonly resolvePublic: (hostname: string) => Promise<ReadonlyArray<string>>
+  /** Shared by every component: `limits.transactions` connections held by their code at once. */
+  readonly connections: Semaphore.Semaphore
 }
 
 /** Runs a use case for the component, inside whatever transaction is current. */
@@ -266,14 +292,24 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       effect.pipe(Effect.provideService(CurrentActor, actor)),
     )
 
+  /**
+   * Unprepared: an update's migrations change the component's tables while the server runs, and
+   * a statement prepared before (`select * from rooms`) would then fail on every pooled
+   * connection with "cached plan must not change result type".
+   */
   const query =
     (sql: SqlClient.SqlClient) =>
     <Row extends object>(text: string, params?: ReadonlyArray<unknown>) =>
       sql
         .unsafe<Row>(text, (params ?? []) as Array<never>)
-        .pipe(Effect.map((rows) => rows as ReadonlyArray<Row>))
+        .unprepared.pipe(Effect.map((rows) => rows as ReadonlyArray<Row>))
 
-  /** Work in a transaction with the component's schema first on the search path. */
+  /**
+   * Work in a transaction with the component's schema first on the search path. It holds a
+   * connection all along, so it waits for one of the permits all components share: however many
+   * statements or transactions they start, and however long their code awaits inside one, the
+   * rest of the server keeps connections of its own.
+   */
   const scoped = <A, E, R>(work: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
@@ -287,6 +323,13 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
           return yield* work
         }),
       )
+    }).pipe(context.connections.withPermit)
+
+  /** The component's code inside a transaction, cut off (and rolled back) at its time limit. */
+  const transactionBody = <A>(body: () => Promise<A>) =>
+    Effect.tryPromise({
+      try: () => withTimeout(body, limits.transactionMs, "The transaction"),
+      catch: codeFailed,
     })
 
   /** Queries on the transaction's connection, from the component's promise code. */
@@ -307,14 +350,25 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         scoped(
           Effect.gen(function* () {
             const inner = yield* Effect.context<SqlClient.SqlClient>()
-            return yield* Effect.tryPromise({
-              try: () => body(queriesIn(inner)),
-              catch: codeFailed,
-            })
+            return yield* transactionBody(() => body(queriesIn(inner)))
           }),
         ),
       ),
   }
+
+  const declaredLink = (linkId: string) => {
+    if (!(contributes.links ?? []).some((link) => link.id === linkId)) {
+      throw new Error(`Link provider ${linkId} is not declared in contributes.links`)
+    }
+    return linkId
+  }
+
+  /** One settings form as the component reads it: defaults, stored values and secrets. */
+  const settingsScope = (owner: SettingsOwner): SettingsScope => ({
+    get: (key) => run(componentSettingsValues(id, owner)).then((values) => values[key] as never),
+    all: () =>
+      run(componentSettingsValues(id, owner)) as Promise<Readonly<Record<string, SettingValue>>>,
+  })
 
   const declaredJob = (name: string) => {
     refuse(jobNameProblem(name))
@@ -401,6 +455,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       itemId: string,
       from: { readonly userId: string } | { readonly teamId: string },
     ) => exec(as(acting, revokeItem.execute({ itemId: itemId as EntityId, from: from as never }))),
+    get: (userId: string, itemId: string) => exec(itemFor(userId, itemId)),
     readable: (userId: string, itemIds: ReadonlyArray<string>) =>
       exec(readableItems(userId, itemIds)),
     record: (
@@ -418,15 +473,32 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     reindex: (itemIds: ReadonlyArray<string>) => exec(reindexing(itemIds)),
   })
 
+  /** A reason as the history keeps it: its text, and the full key of the thing it names. */
+  const storedReason = (reason: ComponentChangeReason | undefined): ChangeReason | undefined => {
+    if (reason === undefined) return undefined
+    if (reason.link === undefined) return { text: reason.text }
+    if (!isLocalLinkKey(reason.link.key)) {
+      throw new Error("A link key is 1 to 300 printable characters")
+    }
+    return {
+      text: reason.text,
+      link: externalKey(id, declaredLink(reason.link.id), reason.link.key),
+    }
+  }
+
   const tasksService = (exec: Exec) => ({
     get: (userId: string, taskId: string) => exec(viewing(userId, getTask(taskId))),
     findByKey: (userId: string, key: string) => exec(viewing(userId, findTaskByKey(key))),
     create: (acting: Acting, input: Parameters<ServerHost["tasks"]["create"]>[1]) =>
       exec(as(acting, createTaskFor(input))),
-    update: (acting: Acting, taskId: string, patch: Parameters<ServerHost["tasks"]["update"]>[2]) =>
-      exec(as(acting, updateTaskFor(taskId, patch))),
-    move: (acting: Acting, taskId: string, columnId: string) =>
-      exec(as(acting, moveTaskFor(taskId, columnId))),
+    update: (
+      acting: Acting,
+      taskId: string,
+      patch: Parameters<ServerHost["tasks"]["update"]>[2],
+      options?: TaskChangeOptions,
+    ) => exec(as(acting, updateTaskFor(taskId, patch, storedReason(options?.reason)))),
+    move: (acting: Acting, taskId: string, columnId: string, options?: TaskChangeOptions) =>
+      exec(as(acting, moveTaskFor(taskId, columnId, storedReason(options?.reason)))),
     comment: (acting: Acting, taskId: string, markdown: string) =>
       exec(as(acting, commentOnTask(taskId, markdown))),
   })
@@ -491,7 +563,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
                 scope.events.push(emitted(name, data))
               },
             }
-            const value = yield* Effect.tryPromise({ try: () => body(tx), catch: codeFailed })
+            const value = yield* transactionBody(() => body(tx))
             // Durable subscribers get the transaction's events from rows it commits with them.
             yield* (yield* DurableOutbox).write(scope.events)
             return value
@@ -578,6 +650,42 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       get: (name) => run(readSecret(id, name)),
       set: (name, value) => run(writeSecret(id, name, value)),
       delete: (name) => run(removeSecret(id, name)),
+      forUser: (userId) => ({
+        get: (name) => run(readSecret(id, name, userId)),
+        set: (name, value) => run(writeSecret(id, name, value, userId)),
+        delete: (name) => run(removeSecret(id, name, userId)),
+      }),
+    },
+    settings: {
+      workspace: settingsScope({ scope: "workspace" }),
+      user: (userId) => {
+        if (!Schema.is(UserId)(userId)) throw new Error("userId is not a member id")
+        return settingsScope({ scope: "user", userId })
+      },
+      project: (projectId) => {
+        if (!Schema.is(ProjectId)(projectId)) throw new Error("projectId is not a project id")
+        return settingsScope({ scope: "project", projectId })
+      },
+      onChange: (handler) =>
+        register("settings handler", () => entry.settingsHandlers.push(handler)),
+    },
+    links: {
+      provide: (linkId, provider) =>
+        register("link provider", () => {
+          if (typeof provider?.parse !== "function" || typeof provider.resolve !== "function") {
+            throw new Error("A link provider has parse and resolve functions")
+          }
+          entry.links.set(declaredLink(linkId), provider)
+        }),
+      invalidate: (linkId, keys) =>
+        run(invalidateComponentLinks(id, declaredLink(linkId), { keys })),
+      invalidateViewer: (userId, linkId, keys) =>
+        run(
+          invalidateComponentLinks(id, declaredLink(linkId), {
+            viewer: userId,
+            ...(keys === undefined ? {} : { keys }),
+          }),
+        ),
     },
     people: {
       get: (userId) => run(findMember(userId)),
@@ -649,8 +757,13 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
         ),
     },
     events: {
-      on: (type, handler, options) =>
+      on: (
+        typeOrRef: string | EventRef<object>,
+        handler: EventHandler,
+        options?: ComponentEventOptions,
+      ) =>
         register("event handler", () => {
+          const type = typeof typeOrRef === "string" ? typeOrRef : typeOrRef.type
           const handlers = entry.events.get(type) ?? []
           handlers.push({ handler: handler as EventHandler, durable: options?.durable === true })
           entry.events.set(type, handlers)
@@ -677,6 +790,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
             groupKey: notification.groupKey ?? randomUUID(),
             kind: notification.kind ?? null,
             entityId: notification.itemId ?? null,
+            link:
+              notification.link === undefined
+                ? null
+                : { id: declaredLink(notification.link.id), key: notification.link.key },
           }).pipe(Effect.asVoid),
         ),
     },
@@ -706,6 +823,11 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
           const version = manifest.provides?.[ref.id]
           if (version === undefined)
             throw new Error(`Service ${ref.id} is not declared in provides`)
+          if (ref.version === undefined) {
+            throw new Error(
+              `Service ${ref.id} is provided with its version: serviceRef(id, version)`,
+            )
+          }
           if (version !== ref.version) {
             throw new Error(
               `Service ${ref.id} is declared at ${version}, provided at ${ref.version}`,
@@ -766,7 +888,10 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
       grant: (person, purpose) => run(as(person, grantDelegation.execute({ purpose }))),
       use: (delegationId) =>
         run(Effect.map(useDelegation(id, delegationId), (userId) => makePerson(id, userId, false))),
-      revoke: (delegationId) => run(as(self, revokeDelegation.execute({ delegationId }))),
+      revoke: (delegationId) => run(as(self, Effect.asVoid(revokeDelegation(delegationId)))),
+      list: () => run(componentDelegations(id)),
+      onRevoked: (handler) =>
+        register("revocation handler", () => entry.revokedHandlers.push(handler)),
     },
     cli: {
       command: (name, handler) => register("command", () => entry.cli.set(name, handler)),

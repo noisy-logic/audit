@@ -3,6 +3,7 @@
  * `Command.make`: authorize first, then the transaction records the trail, emits events, syncs
  * references and enqueues jobs.
  */
+import { ChangeReason } from "@audit/domain/components/links"
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import type { ColumnCategory } from "@audit/domain/projects/schema"
@@ -568,7 +569,12 @@ export const createTask = Command.make("task.create", {
 })
 
 export const updateTask = Command.make("task.update", {
-  input: Schema.Struct({ taskId: TaskId, ...UpdateTaskInput.fields }),
+  // `reason`: why a component made the change, kept in the task's history (`ChangeReason`).
+  input: Schema.Struct({
+    taskId: TaskId,
+    ...UpdateTaskInput.fields,
+    reason: Schema.optionalKey(ChangeReason),
+  }),
   output: TaskCard,
   authorize: (input) =>
     Effect.gen(function* () {
@@ -687,7 +693,14 @@ export const updateTask = Command.make("task.update", {
         entityType: "task",
         projectId: state.projectId,
         diff: diff(before.card, after.card, updatedFields),
-        ...(descriptionChanged ? { details: { descriptionChanged: true } } : {}),
+        ...(descriptionChanged || input.reason !== undefined
+          ? {
+              details: {
+                ...(descriptionChanged ? { descriptionChanged: true } : {}),
+                ...(input.reason === undefined ? {} : { reason: input.reason }),
+              },
+            }
+          : {}),
       })
       yield* taskEvent(
         "updated",
@@ -710,7 +723,11 @@ export const updateTask = Command.make("task.update", {
 })
 
 export const moveTask = Command.make("task.move", {
-  input: Schema.Struct({ taskId: TaskId, ...MoveTaskInput.fields }),
+  input: Schema.Struct({
+    taskId: TaskId,
+    ...MoveTaskInput.fields,
+    reason: Schema.optionalKey(ChangeReason),
+  }),
   output: TaskCard,
   authorize: (input) =>
     Effect.gen(function* () {
@@ -738,7 +755,11 @@ export const moveTask = Command.make("task.move", {
         entityId: input.taskId,
         entityType: "task",
         projectId: state.projectId,
-        details: { from: state.columnId, to: input.columnId },
+        details: {
+          from: state.columnId,
+          to: input.columnId,
+          ...(input.reason === undefined ? {} : { reason: input.reason }),
+        },
       })
       const next = { ...state, columnId: input.columnId, columnCategory: category, position }
       yield* taskEvent("moved", next, version, userId)

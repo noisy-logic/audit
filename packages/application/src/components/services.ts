@@ -5,6 +5,7 @@
  * answer `null` (or leave an item out) where the person may not see it.
  */
 import { type ComponentActor, CurrentActor } from "@audit/domain/actor"
+import type { ChangeReason } from "@audit/domain/components/links"
 import type { ComponentId } from "@audit/domain/components/manifest"
 import type { ComponentDelegation } from "@audit/domain/components/schema"
 import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
@@ -33,6 +34,7 @@ import { markdownDoc } from "../rich-text.ts"
 import { createComment, createTask, moveTask, updateTask } from "../tasks/commands.ts"
 import { taskByNumber, taskDetail } from "../tasks/queries.ts"
 import { record } from "../trail.ts"
+import { InstanceSignals } from "../shared/signals.ts"
 import { ComponentData, type ComponentDelegationRow } from "./ports.ts"
 
 const invalid = (message: string, field?: string) =>
@@ -178,6 +180,7 @@ export const updateTaskFor = (
     readonly assignees?: ReadonlyArray<string>
     readonly dueAt?: Date | null
   },
+  reason?: ChangeReason,
 ) =>
   Effect.gen(function* () {
     const id = yield* idOf(TaskId, taskId, "taskId")
@@ -191,16 +194,18 @@ export const updateTaskFor = (
       ...(yield* description(patch.markdown)),
       ...(assignees === undefined ? {} : { assignees }),
       ...(patch.dueAt === undefined ? {} : { dueAt: patch.dueAt }),
+      ...(reason === undefined ? {} : { reason }),
     })
     return taskSummary(card)
   })
 
-export const moveTaskFor = (taskId: string, columnId: string) =>
+export const moveTaskFor = (taskId: string, columnId: string, reason?: ChangeReason) =>
   Effect.gen(function* () {
     const card = yield* moveTask.execute({
       taskId: yield* idOf(TaskId, taskId, "taskId"),
       columnId: yield* idOf(ColumnId, columnId, "columnId"),
       afterTaskId: null,
+      ...(reason === undefined ? {} : { reason }),
     })
     return taskSummary(card)
   })
@@ -308,6 +313,27 @@ export const readableItems = (userId: string, ids: ReadonlyArray<string>) =>
     return (yield* data.readable(userId, entityIds(ids))) as ReadonlyArray<string>
   })
 
+/**
+ * An item as `userId` may see it: its type, title, parent and project, or `null` when they may
+ * not read it or it does not exist (the same answer, so it tells nothing).
+ */
+export const itemFor = (userId: string, itemId: string) =>
+  Effect.gen(function* () {
+    if (!Schema.is(UserId)(userId) || !Schema.is(EntityId)(itemId)) return null
+    const data = yield* ComponentData
+    if ((yield* data.readable(userId, [itemId])).length === 0) return null
+    const item = yield* data.findItem(itemId, { lock: false })
+    return item === undefined
+      ? null
+      : {
+          id: item.id as string,
+          type: item.type,
+          title: item.title,
+          parentId: item.parentId as string | null,
+          projectId: item.projectId as string | null,
+        }
+  })
+
 export const itemReferences = (
   userId: string,
   ids: ReadonlyArray<string>,
@@ -338,6 +364,13 @@ const Purpose = Schema.String.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(200),
 )
+
+/** What a revocation answers: whose delegation it was. */
+const RevokedDelegation = Schema.Struct({
+  componentId: Schema.String,
+  delegationId: Schema.String,
+  userId: Schema.String,
+})
 
 /** Stores the acting person's consent that the component acts for them in its jobs. */
 export const grantDelegation = Command.make("component.delegation.grant", {
@@ -375,15 +408,16 @@ const revoked = (row: ComponentDelegationRow) =>
       action: "component.delegation.revoke",
       details: { componentId: row.componentId, delegationId: row.id, userId: row.userId },
     })
+    return { componentId: row.componentId, delegationId: row.id, userId: row.userId }
   })
 
 /**
  * Revokes a delegation: the person who gave it, or the component it was given to. Anyone else is
  * told it does not exist.
  */
-export const revokeDelegation = Command.make("component.delegation.revoke", {
+const revokeDelegationCommand = Command.make("component.delegation.revoke", {
   input: Schema.Struct({ delegationId: Schema.String }),
-  output: Schema.Void,
+  output: RevokedDelegation,
   authorize: () => Effect.void,
   run: ({ delegationId }) =>
     Effect.gen(function* () {
@@ -400,22 +434,52 @@ export const revokeDelegation = Command.make("component.delegation.revoke", {
       if (!mine || row === undefined) {
         return yield* new ValidationError({ message: "No such delegation", field: "delegationId" })
       }
-      yield* revoked(row)
+      return yield* revoked(row)
     }),
 })
 
-/** Revokes anyone's delegation, for someone who manages members. */
-export const revokeAnyDelegation = Command.make("component.delegation.revoke", {
+const revokeAnyDelegationCommand = Command.make("component.delegation.revoke", {
   input: Schema.Struct({ delegationId: EntityId }),
-  output: Schema.Void,
+  output: RevokedDelegation,
   authorize: () => Effect.flatMap(Authz, (authz) => authz.requireCapability("members.manage")),
   run: ({ delegationId }) =>
     Effect.gen(function* () {
       const row = yield* (yield* ComponentData).findDelegation(delegationId)
       if (row === undefined) return yield* new NotFound({ entity: "delegation", id: delegationId })
-      yield* revoked(row)
+      return yield* revoked(row)
     }),
 })
+
+export const DELEGATION_REVOKED_SIGNAL = "component.delegation.revoked"
+
+/**
+ * Tells the component on every instance that a delegation ended, so it can forget what it kept for
+ * it (`host.delegations.onRevoked`).
+ */
+const announceRevoked = (ended: typeof RevokedDelegation.Type) =>
+  Effect.flatMap(InstanceSignals, (signals) => signals.publish(DELEGATION_REVOKED_SIGNAL, ended))
+
+/** Revokes a delegation the acting person gave, or the acting component holds. */
+export const revokeDelegation = (delegationId: string) =>
+  revokeDelegationCommand.execute({ delegationId }).pipe(Effect.tap(announceRevoked))
+
+/** Revokes anyone's delegation, for someone who manages members. */
+export const revokeAnyDelegation = (delegationId: EntityId) =>
+  revokeAnyDelegationCommand.execute({ delegationId }).pipe(Effect.tap(announceRevoked))
+
+/** The delegations people gave `componentId`, live and revoked, newest first. */
+export const componentDelegations = (componentId: ComponentId) =>
+  Effect.map(
+    Effect.flatMap(ComponentData, (data) => data.listComponentDelegations(componentId)),
+    (rows) =>
+      rows.map((row) => ({
+        id: row.id,
+        userId: row.userId as string,
+        purpose: row.purpose,
+        createdAt: row.createdAt,
+        revokedAt: row.revokedAt,
+      })),
+  )
 
 /**
  * The person a stored delegation lets `componentId` act for, checked as of now: not revoked, the

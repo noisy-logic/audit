@@ -260,6 +260,49 @@ const register = (host: ServerHost) => {
     }
   })
 
+  // A room's share address (`https://rooms.example/r/<id>`) is a card for whoever may read the
+  // room, and only for them; the address it shows is a workspace setting.
+  host.links.provide("room", {
+    parse: (url) => {
+      const id = url.pathname.split("/")[2] ?? ""
+      return /^[0-9a-f-]{36}$/.test(id) ? id : null
+    },
+    resolve: async (keys, userId) => {
+      const readable = await host.items.readable(userId, keys)
+      const found =
+        readable.length === 0
+          ? []
+          : await host.db.query<RoomRow>("select * from rooms where item_id = any($1::uuid[])", [
+              readable,
+            ])
+      const shareHost = await host.settings.workspace.get<string>("share_host")
+      return Object.fromEntries(
+        keys.map((key) => {
+          const room = found.find((row) => row.item_id === key)
+          return [
+            key,
+            room === undefined
+              ? ({ state: "hidden" } as const)
+              : ({
+                  state: "visible",
+                  card: {
+                    kind: "room",
+                    title: room.title,
+                    subtitle: `${room.seats} seats`,
+                    url: `${shareHost}/r/${room.item_id}`,
+                    icon: "door-open",
+                  },
+                } as const),
+          ]
+        }),
+      )
+    },
+  })
+  // Cards show the share address: a new one is shown to everyone from now on.
+  host.settings.onChange(async (change) => {
+    if (change.scope === "workspace") await host.links.invalidateViewer("*", "room")
+  })
+
   host.hooks.before("message.beforeCreate", async (input) => ({
     markdown: input.markdown.replaceAll("(booked)", "(booked in Rooms)"),
   }))

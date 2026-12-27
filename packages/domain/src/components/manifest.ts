@@ -6,6 +6,7 @@
 import { Schema } from "effect"
 import { BEFORE_HOOKS, isSubscribableEvent, TRANSFORMERS } from "./hooks.ts"
 import { isBounded, parseRange, parseVersion } from "./semver.ts"
+import { settingValueProblem } from "./settings.ts"
 
 /** Lowercase letters, digits and `-`, starting with a letter; at most 40 characters. */
 export const ComponentId = Schema.String.check(
@@ -131,6 +132,7 @@ export const SettingType = Schema.Literals([
   "text",
   "number",
   "select",
+  "multiselect",
   "url",
   "secret",
   "member",
@@ -145,8 +147,10 @@ export const SettingField = Schema.Struct({
   help: Schema.optionalKey(LocalizedText),
   type: SettingType,
   /** Never for a `secret`. */
-  default: Schema.optionalKey(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
-  /** The choices of a `select`. */
+  default: Schema.optionalKey(
+    Schema.Union([Schema.String, Schema.Number, Schema.Boolean, Schema.Array(Schema.String)]),
+  ),
+  /** The choices of a `select` or `multiselect`. */
   options: Schema.optionalKey(
     Schema.Array(Schema.Struct({ value: Text(100), label: LocalizedText })).check(
       Schema.isMaxLength(50),
@@ -167,8 +171,14 @@ export const SettingsSchema = Schema.Array(SettingField)
         keys.add(field.key)
         if (field.type === "secret" && field.default !== undefined)
           return `secret setting ${field.key} cannot have a default`
-        if (field.type === "select" && (field.options?.length ?? 0) === 0)
-          return `select setting ${field.key} needs options`
+        if (
+          (field.type === "select" || field.type === "multiselect") &&
+          (field.options?.length ?? 0) === 0
+        )
+          return `${field.type} setting ${field.key} needs options`
+        const wrongDefault =
+          field.default === undefined ? null : settingValueProblem(field, field.default)
+        if (wrongDefault !== null) return `the default of ${wrongDefault}`
       }
       return undefined
     }),

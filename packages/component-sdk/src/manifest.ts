@@ -64,6 +64,7 @@ export type SettingType =
   | "text"
   | "number"
   | "select"
+  | "multiselect"
   | "url"
   /** Stored sealed and never sent back to a browser. */
   | "secret"
@@ -76,7 +77,8 @@ export interface SettingField {
   readonly label: LocalizedText
   readonly help?: LocalizedText
   readonly type: SettingType
-  readonly default?: string | number | boolean
+  /** Never for a `secret`; a list of option values for a `multiselect`. */
+  readonly default?: string | number | boolean | ReadonlyArray<string>
   readonly options?: ReadonlyArray<{ readonly value: string; readonly label: LocalizedText }>
   readonly required?: boolean
 }

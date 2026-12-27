@@ -40,6 +40,7 @@ import {
 } from "./presentation/realtime/socket-tracker.ts"
 import { makeTrailWriter } from "./composition/trail-writer.ts"
 import { startComponents } from "@audit/application/components/commands"
+import { LINK_RATE_BUCKETS } from "@audit/application/components/links"
 import {
   ComponentGateway,
   type ComponentLimits,
@@ -152,6 +153,7 @@ export const startServer = async (
       signup: { max: 10, windowMs: 60 * 60_000 },
       // Password confirmations for component changes, per signed-in owner.
       reauth: { max: 10, windowMs: 15 * 60_000 },
+      ...LINK_RATE_BUCKETS,
     }),
     Presence.layer,
     Realtime.layer,

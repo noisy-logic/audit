@@ -58,6 +58,18 @@
     "transformers": ["search.results"],
     "events": { "emit": ["booked"] },
     "jobs": [{ "name": "nightly", "schedule": "0 2 * * *" }],
-    "personalData": [{ "table": "bookings", "column": "booked_by" }]
+    "personalData": [{ "table": "bookings", "column": "booked_by" }],
+    "links": [{ "id": "room", "title": "Room", "patterns": ["https://rooms.example/r/:id"] }],
+    "settings": {
+      "workspace": [
+        {
+          "key": "share_host",
+          "label": "Address of shared rooms",
+          "help": "Where a room's share link points.",
+          "type": "url",
+          "default": "https://rooms.example"
+        }
+      ]
+    }
   }
 }

@@ -13,11 +13,21 @@
  * component asks of them; their authorization is the app's, so test that through the real server
  * (`@audit/component-sdk/testing/server`).
  */
+import { AsyncLocalStorage } from "node:async_hooks"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { type Registered, contributionProblems } from "@audit/domain/components/contributions"
 import { BEFORE_HOOK_MS, hookFailurePolicy } from "@audit/domain/components/hooks"
 import { type ComponentManifest, componentSchemaName } from "@audit/domain/components/manifest"
+import {
+  type LinkCard,
+  type LinkView,
+  isLocalLinkKey,
+  linkText,
+  localizeCard,
+  normalizeCard,
+} from "@audit/domain/components/links"
+import { settingValueProblem } from "@audit/domain/components/settings"
 import { UserId } from "@audit/domain/ids"
 import { isPublicAddress } from "@audit/infrastructure/address"
 import { SQL } from "bun"
@@ -39,7 +49,9 @@ import type {
   BeforeHookName,
   BeforeHooks,
   ComponentEvent,
+  ComponentEventOptions,
   ComponentJobContext,
+  EventRef,
   ComponentMethod,
   ComponentNotification,
   ComponentQueries,
@@ -53,12 +65,17 @@ import type {
   DocSummary,
   ItemReference,
   ItemTypeImpl,
+  LinkProvider,
+  LinkResolution,
+  TaskChangeOptions,
   Person,
   ProjectSummary,
   RankedItem,
   RealtimeAudience,
   ServerHost,
   ServiceRef,
+  SettingsChange,
+  SettingValue,
   TaskSummary,
   TransformerName,
   Transformers,
@@ -68,6 +85,7 @@ const adminUrl = process.env.TEST_DATABASE_URL ?? "postgres://audit:audit@127.0.
 
 const ROUTE_MS = 30_000
 const SEARCH_MS = 2_000
+const RESOLVE_MS = 2_000
 const SERVICE_MS = 10_000
 const JOB_MS = 2 * 60_000
 const MAX_JOB_MS = 10 * 60_000
@@ -150,6 +168,49 @@ export interface TestHost extends ServerHost {
     readonly remove: (id: string) => void
   }
   readonly secretValues: Map<string, string>
+  /** People's secrets, by `<user id>:<name>`. */
+  readonly userSecretValues: Map<string, string>
+  /**
+   * A person (or the workspace's admin, or a project's manager) changes a settings form, as the
+   * host's settings page would: each value checked against its field, `null` clearing it; the
+   * component's `onChange` handlers run after.
+   */
+  readonly changeSettings: (
+    owner:
+      | { readonly scope: "workspace" }
+      | { readonly scope: "user"; readonly userId: string }
+      | { readonly scope: "project"; readonly projectId: string },
+    values: Readonly<Record<string, SettingValue | null>>,
+  ) => Promise<void>
+  /** The key the host records for an address, `<id>:<link id>:<key>`, or `null`. */
+  readonly linkKey: (address: string) => string | null
+  /**
+   * What `userId` sees of `keys` (as `linkKey` gives them), as the host resolves them: one call
+   * per provider, cut off at 2 seconds, errors and missing answers hidden, cards cut to what the
+   * interface shows and in the person's language (their `locale` among `people`, else English).
+   * Nothing is cached here.
+   */
+  readonly resolveLinks: (
+    userId: string,
+    keys: ReadonlyArray<string>,
+  ) => Promise<Readonly<Record<string, LinkView>>>
+  /** The link picker, as the host runs it. */
+  readonly searchLinks: (
+    linkId: string,
+    userId: string,
+    query: string,
+    limit?: number,
+  ) => Promise<
+    ReadonlyArray<{ readonly url: string; readonly key: string; readonly card: LinkCard }>
+  >
+  /** A person revokes one of its delegations, as from their delegations page. */
+  readonly revokeDelegation: (delegationId: string) => Promise<void>
+  /** Its `host.links.invalidate` and `invalidateViewer` calls, in order. */
+  readonly invalidations: Array<{
+    readonly link: string
+    readonly viewer: string | null
+    readonly keys: ReadonlyArray<string> | null
+  }>
   readonly logs: Array<LogEntry>
   readonly sentNotifications: Array<ComponentNotification>
   readonly published: Array<{
@@ -315,6 +376,9 @@ const HOOK_FIELDS: Readonly<Record<string, ReadonlyArray<string>>> = {
   "auth.beforeSignIn": [],
 }
 
+/** Where the test host keeps one form's values. */
+const settingsOwnerKey = (scope: string, ownerId: string) => `${scope}:${ownerId}:`
+
 export interface TestHostOptions {
   readonly manifest: ComponentManifest
   /** Folder of its migrations; none applied without it. */
@@ -324,6 +388,52 @@ export interface TestHostOptions {
   readonly database?: boolean
   /** The audit version it sees. */
   readonly version?: string
+}
+
+/**
+ * Which transaction the code running now is inside, if any: set only for the transaction body
+ * and the work it starts, never for work started before or after it.
+ */
+const inTransaction = new AsyncLocalStorage<string>()
+
+/**
+ * Refuses a network call inside a transaction. On the server the transaction holds a database
+ * connection while the call waits, and a few such waits can take every connection.
+ */
+const refuseInTransaction = (call: string) => {
+  const where = inTransaction.getStore()
+  if (where === undefined) return
+  throw new Error(
+    `${call} inside ${where}: the transaction holds a database connection while the call waits, ` +
+      "and a few such waits can stop the whole server. Call it before or after the transaction " +
+      "(docs/components/server-api.md, Store data).",
+  )
+}
+
+let guardedFetch: typeof fetch | undefined
+
+/**
+ * `fetch` refuses inside a test host's transaction and behaves as before everywhere else. Each
+ * transaction asks for it: a test may have put its own `fetch` in place, or the original back.
+ */
+const guardFetch = () => {
+  if (globalThis.fetch === guardedFetch) return
+  const original = globalThis.fetch
+  guardedFetch = Object.assign((...args: Parameters<typeof fetch>) => {
+    try {
+      refuseInTransaction("fetch")
+    } catch (error) {
+      return Promise.reject(error)
+    }
+    return original(...args)
+  }, original)
+  globalThis.fetch = guardedFetch
+}
+
+/** Runs a transaction's body, with network calls refused for it and the work it starts. */
+const insideTransaction = <A>(name: string, body: () => A): A => {
+  guardFetch()
+  return inTransaction.run(name, body)
 }
 
 /** A test host for the component `manifest` describes, with a database of its own. */
@@ -360,6 +470,11 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
   let phase: "register" | "active" = "active"
   const users = new Map<string, ComponentUser>()
   const secretValues = new Map<string, string>()
+  const userSecretValues = new Map<string, string>()
+  const settingValues = new Map<string, SettingValue>()
+  const settingsHandlers: Array<(change: SettingsChange) => void | Promise<void>> = []
+  const linkProviders = new Map<string, LinkProvider>()
+  const invalidations: TestHost["invalidations"] = []
   const logs: Array<LogEntry> = []
   const notifications: Array<ComponentNotification> = []
   const published: TestHost["published"] = []
@@ -391,7 +506,20 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     (args: ReadonlyArray<string>, io: { readonly print: (line: string) => void }) => Promise<void>
   >()
   const seeds: Array<(as: Acting) => Promise<void>> = []
-  const delegations = new Map<string, { userId: string; revoked: boolean }>()
+  const delegations = new Map<
+    string,
+    { userId: string; purpose: string; createdAt: Date; revokedAt: Date | null }
+  >()
+  const revokedHandlers: Array<
+    (revoked: { readonly delegationId: string; readonly userId: string }) => void | Promise<void>
+  > = []
+  /** A revocation, by the person or the component; its handlers run after. */
+  const revokeDelegation = async (delegationId: string) => {
+    const found = delegations.get(delegationId)
+    if (found === undefined || found.revokedAt !== null) return
+    found.revokedAt = new Date()
+    for (const handler of revokedHandlers) await handler({ delegationId, userId: found.userId })
+  }
   const jobQueue: Array<TestJob> = []
   const runningJobs = new Set<AbortController>()
   const scheduled: Array<{ name: string; cron: string }> = []
@@ -566,6 +694,19 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         itemStore.get(itemId)?.grants.delete("userId" in from ? from.userId : from.teamId)
         record("items", "revoke", actingAs(acting), [itemId, from])
       }),
+    get: async (userId: string, itemId: string) => {
+      const [readable] = await items.readable(userId, [itemId])
+      const item = readable === undefined ? undefined : itemStore.get(itemId)
+      return item === undefined
+        ? null
+        : {
+            id: item.id,
+            type: item.type,
+            title: item.title,
+            parentId: item.parentId,
+            projectId: null,
+          }
+    },
     /** In memory: its creator, its grantees, and everyone unless it is restricted. */
     readable: async (userId: string, itemIds: ReadonlyArray<string>) =>
       io(async () =>
@@ -596,6 +737,16 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       io(async () => void record("items", "reindex", null, [itemIds])),
   }
 
+  /** Refuses a reason the server would: a link of a provider it did not declare, or a bad key. */
+  const declaredReason = (changeOptions: TaskChangeOptions | undefined) => {
+    const link = changeOptions?.reason?.link
+    if (link === undefined) return
+    declaredLink(link.id)
+    if (!isLocalLinkKey(link.key)) {
+      throw new Error("A link key is 1 to 300 printable characters")
+    }
+  }
+
   const tasks: ServerHost["tasks"] = {
     get: async (userId, taskId) => io(async () => (record("tasks", "get", userId, [taskId]), null)),
     findByKey: async (userId, key) =>
@@ -615,9 +766,14 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           assignees: [...(input.assignees ?? [])],
         } satisfies TaskSummary
       }),
-    update: async (acting, taskId, patch) =>
+    update: async (acting, taskId, patch, changeOptions) =>
       io(async () => {
-        record("tasks", "update", actingAs(acting), [taskId, patch])
+        declaredReason(changeOptions)
+        record("tasks", "update", actingAs(acting), [
+          taskId,
+          patch,
+          ...(changeOptions === undefined ? [] : [changeOptions]),
+        ])
         return {
           id: taskId,
           key: "T-1",
@@ -630,9 +786,14 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
           assignees: [...(patch.assignees ?? [])],
         } satisfies TaskSummary
       }),
-    move: async (acting, taskId, columnId) =>
+    move: async (acting, taskId, columnId, changeOptions) =>
       io(async () => {
-        record("tasks", "move", actingAs(acting), [taskId, columnId])
+        declaredReason(changeOptions)
+        record("tasks", "move", actingAs(acting), [
+          taskId,
+          columnId,
+          ...(changeOptions === undefined ? [] : [changeOptions]),
+        ])
         return {
           id: taskId,
           key: "T-1",
@@ -688,9 +849,53 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     emitted.push({ type: `${id}:${eventName}`, data: JSON.parse(JSON.stringify(data)) as unknown })
   }
 
+  const declaredLink = (linkId: string) => {
+    if (!(contributes.links ?? []).some((link) => link.id === linkId)) {
+      throw new Error(`Link provider ${linkId} is not declared in contributes.links`)
+    }
+    return linkId
+  }
+
+  const settingsScope = (scope: "workspace" | "user" | "project", ownerId: string) => {
+    const all = async () =>
+      io(async () => {
+        const values: Record<string, SettingValue> = {}
+        for (const field of contributes.settings?.[scope] ?? []) {
+          const value = settingValues.get(`${settingsOwnerKey(scope, ownerId)}${field.key}`)
+          if (value !== undefined) values[field.key] = value
+          else if (field.default !== undefined) values[field.key] = field.default
+        }
+        return values
+      })
+    return {
+      get: async (key: string) => (await all())[key] as never,
+      all,
+    }
+  }
+
+  /** The provider and its own key for an address, as the host matches it. */
+  const matchLink = (address: string) => {
+    let parsed: URL
+    try {
+      parsed = new URL(address)
+    } catch {
+      return null
+    }
+    for (const link of contributes.links ?? []) {
+      const linkProvider = linkProviders.get(link.id)
+      if (linkProvider === undefined) continue
+      if (!link.patterns.some((pattern) => new URLPattern(pattern).test(parsed))) continue
+      const local = linkProvider.parse(parsed)
+      if (typeof local === "string" && /^[\x21-\x7e]{1,300}$/.test(local)) {
+        return { linkId: link.id, local, key: `${id}:${link.id}:${local}` }
+      }
+    }
+    return null
+  }
+
   const registered = (): Registered => ({
     itemTypes: [...itemTypes.keys()],
-    links: [],
+    links: [...linkProviders.keys()],
     hooks: beforeHooks.map((hook) => hook.name),
     transformers: [...transformers.keys()],
     jobs: [...handlers.keys()],
@@ -722,8 +927,12 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         io(
           () =>
             (withDatabase
-              ? sql.begin((tx) => run(queries(tx as unknown as SQL)))
-              : run(queries(sql))) as never,
+              ? sql.begin((tx) =>
+                  insideTransaction("host.db.transaction", () =>
+                    run(queries(tx as unknown as SQL)),
+                  ),
+                )
+              : insideTransaction("host.db.transaction", () => run(queries(sql)))) as never,
         ),
     },
     transaction: <A>(run: (tx: ComponentTransaction) => Promise<A>) =>
@@ -743,7 +952,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
               pending.push({ type: `${id}:${eventName}`, data })
             },
           }
-          return run(tx).then((value) => {
+          return insideTransaction("host.transaction", () => run(tx)).then((value) => {
             emitted.push(...pending)
             return value
           })
@@ -766,6 +975,149 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         refuse(secretNameProblem(key))
         return io(async () => void secretValues.delete(key))
       },
+      forUser: (userId) => {
+        if (!isUserId(userId)) throw new Error("userId is not a member id")
+        return {
+          // Someone not (or no longer) among `people` is deactivated: nothing is handed out.
+          get: async (key) => {
+            refuse(secretNameProblem(key))
+            return io(async () =>
+              users.has(userId) ? (userSecretValues.get(`${userId}:${key}`) ?? null) : null,
+            )
+          },
+          set: async (key, value) => {
+            refuse(secretNameProblem(key))
+            refuse(secretValueProblem(value))
+            return io(async () => {
+              if (!users.has(userId)) throw new Error("That person is not an active member")
+              userSecretValues.set(`${userId}:${key}`, value)
+            })
+          },
+          delete: async (key) => {
+            refuse(secretNameProblem(key))
+            return io(async () => void userSecretValues.delete(`${userId}:${key}`))
+          },
+        }
+      },
+    },
+    userSecretValues,
+    settings: {
+      workspace: settingsScope("workspace", ""),
+      user: (userId) => {
+        if (!isUserId(userId)) throw new Error("userId is not a member id")
+        return settingsScope("user", userId)
+      },
+      project: (projectId) => settingsScope("project", projectId),
+      onChange: (handler) => void settingsHandlers.push(handler),
+    },
+    changeSettings: async (owner, values) => {
+      const ownerId =
+        owner.scope === "user" ? owner.userId : owner.scope === "project" ? owner.projectId : ""
+      const fields = contributes.settings?.[owner.scope] ?? []
+      for (const [key, value] of Object.entries(values)) {
+        const field = fields.find((candidate) => candidate.key === key)
+        if (field === undefined) throw new Error(`${key} is not a setting`)
+        if (value === null) {
+          if (field.required === true && field.default === undefined) {
+            throw new Error(`${key} is required`)
+          }
+          continue
+        }
+        refuse(settingValueProblem(field, value))
+      }
+      for (const [key, value] of Object.entries(values)) {
+        const stored = `${settingsOwnerKey(owner.scope, ownerId)}${key}`
+        if (value === null) settingValues.delete(stored)
+        else settingValues.set(stored, value)
+      }
+      const change: SettingsChange = {
+        scope: owner.scope,
+        ...(owner.scope === "user" ? { userId: owner.userId } : {}),
+        ...(owner.scope === "project" ? { projectId: owner.projectId } : {}),
+        keys: Object.keys(values),
+      }
+      for (const handler of settingsHandlers) await handler(change)
+    },
+    links: {
+      provide: (linkId, linkProvider) => void linkProviders.set(declaredLink(linkId), linkProvider),
+      invalidate: async (linkId, keys) =>
+        io(async () => void invalidations.push({ link: declaredLink(linkId), viewer: null, keys })),
+      invalidateViewer: async (userId, linkId, keys) =>
+        io(
+          async () =>
+            void invalidations.push({
+              link: declaredLink(linkId),
+              viewer: userId,
+              keys: keys ?? null,
+            }),
+        ),
+    },
+    invalidations,
+    linkKey: (address) => matchLink(address)?.key ?? null,
+    resolveLinks: async (userId, keys) => {
+      const views: Record<string, LinkView> = {}
+      const byLink = new Map<string, Array<string>>()
+      for (const key of keys) {
+        views[key] = { state: "hidden" }
+        const [owner, linkId, ...rest] = key.split(":")
+        if (owner !== id || linkId === undefined || !linkProviders.has(linkId)) continue
+        byLink.set(linkId, [...(byLink.get(linkId) ?? []), rest.join(":")])
+      }
+      for (const [linkId, locals] of byLink) {
+        const controller = new AbortController()
+        const answers = await withTimeout(
+          () => linkProviders.get(linkId)!.resolve(locals, userId, controller.signal),
+          RESOLVE_MS,
+        ).catch(() => {
+          controller.abort()
+          return {} as Readonly<Record<string, LinkResolution>>
+        })
+        for (const local of locals) {
+          const one = answers[local]
+          const key = `${id}:${linkId}:${local}`
+          if (one?.state === "visible") {
+            const card = normalizeCard(one.card, (address) => address)
+            if (card !== null) {
+              views[key] = {
+                state: "visible",
+                card: localizeCard(card, users.get(userId)?.locale ?? "en"),
+              }
+            }
+          } else if (one?.state === "connect" && one.path.startsWith("/")) {
+            views[key] = {
+              state: "connect",
+              label: linkText(one.label, 100) ?? "",
+              path: `/x/${id}${one.path}`,
+            }
+          }
+        }
+      }
+      return views
+    },
+    searchLinks: async (linkId, userId, query, limit = 10) => {
+      const search = linkProviders.get(declaredLink(linkId))?.search
+      if (search === undefined) return []
+      const controller = new AbortController()
+      const found = await withTimeout(
+        () => search(userId, query, limit, controller.signal),
+        SEARCH_MS,
+      ).catch(() => {
+        controller.abort()
+        return []
+      })
+      return found.slice(0, limit).flatMap((item) => {
+        const matched = matchLink(item.url)
+        const card = normalizeCard(item.card, (address) => address)
+        return matched === null || matched.linkId !== linkId || card === null
+          ? []
+          : [
+              {
+                url: item.url,
+                key: matched.key,
+                card: localizeCard(card, users.get(userId)?.locale ?? "en"),
+              },
+            ]
+      })
     },
     people: {
       get: async (userId) =>
@@ -841,7 +1193,12 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
     },
     events: {
-      on: (type, handler, eventOptions) => {
+      on: (
+        typeOrRef: string | EventRef<object>,
+        handler: (event: ComponentEvent<never>) => Promise<void>,
+        eventOptions?: ComponentEventOptions,
+      ) => {
+        const type = typeof typeOrRef === "string" ? typeOrRef : typeOrRef.type
         const list = eventHandlers.get(type) ?? []
         list.push({
           handler: handler as (event: ComponentEvent<never>) => Promise<void>,
@@ -864,6 +1221,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         ) {
           throw new Error(`${notification.kind} is not among contributes.notifications`)
         }
+        if (notification.link !== undefined) declaredLink(notification.link.id)
         return io(async () => void notifications.push(notification))
       },
     },
@@ -905,6 +1263,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
     },
     net: {
       resolvePublic: async (hostname) => {
+        refuseInTransaction("host.net.resolvePublic")
         resolved.push(hostname)
         const addresses = dns.get(hostname.toLowerCase())
         if (addresses === undefined || addresses.length === 0) {
@@ -994,7 +1353,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
             throw new Error("Only a person, through a component, gives a delegation")
           }
           const delegationId = crypto.randomUUID()
-          delegations.set(delegationId, { userId, revoked: false })
+          delegations.set(delegationId, { userId, purpose, createdAt: new Date(), revokedAt: null })
           record("delegations", "grant", userId, [purpose])
           return delegationId
         }),
@@ -1002,16 +1361,24 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         io(async () => {
           const found = delegations.get(delegationId)
           if (found === undefined) throw new Error("No such delegation")
-          if (found.revoked) throw new Error("The delegation was revoked")
+          if (found.revokedAt !== null) throw new Error("The delegation was revoked")
           if (!users.has(found.userId)) throw new Error("The person is no longer an active member")
           return person(found.userId)
         }),
-      revoke: async (delegationId) =>
-        io(async () => {
-          const found = delegations.get(delegationId)
-          if (found !== undefined) found.revoked = true
-        }),
+      revoke: async (delegationId) => io(() => revokeDelegation(delegationId)),
+      list: async () =>
+        io(async () =>
+          [...delegations].toReversed().map(([delegationId, found]) => ({
+            id: delegationId,
+            userId: found.userId,
+            purpose: found.purpose,
+            createdAt: found.createdAt,
+            revokedAt: found.revokedAt,
+          })),
+        ),
+      onRevoked: (handler) => void revokedHandlers.push(handler),
     },
+    revokeDelegation,
     cli: { command: (commandName, handler) => void cli.set(commandName, handler) },
     seed: (handler) => void seeds.push(handler),
     secretValues,

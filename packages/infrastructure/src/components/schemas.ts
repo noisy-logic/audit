@@ -115,7 +115,12 @@ export const componentSchemasLayer = Layer.effect(
               await tx`delete from public.permissions where component_id = ${id}`
               await tx`delete from public.entity_types where component_id = ${id}`
               await tx`delete from public.notification_kinds where component_id = ${id}`
-              // Its migrations and secrets go with the row.
+              // References to its outside things: their keys start with its id, and nothing could
+              // resolve them any more.
+              await tx`
+                delete from public."references"
+                where kind = 'external' and starts_with(target_key, ${`${id}:`})`
+              // Its migrations, secrets, settings and delegations go with the row.
               await tx`delete from public.components where id = ${id}`
             }),
           ),

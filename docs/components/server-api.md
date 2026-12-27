@@ -1,0 +1,261 @@
+# The server API
+
+Everything a component reaches of Audit comes through `host`, typed by `ServerHost` in
+`@audit/component-sdk/server`. Calls return promises of plain data. A test checks that this page
+names every member of `ServerHost`.
+
+Two rules hold everywhere:
+
+- **`register` records, `activate` starts.** In `register` call only the methods that record a
+  handler (`host.http.route`, `host.jobs.handle`, `host.events.on`, `host.links.provide`, …). Any
+  call that reads or writes is refused until `activate`. Recording handlers in `activate` works
+  too.
+- **Act through a handle.** Calls that change core's data take an `Acting` handle as their first
+  argument: `request.person` in a route, a person from `host.delegations.use` in a job, or
+  `host.self` for the component itself. The host checks the person's rights at that moment, and
+  the audit log shows the component acting for them. A component never names a person by a bare
+  id to act as them.
+
+The basics: `host.id`, `host.version` and `host.url` (the app's public address) describe where it
+runs; `host.log.info`, `warn` and `error` write to the server's log with the component's id.
+
+## Store data
+
+`host.db` runs SQL in the component's own schema, `component_<id>`, with the tables its migrations
+made. `host.db.query(text, params)` runs one statement with `$1`-style parameters;
+`host.db.transaction(async (tx) => …)` commits when the function resolves and rolls back when it
+throws. Statements have a time limit of 30 seconds.
+
+`host.transaction(async (tx) => …)` is one transaction for its own SQL _and_ core's services: `tx`
+has `query`, `items`, `tasks`, `docs`, `chat` and `emit`. If anything throws, both sides roll back.
+Core's statements in it use core's tables even when the component has a table of the same name.
+
+Never call the network (`fetch`, another service, `host.net`) inside `host.transaction` or
+`host.db.transaction`: the transaction holds a database connection for as long as the call waits,
+and a few such waits can take every connection and stop the whole server. Fetch first, then write
+in a short transaction. The host shields itself: all components together hold at most 4 of the
+server's connections at once (further statements and transactions wait their turn), and a
+transaction is cut off and rolled back after 60 seconds.
+
+Show only what a person may read. `host.items.readableSql(userId, "item_id")` gives a SQL condition
+for the component's own queries:
+
+```ts
+const rooms = await host.db.query(
+  `select * from rooms where ${host.items.readableSql(user.id, "item_id")}`,
+)
+```
+
+## Answer requests
+
+`host.http.route(method, path, handler)` serves `/api/components/<id><path>` to signed-in members.
+The handler gets `request`, `params` (`:name` segments), `query`, `user` (the signed-in person:
+id, name, email, role, locale) and `person` (the handle to act as them). Return a `Response`.
+Bodies are limited to 10 MB unless the route sets `maxBodyBytes`.
+
+`host.http.hook(method, path, handler)` serves `/hooks/<id><path>` without a session, for
+webhooks from other services. Check the caller yourself (a signature). A path declared in
+`aliases` is also served at that path itself.
+
+## Act for a person
+
+- In a route, `person` acts for the signed-in person.
+- `host.people.get(userId)`, `host.people.search(viewerId, text, limit)` and
+  `host.people.can(userId, action, itemId)` read members and their rights on an item.
+  `host.people.holds(userId, permission, projectId?)` checks one of the component's own
+  permissions (`book` for `rooms:book`).
+- Away from a request (a job), the person must have agreed first. `host.delegations.grant(person,
+  purpose)` stores their consent and returns its id; `host.delegations.use(id)` gives a handle when
+  it still holds (not revoked, the person active and meeting the two-factor policy), and rejects
+  otherwise. People see and revoke their delegations; `host.delegations.list()` lists them, and
+  `host.delegations.onRevoked(handler)` tells the component when one is revoked, by the person or by
+  an admin, so it can drop what it kept. `host.delegations.revoke(id)` revokes one itself.
+- `host.self` acts as the component alone: it may create and change only items of its own types.
+
+## Own an item type
+
+Declare the type in `contributes.itemTypes`, then give it a resolver:
+
+```ts
+host.items.define("room", {
+  routes: async (ids) =>
+    rows(ids).map((room) => ({
+      id: room.item_id,
+      href: `/rooms/${room.item_id}`,
+      title: room.title,
+    })),
+  index: async (ids) =>
+    rows(ids).map((room) => ({ id: room.item_id, title: room.title, text: room.notes })),
+})
+```
+
+Its items are rows of core's items: grants, links, backlinks, search, the trail and deletion work
+for them as for tasks and docs.
+
+- `host.items.create(as, { type, title, parentId, restricted? })` returns the new id.
+- `host.items.update`, `remove`, `grant`, `revoke` change one; `host.items.record(as, itemId,
+  action, details)` adds to its history; `host.items.reindex(ids)` asks search to read `index`
+  again.
+- `host.items.get(userId, itemId)` reads any item as a person may see it (its type, title, parent
+  and project), or `null`. `host.items.readable(userId, ids)` filters many at once.
+- `host.references.from` and `to`, and `host.tags.of`, read links and tags as a person may see
+  them.
+
+Core's own data is reached the same way, as a person: `host.tasks` (`get`, `findByKey`,
+`create`, `update`, `move`, `comment`), `host.docs` (`get`, `create`, `rename`), `host.chat`
+(`post`, `edit`), `host.projects` (`get`, `list`) and `host.files` (`get`).
+
+`host.tasks.update` and `move` take an optional `{ reason }` that the task's history shows with
+the change: `{ text, link? }`, where `text` is a localized text that may contain `{link}` and
+`link` is `{ id, key }` of one of its link providers. Only the key is stored. Each reader of the
+history, and of the audit log, sees the thing's title where they may see its card and "a linked
+item" otherwise, in their own language:
+
+```ts
+await host.tasks.move(person, taskId, doneColumnId, {
+  reason: {
+    text: { en: "Closed with {link}", "pt-BR": "Fechada com {link}" },
+    link: { id: "issue", key },
+  },
+})
+```
+
+## React to changes
+
+- `host.events.on(type, handler, { durable })` handles core's events (`TaskChanged`, …) or
+  another component's (`rooms:booked`). With `durable: true` every event is delivered at least
+  once, even across a crash, with the same `event.id` when it is delivered again: keep handlers
+  idempotent. Name another component's event with
+  `eventRef<Booked>("rooms:booked")` to get typed `event.data`.
+- `host.events.emit(name, data)` publishes one of its own declared events as `<id>:<name>`.
+  Inside `host.transaction` use `tx.emit`: the event goes out only if the transaction commits.
+- `host.hooks.before(name, handler)` runs before a change of the app, such as
+  `message.beforeCreate`. It may answer changed fields (`{ markdown }`) or a refusal
+  (`{ reject: "…" }`), within 2 seconds. A content hook that fails is skipped; an invite hook that
+  fails refuses the invite.
+- `host.hooks.transform("search.results", fn)` reorders or drops search hits.
+- `host.jobs.handle(name, handler)` runs background work; `host.jobs.enqueue(name, data)` and
+  `host.jobs.schedule(name, cron, data)` start it. Jobs run at least once and
+  are retried; one cut off by a crash runs again within about 10 seconds.
+- `host.realtime.publish(audience, topic, data)` tells open tabs to reload something: one person,
+  everyone who can read an item, or the workspace. Send ids, never content.
+- `host.notifications.send({ userId, title, path, kind?, itemId?, link? })` notifies a person in
+  the app, by push and by email, as their own settings say.
+- `host.trail.record({ action, as, details })` writes the audit log.
+- `host.search.provide(fn)` gives its own search results; `host.search.rank(fn)` ranks core's.
+- `host.cli.command(name, fn)` adds `audit component <id> <name>`; `host.seed(fn)` adds demo
+  data.
+
+### Durable events
+
+With `durable: true` a component does not miss an event:
+
+- An event is queued together with the change that made it, for every installed component that
+  subscribes to it. A component that is disabled, blocked, failing or being updated gets what it
+  missed once it runs again. Nothing is queued while it is uninstalled, and purging drops the queue.
+- Events about the same item arrive in the order they happened: a later one waits for the earlier
+  one. Events about different items, or about no item, may arrive in any order.
+- A handler that throws or takes too long is tried again after 1 second, then after twice as long
+  each time, up to 10 minutes. After 20 tries (about 2 hours) the event waits for the owner, who
+  sees its error and can start it again. Other items and other components go on meanwhile.
+- When a server crashes in the middle of a delivery, it goes on within about 10 seconds, there or on
+  another server.
+- A component that starts to subscribe to `ProjectChanged` gets a `created` event for every
+  project that already exists, without an `actorId`. Set up what it keeps per project there.
+
+## Link to outside things
+
+A component can turn addresses people write (an issue's URL) into cards. Declare the provider
+and its address patterns in `contributes.links`, then:
+
+```ts
+host.links.provide("issue", {
+  parse: (url) => {
+    const [, repo, kind, number] = url.pathname.split("/")
+    return kind === "issues" ? `${repo}#${number}` : null
+  },
+  resolve: async (keys, userId, signal) => {
+    const answers = {}
+    for (const key of keys) {
+      answers[key] = (await canSee(userId, key, signal))
+        ? { state: "visible", resource: key.split("#")[0], card: await cardFor(key) }
+        : { state: "hidden" }
+    }
+    return answers
+  },
+})
+```
+
+- `parse` turns an address into the provider's own key, stable when the thing is renamed. It runs
+  while a message is saved: no I/O.
+- When a message, task, comment, doc or event is saved, the host records the address and the key.
+  Nothing else is stored: not the title, not the state, not the labels. Installing or turning on
+  the component picks up addresses written before, in the background.
+- `resolve` answers for one person and many keys at once: `visible` with a card (`kind`, `title`,
+  `subtitle`, `url`, `status` with a `tone`, `people`, `labels`, `fields`, `updatedAt`), `hidden`,
+  or `connect` with a page where the person links their account. Answer `hidden` when unsure. A
+  key it leaves out, an error, or passing 2 seconds makes the key hidden; the page never waits
+  longer. Such a key, or a `hidden` answer with `maxAgeSeconds: 0`, stays hidden for that person
+  for a minute before the provider is asked again.
+- The card's own words, `kind`, the `status` label and `fields` labels, may each be a localized
+  text (`{ en: "Issue", "pt-BR": "Questão" }`): the host keeps one card per key and shows every
+  reader their language, in cards, the picker, notifications and history.
+- `resolve` is asked only for keys written in something the person can read: a browser cannot
+  make it answer a key it invented, and a key written nowhere looks exactly like one written only
+  where the person cannot read. What a person is writing is previewed by its address (the host
+  finds the key as a save would), and the picker shows `search`'s own cards.
+- Each person may have each provider answer 200 keys (or picker searches) per 10 minutes; cached
+  answers are free. Past that, their new keys stay hidden until the window moves on, so one person
+  cannot spend the provider's allowance with the outside service for everyone.
+- The host keeps a card per key, and whether a person may see a `resource` per person, each for
+  `maxAgeSeconds` (60 by default). Call `host.links.invalidate(id, keys)` when things change (a
+  webhook), and `host.links.invalidateViewer(userId, id, keys?)` when what someone may see changes
+  (`"*"` for everyone). Only the tabs of people who resolved those keys in the last 30 minutes are
+  told which keys to reload: for a changed thing, those who were shown its card; for a change of
+  what someone may see, that person. Nobody else learns a key, an address or when it changed.
+- Before a card is kept, its texts are cut and lose control characters and the marks that hide or
+  reorder text; it never weighs more than 16 KB, the last people, labels or fields going first.
+- `search` (optional) feeds the link picker.
+- Avatars on cards load through the server, never from the outside host.
+- A notification may name an outside thing: `link: { id, key }` with `{link}` in its title. Each
+  recipient sees the card's title, or "a linked item".
+
+## Settings and secrets
+
+`host.settings.workspace`, `host.settings.user(userId)` and `host.settings.project(projectId)`
+read the forms declared in `contributes.settings`: `get(key)` gives the stored value or the
+default, `all()` every value. People change them through the app; `host.settings.onChange(fn)`
+tells the component, on every server, which keys changed. Secret fields come back as their value
+to the component, and never to a browser.
+
+`host.secrets.get`, `set` and `delete` keep the component's own secrets (an API key), encrypted
+under the server's key; `audit rotate-secret` re-encrypts them. `host.secrets.forUser(userId)`
+keeps one person's secrets (their token for an outside service): encrypted for that person alone,
+not handed out while they are deactivated, deleted when they are deleted.
+
+## Offer a service
+
+One component can offer functions to others. The provider declares `provides` and registers the
+implementation with a versioned reference:
+
+```ts
+export const availability = serviceRef<Availability>("rooms.availability", "1.2.0")
+host.services.provide(availability, { free: async (roomId, day) => … })
+```
+
+A consumer declares `requires` (or `optional`) with a version range and names the service only:
+
+```ts
+const rooms = host.services.require(serviceRef<Availability>("rooms.availability"))
+await rooms.free(roomId, day)
+```
+
+Calls have a time limit of 10 seconds and reject with `code: "service_unavailable"` once the
+provider stops. A consumer whose required provider is missing is _blocked_ and starts when it is
+back; `host.services.optional(ref).current` is `undefined` while an optional one is missing.
+
+## Reach other servers
+
+`host.net.resolvePublic(hostname)` resolves a name and rejects when it points at a private
+address, so a component that fetches addresses people give it does not reach the server's own
+network. Connect to the address it returns.

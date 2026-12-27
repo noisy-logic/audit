@@ -204,6 +204,11 @@ export interface ComponentNotifyInput {
   readonly path: string
   /** Folds notifications within the burst window; scoped to the component. */
   readonly groupKey: string
+  /**
+   * The key of an outside thing it is about: `{link}` in the title and body becomes what each
+   * recipient may see of it when the notification is shown or sent (`withLinkTitles`).
+   */
+  readonly link: string | null
 }
 
 /**
@@ -226,6 +231,7 @@ export const notifyComponent = (input: ComponentNotifyInput) =>
         title: input.title,
         ...(input.body === null ? {} : { body: input.body }),
         path: input.path,
+        ...(input.link === null ? {} : { link: input.link }),
       },
       groupKey: `component:${input.componentId}:${input.groupKey}`,
     })
@@ -272,6 +278,7 @@ export const notifyComponentKind = (input: ComponentKindNotifyInput) =>
         title: input.title,
         ...(input.body === null ? {} : { body: input.body }),
         path: input.path,
+        ...(input.link === null ? {} : { link: input.link }),
       },
       groupKey: `component:${input.componentId}:${input.groupKey}`,
     })

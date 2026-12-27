@@ -5,7 +5,8 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "components/*"
+    "components/*",
+    "docs/components/example"
   ],
   "type": "module",
   "scripts": {

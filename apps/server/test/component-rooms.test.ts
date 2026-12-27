@@ -350,3 +350,109 @@ test("each person sees what they may of rooms, bookings and the report", async (
   )
   expect(await nightly()).toBe("delegation: The delegation was revoked")
 }, 240_000)
+
+test("a room's share address is a card for who may read the room, at the address the workspace sets", async () => {
+  const { owner, admin, sam, gus } = people
+  const project = await json<{ id: string }>(
+    await owner.api().post("/api/projects", { key: "LNK", name: "Links" }),
+  )
+  const room = (
+    await json<{ id: string }>(
+      await owner
+        .api()
+        .post("/api/components/rooms/rooms", { projectId: project.id, title: "Cosmos", seats: 4 }),
+    )
+  ).id
+  expect(
+    (
+      await owner
+        .api()
+        .post(`/api/components/rooms/rooms/${room}/access`, { userId: gus.id, role: "viewer" })
+    ).ok,
+  ).toBe(true)
+  const channel = await json<{ id: string }>(
+    await owner.api().post("/api/chat/channels", { name: "shared", kind: "public" }),
+  )
+  const address = `https://rooms.example/r/${room}`
+  await json(
+    await owner.api().post(`/api/chat/channels/${channel.id}/messages`, {
+      body: doc({ type: "text", text: `Meet in ${address}` }),
+    }),
+  )
+  const key = `rooms:room:${room}`
+  const card = async (person: Someone) =>
+    (
+      await json<Record<string, { state: string; card?: { title: string; url: string } }>>(
+        await person.api().post("/api/links/resolve", { keys: [key] }),
+      )
+    )[key]
+  expect(await card(owner)).toMatchObject({
+    state: "visible",
+    card: { title: "Cosmos", url: address },
+  })
+  // Gus, a guest, cannot read the public channel the address is written in: there the key is
+  // hidden for him, while the address he writes himself shows the room he may read.
+  expect(await card(gus)).toEqual({ state: "hidden" })
+  expect(
+    await json<ReadonlyArray<unknown>>(
+      await gus.api().post("/api/links/preview", { addresses: [address] }),
+    ),
+  ).toMatchObject([{ key, view: { state: "visible", card: { title: "Cosmos" } } }])
+  expect(await card(sam)).toEqual({ state: "hidden" })
+  // Backlinks name the message to everyone who may read it, whether or not they see the room.
+  const named = async (person: Someone) =>
+    (
+      await json<ReadonlyArray<{ items: ReadonlyArray<unknown> }>>(
+        await person.api().get(`/api/links/backlinks?key=${encodeURIComponent(key)}`),
+      )
+    ).flatMap((group) => group.items).length
+  expect(await named(sam)).toBe(1)
+
+  // Admins set the share address; a member may not even read it.
+  const settings = "/api/component-settings/rooms/workspace"
+  expect((await sam.api().get(settings)).status).toBe(403)
+  expect(
+    (await admin.api().put(settings, { values: { share_host: "https://meet.example" } })).ok,
+  ).toBe(true)
+  expect(
+    await eventually(async () => {
+      const shown = await card(owner)
+      return shown?.card?.url.startsWith("https://meet.example/r/") === true ? shown : undefined
+    }),
+  ).toMatchObject({ card: { url: `https://meet.example/r/${room}` } })
+})
+
+test("a person's bookings are in their export and go when they are deleted", async () => {
+  const { owner, admin } = people
+  const project = await json<{ id: string }>(
+    await owner.api().post("/api/projects", { key: "EXP", name: "Export" }),
+  )
+  const room = (
+    await json<{ id: string }>(
+      await admin
+        .api()
+        .post("/api/components/rooms/rooms", { projectId: project.id, title: "Delta", seats: 2 }),
+    )
+  ).id
+  expect(
+    (
+      await admin
+        .api()
+        .post(`/api/components/rooms/rooms/${room}/bookings`, { title: "Review", day: DAY })
+    ).status,
+  ).toBe(201)
+  const own = await json<{
+    components: ReadonlyArray<{
+      componentId: string
+      tables: Record<string, ReadonlyArray<{ booked_by: string; title: string }>>
+    }>
+  }>(await admin.api().get("/api/me/export"))
+  const rows = own.components.find((entry) => entry.componentId === "rooms")?.tables.bookings ?? []
+  expect(rows.map((row) => [row.title, row.booked_by])).toEqual([["Review", admin.id]])
+  expect((await owner.api().delete(`/api/members/${admin.id}`)).ok).toBe(true)
+  expect(
+    await server.db.superuser.unsafe(
+      `select title from component_rooms.bookings where booked_by = '${admin.id}'`,
+    ),
+  ).toHaveLength(0)
+})

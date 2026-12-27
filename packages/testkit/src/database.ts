@@ -34,6 +34,14 @@ import { secretsLayer } from "@audit/infrastructure/crypto"
 import { APP_ROLE, databaseLayer, type Db, migrateDatabase } from "@audit/infrastructure/database"
 import { TrailStore } from "@audit/application/trail"
 import type { Jobs } from "@audit/application/shared/jobs"
+import { instanceSignalsLayer } from "@audit/infrastructure/signals"
+import { linkImagesLayer } from "@audit/infrastructure/components/link-images"
+import {
+  type LinkDirectory,
+  linkDirectoryLayer,
+  type LinkImages,
+} from "@audit/application/components/links"
+import type { InstanceSignals } from "@audit/application/shared/signals"
 import { type RecordingJobs, recordingJobs } from "@audit/infrastructure/jobs"
 import type { SqlClient } from "effect/sql"
 import { SQL } from "bun"
@@ -95,6 +103,9 @@ export type TestServices =
   | PushTransport
   | AiModels
   | AiProviderGateway
+  | InstanceSignals
+  | LinkDirectory
+  | LinkImages
 
 const noModels = new AiUnavailable({ message: "No AI provider in tests" })
 const noOutboundHttp = HttpClient.make(() => Effect.die("No outbound HTTP in tests"))
@@ -270,6 +281,7 @@ export const makeTestDatabase = async (): Promise<TestDatabase> => {
       isBreached: (password) => Effect.succeed(breachedPasswords.has(password)),
     }),
     webPushTransport(vapidConfig, post, resolve).pipe(Layer.provide(secretsLayer)),
+    linkImagesLayer(resolve),
     // No provider is reachable from tests; AI tests provide fake models explicitly.
     Layer.succeed(AiModels, {
       language: () => Layer.effect(LanguageModel.LanguageModel, Effect.fail(noModels)),
@@ -280,7 +292,13 @@ export const makeTestDatabase = async (): Promise<TestDatabase> => {
       Layer.provide(Layer.succeed(HttpClient.HttpClient, noOutboundHttp)),
     ),
   ).pipe(Layer.provideMerge(base))
-  const runtime = ManagedRuntime.make(layer.pipe(Layer.orDie))
+  const runtime = ManagedRuntime.make(
+    linkDirectoryLayer.pipe(
+      Layer.provideMerge(layer),
+      Layer.provideMerge(instanceSignalsLayer.pipe(Layer.provide(base))),
+      Layer.orDie,
+    ),
+  )
 
   const superuser = new SQL(databaseUrl)
   return {

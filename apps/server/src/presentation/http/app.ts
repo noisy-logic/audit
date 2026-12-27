@@ -24,6 +24,7 @@ import { originGuard } from "./middleware/origin.ts"
 import { requestId } from "./middleware/request-id.ts"
 import { securityHeaders } from "./middleware/security-headers.ts"
 import { fileRoutes } from "./routes/files.ts"
+import { linkRoutes } from "./routes/links.ts"
 import { vaultRoutes } from "./routes/vault.ts"
 import { type ComponentHttp, componentRoutes } from "./routes/components.ts"
 import { healthRoutes } from "./routes/health.ts"
@@ -111,6 +112,7 @@ export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
   rpcRoute(app, deps.runtime, deps.rpc.upgrade)
   openApiRoute(app)
   fileRoutes(app, deps.runtime)
+  linkRoutes(app, deps.runtime)
   vaultRoutes(app, deps.runtime)
   mountApi<ServerServices>(app, deps.runtime, apiHandlers)
   componentRoutes(app, deps.runtime, deps.components)

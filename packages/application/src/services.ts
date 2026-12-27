@@ -41,6 +41,8 @@ import type { EventBus } from "./shared/event-bus.ts"
 import type { IdGenerator } from "./shared/ids.ts"
 import type { Jobs } from "./shared/jobs.ts"
 import type { Secrets } from "./shared/secrets.ts"
+import type { InstanceSignals } from "./shared/signals.ts"
+import type { LinkDirectory, LinkImages } from "./components/links.ts"
 import type { Transactions } from "./shared/transactions.ts"
 import type { TagStore } from "./tags/ports.ts"
 import type { TaskReads, TaskStore } from "./tasks/ports.ts"
@@ -131,3 +133,6 @@ export type ApplicationServices =
   | Reauthentication
   | ComponentSchemas
   | ComponentBundles
+  | InstanceSignals
+  | LinkDirectory
+  | LinkImages

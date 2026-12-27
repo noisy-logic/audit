@@ -135,11 +135,11 @@ export const rotateSecrets = (previous: Redacted.Redacted<string>) =>
           const sealed = yield* reseal(
             old,
             current,
-            componentSecretPurpose(secret.componentId),
+            componentSecretPurpose(secret),
             secret.sealed,
-            `secret ${secret.name} of component ${secret.componentId}`,
+            `secret ${secret.name} of component ${secret.componentId}${secret.userId === null ? "" : ` for ${secret.userId}`}`,
           )
-          yield* components.saveSecret(secret.componentId, secret.name, sealed)
+          yield* components.saveSecret(secret, sealed)
         }
 
         // Better Auth encrypts TOTP secrets and backup codes under the server secret too; left

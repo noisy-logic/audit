@@ -7,6 +7,7 @@ import type { CurrentActor } from "@audit/domain/actor"
 import type { Jobs } from "../shared/jobs.ts"
 import type { AiModels } from "./models.ts"
 import type { Secrets } from "../shared/secrets.ts"
+import type { LinkDirectory } from "../components/links.ts"
 
 export type ToolRequirements =
   | AiModels
@@ -16,4 +17,5 @@ export type ToolRequirements =
   | Jobs
   | EventBus
   | IdGenerator
+  | LinkDirectory
   | PersistencePorts

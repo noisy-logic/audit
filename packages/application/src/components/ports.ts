@@ -14,6 +14,16 @@ import type { ResourceRole } from "@audit/domain/roles"
 import { Context, type Effect, Schema } from "effect"
 import type { Sealed } from "../shared/secrets.ts"
 
+/**
+ * Whose a component secret is: the component's own (`userId` null) or one person's. The name is
+ * the component's, or `@setting:…` for a secret setting the host keeps for it.
+ */
+export interface SecretSlot {
+  readonly componentId: ComponentId
+  readonly userId: UserId | null
+  readonly name: string
+}
+
 export interface StoredComponent {
   readonly id: ComponentId
   readonly version: string
@@ -39,11 +49,15 @@ export interface ComponentPackageRow {
   readonly installedBy: UserId | null
 }
 
-export interface ComponentSecretRow {
-  readonly componentId: ComponentId
-  readonly name: string
+export interface ComponentSecretRow extends SecretSlot {
   readonly sealed: Sealed
 }
+
+/** Whose settings: the workspace's, one person's or one project's. */
+export type SettingsOwner =
+  | { readonly scope: "workspace" }
+  | { readonly scope: "user"; readonly userId: UserId }
+  | { readonly scope: "project"; readonly projectId: ProjectId }
 
 export interface ComponentStoreShape {
   readonly list: () => Effect.Effect<ReadonlyArray<StoredComponent>>
@@ -64,11 +78,36 @@ export interface ComponentStoreShape {
   ) => Effect.Effect<void>
   /** Drops the package and marks the component uninstalled; its secrets stay. */
   readonly uninstall: (id: ComponentId) => Effect.Effect<void>
-  readonly findSecret: (id: ComponentId, name: string) => Effect.Effect<Sealed | undefined>
-  readonly saveSecret: (id: ComponentId, name: string, sealed: Sealed) => Effect.Effect<void>
-  readonly deleteSecret: (id: ComponentId, name: string) => Effect.Effect<void>
-  /** Every component secret, locked for update: what a secret rotation re-seals. */
+  readonly findSecret: (slot: SecretSlot) => Effect.Effect<Sealed | undefined>
+  readonly saveSecret: (slot: SecretSlot, sealed: Sealed) => Effect.Effect<void>
+  readonly deleteSecret: (slot: SecretSlot) => Effect.Effect<void>
+  /** Every component secret, people's too, locked for update: what a secret rotation re-seals. */
   readonly lockSecrets: () => Effect.Effect<ReadonlyArray<ComponentSecretRow>>
+  /** The stored (non-secret) settings values of one form, by key. */
+  readonly readSettings: (
+    id: ComponentId,
+    owner: SettingsOwner,
+  ) => Effect.Effect<Readonly<Record<string, unknown>>>
+  /** Stores values by key; `null` removes the key's row, so its default applies again. */
+  readonly writeSettings: (
+    id: ComponentId,
+    owner: SettingsOwner,
+    values: Readonly<Record<string, unknown>>,
+    updatedBy: UserId | null,
+  ) => Effect.Effect<void>
+  /**
+   * What every component keeps for a person in core's tables (their secrets, their settings and
+   * their delegations), deleted with them. Returns how many secrets went.
+   */
+  readonly erasePerson: (userId: UserId) => Effect.Effect<number>
+  /** Which components keep secrets or settings for a person, for their export. */
+  readonly personSummary: (userId: UserId) => Effect.Effect<
+    ReadonlyArray<{
+      readonly componentId: ComponentId
+      readonly secrets: ReadonlyArray<string>
+      readonly settings: Readonly<Record<string, unknown>>
+    }>
+  >
 }
 
 export class ComponentStore extends Context.Service<ComponentStore, ComponentStoreShape>()(
@@ -300,6 +339,31 @@ export interface ComponentDataShape {
   readonly listDelegations: (
     userId: UserId | null,
   ) => Effect.Effect<ReadonlyArray<ComponentDelegationRow>>
+  /** The delegations given to a component, live and revoked, newest first. */
+  readonly listComponentDelegations: (
+    componentId: ComponentId,
+  ) => Effect.Effect<ReadonlyArray<ComponentDelegationRow>>
+  /**
+   * Rows of a component's own tables that name a person (its declared `personalData`), by table,
+   * read whatever the component's state; a table its migrations never made is skipped.
+   */
+  readonly personalRows: (
+    componentId: ComponentId,
+    tables: ReadonlyArray<PersonalTable>,
+    userId: UserId,
+  ) => Effect.Effect<Readonly<Record<string, ReadonlyArray<Record<string, unknown>>>>>
+  /** Deletes those rows; returns how many went. */
+  readonly erasePersonalRows: (
+    componentId: ComponentId,
+    tables: ReadonlyArray<PersonalTable>,
+    userId: UserId,
+  ) => Effect.Effect<number>
+}
+
+/** A table of a component's own schema and the column that names a person. */
+export interface PersonalTable {
+  readonly table: string
+  readonly column: string
 }
 
 export class ComponentData extends Context.Service<ComponentData, ComponentDataShape>()(

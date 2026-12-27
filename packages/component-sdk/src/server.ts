@@ -16,6 +16,7 @@ import type {
   TransformerName,
   TransformerValues,
 } from "@audit/domain/components/hooks"
+import type { LocalizedText } from "./manifest.ts"
 
 export type { BeforeHookName, SubscribableEvent, TransformerName }
 
@@ -42,11 +43,24 @@ export interface ComponentDatabase extends ComponentQueries {
   readonly transaction: <A>(run: (tx: ComponentQueries) => Promise<A>) => Promise<A>
 }
 
-/** Values sealed under the server secret; `audit rotate-secret` re-seals them. */
-export interface ComponentSecrets {
+/**
+ * Values sealed under the server secret, such as a token; `audit rotate-secret` re-seals them.
+ * Names are 1 to 200 letters, digits, `.`, `_`, `:` or `-`; a value is at most 64 KB.
+ */
+export interface SealedValues {
   readonly get: (name: string) => Promise<string | null>
   readonly set: (name: string, value: string) => Promise<void>
   readonly delete: (name: string) => Promise<void>
+}
+
+/** The component's own secrets, and each person's next to them. */
+export interface ComponentSecrets extends SealedValues {
+  /**
+   * One person's secrets, such as their token for an outside service. Sealed for that person
+   * alone; while they are deactivated `get` answers `null` and `set` is refused, and deleting
+   * them deletes their secrets in every component, enabled or not.
+   */
+  readonly forUser: (userId: string) => SealedValues
 }
 
 export type ComponentUserRole = "owner" | "admin" | "member" | "guest"
@@ -223,11 +237,19 @@ export interface ComponentEventOptions {
 }
 
 export interface ComponentEvents {
-  readonly on: <K extends SubscribableEvent | `${string}:${string}`>(
-    type: K,
-    handler: (event: ComponentEvent<EventData<K>>) => Promise<void>,
-    options?: ComponentEventOptions,
-  ) => void
+  /** Handles a domain event by name, or another component's event by name or `eventRef`. */
+  readonly on: {
+    <K extends SubscribableEvent | `${string}:${string}`>(
+      type: K,
+      handler: (event: ComponentEvent<EventData<K>>) => Promise<void>,
+      options?: ComponentEventOptions,
+    ): void
+    <Data extends object>(
+      ref: EventRef<Data>,
+      handler: (event: ComponentEvent<Data>) => Promise<void>,
+      options?: ComponentEventOptions,
+    ): void
+  }
   /**
    * Publishes one of its declared events (`contributes.events.emit`) as `<id>:<name>` to other
    * components. Inside `host.transaction` it goes out only if that commits.
@@ -249,6 +271,12 @@ export interface ComponentNotification {
    */
   readonly kind?: string
   readonly itemId?: string
+  /**
+   * An outside thing it is about, by one of its link providers and that provider's key. `{link}`
+   * in the title or body becomes the card's title for each recipient who may see it, and a
+   * neutral "a linked item" for the others; only the key is stored with the notification.
+   */
+  readonly link?: { readonly id: string; readonly key: string }
 }
 
 export interface ComponentNotifications {
@@ -327,18 +355,179 @@ export interface ComponentNetError extends Error {
   readonly code: "unresolved" | "not_public"
 }
 
+// --- Links to outside things -----------------------------------------------------------------
+
+export type LinkTone = "open" | "progress" | "done" | "closed" | "draft" | "danger" | "neutral"
+
+/**
+ * What a viewer sees of an outside thing. Before it keeps a card, the host cuts long texts, drops
+ * control characters and the marks that hide or reorder text, addresses that are not `http(s)` and
+ * icon names that are not lowercase letters, digits and dashes, and keeps the whole card under
+ * 16 KB of JSON by dropping the last people, labels or fields. Avatars load through its own proxy.
+ */
+export interface LinkCard {
+  /**
+   * What sort of thing (`Issue`, `Pull request`). This, the status label and the field labels are
+   * the component's own words: each may be a `LocalizedText`, and every reader sees theirs.
+   */
+  readonly kind: LocalizedText
+  readonly title: string
+  /** Such as `octo/repo #12`. */
+  readonly subtitle?: string
+  /** Where it opens. */
+  readonly url: string
+  /** A Lucide icon name. */
+  readonly icon?: string
+  readonly status?: { readonly label: LocalizedText; readonly tone: LinkTone }
+  readonly people?: ReadonlyArray<{
+    readonly name: string
+    /** `https:` only. */
+    readonly avatarUrl?: string
+    readonly role?: string
+  }>
+  /** Colours as `#rrggbb`. */
+  readonly labels?: ReadonlyArray<{ readonly name: string; readonly color?: string }>
+  readonly fields?: ReadonlyArray<{ readonly label: LocalizedText; readonly value: string }>
+  /** ISO 8601. */
+  readonly updatedAt?: string
+}
+
+/**
+ * One viewer's answer for one key. `resource` is what visibility is decided on (a repository):
+ * the host keeps the card per key for everyone and the decision per viewer and resource, each
+ * for `maxAgeSeconds` (60 by default, at most a day; 0 keeps nothing).
+ */
+export type LinkResolution =
+  | {
+      readonly state: "visible"
+      readonly card: LinkCard
+      readonly resource?: string
+      readonly maxAgeSeconds?: number
+    }
+  /** The viewer may not see it, or it does not exist: they see the address only. */
+  | { readonly state: "hidden"; readonly resource?: string; readonly maxAgeSeconds?: number }
+  /** The viewer must first connect an account; `path` is a page of the component. */
+  | { readonly state: "connect"; readonly label: string; readonly path: string }
+
+export interface LinkProvider {
+  /**
+   * Its own key for an address that matched one of the provider's patterns, or `null`: 1 to 300
+   * printable characters without spaces, stable when the thing is renamed or moved. Synchronous
+   * and without I/O, as it runs while a message or doc is saved.
+   */
+  readonly parse: (url: URL) => string | null
+  /**
+   * What `userId` may see of each key, in one call. A key left out, an error or passing the time
+   * limit (2 s) makes it hidden; `signal` aborts at the limit. Answer `hidden` when unsure.
+   */
+  readonly resolve: (
+    keys: ReadonlyArray<string>,
+    userId: string,
+    signal: AbortSignal,
+  ) => Promise<Readonly<Record<string, LinkResolution>>>
+  /** The link picker: things matching `query` that `userId` may see, with their addresses. */
+  readonly search?: (
+    userId: string,
+    query: string,
+    limit: number,
+    signal: AbortSignal,
+  ) => Promise<ReadonlyArray<{ readonly url: string; readonly card: LinkCard }>>
+}
+
+export interface ComponentLinks {
+  /** Registers the provider declared as `contributes.links[].id`. */
+  readonly provide: (id: string, provider: LinkProvider) => void
+  /**
+   * The things changed (a webhook said so): their cards are fetched again, on every instance, and
+   * open tabs showing them are told to reload them (the message carries keys only).
+   */
+  readonly invalidate: (id: string, keys: ReadonlyArray<string>) => Promise<void>
+  /**
+   * What one person (or everyone, `"*"`) may see changed, such as access to a repository: their
+   * answers for these keys, or for all of the provider's keys, are asked again.
+   */
+  readonly invalidateViewer: (
+    userId: string,
+    id: string,
+    keys?: ReadonlyArray<string>,
+  ) => Promise<void>
+}
+
+// --- Settings ----------------------------------------------------------------------------------
+
+export type SettingValue = string | number | boolean | ReadonlyArray<string>
+
+/** The values of one settings form, as the host stored and checked them. */
+export interface SettingsScope {
+  /** The stored value, else the field's default; a `secret` field gives its value. */
+  readonly get: <T extends SettingValue = SettingValue>(key: string) => Promise<T | undefined>
+  /** Every field with a value, defaults included. */
+  readonly all: () => Promise<Readonly<Record<string, SettingValue>>>
+}
+
+export interface SettingsChange {
+  readonly scope: "workspace" | "user" | "project"
+  /** The person, for `user`. */
+  readonly userId?: string
+  /** The project, for `project`. */
+  readonly projectId?: string
+  readonly keys: ReadonlyArray<string>
+}
+
+/**
+ * The forms declared in `contributes.settings`. People change them through the host's pages (the
+ * workspace's by its admins, a project's by its managers, a person's own by that person); the
+ * host checks every value against its field, audits the change without secret values and never
+ * sends a secret back to a browser.
+ */
+export interface ComponentSettings {
+  readonly workspace: SettingsScope
+  readonly user: (userId: string) => SettingsScope
+  readonly project: (projectId: string) => SettingsScope
+  /** Called after a change on any instance, with the keys that changed. */
+  readonly onChange: (handler: (change: SettingsChange) => void | Promise<void>) => void
+}
+
 // --- Services between components -------------------------------------------------------------
 
-/** A typed reference to a service one component provides and others require. */
+/**
+ * A typed reference to a service one component provides and others require. A consumer names
+ * the id only; the version range it accepts is in its manifest (`requires` or `optional`).
+ */
 export interface ServiceRef<T> {
   /** `<provider id>.<name>`, as in the manifests. */
   readonly id: string
-  /** The version it is provided at. */
-  readonly version: string
   readonly __type?: (value: T) => T
 }
 
-export const serviceRef = <T>(id: string, version: string): ServiceRef<T> => ({ id, version })
+/** The provider's reference: also the version it provides, as in its manifest's `provides`. */
+export interface ProvidedService<T> extends ServiceRef<T> {
+  readonly version: string
+}
+
+/** `serviceRef<T>(id)` for a consumer, `serviceRef<T>(id, version)` for the provider. */
+export function serviceRef<T>(id: string): ServiceRef<T>
+export function serviceRef<T>(id: string, version: string): ProvidedService<T>
+export function serviceRef(
+  id: string,
+  version?: string,
+): ServiceRef<unknown> | ProvidedService<unknown> {
+  return version === undefined ? { id } : { id, version }
+}
+
+/** A typed reference to another component's event, `<component id>:<name>`. */
+export interface EventRef<Data> {
+  readonly type: `${string}:${string}`
+  readonly __data?: (value: Data) => Data
+}
+
+/**
+ * Names another component's event with the shape its author documents, so a handler gets typed
+ * data: `host.events.on(eventRef<Booked>("rooms:booked"), async (event) => event.data.day)`.
+ */
+export const eventRef = <Data extends object>(type: `${string}:${string}`): EventRef<Data> => ({
+  type,
+})
 
 /**
  * What a service call rejects with once its provider stopped (disabled, updated, failed). The
@@ -351,7 +540,7 @@ export interface ServiceUnavailable extends Error {
 
 export interface ComponentServices {
   /** Offers `impl` under a service the manifest `provides`. Functions only; each call is timed. */
-  readonly provide: <T extends object>(ref: ServiceRef<T>, impl: T) => void
+  readonly provide: <T extends object>(ref: ProvidedService<T>, impl: T) => void
   /**
    * A service the manifest `requires`. The host started the provider first; each call is time
    * limited and rejects with `ServiceUnavailable` once the provider stops.
@@ -428,6 +617,16 @@ export interface ItemTypeImpl {
   >
 }
 
+/** An item as a person may see it. */
+export interface ItemSummary {
+  readonly id: string
+  /** `task`, `doc`, or a component's `<id>:<name>`. */
+  readonly type: string
+  readonly title: string
+  readonly parentId: string | null
+  readonly projectId: string | null
+}
+
 export interface ItemsService {
   /** The implementation of a declared item type (`contributes.itemTypes`), by its own name. */
   readonly define: (type: string, impl: ItemTypeImpl) => void
@@ -464,6 +663,11 @@ export interface ItemsService {
     itemId: string,
     from: { readonly userId: string } | { readonly teamId: string },
   ) => Promise<void>
+  /**
+   * An item (any type, core's too) as the person may see it: its type, title, parent and
+   * project; `null` when they may not read it or it does not exist.
+   */
+  readonly get: (userId: string, itemId: string) => Promise<ItemSummary | null>
   /** Which of `itemIds` the person may read, in one query. */
   readonly readable: (
     userId: string,
@@ -527,6 +731,21 @@ export interface TaskSummary {
   readonly assignees: ReadonlyArray<string>
 }
 
+/**
+ * Why a component changes something, shown in its history as the component's change. `text` is
+ * its own words and may name an outside thing as `{link}`: each reader sees that thing's title
+ * when they may, and "a linked item" otherwise. Only the key is kept with the change.
+ */
+export interface ComponentChangeReason {
+  readonly text: LocalizedText
+  /** One of its link providers (`contributes.links[].id`) and that provider's key. */
+  readonly link?: { readonly id: string; readonly key: string }
+}
+
+export interface TaskChangeOptions {
+  readonly reason?: ComponentChangeReason
+}
+
 export interface TasksService {
   readonly get: (userId: string, taskId: string) => Promise<TaskSummary | null>
   /** By its key, such as `ENG-142`. */
@@ -551,8 +770,14 @@ export interface TasksService {
       readonly assignees?: ReadonlyArray<string>
       readonly dueAt?: Date | null
     },
+    options?: TaskChangeOptions,
   ) => Promise<TaskSummary>
-  readonly move: (as: Acting, taskId: string, columnId: string) => Promise<TaskSummary>
+  readonly move: (
+    as: Acting,
+    taskId: string,
+    columnId: string,
+    options?: TaskChangeOptions,
+  ) => Promise<TaskSummary>
   readonly comment: (
     as: Acting,
     taskId: string,
@@ -630,6 +855,26 @@ export interface ComponentDelegations {
   /** The person to act as, or a rejection when it was revoked or no longer holds. */
   readonly use: (delegationId: string) => Promise<Person>
   readonly revoke: (delegationId: string) => Promise<void>
+  /** The delegations people gave it, revoked ones too, newest first. */
+  readonly list: () => Promise<ReadonlyArray<DelegationSummary>>
+  /**
+   * Called on every instance after a person (or the component) revokes one of its delegations,
+   * so it can drop what it kept for it. Missed while it was not running: compare with `list`.
+   */
+  readonly onRevoked: (
+    handler: (revoked: {
+      readonly delegationId: string
+      readonly userId: string
+    }) => void | Promise<void>,
+  ) => void
+}
+
+export interface DelegationSummary {
+  readonly id: string
+  readonly userId: string
+  readonly purpose: string
+  readonly createdAt: Date
+  readonly revokedAt: Date | null
 }
 
 /** An operator command: `audit component <id> <name> [args…]`. */
@@ -657,6 +902,8 @@ export interface ServerHost {
    */
   readonly transaction: <A>(run: (tx: ComponentTransaction) => Promise<A>) => Promise<A>
   readonly secrets: ComponentSecrets
+  readonly settings: ComponentSettings
+  readonly links: ComponentLinks
   readonly people: ComponentPeople
   readonly http: ComponentHttp
   readonly jobs: ComponentJobs

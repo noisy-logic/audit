@@ -631,6 +631,10 @@ export const trailEvents = pgTable(
     index("trail_events_entity_idx").on(t.entityId, t.at.desc()),
     index("trail_events_at_idx").on(t.at.desc()),
     index("trail_events_actor_idx").on(t.actorId, t.at.desc()),
+    // A person's export lists what a component or the assistant did in their name.
+    index("trail_events_on_behalf_idx")
+      .on(t.onBehalfOf, t.at.desc())
+      .where(sql`${t.onBehalfOf} is not null`),
     // The latest event of one action (search reindex status, the trail filtered by action).
     index("trail_events_action_idx").on(t.action, t.seq.desc()),
     index("trail_events_pending_idx")
