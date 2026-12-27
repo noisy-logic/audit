@@ -22,6 +22,11 @@
   .rich-text p:empty::before {
     content: "\200b";
   }
+  /* Each paragraph and heading takes the direction of its own text: Arabic or Hebrew reads from
+     the right and aligns there, in the editor and once saved, without storing a direction. */
+  .rich-text :is(p, h1, h2, h3, h4, h5, h6) {
+    unicode-bidi: plaintext;
+  }
   .rich-text :is(h1, h2, h3, h4, h5, h6) {
     color: var(--fg-strong);
     font-weight: var(--font-weight-semibold);
@@ -224,9 +229,12 @@
   .rich-text :is(.tableWrapper, .rich-table) {
     overflow-x: auto;
   }
+  /* Columns take the width their words need, never less than a short phrase: a wide table scrolls
+     rather than breaking its words letter by letter (`anywhere` would shrink every column to one
+     letter). Only a word longer than its cell still breaks. */
   .rich-text table {
     border-collapse: collapse;
-    table-layout: fixed;
+    table-layout: auto;
     width: 100%;
   }
   .rich-text :is(th, td) {
@@ -235,7 +243,8 @@
     padding: 0.35em 0.6em;
     vertical-align: top;
     text-align: start;
-    min-width: 4em;
+    min-width: 8em;
+    overflow-wrap: break-word;
   }
   .rich-text th {
     background: var(--elevated);
@@ -548,6 +557,45 @@
   .rich-text .fold-gutter:has(+ :is(h1, h2, h3, h4, h5, h6):is(:hover, :focus-within)),
   .rich-text .fold-toggle:focus-visible {
     opacity: 1;
+  }
+  /* While writing, a heading's toggle is not anchored: one anchored toggle on the page made every
+     keystroke lay the whole text out three times (11 to 25 ms a key in 2,000 words at 4× CPU,
+     against 3). It keeps the place it has in the flow, just before its heading, and moves down by
+     the heading's top margin to the heading's first line, as tall as that line. Sizes are in the
+     text's em, so they follow the heading sizes above. */
+  .rich-text.ProseMirror[contenteditable="true"] > .fold-gutter {
+    --fold-size: 1em;
+    --fold-gap: 1.25;
+    font-size: inherit;
+    inset-inline-start: -1.25em;
+    inset-block-start: auto;
+    inline-size: 1.25em;
+    margin-block-start: calc(var(--fold-gap) * var(--fold-size));
+    block-size: calc(1.3 * var(--fold-size));
+    max-block-size: none;
+  }
+  .rich-text.ProseMirror[contenteditable="true"] > .fold-gutter::before {
+    font-size: 0.875rem;
+  }
+  .rich-text.ProseMirror[contenteditable="true"] > .fold-gutter:first-child {
+    margin-block-start: 0;
+  }
+  .rich-text.ProseMirror[contenteditable="true"] > .fold-gutter:has(+ h1) {
+    --fold-size: 1.6em;
+  }
+  .rich-text.ProseMirror[contenteditable="true"] > .fold-gutter:has(+ h2) {
+    --fold-size: 1.35em;
+  }
+  .rich-text.ProseMirror[contenteditable="true"] > .fold-gutter:has(+ h3) {
+    --fold-size: 1.15em;
+  }
+  .rich-text-compact.ProseMirror[contenteditable="true"] > .fold-gutter,
+  .rich-text-compact.ProseMirror[contenteditable="true"] > .fold-gutter:has(+ :is(h2, h3)) {
+    --fold-gap: 0.75;
+    --fold-size: 1em;
+  }
+  .rich-text-compact.ProseMirror[contenteditable="true"] > .fold-gutter:has(+ h1) {
+    --fold-size: 1.15em;
   }
   .rich-text .fold-toggle:hover {
     background: var(--tint);

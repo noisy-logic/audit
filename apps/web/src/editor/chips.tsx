@@ -141,12 +141,15 @@ const Resolved = (props: {
   }
   const content = () => (
     <>
-      <Dynamic
-        component={ICONS[props.target.type ?? props.type] ?? FileText}
-        size={12}
-        aria-hidden="true"
-        class="shrink-0 self-center"
-      />
+      {/* A mention of a person reads `@Name`: the @ icon would say it twice. */}
+      <Show when={!props.label.startsWith("@")}>
+        <Dynamic
+          component={ICONS[props.target.type ?? props.type] ?? FileText}
+          size={12}
+          aria-hidden="true"
+          class="shrink-0 self-center"
+        />
+      </Show>
       <span class="min-w-0 truncate" dir="auto">
         {props.label}
       </span>

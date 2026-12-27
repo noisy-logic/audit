@@ -84,6 +84,16 @@ const key = new PluginKey<FoldState>("folding")
  */
 const toggleTabIndex = (view: EditorView) => (view.editable ? -1 : 0)
 
+/**
+ * Reading, a heading's toggle is anchored beside its heading. Writing, it is not: an anchored
+ * element made every keystroke lay the whole text out three times, so the styles place it from the
+ * flow instead (`rich-text.css`).
+ */
+const placeGutter = (button: HTMLElement, editable: boolean) => {
+  if (editable) button.style.removeProperty("position-anchor")
+  else button.style.setProperty("position-anchor", button.dataset["anchor"] ?? null)
+}
+
 const toggleButton = (view: EditorView, blockKey: string, folded: boolean, label: string) => {
   const button = document.createElement("button")
   button.type = "button"
@@ -141,7 +151,8 @@ const decorate = (doc: PmNode, folds: Folds): DecorationSet => {
           (view) => {
             const button = toggleButton(view, block.key, folded, label)
             button.classList.add("fold-gutter")
-            button.style.setProperty("position-anchor", anchor)
+            button.dataset["anchor"] = anchor
+            placeGutter(button, view.editable)
             return button
           },
           { side: 1, key: `${toggleKey}:${anchor}`, ignoreSelection: true, stopEvent: () => true },
@@ -316,6 +327,7 @@ export const Folding = Extension.create<FoldingOptions>({
               const tabIndex = toggleTabIndex(view)
               for (const button of view.dom.querySelectorAll<HTMLElement>(".fold-toggle")) {
                 button.tabIndex = tabIndex
+                if (button.classList.contains("fold-gutter")) placeGutter(button, editable)
               }
             },
           }

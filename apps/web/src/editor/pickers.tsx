@@ -290,6 +290,8 @@ export const createMentionPicker = (within: Accessor<string | null>) => {
             id={id}
             rect={open().rect}
             label={t`Mention`}
+            // Wide enough for its seven type tabs on one row, and for long names.
+            class="w-96"
             count={rows().length}
             active={active()}
             busy={filter() === null ? quick.isFetching : typed.isFetching}
@@ -298,7 +300,7 @@ export const createMentionPicker = (within: Accessor<string | null>) => {
               <div
                 role="tablist"
                 aria-label={t`Mention type`}
-                class="flex flex-wrap gap-1 border-b border-hairline pb-1.5 mb-1"
+                class="mb-1 flex gap-0.5 overflow-x-auto border-b border-hairline pb-1.5"
               >
                 <For each={MENTION_TABS}>
                   {(name) => (
@@ -308,7 +310,7 @@ export const createMentionPicker = (within: Accessor<string | null>) => {
                       tabIndex={-1}
                       aria-selected={tab() === name}
                       class={cx(
-                        "h-6.5 rounded-md px-2 text-xs",
+                        "h-6.5 shrink-0 rounded-md px-2 text-xs",
                         tab() === name
                           ? "bg-tint font-medium text-fg-strong"
                           : "text-fg-subtle hover:bg-tint",

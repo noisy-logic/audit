@@ -11,6 +11,7 @@ import { Kbd } from "@audit/kit/kbd"
 import { createDraftSaver, isBlankDoc } from "@audit/web-core/chat/composer"
 import { readDraft } from "@audit/web-core/chat/drafts"
 import { errorKind } from "@audit/web-core/errors"
+import { modKey } from "@audit/web-core/platform"
 import { t } from "@lingui/core/macro"
 import type { Editor } from "@tiptap/core"
 import { createSignal, onCleanup, Show, untrack } from "solid-js"
@@ -142,7 +143,7 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
       </Show>
       <div class="flex flex-wrap items-center justify-end gap-2">
         <span class="me-auto text-xs text-fg-subtle pointer-coarse:hidden">
-          <Kbd keys={["Mod", "Enter"]} /> {t`to save`}
+          <Kbd keys={[modKey(), "Enter"]} /> {t`to save`}
         </span>
         <Button variant="ghost" size="sm" onClick={cancel}>
           {t`Cancel`}
