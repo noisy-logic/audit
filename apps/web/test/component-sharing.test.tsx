@@ -22,7 +22,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createSignal, getOwner, onCleanup, onMount } from "solid-js"
-import { cleanup, expectFocus, render, settle } from "../../../packages/kit/test/dom.ts"
+import { expectFocus, render, settle } from "../../../packages/kit/test/dom.ts"
 import { createSlotOwner } from "../src/components/component-slot.tsx"
 import { sharedModules } from "../src/components/shared-modules.ts"
 
@@ -106,7 +106,6 @@ afterEach(() => {
 })
 
 // This file may not be the first to load the kit's test page, which empties it after each test.
-afterEach(cleanup)
 
 const context = (): WebContext =>
   createWebContext({ id: "notes" }, createStore<unknown>(null), {

@@ -3,15 +3,14 @@
  * after the sidebar drew it (a realtime push), and the row shows the new count.
  */
 import "../../../packages/web-core/test/dom.ts"
-import { afterEach, expect, test } from "bun:test"
+import { expect, test } from "bun:test"
 import type { NavEntry } from "@audit/web-core/navigation"
 import { createStore } from "@audit/web-core/store"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
-import { cleanup, render } from "../../../packages/kit/test/dom.ts"
+import { render } from "../../../packages/kit/test/dom.ts"
 import { EntryBadge } from "../src/shell/entry-badge.tsx"
 
 // This file may not be the first to load the kit's test page, which empties it after each test.
-afterEach(cleanup)
 
 test("a component's badge shows each new count after the row drew", () => {
   const count = createStore(0)

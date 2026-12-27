@@ -3,16 +3,15 @@
  * place only: the page around it, and its error boundary, stay as they were.
  */
 import "../../../packages/web-core/test/dom.ts"
-import { afterEach, expect, test } from "bun:test"
+import { expect, test } from "bun:test"
 import type { Slot } from "@audit/component-sdk/web"
 import { createTestContext } from "@audit/component-sdk/testing/web"
 import { mountSlot, type SlotStatus } from "@audit/web-core/extensions/slots"
 import { createEffect, createSignal, ErrorBoundary, getOwner, onCleanup, onMount } from "solid-js"
-import { cleanup, render, settle } from "../../../packages/kit/test/dom.ts"
+import { render, settle } from "../../../packages/kit/test/dom.ts"
 import { createSlotOwner } from "../src/components/component-slot.tsx"
 
 // This file may not be the first to load the kit's test page, which empties it after each test.
-afterEach(cleanup)
 
 /** A place on a page with an error boundary, as the app's routes have; its statuses as they come. */
 const page = (slot: Slot<object>) => {

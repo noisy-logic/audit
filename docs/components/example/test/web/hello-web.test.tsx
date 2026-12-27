@@ -22,7 +22,8 @@ test("the page shows the greeting from the server and asks again", async () => {
   await settle()
   expect(page.element.textContent).toContain("Visits: 2")
   page.unmount()
-  expect(document.body.textContent).toBe("")
+  // Its own element, not the whole page: other tests share the document.
+  expect(document.body.contains(page.element)).toBe(false)
 })
 
 test("the block shows its text and makes it louder, in the person's language", async () => {
