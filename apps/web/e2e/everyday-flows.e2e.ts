@@ -62,21 +62,8 @@ test.describe("what cannot be opened says so once", () => {
   })
 })
 
+// The task parts that run already are in `everyday-tasks.e2e.ts`.
 test.describe("everyday flows", () => {
-  test("c on the board quick-adds a card in the focused column", async ({ page }) => {
-    const created = await project(page)
-    await page.goto(`/p/${created.slug}/board`)
-    const todo = page.getByRole("region", { name: "To do", exact: true })
-    await expect(todo).toBeVisible()
-    await page.locator("body").press("c")
-    const input = page.locator(`input[aria-label^="Add a task to "]:focus`)
-    await expect(input).toHaveCount(1)
-    const title = unique("From the c key")
-    await input.fill(title)
-    await input.press("Enter")
-    await expect(page.getByRole("button", { name: title, exact: true })).toBeVisible()
-  })
-
   test("a click on an empty month cell starts an event on that day", async ({ page }) => {
     await enableCalendar(page.request)
     await page.goto("/x/calendar/?view=month")
@@ -94,29 +81,4 @@ test.describe("everyday flows", () => {
     // The start date field shows the day in the reader's language, e.g. "Dec 15, 2026".
     await expect(dialog.locator("#event-start-date")).toContainText(/\b15\b/)
   })
-})
-
-test("a task's due date is picked from the app's own date picker, weeks from Monday, and cleared", async ({
-  page,
-}) => {
-  const created = await project(page)
-  const item = await task(page, created.id, unique("Dated task"))
-  await page.goto(`/p/${created.slug}/t/${item.number}`)
-  const due = page.getByRole("button", { name: "Due date", exact: true })
-  await expect(due).toHaveText("None")
-  await due.click()
-  const picker = page.getByRole("dialog", { name: "Choose a date" })
-  await expect(picker.getByRole("columnheader").first()).toHaveAttribute("abbr", "Monday")
-  await picker.getByRole("button", { pressed: false }).filter({ hasText: /^15$/ }).first().click()
-  await expect(due).toHaveText(/\b15\b/)
-  await expect
-    .poll(
-      async () =>
-        (await api<{ dueAt: string | null }>(page.request, "GET", `/api/tasks/${item.id}`)).dueAt,
-    )
-    .toMatch(/-15T/)
-  await due.click()
-  await picker.getByRole("button", { name: "Clear", exact: true }).click()
-  await expect(due).toHaveText("None")
-  await expect(due).toBeFocused()
 })

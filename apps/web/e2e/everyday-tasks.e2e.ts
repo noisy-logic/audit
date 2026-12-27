@@ -1,0 +1,72 @@
+import { expect, test, type Page } from "@playwright/test"
+import { api, unique } from "./helpers.ts"
+
+// The task parts of `everyday-flows.e2e.ts`, which keeps the ones waiting for the calendar. The
+// quick-add field is a text area and the due date a field typed in or picked from its calendar.
+
+interface Project {
+  readonly id: string
+  readonly slug: string
+}
+interface Task {
+  readonly id: string
+  readonly number: number
+}
+
+const project = (page: Page) =>
+  api<Project>(page.request, "POST", "/api/projects", { name: unique("Flows") })
+
+const createTask = async (page: Page, projectId: string, title: string) => {
+  const boards = await api<ReadonlyArray<{ id: string }>>(
+    page.request,
+    "GET",
+    `/api/projects/${projectId}/boards`,
+  )
+  return api<Task>(page.request, "POST", `/api/boards/${boards[0]?.id}/tasks`, { title })
+}
+
+test("c on the board quick-adds a card in the focused card's column", async ({ page }) => {
+  const created = await project(page)
+  const first = unique("Focused card")
+  await createTask(page, created.id, first)
+  await page.goto(`/p/${created.slug}/board`)
+  await page.getByRole("button", { name: first, exact: true }).focus()
+  await page.keyboard.press("c")
+  const input = page.locator(":focus")
+  await expect(input).toHaveAttribute("aria-label", /^Add a task to /)
+  const column = (await input.getAttribute("aria-label"))!.replace("Add a task to ", "")
+  const title = unique("From the c key")
+  await input.fill(title)
+  await input.press("Enter")
+  const lane = page.getByRole("region", { name: column, exact: true })
+  await expect(lane.getByRole("button", { name: first, exact: true })).toBeVisible()
+  await expect(lane.getByRole("button", { name: title, exact: true })).toBeVisible()
+})
+
+test("a task's due date is picked from the app's own date picker, weeks from Monday, and cleared", async ({
+  page,
+}) => {
+  const created = await project(page)
+  const item = await createTask(page, created.id, unique("Dated task"))
+  await page.goto(`/p/${created.slug}/t/${item.number}`)
+  const due = page.getByRole("textbox", { name: "Due date", exact: true })
+  await expect(due).toHaveValue("")
+  await page.getByRole("button", { name: "Choose date", exact: true }).click()
+  const picker = page.getByRole("dialog", { name: "Choose date" })
+  await expect(picker.getByRole("columnheader").first()).toHaveAttribute("abbr", "Monday")
+  await picker.getByRole("button", { pressed: false }).filter({ hasText: /^15$/ }).first().click()
+  await expect(picker).toBeHidden()
+  await expect(due).toHaveValue(/\b15\b/)
+  const dueAt = async () =>
+    (await api<{ dueAt: string | null }>(page.request, "GET", `/api/tasks/${item.id}`)).dueAt
+  await expect.poll(dueAt).toMatch(/-15T/)
+  await due.click()
+  await expect(due).toHaveValue(/^\d{4}-\d{2}-15$/)
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.press("Backspace")
+  await expect(due).toHaveValue("")
+  await page.keyboard.press("Enter")
+  await expect(due).toHaveValue("")
+  await expect(due).toBeFocused()
+  await expect.poll(dueAt).toBeNull()
+})
