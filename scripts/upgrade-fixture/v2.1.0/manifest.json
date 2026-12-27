@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "createdAt": "2026-12-26T08:26:53.172Z",
+  "createdAt": "2026-12-26T13:46:59.339Z",
   "version": "2.1.0",
   "migrations": [
     "20261119140218_extensions",
@@ -51,18 +51,18 @@
     "20261130031142_embedding_anchor"
   ],
   "trail": {
-    "chainPos": 200,
-    "hash": "fea974205b468b7bee845a3bcc3debf2d321e09d4a2e670291bbac0726fb87b5"
+    "chainPos": 235,
+    "hash": "3258957756bd8f93c5f2103bc5a1a6b8fa9f7ba27d66cd7579e41ccd57d77fd9"
   },
   "database": {
     "file": "database.dump",
-    "sha256": "c2fc1266bbe1c3c7dfdf5da617ade1837942633641b85f43a1a2eff2867c2daa",
-    "bytes": 568967
+    "sha256": "a48da600bd435007015b56552624a42436d062a93fdfd30889106416dfd8732c",
+    "bytes": 579012
   },
   "files": {
     "driver": "local",
     "file": "files.tar",
-    "sha256": "db440c3b8cd936433b20ed1bc08e441596fbacc1cd31208920045f624438e206",
+    "sha256": "742c5e60d89cffc432a8e501f10f6e2870cac51d078fff4d15cc2c77d84a5475",
     "bytes": 10240
   },
   "encryption": null

@@ -113,23 +113,12 @@ export type ComponentDelegation = typeof ComponentDelegation.Type
 export const DelegationsQuery = Schema.Struct({ userId: Schema.optionalKey(UserId) })
 export type DelegationsQuery = typeof DelegationsQuery.Type
 
-/**
- * The owner proves it is them again: their password, or a current two-factor code for an account
- * without one.
- */
-export const ReauthProof = Schema.Struct({
-  password: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(1024))),
-  totpCode: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\d{6}$/))),
-})
-export type ReauthProof = typeof ReauthProof.Type
-
 export const BundledFileName = Schema.String.check(
   Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}\.zip$/),
 )
 
 export const InstallBundledInput = Schema.Struct({
   file: BundledFileName,
-  ...ReauthProof.fields,
 })
 export type InstallBundledInput = typeof InstallBundledInput.Type
 

@@ -11,7 +11,7 @@
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { PASSWORD, setupWorkspace } from "@audit/testkit/fixtures"
+import { setupWorkspace } from "@audit/testkit/fixtures"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import {
@@ -113,12 +113,7 @@ test("no durable event is lost or handled twice at once across crashes, and orde
   // 1. Killed during a delivery, with two more events committed and not yet delivered.
   const first = await start("during")
   expect(
-    (
-      await first.api.post("/api/admin/components/install", first.cookie, {
-        file,
-        password: PASSWORD,
-      })
-    ).status,
+    (await first.api.confirmed("/api/admin/components/install", first.cookie, { file })).status,
   ).toBe(200)
   const created = await first.api.post("/api/projects", first.cookie, { key: "ONE", name: "One" })
   expect(created.status).toBe(200)

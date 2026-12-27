@@ -26,6 +26,7 @@ import {
   UpdateRoleInput,
 } from "@audit/domain/roles/schema"
 import { Effect, Schema } from "effect"
+import { endProposedLinks } from "../auth/links.ts"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { IdentityStore } from "../identity/ports.ts"
@@ -41,9 +42,12 @@ const requireCapability = (capability: "roles.manage" | "components.manage") =>
 
 const rolesChanged = (userIds: Iterable<UserId>) =>
   Effect.gen(function* () {
+    // Whoever now holds more than a member loses the links an admin made for them.
+    const ids = [...new Set(userIds)]
+    yield* endProposedLinks(ids)
     yield* emit({
       _tag: "RolesChanged",
-      userIds: [...new Set(userIds)],
+      userIds: ids,
       entityId: null,
       projectId: null,
       actorId: actorUserId(yield* CurrentActor),

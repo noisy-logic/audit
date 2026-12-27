@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import * as chat from "@audit/application/chat/commands"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { addPerson, type Person, runAs, setupWorkspace, PASSWORD } from "@audit/testkit/fixtures"
+import { addPerson, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
 import { mkdir } from "node:fs/promises"
 import { type RunningServer, startServer } from "../src/main.ts"
 import { buildCustom, client, freePort, signIn } from "./component-helpers.ts"
@@ -103,10 +103,7 @@ beforeAll(async () => {
   member = await addPerson(db, owner, "Mia", "member")
   ownerCookie = await signIn(origin, owner.email)
   memberCookie = await signIn(origin, member.email)
-  const installed = await api.post("/api/admin/components/install", ownerCookie, {
-    file,
-    password: PASSWORD,
-  })
+  const installed = await api.confirmed("/api/admin/components/install", ownerCookie, { file })
   expect(installed.status).toBe(200)
   const channel = await runAs(
     db,

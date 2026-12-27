@@ -4,13 +4,13 @@
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { PASSWORD, setupWorkspace } from "@audit/testkit/fixtures"
+import { setupWorkspace } from "@audit/testkit/fixtures"
 import { mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { crc32 } from "node:zlib"
 import { type RunningServer, startServer } from "../src/main.ts"
-import { buildProbe, freePort, signIn } from "./component-helpers.ts"
+import { buildProbe, freePort, proofHeader, signIn } from "./component-helpers.ts"
 
 let db: TestDatabase
 let running: RunningServer
@@ -33,13 +33,13 @@ afterAll(async () => {
   await db?.drop()
 })
 
-const upload = (bytes: Uint8Array, password = PASSWORD) => {
+/** Uploads with a fresh proof, or with `proof` when given (an empty one sends none). */
+const upload = async (bytes: Uint8Array, proof?: Record<string, string>) => {
   const form = new FormData()
   form.set("file", new File([bytes], "package.zip"))
-  form.set("password", password)
   return fetch(`${origin}/api/admin/components/upload`, {
     method: "POST",
-    headers: { cookie, origin },
+    headers: { cookie, origin, ...(proof ?? (await proofHeader(origin, cookie))) },
     body: form,
   })
 }
@@ -96,10 +96,11 @@ test("an upload over 25 MB is refused while it streams in", async () => {
   )
 })
 
-test("a good package uploads and runs, after the password check", async () => {
+test("a good package uploads and runs, after the owner confirmed it is them", async () => {
   const out = await mkdtemp(join(tmpdir(), "audit-upload-"))
   const bytes = await Bun.file(join(out, await buildProbe(out))).bytes()
-  expect((await upload(bytes, "wrong password here")).status).toBe(403)
+  expect((await upload(bytes, {})).status).toBe(403)
+  expect((await upload(bytes, { "reauth-proof": "a guess" })).status).toBe(403)
   const response = await upload(bytes)
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({ id: "probe", source: "upload", active: true })

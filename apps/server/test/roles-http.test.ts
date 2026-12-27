@@ -42,10 +42,31 @@ const signIn = async (email: string): Promise<string> => {
     .join("; ")
 }
 
-const send = (method: string, path: string, cookie: string, body?: unknown) =>
+/** A fresh proof that it is the person, for role management. */
+const proofOf = async (cookie: string) => {
+  const response = await fetch(`${origin}/api/auth/reauthenticate`, {
+    method: "POST",
+    headers: { cookie, origin, "content-type": "application/json" },
+    body: JSON.stringify({ action: "roles.manage", password: PASSWORD }),
+  })
+  return ((await response.json()) as { proof: string }).proof
+}
+
+/** Changes to roles and assignments carry a fresh proof, as the interface sends them. */
+const needsProof = (method: string, path: string) =>
+  method !== "GET" &&
+  (path.startsWith("/api/roles") || path.startsWith("/api/role-assignments")) &&
+  !path.endsWith("/confirm")
+
+const send = async (method: string, path: string, cookie: string, body?: unknown) =>
   fetch(`${origin}${path}`, {
     method,
-    headers: { cookie, origin, "content-type": "application/json" },
+    headers: {
+      cookie,
+      origin,
+      "content-type": "application/json",
+      ...(needsProof(method, path) ? { "reauth-proof": await proofOf(cookie) } : {}),
+    },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
 
@@ -131,6 +152,42 @@ describe("roles over HTTP", () => {
       (await send("DELETE", `/api/role-assignments/${assignment.id}`, adminCookie)).status,
     ).toBe(204)
     expect((await send("GET", "/api/trail", memberCookie)).status).toBe(403)
+  })
+
+  test("role management needs a fresh proof, good once", async () => {
+    const without = await fetch(`${origin}/api/roles`, {
+      method: "POST",
+      headers: { cookie: adminCookie, origin, "content-type": "application/json" },
+      body: JSON.stringify({ name: "Unconfirmed", permissions: ["trail.read"] }),
+    })
+    expect(without.status).toBe(403)
+    const proof = await proofOf(adminCookie)
+    const create = (name: string) =>
+      fetch(`${origin}/api/roles`, {
+        method: "POST",
+        headers: {
+          cookie: adminCookie,
+          origin,
+          "content-type": "application/json",
+          "reauth-proof": proof,
+        },
+        body: JSON.stringify({ name, permissions: ["trail.read"] }),
+      })
+    expect((await create("Confirmed once")).status).toBe(200)
+    expect((await create("Confirmed twice")).status).toBe(403)
+    // Another person's proof is not this session's.
+    const ownerProof = await proofOf(ownerCookie)
+    const borrowed = await fetch(`${origin}/api/roles`, {
+      method: "POST",
+      headers: {
+        cookie: adminCookie,
+        origin,
+        "content-type": "application/json",
+        "reauth-proof": ownerProof,
+      },
+      body: JSON.stringify({ name: "Borrowed", permissions: ["trail.read"] }),
+    })
+    expect(borrowed.status).toBe(403)
   })
 
   test("a role holding what only the owner holds is refused to an admin", async () => {

@@ -36,10 +36,10 @@ afterAll(async () => {
 })
 
 const requestReset = (email: string) =>
-  fetch(`${origin}/api/auth/request-password-reset`, {
+  fetch(`${origin}/api/auth/password-reset/request`, {
     method: "POST",
     headers: { "content-type": "application/json", origin },
-    body: JSON.stringify({ email, redirectTo: "/reset-password" }),
+    body: JSON.stringify({ email }),
     // The mail server never answers: a response that waits for it times out here.
     signal: AbortSignal.timeout(5_000),
   })
@@ -47,9 +47,9 @@ const requestReset = (email: string) =>
 test("a stalled mail server answers a reset request like an unknown address", async () => {
   const known = await requestReset(owner.email)
   const unknown = await requestReset("nobody@example.test")
-  expect({ status: known.status, body: await known.json() }).toEqual({
+  expect({ status: known.status, body: await known.text() }).toEqual({
     status: unknown.status,
-    body: await unknown.json(),
+    body: await unknown.text(),
   })
-  expect(known.status).toBe(200)
+  expect(known.status).toBe(204)
 }, 60_000)

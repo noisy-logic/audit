@@ -7,6 +7,7 @@ import { t } from "@lingui/core/macro"
 import { MutationObserver, type MutationOptions, type QueryClient } from "@tanstack/query-core"
 import { openHref } from "../entity-links.ts"
 import { errorKind } from "../errors.ts"
+import { ReauthCancelled } from "../reauth.ts"
 import { toast } from "../toast.ts"
 
 export interface ActionContext {
@@ -42,7 +43,11 @@ export const runAction = (request: () => Promise<unknown>, options: RunOptions):
       await options.invalidate()
       await options.after?.()
     },
-    (error: unknown) => toast({ title: refusal(error), tone: "error" }),
+    (error: unknown) => {
+      // Cancelled at the confirmation dialog: the person chose not to, nothing to report.
+      if (error instanceof ReauthCancelled) return
+      toast({ title: refusal(error), tone: "error" })
+    },
   )
 }
 

@@ -34,6 +34,8 @@ type NotificationKindName =
   | "task_changed"
   | "comment_added"
   | "invite_accepted"
+  | "account_linked"
+  | "identity_linked"
   | "event_invited"
   | "event_changed"
   | "event_reminder"

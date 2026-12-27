@@ -1,8 +1,6 @@
+import { CLIENT_IP_HEADER } from "@audit/application/auth/cookies"
 import type { MiddlewareHandler } from "hono"
 import type { AppEnv } from "../env.ts"
-
-/** Set from the socket or trusted proxy headers before Better Auth sees a request. */
-export const CLIENT_IP_HEADER = "x-audit-client-ip"
 
 /**
  * The client is the entry `hops` places from the right of X-Forwarded-For: each trusted proxy
@@ -17,7 +15,7 @@ export const clientIpFromForwarded = (forwardedFor: string, hops: number): strin
 }
 
 /**
- * Resolves the client address for Better Auth, rate limits and the trail. The socket address comes
+ * Resolves the client address for sessions, sign-in limits and the trail. The socket address comes
  * from `server.requestIP()` on the request Bun handed to `fetch`: Bun resolves the socket only for
  * that object, never for a rebuilt `new Request(...)`.
  */
@@ -37,9 +35,10 @@ export const clientIp =
   }
 
 /**
- * The headers Better Auth resolves a session from, for every HTTP route and socket upgrade. The
- * session token is bound to the client address, the user agent and `Sec-CH-UA-Platform`, so all of
- * them must see the same signals for one browser:
+ * The headers a session is resolved from, for every HTTP route and socket upgrade, and that the
+ * built-in provider's own cookie is checked against. A session is bound to the client network and
+ * the user agent (better-auth-scjwt also reads `Sec-CH-UA-Platform`), so all of them must see the
+ * same signals for one browser:
  *
  * - the client address is the resolved one, replacing whatever the client sent;
  * - `Sec-CH-UA-Platform` is dropped, because browsers send it on fetches but not on WebSocket

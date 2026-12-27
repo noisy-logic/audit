@@ -3,22 +3,29 @@
  * routes) and serves it with `Bun.serve`, which also dispatches WebSocket events.
  */
 import { assertPasswordAllowed } from "@audit/application/admin/passwords"
-import { Authz } from "@audit/application/authz"
+import { CLIENT_IP_HEADER } from "@audit/application/auth/cookies"
+import { type AuthProvider, AuthProviders } from "@audit/application/auth/provider"
+import {
+  PASSWORD_RESET_BUCKET,
+  SECOND_FACTOR_BUCKET,
+  SIGN_IN_BUCKET,
+  SignInGuard,
+} from "@audit/application/auth/sign-in"
+import { REAUTH_BUCKET } from "@audit/application/auth/reauth"
 import { MAX_DOC_STATE_BYTES } from "@audit/application/docs/content"
 import { LiveDocuments } from "@audit/application/docs/live-documents"
 import { sendResetPasswordEmail } from "@audit/application/notifications/account-mail"
 import { trailChainer } from "@audit/application/trail-chain"
 import { loadTrailKey } from "@audit/application/trail"
-import type { UserId } from "@audit/domain/ids"
 import type { AppConfigShape } from "@audit/application/shared/config"
 import { migrateDatabase, migrationStatus } from "@audit/infrastructure/database"
 import { ensureAppLogin } from "@audit/infrastructure/app-login"
 import type { ServerWebSocket } from "bun"
 import { Effect, Fiber, Layer, ManagedRuntime } from "effect"
-import { type AuthHandle, makeAuth } from "@audit/infrastructure/auth/better-auth"
-import { authSessionLookupLayer } from "@audit/infrastructure/auth/session-lookup"
+import { makeBuiltinProvider } from "@audit/infrastructure/auth/builtin"
+import { makeAuthCipher } from "@audit/infrastructure/auth/cipher"
+import { providerHttpLayer } from "@audit/infrastructure/auth/provider-http"
 import { setupLinkFileLayer } from "@audit/infrastructure/setup-link-file"
-import { CLIENT_IP_HEADER } from "./presentation/http/middleware/client-ip.ts"
 import { type CollabSocketData, createCollab } from "./presentation/collab/collab.ts"
 import { makeInfrastructureLayer } from "./composition/layers.ts"
 import { jobWorkersLayer } from "./presentation/jobs/workers.ts"
@@ -39,6 +46,7 @@ import {
   resolveSession,
 } from "./presentation/realtime/socket-tracker.ts"
 import { makeTrailWriter } from "./composition/trail-writer.ts"
+import { AuthStore } from "@audit/application/auth/ports"
 import { startComponents } from "@audit/application/components/commands"
 import { LINK_RATE_BUCKETS } from "@audit/application/components/links"
 import {
@@ -73,6 +81,8 @@ export interface ServerOptions {
   readonly componentLimits?: Partial<ComponentLimits>
   /** How durable component events are leased and retried; tests shorten it. */
   readonly componentDelivery?: ComponentRuntimeOptions["delivery"]
+  /** Sign-in providers registered beside the built-in one before the server listens. */
+  readonly authProviders?: ReadonlyArray<AuthProvider>
 }
 
 /** Staged upload files untouched this long belong to no running upload. */
@@ -80,7 +90,12 @@ const STALE_STAGING_MS = 60 * 60 * 1000
 
 export const startServer = async (
   config: AppConfigShape,
-  { gracefulStopMs = 10_000, componentLimits, componentDelivery }: ServerOptions = {},
+  {
+    gracefulStopMs = 10_000,
+    componentLimits,
+    componentDelivery,
+    authProviders = [],
+  }: ServerOptions = {},
 ): Promise<RunningServer> => {
   await Effect.runPromise(migrateDatabase(config.databaseMigratorUrl))
   await Effect.runPromise(
@@ -93,19 +108,21 @@ export const startServer = async (
   const runtime = ManagedRuntime.make(infrastructure)
   // Refuse to start under a secret that cannot open the trail key: every audit write needs it.
   await runtime.runPromise(loadTrailKey)
+  // Accounts an older instance created after the upgrade (an invite accepted there) have no
+  // built-in link yet; without one they could not sign in here.
+  await runtime.runPromise(
+    Effect.gen(function* () {
+      yield* (yield* AuthStore).backfillBuiltinLinks()
+    }),
+  )
   // Chains the audit trail as commands commit; stopped with the server, before the runtime goes.
   const chainer = runtime.runFork(Effect.scoped(trailChainer))
 
-  const auth: AuthHandle = makeAuth({
+  // The built-in sign-in provider; the active one is chosen in the database (`auth_state`).
+  const builtin = makeBuiltinProvider({
     config,
     clientIpHeader: CLIENT_IP_HEADER,
-    canSignIn: (userId) =>
-      runtime.runPromise(
-        Effect.gen(function* () {
-          const authz = yield* Authz
-          return (yield* authz.workspaceRole(userId as UserId)) !== null
-        }),
-      ),
+    cipher: makeAuthCipher(config.secretKey),
     checkPassword: (password) =>
       runtime.runPromise(
         assertPasswordAllowed(password).pipe(
@@ -126,7 +143,10 @@ export const startServer = async (
     },
   })
 
-  const sessions = sessionsLayer.pipe(Layer.provide(authSessionLookupLayer(auth)))
+  // One registry for every runtime below (they share the memo map), filled before the server
+  // listens; provider components register into it the same way.
+  const providers = AuthProviders.layer({ recoveryMode: config.authRecovery })
+  const sessions = sessionsLayer.pipe(Layer.provideMerge(providers))
 
   // Shares the memo map so Db, Authz and EventBus are the same instances as in `runtime`.
   const collabRuntime = ManagedRuntime.make(sessions.pipe(Layer.provideMerge(infrastructure)), {
@@ -151,10 +171,17 @@ export const startServer = async (
     rateLimiterLayer({
       join: { max: 20, windowMs: 10 * 60_000 },
       signup: { max: 10, windowMs: 60 * 60_000 },
-      // Password confirmations for component changes, per signed-in owner.
-      reauth: { max: 10, windowMs: 15 * 60_000 },
+      // Refused reauthentications, per signed-in person.
+      [REAUTH_BUCKET]: { max: 10, windowMs: 15 * 60_000 },
+      // Per client address, for every provider. Generous enough for a team behind one office
+      // address; guessing one account's password is stopped by the per-account lockout.
+      [SIGN_IN_BUCKET]: { max: config.signInPerIpPerMinute, windowMs: 60_000 },
+      [SECOND_FACTOR_BUCKET]: { max: 5, windowMs: 60_000 },
+      [PASSWORD_RESET_BUCKET]: { max: 5, windowMs: 60_000 },
       ...LINK_RATE_BUCKETS,
     }),
+    SignInGuard.layer,
+    providerHttpLayer({ allowPrivate: config.authAllowPrivateUrls }),
     Presence.layer,
     Realtime.layer,
     jobWorkersLayer,
@@ -168,6 +195,11 @@ export const startServer = async (
   const serverRuntime = ManagedRuntime.make(rpcLayer.pipe(Layer.provideMerge(serverLayer)), {
     memoMap: runtime.memoMap,
   })
+  await serverRuntime.runPromise(
+    Effect.flatMap(Effect.service(AuthProviders), (registry) =>
+      Effect.forEach([builtin.provider, ...authProviders], registry.register, { discard: true }),
+    ),
+  )
   const upgrade = await serverRuntime.runPromise(Effect.service(RpcUpgrade))
   const components = await serverRuntime.runPromise(Effect.service(ComponentGateway))
   await collab.start()
@@ -176,7 +208,6 @@ export const startServer = async (
   const app = createHttpApp({
     runtime: serverRuntime,
     config,
-    authHandler: auth.handler,
     collab,
     rpc: { upgrade },
     checkReady: () =>
@@ -264,7 +295,7 @@ export const startServer = async (
         () => collabRuntime.dispose(),
         () => runtime.runPromise(Fiber.interrupt(chainer)),
         () => runtime.dispose(),
-        () => auth.close(),
+        () => builtin.close(),
       ]
       let failure: { readonly error: unknown } | undefined
       for (const step of steps) {

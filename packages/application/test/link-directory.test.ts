@@ -8,13 +8,17 @@ import { describe, expect, test } from "bun:test"
 import {
   LINK_PROVIDER_BUDGET,
   type LinkAnswer,
+  LinkDirectory,
+  linkDirectoryLayer,
   type LinkProviderEntry,
   makeLinkDirectory,
 } from "@audit/application/components/links"
 import type { LinkCard, LinkView } from "@audit/domain/components/links"
 import type { ComponentId } from "@audit/domain/components/manifest"
 import type { UserId } from "@audit/domain/ids"
-import { Effect } from "effect"
+import { EventBus } from "@audit/application/shared/event-bus"
+import { InstanceSignals, SIGNALS_RECONNECTED } from "@audit/application/shared/signals"
+import { Effect, Layer, Stream } from "effect"
 
 const alice = "00000000-0000-7000-8000-00000000000a" as UserId
 const bob = "00000000-0000-7000-8000-00000000000b" as UserId
@@ -187,6 +191,36 @@ describe("link directory", () => {
     // Alice's answer was not touched.
     expect((await Effect.runPromise(directory.resolve(alice, [key], EN))).get(key)?.state).toBe(
       "visible",
+    )
+  })
+
+  test("after a lost connection between instances, access is asked for again", async () => {
+    const fake = fakeProvider(random(3))
+    const handlers = new Map<string, (data: unknown, origin: "self") => Effect.Effect<void>>()
+    const signals = Layer.succeed(
+      InstanceSignals,
+      InstanceSignals.of({
+        publish: () => Effect.void,
+        subscribe: (topic, handler) => Effect.sync(() => void handlers.set(topic, handler)),
+      }),
+    )
+    const silentBus = Layer.succeed(
+      EventBus,
+      EventBus.of({ publish: () => Effect.void, subscribe: Effect.succeed(Stream.empty) }),
+    )
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const directory = yield* LinkDirectory
+        yield* Effect.asVoid(directory.register(fake.entry))
+        const key = "git:issue:repo-1#1"
+        const seen = () =>
+          Effect.map(directory.resolve(alice, [key], { locale: "en" }), (views) => views.get(key))
+        expect((yield* seen())?.state).toBe("visible")
+        // Another instance's notice that she lost the repository never arrived.
+        fake.rights.set(alice, new Set())
+        yield* handlers.get(SIGNALS_RECONNECTED)!(null, "self")
+        expect((yield* seen())?.state).toBe("hidden")
+      }).pipe(Effect.provide(linkDirectoryLayer.pipe(Layer.provide([signals, silentBus])))),
     )
   })
 

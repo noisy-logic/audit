@@ -10,6 +10,8 @@ const signedIn = Layer.succeed(Sessions, {
   resolve: () =>
     Effect.succeed({
       twoFactorRequired: false,
+      sessionId: Bun.randomUUIDv7(),
+      scope: "full",
       actor: { _tag: "user", userId: Bun.randomUUIDv7(), role: "member" },
     }),
 } as never)

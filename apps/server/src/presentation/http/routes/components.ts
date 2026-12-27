@@ -5,9 +5,10 @@
  *   /hooks/<id>/…                   its hooks: no session and no origin check (it verifies callers)
  *   a declared alias (GET)          the hook of the same path of the component that declared it
  *   GET /components/<id>/<sha256>/<file> its web bundle and stylesheet, for signed-in members
- *   POST /api/admin/components/upload  an uploaded package (multipart `file`, `password`, `totpCode`)
+ *   POST /api/admin/components/upload  an uploaded package (multipart `file`; `Reauth-Proof` header)
  */
 import * as components from "@audit/application/components/commands"
+import { REAUTH_PROOF_HEADER } from "@audit/domain/auth/schema"
 import { COMPONENT_MAX_PACKED_BYTES } from "@audit/domain/components/schema"
 import { CurrentActor } from "@audit/domain/actor"
 import { Forbidden } from "@audit/domain/errors"
@@ -113,12 +114,10 @@ const upload = (c: Context<AppEnv>) =>
       "The package is larger than 25 MB",
     )
     const file = yield* stagedFile(form)
-    const password = form.fields.get("password")
-    const totpCode = form.fields.get("totpCode")
-    const installed = yield* components.installUpload(file.content, {
-      ...(password === undefined ? {} : { password }),
-      ...(totpCode === undefined || !/^\d{6}$/.test(totpCode) ? {} : { totpCode }),
-    })
+    const installed = yield* components.installUpload(
+      file.content,
+      c.req.header(REAUTH_PROOF_HEADER),
+    )
     return json(installed, 200)
   }).pipe(Effect.scoped)
 

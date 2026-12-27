@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { PASSWORD, setupWorkspace } from "@audit/testkit/fixtures"
+import { setupWorkspace } from "@audit/testkit/fixtures"
 import { Redacted } from "effect"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
@@ -68,9 +68,7 @@ test("an unhandled rejection in a component's background work does not end the s
   }
   const api = client(origin)
   const cookie = await signIn(origin, email)
-  expect(
-    (await api.post("/api/admin/components/install", cookie, { file, password: PASSWORD })).status,
-  ).toBe(200)
+  expect((await api.confirmed("/api/admin/components/install", cookie, { file })).status).toBe(200)
   expect((await api.post("/api/components/loose-ends/fail-later", cookie)).status).toBe(202)
   // The errors fire 10 and 20 ms later; give the process time to have ended, were it to.
   await Bun.sleep(500)

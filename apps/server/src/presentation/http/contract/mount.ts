@@ -13,11 +13,12 @@ import { IDEMPOTENCY_KEY_HEADER, IDEMPOTENCY_KEY_PATTERN } from "@audit/contract
 import { CurrentActor } from "@audit/domain/actor"
 import { Effect, type ManagedRuntime } from "effect"
 import type { Hono } from "hono"
-import type { Sessions } from "@audit/application/identity/sessions"
+import { CurrentSession, type Sessions } from "@audit/application/identity/sessions"
 import type { AppEnv } from "../env.ts"
 import { runResponse } from "../run.ts"
 import { sessionHeaders } from "../middleware/client-ip.ts"
 import { authenticate, requestMeta } from "./authenticate.ts"
+import { HttpExchange } from "./exchange.ts"
 import {
   makeErrorEncoder,
   makeRequestDecoder,
@@ -32,7 +33,7 @@ type AnyHandler<R> = (request: object) => Effect.Effect<unknown, unknown, R>
 export const mountApi = <R>(
   app: Hono<AppEnv>,
   runtime: ManagedRuntime.ManagedRuntime<R | Sessions, unknown>,
-  handlers: ApiHandlers<R>,
+  handlers: ApiHandlers<R | HttpExchange | CurrentSession>,
 ): void => {
   for (const row of routeTable(AuditApi)) {
     const groupHandlers = (handlers as unknown as Record<string, Record<string, AnyHandler<R>>>)[
@@ -47,19 +48,24 @@ export const mountApi = <R>(
     const encodeError = makeErrorEncoder(row)
     const span = `http ${row.method} ${row.path}`
 
-    app.on(row.method, row.path, (c) =>
-      runResponse(
+    app.on(row.method, row.path, async (c) => {
+      const headers = sessionHeaders(c.req.raw.headers, c.var.clientIp)
+      const cookies: Array<string> = []
+      const exchange = HttpExchange.of({
+        headers,
+        setCookies: (values) => {
+          cookies.push(...values)
+        },
+      })
+      const response = await runResponse(
         runtime,
         c,
         span,
         Effect.gen(function* () {
-          const actor = row.needsAuth
-            ? yield* authenticate(
-                row.group.identifier,
-                sessionHeaders(c.req.raw.headers, c.var.clientIp),
-              )
+          const session = row.needsAuth
+            ? yield* authenticate(row.group.identifier, headers)
             : undefined
-          if (actor !== undefined) c.set("signedIn", true)
+          if (session !== undefined) c.set("signedIn", true)
           const request = yield* decode(c)
           // Writes may carry an Idempotency-Key; the first command the handler runs claims it.
           const key = row.method === "GET" ? undefined : c.req.header(IDEMPOTENCY_KEY_HEADER)
@@ -68,13 +74,21 @@ export const mountApi = <R>(
           }
           const run = handler(request).pipe(
             Effect.provideService(RequestMeta, requestMeta(c)),
+            Effect.provideService(HttpExchange, exchange),
             key === undefined
               ? (effect) => effect
               : Effect.provideService(RequestIdempotencyKey, requestIdempotencyKey(key)),
           )
-          const value = yield* actor === undefined
+          const value = yield* session === undefined
             ? run
-            : run.pipe(Effect.provideService(CurrentActor, actor))
+            : run.pipe(
+                Effect.provideService(CurrentActor, session.actor),
+                Effect.provideService(CurrentSession, {
+                  id: session.sessionId,
+                  scope: session.scope,
+                  twoFactorRequired: session.twoFactorRequired,
+                }),
+              )
           return yield* encodeSuccess(value)
         }).pipe(
           Effect.catch((error) =>
@@ -84,7 +98,9 @@ export const mountApi = <R>(
           // check. Long-lived RPC streams get none: they recheck after access changes.
           Effect.provideServiceEffect(RightsCache, Effect.sync(makeRightsCache)),
         ),
-      ),
-    )
+      )
+      for (const cookie of cookies) response.headers.append("set-cookie", cookie)
+      return response
+    })
   }
 }

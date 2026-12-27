@@ -32,3 +32,11 @@ export class ValidationError extends Schema.TaggedError<ValidationError>()("Vali
 export class RateLimited extends Schema.TaggedError<RateLimited>()("RateLimited", {
   retryAfterSeconds: Schema.Finite,
 }) {}
+
+/**
+ * The sign-in provider cannot answer (down, not loaded, or the server is in recovery mode). Never
+ * an `Unauthorized`: a client that took it for one would forget a session that is still valid.
+ */
+export class AuthUnavailable extends Schema.TaggedError<AuthUnavailable>()("AuthUnavailable", {
+  message: Schema.String,
+}) {}

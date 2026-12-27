@@ -1,0 +1,144 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "bc2e478a-d978-4597-b1d8-2fccbd312a65",
+  "prevIds": [
+    "5aace94d-4614-4610-a33e-a11cf54a9472"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "auth_sessions",
+        "revoked_reason"
+      ],
+      "writes": [
+        "s|col|public.auth_sessions.revoked_reason",
+        "n|col|public.auth_sessions.revoked_reason",
+        "e|col|public.auth_sessions.revoked_reason"
+      ],
+      "reads": [
+        "n|tbl|public.auth_sessions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "identity_links",
+        "confirmed_at"
+      ],
+      "writes": [
+        "s|col|public.identity_links.confirmed_at",
+        "n|col|public.identity_links.confirmed_at",
+        "e|col|public.identity_links.confirmed_at"
+      ],
+      "reads": [
+        "n|tbl|public.identity_links",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "identity_links",
+        "confirmed_by"
+      ],
+      "writes": [
+        "s|col|public.identity_links.confirmed_by",
+        "n|col|public.identity_links.confirmed_by",
+        "e|col|public.identity_links.confirmed_by"
+      ],
+      "reads": [
+        "n|tbl|public.identity_links",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "identity_links"
+      ],
+      "writes": [
+        "s|ck|public.identity_links.identity_links_confirmer_check",
+        "n|ck|public.identity_links.identity_links_confirmer_check",
+        "e|ck|public.identity_links.identity_links_confirmer_check",
+        "n|con|public.identity_links.identity_links_confirmer_check"
+      ],
+      "reads": [
+        "n|tbl|public.identity_links",
+        "n|sch|public",
+        "n|col|public.identity_links.confirmed_by"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "auth_sessions",
+        "name": "revoked_reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identity_links",
+        "name": "confirmed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identity_links",
+        "name": "confirmed_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identity_links",
+        "name": "identity_links_confirmer_check",
+        "value": "\"confirmed_by\" in ('person', 'owner')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

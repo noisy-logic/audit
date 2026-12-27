@@ -94,12 +94,12 @@ try {
   if (token === null) throw new Error(`create-owner printed no link: ${output}`)
   const json = { "content-type": "application/json", origin }
   await expectStatus(
-    await fetch(`${origin}/api/auth/reset-password`, {
+    await fetch(`${origin}/api/auth/password-reset`, {
       method: "POST",
       headers: json,
-      body: JSON.stringify({ token, newPassword: PASSWORD }),
+      body: JSON.stringify({ token, password: PASSWORD }),
     }),
-    200,
+    204,
     "setting the owner's password",
   )
   const signedIn = await expectStatus(
@@ -121,11 +121,21 @@ try {
     const { id } = built.manifest
     const file = basename(built.file)
     step(`install ${file} through the API and call its ${path}`)
+    const confirmed = await expectStatus(
+      await fetch(`${origin}/api/auth/reauthenticate`, {
+        method: "POST",
+        headers: { ...json, cookie },
+        body: JSON.stringify({ action: "components.manage", password: PASSWORD }),
+      }),
+      200,
+      "confirming it is the owner",
+    )
+    const { proof } = (await confirmed.json()) as { proof: string }
     await expectStatus(
       await fetch(`${origin}/api/admin/components/install`, {
         method: "POST",
-        headers: { ...json, cookie },
-        body: JSON.stringify({ file, password: PASSWORD }),
+        headers: { ...json, cookie, "reauth-proof": proof },
+        body: JSON.stringify({ file }),
       }),
       200,
       `installing ${id}`,
@@ -152,6 +162,8 @@ try {
 } catch (error) {
   failed = true
   console.error(error instanceof Error ? error.message : String(error))
+  // Its output ends when it does: stop it first, or this waits forever.
+  server?.kill()
   if (server !== undefined) console.error(await new Response(server.stderr).text().catch(() => ""))
 } finally {
   server?.kill()

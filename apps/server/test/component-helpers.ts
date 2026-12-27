@@ -72,14 +72,41 @@ export const eventually = async <A>(check: () => Promise<A | undefined>, ms = 15
   }
 }
 
+/**
+ * A fresh proof that the signed-in person is who they say (their password), for one `action`, as
+ * the `Reauth-Proof` header.
+ */
+export const proofHeader = async (
+  origin: string,
+  cookie: string,
+  action = "components.manage",
+  password = PASSWORD,
+): Promise<Record<string, string>> => {
+  const response = await fetch(`${origin}/api/auth/reauthenticate`, {
+    method: "POST",
+    headers: { origin, cookie, "content-type": "application/json" },
+    body: JSON.stringify({ action, password }),
+  })
+  if (!response.ok) return {}
+  const { proof } = (await response.json()) as { proof: string }
+  return { "reauth-proof": proof }
+}
+
 export const client = (origin: string) => {
-  const call = (method: string, path: string, cookie: string | null, body?: unknown) =>
+  const call = (
+    method: string,
+    path: string,
+    cookie: string | null,
+    body?: unknown,
+    extra: Record<string, string> = {},
+  ) =>
     fetch(`${origin}${path}`, {
       method,
       headers: {
         origin,
         ...(cookie === null ? {} : { cookie }),
         ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...extra,
       },
       ...(body === undefined
         ? {}
@@ -87,7 +114,11 @@ export const client = (origin: string) => {
     })
   return {
     get: (path: string, cookie: string | null) => call("GET", path, cookie),
-    post: (path: string, cookie: string | null, body?: unknown) => call("POST", path, cookie, body),
+    post: (path: string, cookie: string | null, body?: unknown, headers?: Record<string, string>) =>
+      call("POST", path, cookie, body, headers),
+    /** A POST confirmed with a fresh proof (`components.manage`). */
+    confirmed: async (path: string, cookie: string, body?: unknown) =>
+      call("POST", path, cookie, body, await proofHeader(origin, cookie)),
     put: (path: string, cookie: string | null, body?: unknown) => call("PUT", path, cookie, body),
     patch: (path: string, cookie: string | null, body?: unknown) =>
       call("PATCH", path, cookie, body),

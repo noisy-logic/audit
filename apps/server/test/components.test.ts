@@ -7,7 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { addPerson, type Person, runAs, setupWorkspace, PASSWORD } from "@audit/testkit/fixtures"
+import { addPerson, type Person, runAs, setupWorkspace } from "@audit/testkit/fixtures"
 import * as identity from "@audit/application/identity/commands"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
@@ -20,6 +20,7 @@ import {
   client,
   eventually,
   freePort,
+  proofHeader,
   signIn,
   throwingServer,
 } from "./component-helpers.ts"
@@ -72,11 +73,14 @@ afterAll(async () => {
 const json = async <A = Record<string, unknown>>(response: Response): Promise<A> =>
   (await response.json()) as A
 
-const install = (file: string, password: string | null = PASSWORD) =>
-  api.post("/api/admin/components/install", ownerCookie, {
-    file,
-    ...(password === null ? {} : { password }),
-  })
+/** Installs with a fresh proof, or with `proof` when given (an empty one sends none). */
+const install = async (file: string, proof?: Record<string, string>) =>
+  api.post(
+    "/api/admin/components/install",
+    ownerCookie,
+    { file },
+    proof ?? (await proofHeader(origin, ownerCookie)),
+  )
 
 interface Installed {
   readonly id: string
@@ -156,32 +160,32 @@ describe("managing components", () => {
   test("only the owner may list or install components", async () => {
     for (const cookie of [adminCookie, memberCookie]) {
       expect((await api.get("/api/admin/components", cookie)).status).toBe(403)
-      const refused = await api.post("/api/admin/components/install", cookie, {
+      const refused = await api.confirmed("/api/admin/components/install", cookie, {
         file: probeV1,
-        password: PASSWORD,
       })
       expect(refused.status).toBe(403)
     }
     expect(await installedOf("probe")).toBeUndefined()
   })
 
-  test("installing needs the owner's password again", async () => {
-    const missing = await install(probeV1, null)
-    expect(missing.status).toBe(422)
-    expect((await json(missing)).message).toBe("Enter your password to confirm")
-    const wrong = await install(probeV1, "not the password at all")
-    expect(wrong.status).toBe(403)
-    expect((await json(wrong)).message).toBe("The password is not correct")
+  test("installing needs a fresh proof, for this action", async () => {
+    const missing = await install(probeV1, {})
+    expect(missing.status).toBe(403)
+    expect((await json(missing)).message).toContain("Confirm it is you first")
+    const otherAction = await install(
+      probeV1,
+      await proofHeader(origin, ownerCookie, "roles.manage"),
+    )
+    expect(otherAction.status).toBe(403)
     expect(await installedOf("probe")).toBeUndefined()
   })
 
   test("uploads are refused unless the server allows them", async () => {
     const form = new FormData()
     form.set("file", new File([await Bun.file(join(bundled, probeV1)).bytes()], probeV1))
-    form.set("password", PASSWORD)
     const response = await fetch(`${origin}/api/admin/components/upload`, {
       method: "POST",
-      headers: { cookie: ownerCookie, origin },
+      headers: { cookie: ownerCookie, origin, ...(await proofHeader(origin, ownerCookie)) },
       body: form,
     })
     expect(response.status).toBe(403)
@@ -771,9 +775,7 @@ describe("disabling, uninstalling and purging", () => {
     )
     expect(failed).toEqual([])
 
-    const enable = await api.post("/api/admin/components/probe/enable", ownerCookie, {
-      password: PASSWORD,
-    })
+    const enable = await api.confirmed("/api/admin/components/probe/enable", ownerCookie)
     expect(enable.status).toBe(200)
     expect(await json(enable)).toMatchObject({ status: "enabled", active: true })
     await eventually(async () => ((await jobRuns()).includes("while off") ? true : undefined))
@@ -789,17 +791,16 @@ describe("disabling, uninstalling and purging", () => {
     ).toEqual([{ key: "probe/tick" }])
   })
 
-  test("enabling needs the password again", async () => {
+  test("enabling needs a fresh proof again", async () => {
     await api.post("/api/admin/components/probe/disable", ownerCookie)
-    const wrong = await api.post("/api/admin/components/probe/enable", ownerCookie, {
-      password: "nope nope nope",
+    const wrong = await api.post("/api/admin/components/probe/enable", ownerCookie, undefined, {
+      "reauth-proof": "nope nope nope",
     })
     expect(wrong.status).toBe(403)
     expect(await installedOf("probe")).toMatchObject({ status: "disabled" })
-    expect(
-      (await api.post("/api/admin/components/probe/enable", ownerCookie, { password: PASSWORD }))
-        .status,
-    ).toBe(200)
+    expect((await api.confirmed("/api/admin/components/probe/enable", ownerCookie)).status).toBe(
+      200,
+    )
   })
 
   test("uninstalling removes the code and keeps the data", async () => {

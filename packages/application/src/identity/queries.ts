@@ -14,9 +14,10 @@ import {
   type Workspace,
 } from "@audit/domain/identity/schema"
 import { sha256Hex } from "../shared/tokens.ts"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import { Authz } from "../authz.ts"
 import { IdentityReads, type InviteRecord } from "./ports.ts"
+import { CurrentSession } from "./sessions.ts"
 import { builtInDefaults, requireHoldsAll, teamNeeds } from "../roles/guard.ts"
 import { ownPermissions } from "../roles/queries.ts"
 
@@ -108,6 +109,9 @@ export const getMe = Effect.gen(function* () {
     return yield* new Unauthorized({ message: "Not a member of this workspace" })
   }
   const settings = ws.settings
+  // What the session itself still lacks (its sign-in's second factor, not the person's enrolment);
+  // without one (the assistant, tests) whether the policy asks this person at all.
+  const session = yield* Effect.serviceOption(CurrentSession)
   return {
     userId,
     email: row.email,
@@ -117,9 +121,9 @@ export const getMe = Effect.gen(function* () {
     timezone: row.timezone,
     locale: row.locale as Locale | null,
     twoFactorEnabled: row.twoFactorEnabled === true,
-    twoFactorRequired:
-      policyRequiresTwoFactor(settings.twoFactorPolicy, isPrivileged(rights)) &&
-      row.twoFactorEnabled !== true,
+    twoFactorRequired: Option.isSome(session)
+      ? session.value.twoFactorRequired
+      : policyRequiresTwoFactor(settings.twoFactorPolicy, isPrivileged(rights)),
     workspace: {
       name: ws.name,
       defaultLocale: settings.defaultLocale,

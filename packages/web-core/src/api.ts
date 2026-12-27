@@ -1,13 +1,22 @@
 import { AuditApi } from "@audit/contracts/api"
 import { Effect, Layer } from "effect"
-import { FetchHttpClient } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { reportServerReachable } from "./connection.ts"
 import { errorKind } from "./errors.ts"
 import { notePosition } from "./realtime/position.ts"
 
 /** Client for the `/api` HTTP surface, typed from the shared `AuditApi` definition. */
-const makeClient = () => HttpApiClient.make(AuditApi, { baseUrl: window.location.origin })
+const makeClient = (headers?: Readonly<Record<string, string>>) =>
+  HttpApiClient.make(AuditApi, {
+    baseUrl: window.location.origin,
+    ...(headers === undefined
+      ? {}
+      : {
+          transformClient: (client: HttpClient.HttpClient) =>
+            HttpClient.mapRequest(client, HttpClientRequest.setHeaders(headers)),
+        }),
+  })
 
 export type ApiClient = Effect.Success<ReturnType<typeof makeClient>>
 
@@ -54,9 +63,11 @@ export const callApi = <A>(
   call: (client: ApiClient) => Effect.Effect<A, unknown>,
   /** Aborts the request (a query's signal: a newer search replaces it). */
   signal?: AbortSignal,
+  /** Extra request headers, such as a `Reauth-Proof` (`withProof`). */
+  headers?: Readonly<Record<string, string>>,
 ): Promise<A> =>
   Effect.runPromise(
-    makeClient().pipe(
+    makeClient(headers).pipe(
       Effect.flatMap(call),
       Effect.provide(fetchLayer),
       Effect.scoped,

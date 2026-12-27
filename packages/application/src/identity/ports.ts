@@ -15,26 +15,6 @@ import type { TeamRole, WorkspaceRole } from "@audit/domain/roles"
 import { Context, type Effect, type Redacted } from "effect"
 import type { UniqueViolation } from "../shared/persistence.ts"
 
-/** The credential session behind a request, as the authentication provider stores it. */
-export interface AuthSession {
-  readonly sessionId: string
-  readonly userId: UserId
-  /** The last recorded use of the session (`IdentityStore.touchSession`). */
-  readonly updatedAt: Date
-}
-
-export interface AuthSessionLookupShape {
-  /**
-   * Reads the session the request's cookies carry, or `null` when there is none. The read never
-   * extends the session: `Sessions` records activity itself once the session passed its checks.
-   */
-  readonly lookup: (headers: Headers) => Effect.Effect<AuthSession | null>
-}
-
-export class AuthSessionLookup extends Context.Service<AuthSessionLookup, AuthSessionLookupShape>()(
-  "@audit/application/AuthSessionLookup",
-) {}
-
 export interface PasswordHasherShape {
   /** A hash of the password in the format the authentication provider verifies. */
   readonly hash: (password: string) => Effect.Effect<string>
@@ -42,26 +22,6 @@ export interface PasswordHasherShape {
 
 export class PasswordHasher extends Context.Service<PasswordHasher, PasswordHasherShape>()(
   "@audit/application/PasswordHasher",
-) {}
-
-/**
- * `ok`: the proof is right. `wrong`: it is not. `unavailable`: the account has no such factor (no
- * password, or no two-factor enrolment), so it cannot prove itself that way.
- */
-export type ReauthOutcome = "ok" | "wrong" | "unavailable"
-
-export interface ReauthenticationShape {
-  /** Checks a password against the account's own credential. */
-  readonly password: (userId: UserId, password: string) => Effect.Effect<ReauthOutcome>
-  /** Whether the account has a password at all. */
-  readonly hasPassword: (userId: UserId) => Effect.Effect<boolean>
-  /** Checks a current code from the account's enrolled authenticator app. */
-  readonly totp: (userId: UserId, code: string) => Effect.Effect<ReauthOutcome>
-}
-
-/** Asks someone already signed in to prove it is them again, before a dangerous change. */
-export class Reauthentication extends Context.Service<Reauthentication, ReauthenticationShape>()(
-  "@audit/application/Reauthentication",
 ) {}
 
 export interface AuthCipherShape {
@@ -149,13 +109,14 @@ export interface WorkspaceChanges {
   readonly searchConfig?: Workspace["searchConfig"]
 }
 
-/** The Better Auth user, its credential, its entity, profile and membership. */
+/** The user, its built-in credential when it has one, its entity, profile and membership. */
 export interface AccountInsert {
   readonly userId: UserId
   readonly name: string
   /** Already normalized. */
   readonly email: string
-  readonly passwordHash: string
+  /** The built-in provider's password hash; null for an account signing in elsewhere. */
+  readonly passwordHash: string | null
   readonly timezone: string
   readonly locale: Locale | null
   readonly role: WorkspaceRole
@@ -267,13 +228,10 @@ export interface IdentityStoreShape {
   readonly deactivateProfile: (userId: UserId, at: Date) => Effect.Effect<void>
   readonly reactivateProfile: (userId: UserId) => Effect.Effect<void>
   readonly deletePushSubscriptions: (userId: UserId) => Effect.Effect<void>
-  /** Every session of the user. */
-  readonly deleteSessions: (userId: UserId) => Effect.Effect<void>
-  readonly deleteSession: (sessionId: string) => Effect.Effect<void>
-  /** Records a use of the session now and extends it to the provider's maximum lifetime. */
-  readonly touchSession: (sessionId: string) => Effect.Effect<void>
   /** Drops the TOTP secret and clears `twoFactorEnabled`. */
   readonly deleteTwoFactor: (userId: UserId) => Effect.Effect<void>
+  /** Unused password reset links of `userId`. */
+  readonly deleteResetTokens: (userId: UserId) => Effect.Effect<void>
   /** A Better Auth password-reset verification row. */
   readonly insertResetToken: (token: {
     readonly identifier: string
@@ -297,6 +255,11 @@ export interface IdentityStoreShape {
   readonly lockInvite: (id: InviteId) => Effect.Effect<InviteRecord | undefined>
   /** Must run inside `Transactions.withTransaction`; takes `FOR UPDATE`. */
   readonly lockInviteByTokenHash: (tokenHash: string) => Effect.Effect<InviteRecord | undefined>
+  /**
+   * Must run inside `Transactions.withTransaction`; takes `FOR UPDATE`. The newest invite to this
+   * normalized address that is not revoked, used up or expired.
+   */
+  readonly lockActiveInviteByEmail: (email: string) => Effect.Effect<InviteRecord | undefined>
   readonly revokeInvite: (id: InviteId, at: Date) => Effect.Effect<void>
   /** Revokes the invites `userId` created that are neither revoked, expired nor used up. */
   readonly revokePendingInvitesBy: (userId: UserId, at: Date) => Effect.Effect<void>

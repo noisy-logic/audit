@@ -10,7 +10,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { addPerson, PASSWORD, type Person, setupWorkspace } from "@audit/testkit/fixtures"
+import { addPerson, type Person, setupWorkspace } from "@audit/testkit/fixtures"
 import { mkdir } from "node:fs/promises"
 import { type RunningServer, startServer } from "../src/main.ts"
 import { buildCustom, client, eventually, freePort, signIn } from "./component-helpers.ts"
@@ -56,10 +56,7 @@ const build = (id: string, server: string, manifest: Record<string, unknown> = {
   buildCustom(db.config.componentsDir, id, server, manifest)
 
 const install = async (file: string) => {
-  const response = await api.post("/api/admin/components/install", cookie, {
-    file,
-    password: PASSWORD,
-  })
+  const response = await api.confirmed("/api/admin/components/install", cookie, { file })
   expect(response.status).toBe(200)
   return (await response.json()) as { status: string }
 }
@@ -137,10 +134,7 @@ describe("subscribers that come and go", () => {
     await handled("steady", alpha, 3)
     expect(history("lagging", alpha)).toEqual(["created@1"])
 
-    expect(
-      (await api.post("/api/admin/components/lagging/enable", cookie, { password: PASSWORD }))
-        .status,
-    ).toBe(200)
+    expect((await api.confirmed("/api/admin/components/lagging/enable", cookie)).status).toBe(200)
     await handled("lagging", alpha, 3)
     expect(history("lagging", alpha)).toEqual(["created@1", "updated@2", "updated@3"])
     // The same event reached both with the same id.
@@ -320,9 +314,7 @@ describe("rights", () => {
 
     expect((await api.post("/api/admin/components/gated/disable", cookie)).status).toBe(200)
     expect((await announced(seen + 1))[seen]).toEqual(holders)
-    expect(
-      (await api.post("/api/admin/components/gated/enable", cookie, { password: PASSWORD })).status,
-    ).toBe(200)
+    expect((await api.confirmed("/api/admin/components/gated/enable", cookie)).status).toBe(200)
     expect((await announced(seen + 2))[seen + 1]).toEqual(holders)
     expect((await api.post("/api/admin/components/gated/uninstall", cookie)).status).toBe(200)
     expect((await announced(seen + 3))[seen + 2]).toEqual(holders)

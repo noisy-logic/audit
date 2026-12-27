@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { PASSWORD, type Person, setupWorkspace } from "@audit/testkit/fixtures"
-import { CLIENT_IP_HEADER } from "../src/presentation/http/middleware/client-ip.ts"
+import { CLIENT_IP_HEADER } from "@audit/application/auth/cookies"
 import { type RunningServer, startServer } from "../src/main.ts"
 
 let database: TestDatabase

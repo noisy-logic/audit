@@ -29,6 +29,8 @@ import {
   savedFilters,
   savedMessages,
   session,
+  authSessions,
+  identityLinks,
   taskAssignees,
   tasks,
   teamMembers,
@@ -127,6 +129,8 @@ export const PeopleStoreLive = Layer.effect(
       deletePersonalState: (userId, reassignedTaskIds) =>
         Effect.gen(function* () {
           yield* db.delete(session).where(eq(session.userId, userId))
+          yield* db.delete(authSessions).where(eq(authSessions.userId, userId))
+          yield* db.delete(identityLinks).where(eq(identityLinks.userId, userId))
           yield* db.delete(account).where(eq(account.userId, userId))
           yield* db.delete(passkey).where(eq(passkey.userId, userId))
           yield* db.delete(twoFactor).where(eq(twoFactor.userId, userId))

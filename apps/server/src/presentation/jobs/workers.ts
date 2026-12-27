@@ -21,6 +21,7 @@ import {
   softDeleteRetentionJob,
   trailRetentionJob,
 } from "@audit/application/admin/retention"
+import { authCleanupJob, cleanupAuth } from "@audit/application/auth/cleanup"
 import { orphanCleanupJob, cleanupOrphanedFiles } from "@audit/application/files/cleanup"
 import {
   boardRebalance,
@@ -55,6 +56,8 @@ import { Effect, Layer } from "effect"
 const REMINDER_CRON = "0 * * * *"
 /** Orphan file cleanup runs daily at 03:00 UTC. */
 const FILE_CLEANUP_CRON = "0 3 * * *"
+/** Ended sessions and spent sign-in tokens go daily at 03:45 UTC. */
+const AUTH_CLEANUP_CRON = "45 3 * * *"
 /** Message retention runs daily at 03:30 UTC, after file cleanup. */
 const MESSAGE_RETENTION_CRON = "30 3 * * *"
 /** Doc review reminders run daily at 06:00 UTC. */
@@ -102,6 +105,7 @@ export const jobWorkersLayer = Layer.effectDiscard(
     yield* jobs.work(orphanCleanupJob, () =>
       cleanupOrphanedFiles.pipe(asSystem, Effect.provide(context)),
     )
+    yield* jobs.work(authCleanupJob, () => cleanupAuth.pipe(asSystem, Effect.provide(context)))
     yield* jobs.work(purgeMessagesJob, () =>
       purgeExpiredMessages().pipe(asSystem, Effect.provide(context)),
     )
@@ -163,6 +167,7 @@ export const jobWorkersLayer = Layer.effectDiscard(
     yield* jobs.schedule(dueSoonJob, REMINDER_CRON, {})
     yield* jobs.schedule(overdueJob, REMINDER_CRON, {})
     yield* jobs.schedule(orphanCleanupJob, FILE_CLEANUP_CRON, {})
+    yield* jobs.schedule(authCleanupJob, AUTH_CLEANUP_CRON, {})
     yield* jobs.schedule(purgeMessagesJob, MESSAGE_RETENTION_CRON, {})
     yield* jobs.schedule(docFreshnessJob, DOC_FRESHNESS_CRON, {})
     yield* jobs.schedule(docsCompactJob, DOC_COMPACTION_CRON, {})

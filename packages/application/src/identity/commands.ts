@@ -1,5 +1,5 @@
 import { type Actor, actorUserId, CurrentActor } from "@audit/domain/actor"
-import { Conflict, Forbidden, NotFound } from "@audit/domain/errors"
+import { Conflict, Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import { type InviteId, TeamId, type UserId, UserId as UserIdSchema } from "@audit/domain/ids"
 import {
   AcceptInviteInput,
@@ -24,7 +24,11 @@ import { generateToken, sha256Hex } from "../shared/tokens.ts"
 import { Jobs } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
-import { notify } from "../notifications/notify.ts"
+import { endProposedLinks } from "../auth/links.ts"
+import { AuthStore } from "../auth/ports.ts"
+import { AuthProviders } from "../auth/provider.ts"
+import { requireBuiltinActive } from "../auth/state.ts"
+import { applyInvite } from "./invites.ts"
 import { inviteMailJob, sendResetPasswordEmail } from "../notifications/account-mail.ts"
 import { Mailer } from "../notifications/mail.ts"
 import * as Command from "../command.ts"
@@ -127,6 +131,7 @@ export const completeSetup = Command.make("workspace.setup", {
         password: input.password,
         role: "owner",
         invitedBy: null,
+        linkedBy: "setup",
         ...(input.locale === undefined ? {} : { locale: input.locale }),
         ...(input.timezone === undefined ? {} : { timezone: input.timezone }),
       })
@@ -241,7 +246,9 @@ export const revokeInvite = Command.make("invite.revoke", {
 
 /**
  * Runs as the system actor: the person accepting has no account yet. The breach check runs before
- * the transaction because the lookup may go over the network.
+ * the transaction because the lookup may go over the network. A password is a built-in credential,
+ * so this works only while the built-in provider signs people in; under another provider the
+ * invited person signs in there with the invited address (`resolveIdentity`).
  */
 export const acceptInvite = Command.make("invite.accept", {
   input: AcceptInviteInput,
@@ -250,7 +257,7 @@ export const acceptInvite = Command.make("invite.accept", {
   run: (input) =>
     Effect.gen(function* () {
       const store = yield* IdentityStore
-      const authz = yield* Authz
+      yield* requireBuiltinActive("invite.accept")
       const row = yield* store.lockInviteByTokenHash(sha256Hex(input.token))
       if (
         row === undefined ||
@@ -266,47 +273,11 @@ export const acceptInvite = Command.make("invite.accept", {
         password: input.password,
         role: row.role,
         invitedBy: row.createdBy,
+        linkedBy: "invite",
         ...(input.locale === undefined ? {} : { locale: input.locale }),
         ...(input.timezone === undefined ? {} : { timezone: input.timezone }),
       })
-      if (row.teamIds.length > 0) {
-        yield* store.addTeamMemberships(userId, row.teamIds)
-      }
-      for (const grant of row.projectGrants) {
-        yield* store.grantProjectAccess({
-          userId,
-          projectId: grant.projectId,
-          role: grant.role,
-          grantedBy: row.createdBy,
-        })
-      }
-      yield* store.incrementInviteUse(row.id)
-      yield* authz.rebuild({ userId })
-      yield* record({
-        action: "invite.accepted",
-        entityId: userId,
-        entityType: "user",
-        details: { inviteId: row.id, teamIds: row.teamIds, projectGrants: row.projectGrants },
-      })
-      yield* emit({
-        _tag: "InvitesChanged",
-        entityId: null,
-        projectId: null,
-        actorId: userId,
-        version: null,
-      })
-      const admins = yield* store.listInviteAcceptedRecipients()
-      for (const admin of admins) {
-        yield* notify({
-          userId: admin,
-          kind: "invite_accepted",
-          entityId: userId,
-          projectId: null,
-          actorId: userId,
-          payload: { title: input.name },
-          groupKey: `invite_accepted:${userId}`,
-        })
-      }
+      yield* applyInvite(row, userId, input.name)
       return userId
     }),
 })
@@ -333,6 +304,7 @@ export const changeRole = Command.make("member.role_changed", {
       )
       yield* store.updateMemberRole(input.userId, input.role)
       yield* authz.rebuild({ userId: input.userId })
+      yield* endProposedLinks([input.userId])
       yield* record({
         action: "member.role_changed",
         entityId: input.userId,
@@ -343,10 +315,11 @@ export const changeRole = Command.make("member.role_changed", {
     }),
 })
 
+/** Core's sessions and the built-in provider's own; open sockets close on `MembersChanged`. */
 const revokeAllSessions = (userId: UserId) =>
   Effect.gen(function* () {
-    const store = yield* IdentityStore
-    yield* store.deleteSessions(userId)
+    const store = yield* AuthStore
+    yield* store.revokeUserSessions(userId, new Date())
   })
 
 export const deactivateMember = Command.make("member.deactivated", {
@@ -362,6 +335,8 @@ export const deactivateMember = Command.make("member.deactivated", {
       const now = new Date()
       yield* store.deactivateProfile(userId, now)
       yield* store.revokePendingInvitesBy(userId, now)
+      // A reset link sent before must not set a password on the inactive account.
+      yield* store.deleteResetTokens(userId)
       yield* store.deletePushSubscriptions(userId)
       yield* revokeAllSessions(userId)
       yield* record({ action: "member.deactivated", entityId: userId, entityType: "user" })
@@ -416,6 +391,7 @@ export const resetTwoFactor = Command.make("member.two_factor_reset", {
       const store = yield* IdentityStore
       const member = yield* loadMember(userId)
       yield* guardManageable(member, userId, "member.two_factor_reset")
+      yield* requireBuiltinActive("member.two_factor_reset")
       yield* store.deleteTwoFactor(userId)
       yield* revokeAllSessions(userId)
       yield* record({ action: "member.two_factor_reset", entityId: userId, entityType: "user" })
@@ -443,6 +419,7 @@ export const createPasswordResetLink = Command.make("member.password_reset_link_
       const mailer = yield* Mailer
       const member = yield* loadMember(userId)
       yield* guardManageable(member, userId, "member.password_reset_link_created")
+      yield* requireBuiltinActive("member.password_reset_link_created")
       if (!mailer.enabled && !outranksAdmins(yield* CurrentActor)) {
         return yield* new Forbidden({
           action: "member.password_reset_link_created",
@@ -563,6 +540,27 @@ export const updateWorkspace = Command.make("workspace.updated", {
         ["name", "settings", "signupPolicy", "searchConfig"],
       )
       if (Object.keys(changes).length === 0) return
+      // The same rule as a switch: a policy the active provider cannot report on would lock
+      // everyone out, the owner included, unless the owner recorded that it enforces one itself.
+      const policy = input.settings?.twoFactorPolicy
+      if (policy !== undefined && policy !== "off" && policy !== before.settings.twoFactorPolicy) {
+        const auth = yield* AuthStore
+        const state = yield* auth.state()
+        // Absent where no provider is loaded (the CLI, application tests): nobody signs in there.
+        const providers = yield* Effect.serviceOption(AuthProviders)
+        const provider = providers._tag === "Some" ? providers.value.get(state.provider) : undefined
+        if (
+          providers._tag === "Some" &&
+          provider?.reportsMfa !== true &&
+          !(yield* auth.providerSettings(state.provider)).mfaByProvider
+        ) {
+          return yield* new ValidationError({
+            message:
+              "The sign-in provider cannot say whether a second factor was used: the owner records that it enforces one first",
+            field: "twoFactorPolicy",
+          })
+        }
+      }
       // Settings are merged key by key; the internal `vapid` entry is never written from here.
       yield* store.updateWorkspace(input)
       if (input.searchConfig !== undefined && input.searchConfig !== before.searchConfig) {
@@ -602,6 +600,7 @@ const teamRolesChanged = (teamId: TeamId, userId: UserId) =>
   Effect.gen(function* () {
     const assignments = yield* (yield* RoleStore).listAssignments({ teamId })
     if (assignments.length === 0) return
+    yield* endProposedLinks([userId])
     yield* emit({
       _tag: "RolesChanged",
       userIds: [userId],

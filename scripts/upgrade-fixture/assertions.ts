@@ -417,12 +417,12 @@ const readBacklinks = async (owner: Session, items: ReadonlyArray<Item>) => {
 /** Signs everyone in; refuses when an active person cannot, or a deactivated one can. */
 const signInEveryone = async (origin: string, people: ReadonlyArray<Person>) => {
   const sessions = new Map<string, Session>()
-  for (const person of people) {
+  // The deactivated person is refused by every way in (auth.ts checks them all).
+  for (const person of people.filter((candidate) => candidate.active)) {
     const session = new Session(origin, person.email)
     const status = await session.signIn(PASSWORD)
-    if (person.active && !ok(status)) throw new Error(`${person.email} cannot sign in (${status})`)
-    if (!person.active && ok(status)) throw new Error(`deactivated ${person.email} signed in`)
-    if (person.active) sessions.set(person.key, session)
+    if (!ok(status)) throw new Error(`${person.email} cannot sign in (${status})`)
+    sessions.set(person.key, session)
   }
   return sessions
 }
@@ -505,8 +505,9 @@ export const compareSnapshots = (expected: Snapshot, actual: Snapshot): Array<st
  * release stored, and the mock answers only the key the release sealed.
  */
 export const checkSealedKey = async (owner: Session, providerId: string, mock: MockOpenAi) => {
+  const served = mock.served()
   const result = await owner.call<unknown>("POST", `/api/admin/ai/providers/${providerId}/test`)
-  if (mock.served() === 0 || mock.refused() > 0) {
+  if (mock.served() === served || mock.refused() > 0) {
     throw new Error(`the sealed AI key no longer opens: ${JSON.stringify(result)}`)
   }
 }

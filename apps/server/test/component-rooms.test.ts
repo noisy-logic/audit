@@ -17,6 +17,7 @@ import {
   startTestServer,
   subscribe,
   type TestServer,
+  assignRole,
 } from "./rooms-world.ts"
 
 let server: TestServer
@@ -112,14 +113,8 @@ test("each person sees what they may of rooms, bookings and the report", async (
   expect((await access(atlas, lee.id, "editor")).ok).toBe(true)
   expect((await access(atlas, gus.id, "viewer")).ok).toBe(true)
 
-  const assign = async (userId: string) =>
-    json<{ id: string }>(
-      await owner.api().post("/api/role-assignments", {
-        roleId: "rooms:booker",
-        userId,
-        projectId: project.id,
-      }),
-    )
+  const assign = (userId: string) =>
+    assignRole(server, { roleId: "rooms:booker", userId, projectId: project.id })
   let miaBooker = await assign(mia.id)
   await assign(lee.id)
 
@@ -326,7 +321,14 @@ test("each person sees what they may of rooms, bookings and the report", async (
   expect(await nightly()).toBe("refused: cannot see the room")
   expect((await access(atlas, mia.id, "editor")).ok).toBe(true)
 
-  expect((await owner.api().delete(`/api/role-assignments/${miaBooker.id}`)).ok).toBe(true)
+  const taken = await server.fetch(
+    "DELETE",
+    `/api/role-assignments/${miaBooker.id}`,
+    server.ownerCookie,
+    undefined,
+    await server.proof(server.ownerCookie, "roles.manage"),
+  )
+  expect(taken.ok).toBe(true)
   expect(await nightly()).toBe("refused: no rooms:book")
   miaBooker = await assign(mia.id)
   expect(await nightly()).toBe("booked")

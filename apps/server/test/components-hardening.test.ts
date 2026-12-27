@@ -5,17 +5,17 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
-import { PASSWORD, setupWorkspace } from "@audit/testkit/fixtures"
+import { setupWorkspace } from "@audit/testkit/fixtures"
 import { Redacted } from "effect"
 import { mkdir } from "node:fs/promises"
 import { PgBoss } from "pg-boss"
 import { type RunningServer, startServer } from "../src/main.ts"
 import {
   buildCustom,
-  buildProbe,
   client,
   eventually,
   freePort,
+  proofHeader,
   signIn,
 } from "./component-helpers.ts"
 
@@ -55,8 +55,7 @@ const stop = async () => {
   running = undefined
 }
 
-const install = (file: string) =>
-  api.post("/api/admin/components/install", cookie, { file, password: PASSWORD })
+const install = (file: string) => api.confirmed("/api/admin/components/install", cookie, { file })
 
 const statusOf = async (id: string) => {
   const list = (await (await api.get("/api/admin/components", cookie)).json()) as {
@@ -85,9 +84,10 @@ const trailCount = async (action: string) =>
 /** Sends a request and abandons it once the server has it, as a closed tab does. */
 const abandon = async (path: string, body: unknown) => {
   const controller = new AbortController()
+  const proof = await proofHeader(origin, cookie)
   const sent = fetch(`${origin}${path}`, {
     method: "POST",
-    headers: { cookie, origin, "content-type": "application/json" },
+    headers: { cookie, origin, "content-type": "application/json", ...proof },
     body: JSON.stringify(body),
     signal: controller.signal,
   }).catch(() => undefined)
@@ -139,7 +139,7 @@ describe("a client that goes away mid-change", () => {
     )
     expect((await install(file)).status).toBe(200)
     await api.post("/api/admin/components/slow-start/disable", cookie)
-    await abandon("/api/admin/components/slow-start/enable", { password: PASSWORD })
+    await abandon("/api/admin/components/slow-start/enable", {})
     const disabled = await api.post("/api/admin/components/slow-start/disable", cookie)
     expect(disabled.status).toBe(200)
     expect(await statusOf("slow-start")).toMatchObject({ status: "disabled", active: false })
@@ -168,7 +168,7 @@ describe("a client that goes away mid-change", () => {
           "select pg_sleep(1);\nalter table things add column name text;\n",
       },
     )
-    await abandon("/api/admin/components/install", { file: v2, password: PASSWORD })
+    await abandon("/api/admin/components/install", { file: v2 })
     const after = await eventually(async () => {
       const row = await statusOf("slow-update")
       return row?.version === "2.0.0" && row.active ? row : undefined
@@ -243,9 +243,7 @@ describe("activation", () => {
         when (new.data->>'component' = 'release-fails') execute function refuse_release();`)
     try {
       delete probe.releaseStopped
-      const response = await api.post("/api/admin/components/release-fails/enable", cookie, {
-        password: PASSWORD,
-      })
+      const response = await api.confirmed("/api/admin/components/release-fails/enable", cookie)
       expect(response.status).toBe(422)
       expect(probe.releaseStopped).toBe(true)
       expect(await statusOf("release-fails")).toMatchObject({ status: "failed", active: false })
@@ -571,11 +569,15 @@ describe("installing", () => {
     expect(((await response.json()) as { message: string }).message).toContain("purge")
   })
 
-  test("a code does not replace the password of an account that has one", async () => {
-    const response = await api.post("/api/admin/components/install", cookie, {
-      file: await buildProbe(bundled),
-      totpCode: "123456",
+  const reauthenticate = (body: Record<string, string>) =>
+    fetch(`${origin}/api/auth/reauthenticate`, {
+      method: "POST",
+      headers: { cookie, origin, "content-type": "application/json" },
+      body: JSON.stringify({ action: "components.manage", ...body }),
     })
+
+  test("a code does not replace the password of an account that has one", async () => {
+    const response = await reauthenticate({ code: "123456" })
     expect(response.status).toBe(422)
     expect(((await response.json()) as { message: string }).message).toBe(
       "Enter your password to confirm",
@@ -583,15 +585,12 @@ describe("installing", () => {
   })
 
   test("parallel wrong confirmations are counted one by one, and audited", async () => {
-    const file = await buildProbe(bundled)
     const responses = await Promise.all(
-      Array.from({ length: 20 }, () =>
-        api.post("/api/admin/components/install", cookie, { file, password: "a wrong guess here" }),
-      ),
+      Array.from({ length: 20 }, () => reauthenticate({ password: "a wrong guess here" })),
     )
     const statuses = responses.map((response) => response.status).toSorted()
     expect(statuses.filter((status) => status === 403)).toHaveLength(10)
     expect(statuses.filter((status) => status === 429)).toHaveLength(10)
-    expect(await trailCount("component.confirmation_failed")).toBe(10)
+    expect(await trailCount("auth.reauthentication_failed")).toBe(10)
   })
 })

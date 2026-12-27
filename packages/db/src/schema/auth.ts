@@ -13,6 +13,8 @@ export const user = pgTable("user", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  /** When the person last proved they read this address (a provider vouched for it); null: unknown. */
+  emailProvenAt: timestamptz("email_proven_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt().$onUpdate(() => new Date()),
 })

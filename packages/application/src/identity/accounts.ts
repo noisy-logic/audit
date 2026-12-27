@@ -1,12 +1,17 @@
 /**
- * Account creation shared by first-run setup and invite acceptance. Writes the Better Auth user and
- * credential rows directly, so the account, its membership and its grants commit together.
+ * Account creation shared by first-run setup, invite acceptance, the CLI and sign-in through a
+ * provider with an invited address. Writes the user, its entity, profile and membership directly,
+ * so the account, its membership and its grants commit together, and links it to the identity it
+ * signs in with: a password is a built-in credential (subject: the account id), otherwise the
+ * provider's identity is linked and no local credential exists.
  */
+import { BUILTIN_ISSUER, BUILTIN_PROVIDER, type IdentityLink } from "@audit/domain/auth/schema"
 import { Conflict, ValidationError } from "@audit/domain/errors"
 import type { UserId } from "@audit/domain/ids"
 import type { Locale } from "@audit/domain/identity/schema"
 import type { WorkspaceRole } from "@audit/domain/roles"
 import { Effect } from "effect"
+import { AuthStore } from "../auth/ports.ts"
 import { Authz } from "../authz.ts"
 import { emit, record } from "../trail.ts"
 import { newId } from "../shared/ids.ts"
@@ -19,7 +24,20 @@ export type NewAccount = {
   readonly invitedBy: UserId | null
   readonly locale?: Locale
   readonly timezone?: string
-} & ({ readonly password: string } | { readonly passwordHash: string })
+  readonly linkedBy: IdentityLink["linkedBy"]
+} & (
+  | { readonly password: string }
+  | { readonly passwordHash: string }
+  | {
+      readonly identity: {
+        readonly provider: string
+        readonly issuer: string
+        readonly subject: string
+      }
+    }
+  /** No way to sign in yet: someone links one by hand (the owner, from a recovery session). */
+  | { readonly unlinked: true }
+)
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
@@ -36,9 +54,11 @@ export const createAccount = (input: NewAccount) =>
     const email = normalizeEmail(input.email)
     const userId = yield* newId<UserId>()
     const passwordHash =
-      "passwordHash" in input
-        ? input.passwordHash
-        : yield* (yield* PasswordHasher).hash(input.password)
+      "identity" in input || "unlinked" in input
+        ? null
+        : "passwordHash" in input
+          ? input.passwordHash
+          : yield* (yield* PasswordHasher).hash(input.password)
 
     yield* store
       .insertAccount({
@@ -56,6 +76,24 @@ export const createAccount = (input: NewAccount) =>
           Effect.fail(new Conflict({ message: "An account with this email already exists" })),
         ),
       )
+    if (!("unlinked" in input)) {
+      const identity =
+        "identity" in input
+          ? input.identity
+          : { provider: BUILTIN_PROVIDER, issuer: BUILTIN_ISSUER, subject: userId }
+      yield* (yield* AuthStore)
+        .insertLink({
+          ...identity,
+          userId,
+          linkedBy: input.linkedBy,
+          linkedByUser: input.invitedBy,
+        })
+        .pipe(
+          Effect.catchTag("UniqueViolation", () =>
+            Effect.fail(new Conflict({ message: "This sign-in is already linked to an account" })),
+          ),
+        )
+    }
     // Role-based grants (workspace space, workspace-visible projects) apply from the first request.
     const authz = yield* Authz
     yield* authz.rebuild({ userId })

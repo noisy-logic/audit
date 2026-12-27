@@ -94,9 +94,15 @@ export const RpcAuthenticationLive = Layer.effect(
       Effect.gen(function* () {
         const meta = requestMetaOf(headers)
         const resolved = yield* sessions.resolve(rpcSessionHeaders(headers, meta))
-        // A session still waiting on its second factor is not authenticated for RPC.
+        // A session still waiting on its second factor is not authenticated for RPC, and a
+        // recovery session reaches the auth settings only.
         if (resolved.twoFactorRequired) {
           return yield* new Unauthorized({ message: "Two-factor authentication required" })
+        }
+        if (resolved.scope === "recovery") {
+          return yield* new Unauthorized({
+            message: "A recovery session reaches the auth settings only",
+          })
         }
         return yield* effect.pipe(
           Effect.provideService(CurrentActor, resolved.actor),

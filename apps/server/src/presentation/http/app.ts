@@ -1,10 +1,10 @@
 /**
  * Every HTTP route of the process, in matching order:
  *
- *   /api/auth/*  → Better Auth
  *   /collab      → Hocuspocus co-editing over WebSocket
  *   /rpc         → Effect RPC over WebSocket
- *   /api/*       → the AuditApi contract, uploads and exports
+ *   /api/*       → the AuditApi contract (sign-in included), uploads and exports
+ *   /api/auth/redirect/callback, /api/auth/recover/<token>, /api/auth/<provider>/* → sign-in
  *   /api/components/<id>/*, /hooks/<id>/*, /components/<id>/<version>/<file> → components
  *   /files/*, /ical/*, /healthz, /readyz
  *   /*           → the built SPA
@@ -23,6 +23,7 @@ import { compression } from "./middleware/compression.ts"
 import { originGuard } from "./middleware/origin.ts"
 import { requestId } from "./middleware/request-id.ts"
 import { securityHeaders } from "./middleware/security-headers.ts"
+import { authRoutes } from "./routes/auth.ts"
 import { fileRoutes } from "./routes/files.ts"
 import { linkRoutes } from "./routes/links.ts"
 import { vaultRoutes } from "./routes/vault.ts"
@@ -42,8 +43,6 @@ export interface HttpAppDeps {
     readonly trustProxyHops: number
     readonly webDist: string
   }
-  /** Better Auth's request handler. */
-  readonly authHandler: (request: Request) => Promise<Response>
   readonly collab: {
     handleUpgrade(request: Request, server: Bun.Server<unknown>, session: Headers): boolean
   }
@@ -85,7 +84,7 @@ export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
         }),
       )
     ).position
-    // Not Better Auth's, nor components' own routes: no live query reads them.
+    // Not sign-in's, nor components' own routes: no live query reads them.
     if (c.req.path.startsWith("/api/auth/") || c.req.path.startsWith("/api/components/")) {
       return next()
     }
@@ -94,11 +93,6 @@ export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
     if (c.var.signedIn === true)
       c.res.headers.set(REALTIME_POSITION_HEADER, `${connectionId}:${seq}`)
   })
-  app.on(["GET", "POST"], "/api/auth/*", (c) =>
-    deps.authHandler(
-      new Request(c.req.raw, { headers: sessionHeaders(c.req.raw.headers, c.var.clientIp) }),
-    ),
-  )
   app.get("/collab", (c) =>
     // Bun ignores the response once the socket is upgraded.
     deps.collab.handleUpgrade(
@@ -115,6 +109,8 @@ export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
   linkRoutes(app, deps.runtime)
   vaultRoutes(app, deps.runtime)
   mountApi<ServerServices>(app, deps.runtime, apiHandlers)
+  // After the contract: its `/api/auth/…` routes win over a provider's pages.
+  authRoutes(app, deps.runtime)
   componentRoutes(app, deps.runtime, deps.components)
   icalRoutes(app, deps.runtime)
   healthRoutes(app, deps.checkReady)

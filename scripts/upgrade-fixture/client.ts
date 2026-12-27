@@ -2,6 +2,10 @@
  * A signed-in person talking to the JSON API, as the web app does: the session cookie and the
  * `Origin` header the CSRF check wants. Shared by the fixture generator (against the released
  * version) and the upgrade assertions (against this build).
+ *
+ * A session given an address sends it as `X-Forwarded-For`, which a server with `TRUST_PROXY=true`
+ * takes as the client: each person then has their own sign-in limits and network, as separate
+ * browsers would.
  */
 
 export interface Reply {
@@ -15,10 +19,31 @@ export class Session {
   constructor(
     readonly origin: string,
     readonly email: string,
+    readonly address?: string,
   ) {}
 
   private headers(extra: Record<string, string> = {}) {
-    return { origin: this.origin, cookie: this.cookie, ...extra }
+    return {
+      origin: this.origin,
+      cookie: this.cookie,
+      ...(this.address === undefined ? {} : { "x-forwarded-for": this.address }),
+      ...extra,
+    }
+  }
+
+  /** The `name=value` pair of a cookie this session holds, if any. */
+  cookieNamed(name: string): string | undefined {
+    return this.cookie.split("; ").find((pair) => pair.startsWith(`${name}=`))
+  }
+
+  /** Every cookie this session holds, as a `Cookie` header. */
+  get cookies(): string {
+    return this.cookie
+  }
+
+  /** Presents these cookies (a `Cookie` header kept from another run) from now on. */
+  presentCookies(header: string) {
+    this.cookie = header
   }
 
   private keep(response: Response) {
@@ -29,7 +54,8 @@ export class Session {
         .filter((pair) => pair.includes("="))
         .map((pair) => [pair.slice(0, pair.indexOf("=")), pair] as const),
     )
-    this.cookie = [...jar.values()].join("; ")
+    // A cookie set to an empty value is the server clearing it.
+    this.cookie = [...jar.values()].filter((pair) => pair.indexOf("=") < pair.length - 1).join("; ")
   }
 
   /** Any request; never throws on a status, so callers can probe for 403 and 404. */

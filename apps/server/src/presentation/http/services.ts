@@ -1,5 +1,8 @@
 import type { ComponentRuntime } from "@audit/application/components/ports"
-import type { Sessions } from "@audit/application/identity/sessions"
+import type { AuthProviders } from "@audit/application/auth/provider"
+import type { SignInGuard } from "@audit/application/auth/sign-in"
+import type { CurrentSession, Sessions } from "@audit/application/identity/sessions"
+import type { HttpExchange } from "./contract/exchange.ts"
 import type { SetupToken } from "@audit/application/identity/setup-token"
 import type { Presence } from "@audit/application/realtime/presence"
 import type { Realtime } from "@audit/application/realtime/realtime"
@@ -15,3 +18,8 @@ export type ServerServices =
   | Presence
   | Realtime
   | ComponentRuntime
+  | AuthProviders
+  | SignInGuard
+
+/** What contract handlers may require: the server's services and the exchange `mountApi` adds. */
+export type HandlerServices = ServerServices | HttpExchange | CurrentSession

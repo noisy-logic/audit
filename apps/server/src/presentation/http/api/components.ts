@@ -14,7 +14,8 @@ import * as settings from "@audit/application/components/settings"
 import { externalBacklinks } from "@audit/application/references"
 import { Effect } from "effect"
 import type { GroupHandlers } from "../contract/handlers.ts"
-import type { ServerServices } from "../services.ts"
+import { reauthProof } from "../contract/exchange.ts"
+import type { HandlerServices, ServerServices } from "../services.ts"
 
 export const componentsHandlers: GroupHandlers<"components", ServerServices> = {
   enabled: () => components.enabledComponents,
@@ -22,10 +23,12 @@ export const componentsHandlers: GroupHandlers<"components", ServerServices> = {
   revokeDelegation: ({ params }) => Effect.asVoid(revokeDelegation(params.delegationId)),
 }
 
-export const componentsAdminHandlers: GroupHandlers<"componentsAdmin", ServerServices> = {
+export const componentsAdminHandlers: GroupHandlers<"componentsAdmin", HandlerServices> = {
   list: () => components.listComponents,
-  install: ({ payload }) => components.installBundled(payload.file, payload),
-  enable: ({ params, payload }) => components.enableComponent(params.id, payload),
+  install: ({ payload }) =>
+    Effect.flatMap(reauthProof, (proof) => components.installBundled(payload.file, proof)),
+  enable: ({ params }) =>
+    Effect.flatMap(reauthProof, (proof) => components.enableComponent(params.id, proof)),
   disable: ({ params }) => components.disableComponent(params.id),
   uninstall: ({ params }) => components.uninstallComponent(params.id),
   purge: ({ params, payload }) => components.purgeComponent(params.id, payload.confirm),

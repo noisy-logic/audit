@@ -1,0 +1,287 @@
+/**
+ * The contract a sign-in provider fills. A provider proves who someone is and says so as an
+ * identity (`issuer`, `subject`, what it knows of the email, whether a second factor was used);
+ * it never names a user. Core owns everything after that: linking the identity to a person,
+ * sessions and their cookie, lockout and rate limits, uniform errors and the audit trail.
+ *
+ * Exactly one provider is active (`auth_state`). Each one registers once, before the server
+ * listens, through `AuthProviders.register`; the built-in provider does so at start, provider
+ * components will through the component API.
+ *
+ * Every method that talks to the provider fails with `AuthUnavailable` when the provider cannot
+ * answer, never with a refusal: a refusal is a value (`Invalid`, `wrong`, `revoked`).
+ */
+import type {
+  ProviderCapability,
+  ProviderSettingField,
+  SecondFactorMethod,
+  SignInMethod,
+} from "@audit/domain/auth/schema"
+import { type AuthUnavailable, ValidationError } from "@audit/domain/errors"
+import { Context, Effect, Layer } from "effect"
+
+/** What a provider proved. `subject` is the provider's stable id for the person, never the email. */
+export interface ProvenIdentity {
+  readonly issuer: string
+  readonly subject: string
+  readonly email: string | null
+  /** The provider vouches that the person controls `email`. */
+  readonly emailVerified: boolean
+  readonly name: string | null
+  /** When this sign-in passed a second factor, as the provider reports it; null for none. */
+  readonly mfaAt: Date | null
+  /** The provider's own session behind this sign-in, for ending it and asking about it later. */
+  readonly sessionRef: string | null
+}
+
+/** The request a provider acts for: its headers (client address and cookies included). */
+export interface ProviderRequest {
+  readonly headers: Headers
+}
+
+/** A provider's own cookies for the browser (only a provider running in this process sets any). */
+export type SetCookies = ReadonlyArray<string>
+
+export type SignInStep =
+  | {
+      readonly _tag: "Proven"
+      readonly identity: ProvenIdentity
+      readonly setCookies: SetCookies
+    }
+  | {
+      readonly _tag: "SecondFactor"
+      readonly methods: ReadonlyArray<SecondFactorMethod>
+      readonly setCookies: SetCookies
+    }
+  /** Wrong credentials, unknown person, expired challenge: always the same answer. */
+  | { readonly _tag: "Invalid" }
+  /** The provider's own limit refused the attempt: nothing was checked, so no failure counts. */
+  | { readonly _tag: "Limited"; readonly retryAfterSeconds: number }
+
+export type ProviderSettings = Readonly<Record<string, unknown>>
+
+export interface RedirectStart {
+  readonly settings: ProviderSettings
+  readonly redirectUri: string
+  readonly state: string
+  readonly nonce: string
+  /** PKCE S256 challenge of the verifier core keeps. */
+  readonly codeChallenge: string
+  /** Ask the person to sign in again even with a live provider session (reauthentication). */
+  readonly forceLogin: boolean
+}
+
+export interface RedirectCallback {
+  readonly settings: ProviderSettings
+  readonly redirectUri: string
+  /** The callback's query, `state` already checked by core. */
+  readonly query: URLSearchParams
+  readonly nonce: string
+  readonly codeVerifier: string
+  /** For reauthentication: the sign-in must be newer than this. */
+  readonly authenticatedAfter: Date | null
+}
+
+export interface RedirectSignIn {
+  readonly authorizationUrl: (start: RedirectStart) => Effect.Effect<string, AuthUnavailable>
+  readonly callback: (
+    callback: RedirectCallback,
+  ) => Effect.Effect<ProvenIdentity | null, AuthUnavailable>
+}
+
+/** What a self-service route call changed, for core to apply to its own session. */
+export interface SelfServiceOutcome {
+  readonly response: Response
+  /** The person just passed a second factor (enrolment), so the session counts as having one. */
+  readonly secondFactorPassed?: boolean
+  /** The password changed; other sessions end when `endOtherSessions`. */
+  readonly passwordChanged?: { readonly endOtherSessions: boolean }
+  /** The provider replaced its session behind core's (enrolment, a changed password): the new one. */
+  readonly sessionRef?: string
+  /** The page refused the person's password: core counts it as a refused confirmation. */
+  readonly passwordRefused?: boolean
+  /** The person turned their second factor off: no session of theirs counts as having one. */
+  readonly secondFactorRemoved?: boolean
+}
+
+export interface Subject {
+  readonly subject: string
+  readonly email: string | null
+  readonly emailVerified: boolean
+}
+
+/**
+ * `needs_password`: the subject has a password, and only it confirms (a code would trade it for a
+ * six-digit search). `unavailable`: the subject has no such factor to confirm with.
+ */
+export type ReauthCheck = "ok" | "wrong" | "needs_password" | "unavailable"
+
+export interface AuthProvider {
+  readonly id: string
+  readonly label: string
+  /** The settings the owner fills in, drawn by the host. */
+  readonly fields: ReadonlyArray<ProviderSettingField>
+  /** Checks and normalises settings; the issuer they name is part of every link. */
+  readonly configure: (settings: ProviderSettings) => Effect.Effect<
+    {
+      readonly settings: ProviderSettings
+      readonly issuer: string
+    },
+    ValidationError
+  >
+  /** How sign-in looks under `settings`. */
+  readonly describe: (settings: ProviderSettings) => {
+    readonly methods: ReadonlyArray<SignInMethod>
+    readonly secondFactor: ReadonlyArray<SecondFactorMethod>
+  }
+  /** The provider reports, per sign-in, whether a second factor was used (`mfaAt`). */
+  readonly reportsMfa: boolean
+  /**
+   * For providers whose own sessions can end without core hearing of it: core asks again this
+   * often (`revalidate`), and refuses a session it could not confirm for this long.
+   */
+  readonly revalidateEverySeconds?: number
+
+  readonly signInCredentials?: (
+    input: { readonly email: string; readonly password: string },
+    settings: ProviderSettings,
+    request: ProviderRequest,
+  ) => Effect.Effect<SignInStep, AuthUnavailable>
+  readonly passkeyOptions?: (
+    request: ProviderRequest,
+  ) => Effect.Effect<
+    { readonly options: unknown; readonly setCookies: SetCookies },
+    AuthUnavailable
+  >
+  readonly signInPasskey?: (
+    response: unknown,
+    request: ProviderRequest,
+  ) => Effect.Effect<SignInStep, AuthUnavailable>
+  readonly secondFactor?: (
+    input: {
+      readonly method: SecondFactorMethod
+      readonly code: string
+      readonly trustDevice: boolean
+    },
+    request: ProviderRequest,
+  ) => Effect.Effect<SignInStep, AuthUnavailable>
+  readonly redirect?: RedirectSignIn
+
+  /** Checks a password or an authenticator code of `subject` again, before a sensitive action. */
+  readonly reauthenticate?: (
+    subject: string,
+    proof: { readonly password?: string; readonly code?: string },
+  ) => Effect.Effect<ReauthCheck, AuthUnavailable>
+  /** Starts a password reset; answers the same whether or not the address has an account. */
+  readonly requestPasswordReset?: (
+    email: string,
+    request: ProviderRequest,
+  ) => Effect.Effect<void, AuthUnavailable>
+  /** Sets a new password from a reset token; the subject it reset, or null for a bad token. */
+  readonly resetPassword?: (
+    token: string,
+    password: string,
+    request: ProviderRequest,
+  ) => Effect.Effect<string | null, AuthUnavailable>
+  /** Sets `subject`'s password outright (the built-in provider, when the owner switches to it). */
+  readonly setPassword?: (subject: string, password: string) => Effect.Effect<void>
+  /** The person's own security pages (password, second factor, passkeys) at `path`. */
+  readonly selfService?: {
+    readonly path: string
+    readonly changePassword: boolean
+    readonly secondFactor: boolean
+    readonly passkeys: boolean
+    readonly handle: (
+      request: Request,
+      session: {
+        readonly subject: string
+        readonly sessionRef: string | null
+        /** Whether this session's sign-in passed a second factor. */
+        readonly secondFactorPassed: boolean
+      },
+    ) => Effect.Effect<SelfServiceOutcome, AuthUnavailable>
+  }
+  /** Ends the provider's own session behind a core session. Best effort. */
+  readonly endSession?: (sessionRef: string) => Effect.Effect<void, AuthUnavailable>
+  /**
+   * Whether a session the provider just made still exists: a password reset or a revocation that
+   * committed meanwhile ends it, and then the sign-in must not become a core session either.
+   */
+  readonly sessionExists?: (sessionRef: string) => Effect.Effect<boolean, AuthUnavailable>
+  /** Whether the provider's session behind a core session still holds. */
+  readonly revalidate?: (
+    sessionRef: string,
+    settings: ProviderSettings,
+  ) => Effect.Effect<"valid" | "revoked", AuthUnavailable>
+  readonly createSubject?: (
+    input: { readonly email: string; readonly name: string },
+    settings: ProviderSettings,
+  ) => Effect.Effect<{ readonly subject: string }, AuthUnavailable>
+  readonly setDisabled?: (
+    subject: string,
+    disabled: boolean,
+    settings: ProviderSettings,
+  ) => Effect.Effect<void, AuthUnavailable>
+  /** Everyone the provider knows, for the dry run of a switch. */
+  readonly listSubjects?: (
+    settings: ProviderSettings,
+  ) => Effect.Effect<ReadonlyArray<Subject>, AuthUnavailable>
+}
+
+/** What the provider can do, as the owner's settings page lists it. */
+export const capabilities = (provider: AuthProvider): ReadonlyArray<ProviderCapability> => {
+  const has: Array<[ProviderCapability, boolean]> = [
+    ["credentials", provider.signInCredentials !== undefined],
+    ["passkey", provider.signInPasskey !== undefined],
+    ["second_factor", provider.secondFactor !== undefined],
+    ["redirect", provider.redirect !== undefined],
+    ["reauthenticate", provider.reauthenticate !== undefined || provider.redirect !== undefined],
+    ["password_reset", provider.resetPassword !== undefined],
+    ["self_service", provider.selfService !== undefined],
+    ["revoke", provider.endSession !== undefined],
+    ["create_subject", provider.createSubject !== undefined],
+    ["disable_subject", provider.setDisabled !== undefined],
+    ["list_subjects", provider.listSubjects !== undefined],
+    ["revalidate", provider.revalidate !== undefined],
+    ["reports_mfa", provider.reportsMfa],
+  ]
+  return has.filter(([, present]) => present).map(([capability]) => capability)
+}
+
+export interface AuthProvidersShape {
+  /** Adds a provider. Fails when its id is taken: a provider can never replace another. */
+  readonly register: (provider: AuthProvider) => Effect.Effect<void, ValidationError>
+  readonly get: (id: string) => AuthProvider | undefined
+  readonly list: () => ReadonlyArray<AuthProvider>
+  /**
+   * `AUTH_PROVIDER=builtin`: the configured provider is not used; only the owner signs in, through a
+   * one-time link printed by `audit auth recover`, into a session limited to the auth settings.
+   */
+  readonly recoveryMode: boolean
+}
+
+/** The loaded providers. The active one is chosen in the database, not here. */
+export class AuthProviders extends Context.Service<AuthProviders, AuthProvidersShape>()(
+  "@audit/application/AuthProviders",
+) {
+  static readonly layer = (options: { readonly recoveryMode: boolean }) =>
+    Layer.sync(AuthProviders, () => {
+      const providers = new Map<string, AuthProvider>()
+      return AuthProviders.of({
+        recoveryMode: options.recoveryMode,
+        register: (provider) =>
+          providers.has(provider.id)
+            ? Effect.fail(
+                new ValidationError({
+                  message: `A sign-in provider "${provider.id}" is already registered`,
+                  field: "provider",
+                }),
+              )
+            : Effect.sync(() => {
+                providers.set(provider.id, provider)
+              }),
+        get: (id) => providers.get(id),
+        list: () => [...providers.values()],
+      })
+    })
+}

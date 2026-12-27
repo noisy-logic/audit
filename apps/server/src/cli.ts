@@ -40,6 +40,9 @@ import {
   resetPassword,
 } from "@audit/application/admin/operator"
 import { backupRestored, restoreBackup } from "@audit/infrastructure/backup/restore"
+import { issueRecoveryLink } from "@audit/application/auth/account"
+import { issueServerCode } from "@audit/application/auth/reauth"
+import { endAllSessions, findActiveMember, findOwner } from "@audit/application/auth/switching"
 
 const usage = `Usage: audit <command>
 
@@ -47,8 +50,15 @@ Commands:
   serve                        Run migrations and start the server
   migrate                      Apply pending migrations
   create-owner --email <e> [--name <n>] [--workspace <name>]
-                               Create or promote an owner; prints a one-time password link
-  reset-password <email>       Print a one-time password link (works for owners too)
+                               Create or promote an owner; prints a one-time password link (a
+                               recovery link while another provider than the built-in one is active)
+  reset-password <email>       Print a one-time password link (works for owners too; built-in
+                               provider only)
+  auth recover [--email <e>]   Print the owner a one-time link (valid 15 min) to a session limited to
+                               the sign-in settings. With AUTH_PROVIDER=builtin the server is in
+                               recovery mode: nobody else signs in until it is unset
+  auth reauth-code <email>     Print a one-time code (valid 10 min) confirming a sensitive action, for
+                               sign-in providers that cannot ask the person again
   reindex                      Rebuild the search index
   reembed                      Drop embeddings and queue every item for re-embedding
   backup [--out <dir>] [--age-recipient <age1…>]...
@@ -58,7 +68,7 @@ Commands:
   seed --demo [--force]        Fill an empty workspace with demo data (--force adds to a workspace with members)
   rotate-secret                Re-encrypt AI keys, the trail and VAPID keys, component secrets and 2FA secrets
                                from the previous AUDIT_SECRET_KEY, read from AUDIT_PREVIOUS_SECRET_KEY or the
-                               first line on stdin
+                               first line on stdin; everyone signs in again
   trail verify                 Re-check the audit log hash chain
   component <id> <command> [args]
                                Run a component's own operator command
@@ -202,8 +212,14 @@ const rotateSecret = async () => {
         .execute({})
         .pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" })),
     )
+    // Sessions are bound under the server secret: they all end, everywhere at once.
+    await runtime.runPromise(
+      endAllSessions
+        .execute({ reason: "rotate-secret" })
+        .pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }), Effect.orDie),
+    )
     console.log(
-      `Re-encrypted ${result.aiKeys} AI provider key(s), ${result.componentSecrets} component secret(s) and ${result.twoFactor} two-factor enrolment(s); VAPID key ${result.vapid ? "re-encrypted" : "not set"}.`,
+      `Re-encrypted ${result.aiKeys} AI provider key(s), ${result.componentSecrets} component secret(s) and ${result.twoFactor} two-factor enrolment(s); VAPID key ${result.vapid ? "re-encrypted" : "not set"}. Everyone signs in again.`,
     )
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
@@ -264,7 +280,11 @@ const createOwnerCommand = async () => {
       }).pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }), Effect.orDie),
     )
     console.log(`${owner.email}: ${ownerMessages[owner.status]}.`)
-    console.log(`Set the password with this one-time link (valid 24 h):\n${owner.url}`)
+    console.log(
+      owner.link === "password"
+        ? `Set the password with this one-time link (valid 24 h):\n${owner.url}`
+        : `Another sign-in provider is active. Open this one-time link (valid 15 min) and link your sign-in in the sign-in settings:\n${owner.url}`,
+    )
   } finally {
     await runtime.dispose()
   }
@@ -278,12 +298,60 @@ const resetPasswordCommand = async (email: string | undefined) => {
   try {
     const link = await runtime.runPromise(
       resetPassword(email).pipe(
+        Effect.map((found) => ({ _tag: "Found" as const, found })),
+        Effect.catchTag("ValidationError", (error) =>
+          Effect.succeed({ _tag: "Refused" as const, message: error.message }),
+        ),
         Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }),
         Effect.orDie,
       ),
     )
-    if (link === null) return fail(`No account with email ${email}`)
-    console.log(`One-time password link for ${link.email} (valid 24 h):\n${link.url}`)
+    if (link._tag === "Refused") {
+      return fail(`${link.message}. Use \`audit auth recover\` to reach the sign-in settings.`)
+    }
+    if (link.found === null) return fail(`No account with email ${email}`)
+    console.log(`One-time password link for ${link.found.email} (valid 24 h):\n${link.found.url}`)
+  } finally {
+    await runtime.dispose()
+  }
+}
+
+const authCommand = async (action: string | undefined) => {
+  if (action !== "recover" && action !== "reauth-code") {
+    return fail(
+      "auth needs a command: audit auth recover [--email <e>] | audit auth reauth-code <email>",
+    )
+  }
+  const email = action === "recover" ? flagValue("--email") : args[2]
+  if (action === "reauth-code" && email === undefined) {
+    return fail("reauth-code needs an email: audit auth reauth-code <email>")
+  }
+  const config = await loadConfig()
+  const runtime = ManagedRuntime.make(makeInfrastructureLayer(config).pipe(Layer.orDie))
+  try {
+    await runtime.runPromise(
+      Effect.gen(function* () {
+        if (action === "recover") {
+          const ownerId = yield* findOwner(email)
+          if (ownerId === null) {
+            return fail(
+              email === undefined
+                ? "No single active owner: name one with --email <address>"
+                : `${email} is not an active owner`,
+            )
+          }
+          const link = yield* issueRecoveryLink(ownerId)
+          console.log(
+            `One-time recovery link (valid 15 min), to a session limited to the sign-in settings:\n${link.url}`,
+          )
+          return
+        }
+        const person = yield* findActiveMember(email ?? "")
+        if (person === null) return fail(`No active account with email ${email}`)
+        const code = yield* issueServerCode(person)
+        console.log(`One-time confirmation code for ${email} (valid 10 min): ${code.code}`)
+      }).pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }), Effect.orDie),
+    )
   } finally {
     await runtime.dispose()
   }
@@ -412,6 +480,8 @@ const restoreCommand = async (path: string | undefined) => {
           backupRestored
             .execute({ name: basename(restored.dir), migrations: restored.migrationsApplied })
             .pipe(
+              // The backup's sessions were someone's at backup time: none survive a restore.
+              Effect.andThen(endAllSessions.execute({ reason: "restore" })),
               Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }),
               Effect.orDie,
             ),
@@ -485,6 +555,9 @@ switch (command) {
     break
   case "reset-password":
     await reportErrors(() => resetPasswordCommand(sub))
+    break
+  case "auth":
+    await reportErrors(() => authCommand(sub))
     break
   case "reindex":
     await reportErrors(reindexCommand)

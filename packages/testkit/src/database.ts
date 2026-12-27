@@ -74,6 +74,8 @@ export const testConfig = (databaseUrl: string, dataDir: string): AppConfigShape
   trustProxyHops: 1,
   signInPerIpPerMinute: 30,
   aiAllowPrivateBaseUrl: false,
+  authAllowPrivateUrls: false,
+  authRecovery: false,
   logLevel: "warn",
   otelEndpoint: Option.none(),
   webDist: dataDir,
@@ -84,6 +86,7 @@ export const testConfig = (databaseUrl: string, dataDir: string): AppConfigShape
 
 /** Everything commands and queries need, as in the server. */
 export type TestServices =
+  | InstanceSignals
   | AppConfig
   | Db
   | SqlClient.SqlClient

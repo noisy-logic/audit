@@ -111,37 +111,181 @@ stay hidden. Don't put confidential information in a project key.
 
 ## Authentication
 
-- Accounts use email and password (Better Auth). Passwords are 10 to 256 characters.
+Exactly one **sign-in provider** is active. A provider only proves who someone is: it hands core an
+identity (an issuer, a stable subject, the email it knows and whether it vouches for it, the time a
+second factor was used). It never names an account. Core does everything after that, for every
+provider: it links the identity to a person, applies limits, writes the audit entries, and issues
+its own session and cookie. The built-in provider (Better Auth in the server) is the default and,
+in this release, the only one; provider components register through the same port.
+
+### Sessions
+
+- The session cookie is core's own: `__Host-audit_session` over HTTPS (no other host of the parent
+  domain can set or shadow it), `audit_session` over plain HTTP. It is `httpOnly`, `SameSite=Lax`,
+  and `Secure` over HTTPS. It holds a random token; the database keeps only its SHA-256. If a
+  request carries several cookies of that name, each is tried and only one naming a live session
+  counts, so a cookie planted by a sibling host cannot sign someone out or in.
+- Every entry point resolves identity from that session alone: HTTP, `/rpc`, `/collab` and files
+  (a job a request starts runs as the person that request resolved). The stored row decides on every request: revoking it, deactivating the
+  person, a provider switch, `audit rotate-secret` or a restore ends it at once, everywhere.
+- Lifetime: a session ends after `idleDays` (1–90, default 7) without use, and `sessionDays` (1–365,
+  default 30) after the sign-in, whichever comes first. Use is recorded at most once an hour.
+- **Browser binding.** better-auth-scjwt (`dynamic`) bound the built-in provider's cookie to the
+  browser; core binds its own session with the same rule. The session stores keyed digests
+  (HMAC-SHA-256 under `AUDIT_SECRET_KEY`, 128 bits) of the browser's network (the first 24 bits of
+  an IPv4 address, 48 of an IPv6 one) and of its user agent. A request where one of them changed is
+  accepted and the session re-bound to it, so moving to another network or updating the browser
+  keeps it; one where both changed is refused, and the session stays for its own browser. This
+  limits a stolen cookie; it does not stop someone who also copies the user agent. Behind a reverse
+  proxy, the network is only the browser's own when `TRUST_PROXY` is set correctly. Like scjwt's,
+  the binding moves one signal at a time; unlike it, it lives on the server, so a revoked session
+  stays revoked whatever cookie is presented.
+- The built-in provider keeps its own Better Auth session, still a JWT bound by scjwt, only for the
+  person's own security pages under `/api/auth/builtin/*` (password, second factor, passkeys).
+  Those pages need both cookies: core's session, and the provider session that same sign-in
+  created (core follows it when enrolment or a changed password replaces it). That cookie alone
+  opens nothing else: the sign-in steps never pass it to Better Auth, so a second step always
+  needs the first, and core ends it whenever it ends its own, expiry and idle timeout included.
+- A provider that can end its own sessions is asked again in the background before
+  `revalidate_after`, one call per session at a time. Past it, a request asks inline; sockets check
+  the stored row only and close, and the reconnect asks.
+
+### Provider down, recovery
+
+- A provider that is down or not loaded answers `503 AuthUnavailable`, never `401`: sign-in is
+  refused, and existing sessions keep working until `revalidate_after`.
+- **Recovery** happens only from the server. `audit auth recover [--email <owner>]` prints a one-time
+  link (valid 15 minutes) that signs the owner into a session limited to the sign-in settings,
+  once they press Continue on the page it opens (fetching the link alone, as previews do, uses
+  nothing up),
+  their own sessions and profile, for at most an hour. It reaches no other API, no socket and no
+  file. With `AUTH_PROVIDER=builtin` the server runs in recovery mode: the configured provider is
+  not used, every other sign-in answers 503 (sessions are kept for when the mode ends), and only
+  that link signs in. Going back to the built-in provider for everyone is a normal switch.
+- `audit create-owner` and `audit reset-password` print built-in password links. While another
+  provider is active, `create-owner` prints a recovery link instead (the owner links their sign-in
+  from there) and `reset-password` refuses.
+
+### Linking an identity to a person
+
+Links are unique on (provider, issuer, subject) and on (provider, issuer, person), so changing the
+issuer, tenant or base URL makes every identity new: that is a switch. An identity resolves in
+this order:
+
+1. Its link. The provider's email no longer matters: a changed address never re-matches anyone.
+2. An existing account with the identity's email. A deactivated account refuses, and nothing else
+   is tried. The link is made automatically only when the owner allowed it for this provider
+   ("link by verified email", off by default), the provider vouches for the address, the address
+   is plain ASCII (lowercasing turns some other letters, such as the Kelvin sign, into ASCII ones),
+   and the person holds nothing beyond the member defaults (a custom role can equal an admin's
+   rights). It then ends everything that signed in as that account before: the built-in password,
+   passkeys, second factor, sessions, reset and feed tokens and push subscriptions. The person and
+   the owner are notified and the link is in the audit trail (`auth.account_linked`). This is what
+   protects an invited address that someone else claimed first.
+3. An active invite to that (verified, ASCII) address, checked as when it is accepted: the account
+   is created with no local credential and linked.
+4. Refused: an admin links it by hand.
+
+An admin with `members.manage` links or unlinks by hand, under the rules of acting on a person
+(holding everything they hold; only the owner for an admin or the owner); someone holding more
+than the member defaults also needs a fresh confirmation (`identity.link`). A built-in link always
+names the account itself. A link is a way into the account, so one made by anyone but the owner is
+only a proposal: it signs nobody in until the person confirms it from their own session
+(`POST /api/auth/identities/{id}/confirm`) or the owner confirms it with a fresh confirmation. The
+owner's own links need that confirmation up front. The person and the owner are notified of every
+link, and people see and remove their own (`/api/auth/identities`). When the person later holds
+more than the member defaults (a built-in role, a custom role, a team, ownership), links an admin
+made and the owner never confirmed end, with the sessions that came through them. Unlinking ends
+the person's sessions. A local `emailVerified` is never trusted: the address counts as proven only
+when a provider vouched for it (`email_proven_at`).
+
+### Limits and the audit trail
+
+Core applies the same limits to every provider: per client address (`AUTH_SIGNIN_PER_IP_PER_MINUTE`
+for sign-ins and passkeys, 5 per minute for second steps and reset requests) and per account (after
+5 failures from one address, that address waits 30 seconds, doubling up to 15 minutes; 50 failures
+from all addresses lock the account except from addresses that signed in to it before; 3 reset
+requests per hour per address). A wrong password, an unknown address, a deactivated person and an
+identity nobody is linked to all get the same answer. Sign-ins, failures, sign-outs, revocations,
+resets, links, recovery links and switches are recorded.
+
+### Second factor
+
+- The built-in provider has TOTP (6 digits, 30-second step), backup codes and passkeys (WebAuthn;
+  the relying-party ID is the host of `AUDIT_URL`).
+- The workspace policy (`off`, `admins`, `everyone`) reads whether **this sign-in** used a second
+  factor, as the provider reports it: a TOTP or backup code, a passkey that verified the person,
+  a password on a device trusted after a second factor, or enrolling one in the session. An old
+  enrolment never covers a sign-in that did not use it. Until then, the session reaches only the
+  person's own settings.
+- A trusted device (the box at the second step) skips that step for 30 days. It stops being
+  trusted when the person's second factor is reset, their password is reset or changed, and after
+  `audit rotate-secret` (its cookie is signed with the secret key).
+- A deactivated person gets the same answer as a wrong password, also when the password is right
+  and they have a second factor; deactivation removes their unused reset links.
+- A provider that cannot report second factors cannot be switched to while the policy is on,
+  unless the owner records that the provider enforces one itself.
+
+### Confirming it is you
+
+Installing, updating or enabling a component, changing the sign-in settings, managing roles,
+changing a member's built-in role, transferring ownership and linking need a fresh proof, asked from the active provider only: the
+built-in one checks the password (an authenticator code only for an account without one); a
+redirect provider signs the person in again; a provider that can do neither is confirmed with a
+one-time code from `audit auth reauth-code <email>`. The proof (`POST /api/auth/reauthenticate`)
+is valid 5 minutes, for one action, in the session that asked, once; it goes in the `Reauth-Proof`
+header. A wrong password on the person's own security pages and a refused test sign-in count as
+refusals too. After 10 refusals within 15 minutes nothing is checked, on those pages either; each
+refusal is recorded (`auth.reauthentication_failed`).
+
+### Switching provider
+
+Only the owner sees and changes the sign-in settings, also from a recovery session, and every
+change needs a confirmation. Saving makes a draft. A switch (or any change of the active
+provider's issuer or base URL) needs:
+
+1. a test sign-in by the owner with exactly that configuration (its digest), under 15 minutes old,
+   from the same session; it signs nobody in;
+2. a dry run listing, per person, whether they are linked, would link by email, need an admin or
+   have no account there ("cannot tell" when the provider cannot list its people);
+3. a confirmed activation: one transaction sets the configuration, raises the auth epoch and ends
+   every session; every instance follows at once and open sockets close.
+
+Instances sharing a database tell each other when access is taken away (sessions ended, a member
+changed, roles changed) over Postgres `LISTEN`/`NOTIFY`, ids only, and close the affected live
+updates and editing connections at once. A listener that loses its connection reconnects and then
+checks every open socket again, since notices sent meanwhile are lost; every socket is also
+checked once a minute.
+
+Switching to the built-in provider leaves every earlier password, passkey and second factor
+unusable: each person resets their password. The owner's test for it is choosing their new
+password. While another provider is active, the built-in pages answer 404.
+
+### Redirect sign-in
+
+For providers that send the browser away and back: the flow starts with a same-origin POST that
+answers the URL; `state` is random, stored hashed, used once, valid 10 minutes, and bound to a
+pre-login cookie of this browser, the provider, the epoch and the purpose (sign in, confirm, test).
+PKCE (S256) and a nonce go along. The callback is a query-mode GET that answers `no-store` and
+`Referrer-Policy: no-referrer`; it only returns to a path inside the app.
+
+### Requests to configured URLs
+
+Requests to the URLs an owner configures for a provider connect to an address checked once and
+pinned, follow no redirect, and are limited in time (10 s) and size (1 MiB). Private and loopback
+addresses need `AUTH_ALLOW_PRIVATE_URLS=true`; link-local addresses (cloud metadata) are always
+refused. Failures only say the provider could not be reached.
+
+### Passwords and links
+
+- Built-in passwords are 10 to 256 characters, hashed with argon2.
 - Optional breached-password check against the Have I Been Pwned range API using k-anonymity; the
-  first five hex characters of the password's SHA-1 hash are sent, not the password. If the check cannot complete, the change is refused
-  (fails closed). Off by default.
-- Two-factor authentication: TOTP (6 digits, 30-second step) and backup codes. Passkeys are supported
-  through WebAuthn; the relying-party ID is the host of `AUDIT_URL`.
-- Workspace 2FA policy: `off`, `admins`, or `everyone`.
-- Sessions: lifetime is the shorter of `sessionDays` (1–365, default 30) and `idleDays` (1–90,
-  default 7), enforced on each request.
-- Rate limits: sign-in, 2FA verification and password reset allow 5 attempts per 60 seconds. Join and
-  signup have application limits (join 20 per 10 minutes; signup 10 per 60 minutes). Responses are
-  `429` with `retryAfterSeconds`.
-  Password reset requests are also limited per email address to 3 per hour, whatever the address
-  case, so one account cannot be flooded from many addresses.
-  Failed sign-ins lock an account out per client address: after 5 failures from one address, that
-  address waits 30 seconds, doubling up to 15 minutes. Failures against one account from all
-  addresses together lock it after 50, except from addresses that signed in to it successfully
-  before, so guessing spread over many addresses is throttled while the owner keeps access.
-- Session cookies are `httpOnly`, `sameSite=lax`, and `secure` over HTTPS. The cookie holds a JWT
-  signed with `AUDIT_SECRET_KEY` ([better-auth-scjwt](https://github.com/dark1zinn/better-auth-scjwt))
-  that names a session stored in the database. The stored session decides on every request, so
-  revoking it signs the browser out at once.
-- A session cookie is bound to the browser that signed in: to its network (the first 24 bits of an
-  IPv4 address, 48 of an IPv6 one) and its user agent. Moving to another network or updating the
-  browser keeps the session, and the cookie is re-issued for the new value. When both change at once
-  the request is refused, so a cookie copied to another device does not work there. This limits a
-  stolen cookie; it does not stop someone who also copies the user agent. Behind a reverse proxy, the
-  network is only the browser's own when `TRUST_PROXY` is set correctly.
-- Password reset links and invite tokens are single-use secrets. Reset links expire after 24 hours.
-  Invite tokens are stored hashed and shown once. Invites default to 7 days.
-- Deactivating a member and resetting 2FA revoke that member's sessions.
+  first five hex characters of the password's SHA-1 hash are sent, not the password. If the check
+  cannot complete, the change is refused (fails closed). Off by default.
+- Password reset links, invite tokens and recovery links are single-use secrets stored hashed.
+  Reset links expire after 24 hours; invites default to 7 days.
+- Deactivating a member, resetting their second factor and resetting a password end that member's
+  sessions.
 
 ## Signup
 
@@ -156,7 +300,8 @@ signup is a `member`. Invited accounts take the role on the invite (`member` or 
 - `audit rotate-secret` reseals AI keys, VAPID keys, the trail HMAC key, and the TOTP secrets and
   backup codes of two-factor enrolments under a new secret, in one transaction. It reads the previous
   secret from `AUDIT_PREVIOUS_SECRET_KEY` or the first line on stdin, never from its arguments.
-  Changing the secret signs everyone out.
+  It raises the auth epoch, so every session ends, and every trusted device is asked for the
+  second step again.
 - The CLI never puts a secret on a command line, which other local users can read: `pg_dump` and
   `pg_restore` get the database password through `PGPASSWORD`.
 
@@ -206,10 +351,8 @@ any host. There is no sandbox; the permissions a manifest lists are not enforced
 [0004](./decisions/0004-components.md). Around that trust decision:
 
 - Only the workspace owner (`components.manage`) installs, updates, enables, disables, uninstalls
-  and purges components, and confirms installing, updating and enabling with their password again
-  (an authenticator code only for an account without a password). Confirmations are checked one
-  at a time; after 10 refusals within 15 minutes no credential is checked at all, and each refusal
-  is recorded as `component.confirmation_failed`.
+  and purges components, and confirms installing, updating and enabling with a fresh proof (see
+  [Confirming it is you](#confirming-it-is-you)).
 - A component's request bodies are capped (10 MiB for its routes unless a route asks for more, up
   to 100 MiB; 1 MiB for hooks), and its database statements and transactions time out, so a
   member or a stranger cannot make it buffer without bound or hold the app's connections.

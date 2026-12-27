@@ -1,26 +1,30 @@
 import type { RequestMetaShape } from "@audit/application/request"
-import type { Actor } from "@audit/domain/actor"
-import { Unauthorized } from "@audit/domain/errors"
+import { type AuthUnavailable, Unauthorized } from "@audit/domain/errors"
 import { Effect } from "effect"
 import type { Context } from "hono"
-import { Sessions } from "@audit/application/identity/sessions"
+import { type ResolvedSession, Sessions } from "@audit/application/identity/sessions"
 import type { AppEnv } from "../env.ts"
 
-/**
- * Resolves the session cookie into the acting user. A session still waiting on its second factor
- * may only reach the `me` group, which is where the user enrols.
- */
+/** Where a session still waiting on its second factor may go: the person's own settings. */
+const SECOND_FACTOR_GROUPS: ReadonlySet<string> = new Set(["me", "authSession"])
+/** Where a recovery session may go: the auth settings, and what they need. */
+const RECOVERY_GROUPS: ReadonlySet<string> = new Set(["me", "authSession", "authAdmin"])
+
+/** Resolves the session cookie into the acting user, limited by what the session may reach. */
 export const authenticate = (
   group: string,
   headers: Headers,
-): Effect.Effect<Extract<Actor, { _tag: "user" }>, Unauthorized, Sessions> =>
+): Effect.Effect<ResolvedSession, Unauthorized | AuthUnavailable, Sessions> =>
   Effect.gen(function* () {
     const sessions = yield* Sessions
     const resolved = yield* sessions.resolve(headers)
-    if (resolved.twoFactorRequired && group !== "me") {
+    if (resolved.twoFactorRequired && !SECOND_FACTOR_GROUPS.has(group)) {
       return yield* new Unauthorized({ message: "two_factor_required" })
     }
-    return resolved.actor
+    if (resolved.scope === "recovery" && !RECOVERY_GROUPS.has(group)) {
+      return yield* new Unauthorized({ message: "recovery_session" })
+    }
+    return resolved
   })
 
 /** Where the request came from, recorded with every audit entry it causes. */
