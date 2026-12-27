@@ -8,6 +8,7 @@ import { defaultDeleteFilter, defaultProtectedNodes, ySyncPluginKey } from "@tip
 import { Collaboration } from "@tiptap/extension-collaboration"
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret"
 import type { HocuspocusProvider } from "@hocuspocus/provider"
+import type { Transaction } from "@tiptap/pm/state"
 import * as Y from "yjs"
 
 export interface CollabUser {
@@ -52,7 +53,12 @@ export const collabExtensions = (
   })
   return [
     ...base.map((extension) =>
-      extension.name === "blockId" ? extension.configure({ updateDocument: true }) : extension,
+      extension.name === "blockId"
+        ? extension.configure({
+            updateDocument: true,
+            remote: (transaction: Transaction) => transaction.getMeta(ySyncPluginKey) !== undefined,
+          })
+        : extension,
     ),
     Collaboration.configure({ document: ydoc, field: "default", yUndoOptions: { undoManager } }),
     PaneHistory,

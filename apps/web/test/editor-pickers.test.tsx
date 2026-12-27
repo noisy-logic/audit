@@ -152,7 +152,11 @@ const EDITORS: ReadonlyArray<{
           docId="018f0000-0000-7000-8000-0000000000d0"
           docTitle="Here"
           project={project}
-          source={{ ydoc, provider: provider(ydoc), user: { name: "Ada", color: "var(--chart-1)" } }}
+          source={{
+            ydoc,
+            provider: provider(ydoc),
+            user: { name: "Ada", color: "var(--chart-1)" },
+          }}
         />
       )
     },

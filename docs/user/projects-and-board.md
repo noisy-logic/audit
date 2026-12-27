@@ -36,7 +36,8 @@ A column may have a **WIP limit** (1–999). Going over it shows a warning. It n
 - **Subtasks**: a parent must be on the same board. Cycles are rejected.
 - **Relations**: `blocks`, `relates`, or `duplicates`. The panel shows direction, for example
   "Blocked by".
-- **Comments**: threaded, can be resolved, reopened, edited and deleted.
+- **Comments**: threaded, edited in place, and deleted. The author of a comment can resolve and
+  reopen it.
 - **Activity**: the change history of the task.
 - **Watching**: you watch the tasks you create. Assignees are notified when assigned.
 

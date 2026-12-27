@@ -851,8 +851,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/editor/editor-surface.tsx
-msgid "{name} block"
-msgstr ""
+#~ msgid "{name} block"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/extensions/frame.tsx
 #~ msgid "{name} could not load"

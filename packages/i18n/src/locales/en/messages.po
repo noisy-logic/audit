@@ -857,8 +857,8 @@ msgstr "{minutes, plural, one {Signed in as you. The test counts for # more minu
 #~ msgstr "{more, plural, one {And # more issue.} other {And # more issues.}}"
 
 #: ../../apps/web/src/editor/editor-surface.tsx
-msgid "{name} block"
-msgstr "{name} block"
+#~ msgid "{name} block"
+#~ msgstr "{name} block"
 
 #: ../../apps/web/src/components/extensions/frame.tsx
 #~ msgid "{name} could not load"

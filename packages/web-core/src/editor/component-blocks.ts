@@ -16,11 +16,7 @@ import { Plugin, PluginKey, type EditorState, type Selection } from "@tiptap/pm/
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 import type { EnabledComponent } from "@audit/domain/components/schema"
 import { knownComponents, onKnownComponentsChange } from "../extensions/known.ts"
-import {
-  blockComponent,
-  type ComponentBlockHost,
-  type DocBlockMount,
-} from "./component-host.ts"
+import { blockComponent, type ComponentBlockHost, type DocBlockMount } from "./component-host.ts"
 
 const key = new PluginKey("componentBlocks")
 const REDRAW = "componentBlocksRedraw"

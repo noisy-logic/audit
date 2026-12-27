@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test"
 import { Editor, type JSONContent } from "@tiptap/core"
 import { Collaboration } from "@tiptap/extension-collaboration"
 import { ySyncPluginKey } from "@tiptap/y-tiptap"
+import type { Transaction } from "@tiptap/pm/state"
 import * as Y from "yjs"
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToYdoc, ydocToJson } from "@audit/editor/ydoc"
@@ -17,7 +18,13 @@ const docEditor = (ydoc: Y.Doc) =>
     element: document.createElement("div"),
     extensions: [
       ...baseExtensions.map((extension) =>
-        extension.name === "blockId" ? extension.configure({ updateDocument: true }) : extension,
+        extension.name === "blockId"
+          ? extension.configure({
+              updateDocument: true,
+              remote: (transaction: Transaction) =>
+                transaction.getMeta(ySyncPluginKey) !== undefined,
+            })
+          : extension,
       ),
       Collaboration.configure({ document: ydoc, field: "default" }),
     ],

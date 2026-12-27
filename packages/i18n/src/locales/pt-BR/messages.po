@@ -857,8 +857,8 @@ msgstr "{minutes, plural, one {Você entrou como você. O teste vale por mais # 
 #~ msgstr "{more, plural, one {E mais # problema.} other {E mais # problemas.}}"
 
 #: ../../apps/web/src/editor/editor-surface.tsx
-msgid "{name} block"
-msgstr "Bloco de {name}"
+#~ msgid "{name} block"
+#~ msgstr "Bloco de {name}"
 
 #: ../../apps/web/src/components/extensions/frame.tsx
 #~ msgid "{name} could not load"
