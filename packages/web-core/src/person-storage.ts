@@ -14,6 +14,7 @@ const SINGLE_KEYS = [
   "audit.lastChannel",
   "audit.sidebar.pins",
   "audit.myTasks.layout",
+  "audit.chatStars",
 ] as const
 
 /** The last signed-in person, kept so an offline reload still opens the app (`sessionQuery`). */

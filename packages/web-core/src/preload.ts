@@ -55,6 +55,11 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
     urls: ["/api/docs/$docId"],
     search: ["split", "heading", "anchor", "comment", "template"],
   },
+  "_app._chat": { urls: ["/api/chat/channels"] },
+  "_app._chat.c.$channelId": {
+    urls: ["/api/chat/channels/$channelId", "/api/chat/channels/$channelId/messages?limit=50"],
+    search: ["pane"],
+  },
 }
 
 declare global {

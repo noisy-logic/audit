@@ -1,8 +1,11 @@
 import { t } from "@lingui/core/macro"
+import type { Message } from "@audit/domain/chat/schema"
 import type { Me } from "@audit/domain/identity/schema"
 import type { ChannelId, MessageId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { callApi } from "../api.ts"
+import { chatKeys } from "../chat/queries.ts"
+import { putMessage } from "../chat/window.ts"
 import { channelHref, messageHref } from "../entity-links.ts"
 import { type ActionContext, absoluteHref, copyText, done, go, runAction } from "./run.ts"
 import type { ActionGroup, EntityAction, TargetOf } from "./types.ts"
@@ -126,15 +129,24 @@ export const messageActions = (
   const href = messageHref(channelId, message.id)
   const own = me?.userId === message.author.id
   const deleted = message.deletedAt !== null
-  const invalidate = invalidateChat(context)
+  // The message itself is put back in place from the answer; only the lists around it are asked again.
+  const invalidate = () =>
+    Promise.all(
+      [
+        chatKeys.saved,
+        chatKeys.pins(channelId as ChannelId),
+        chatKeys.threads,
+        chatKeys.channel(channelId as ChannelId),
+      ].map((queryKey) => context.queryClient.invalidateQueries({ queryKey })),
+    )
 
   const toggle = (
     on: boolean,
-    enable: () => Promise<unknown>,
-    disable: () => Promise<unknown>,
+    enable: () => Promise<Message>,
+    disable: () => Promise<Message>,
     confirmation: { readonly enabled: string; readonly disabled: string },
   ) =>
-    runAction(() => (on ? disable() : enable()), {
+    runAction(() => (on ? disable() : enable()).then(putMessage), {
       invalidate,
       after: () => done(on ? confirmation.disabled : confirmation.enabled),
     })
@@ -223,7 +235,10 @@ export const messageActions = (
               },
               run: () =>
                 runAction(
-                  () => callApi((api) => api.chat.deleteMessage({ params: { messageId } })),
+                  () =>
+                    callApi((api) => api.chat.deleteMessage({ params: { messageId } })).then(
+                      putMessage,
+                    ),
                   { invalidate, after: () => done(t`Message deleted`) },
                 ),
             },
