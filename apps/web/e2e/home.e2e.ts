@@ -34,7 +34,10 @@ test("shows late and due tasks, what waits for the person and their projects; a 
 
     const home = someone.page
     await home.goto("/")
-    await expect(home.getByRole("heading", { level: 1 })).toContainText(someone.name)
+    // Greeted by the first name only.
+    await expect(home.getByRole("heading", { level: 1 })).toHaveText(
+      new RegExp(`, ${someone.name.split(" ")[0]}$`),
+    )
     const tasks = home.getByRole("region", { name: "Your tasks" })
     await expect(tasks.getByRole("link", { name: late })).toBeVisible()
     await expect(tasks.getByRole("listitem").filter({ hasText: late })).toContainText("2 days late")
