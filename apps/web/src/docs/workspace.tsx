@@ -203,9 +203,34 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
   const narrowRight = media("(max-width: 1279px)")
   const filesOpen = () => (narrowLeft() ? phonePanel() === "files" : leftShown())
   const sideOpen = () => (narrowRight() ? phonePanel() === "side" : rightShown())
+  let filesButton: HTMLButtonElement | undefined
+  let sideButton: HTMLButtonElement | undefined
+  // An open overlay takes focus, as a dialog would; closing it gives focus back to its button.
+  const closePanel = () => {
+    const open = phonePanel()
+    setPhonePanel(undefined)
+    ;(open === "files" ? filesButton : sideButton)?.focus()
+  }
+  // Escape from inside the open overlay closes it, unless something in it took the key first; a
+  // menu it opened lies outside it and closes alone. Before the page's own Escape handlers, which
+  // would close a tooltip and keep the key.
+  createEffect(() => {
+    const open = phonePanel()
+    const panel = open === "files" ? left : open === "side" ? right : undefined
+    if (panel === undefined) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      event.preventDefault()
+      closePanel()
+    }
+    panel.addEventListener("keydown", onKey)
+    onCleanup(() => panel.removeEventListener("keydown", onKey))
+  })
   const sideToggle = (side: "files" | "side") => {
     if (side === "files" ? narrowLeft() : narrowRight()) {
-      setPhonePanel((open) => (open === side ? undefined : side))
+      if (phonePanel() === side) return closePanel()
+      setPhonePanel(side)
+      ;(side === "files" ? left : right)?.focus()
       return
     }
     setLayout((current) =>
@@ -220,14 +245,26 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
       ref={(element) => (workspace = element)}
       class="relative flex min-h-0 flex-1 overflow-hidden"
     >
+      {/* Above the app's sidebar too, which stacks at z-40; the panels come after it, so on top. */}
+      <Show when={phonePanel() !== undefined}>
+        <div
+          class={cx(
+            "fixed inset-0 z-50 bg-backdrop",
+            phonePanel() === "files" ? "md:hidden" : "xl:hidden",
+          )}
+          aria-hidden="true"
+          onClick={closePanel}
+        />
+      </Show>
       <aside
         ref={(element) => (left = element)}
         aria-label={t`Files`}
+        tabIndex={-1}
         class={cx(
-          "min-h-0 shrink-0 flex-col border-e border-hairline bg-surface",
+          "min-h-0 shrink-0 flex-col border-e border-hairline bg-surface outline-none",
           leftShown() ? "md:flex" : "md:hidden",
           phonePanel() === "files" && !focus()
-            ? "max-md:fixed max-md:inset-y-0 max-md:start-0 max-md:z-40 max-md:flex max-md:w-80"
+            ? "max-md:fixed max-md:inset-y-0 max-md:start-0 max-md:z-50 max-md:flex max-md:w-80"
             : "max-md:hidden",
         )}
         style={{ width: `${layout().leftSize}%`, "min-width": "13rem", "max-width": "30rem" }}
@@ -282,20 +319,11 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
           onResize={(px) => setLayout((current) => ({ ...current, leftSize: percentOf(px) }))}
         />
       </Show>
-      <Show when={phonePanel() !== undefined}>
-        <div
-          class={cx(
-            "fixed inset-0 z-30 bg-backdrop",
-            phonePanel() === "files" ? "md:hidden" : "xl:hidden",
-          )}
-          aria-hidden="true"
-          onClick={() => setPhonePanel(undefined)}
-        />
-      </Show>
       <div class="flex min-w-0 flex-1 flex-col bg-surface">
         <Show when={!focus()}>
           <div class="flex shrink-0 items-end border-b border-hairline bg-elevated/60">
             <IconButton
+              ref={(element: HTMLButtonElement) => (filesButton = element)}
               class="mb-1 ms-1 shrink-0"
               size="sm"
               icon={PanelLeft}
@@ -320,6 +348,7 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
               />
             </div>
             <IconButton
+              ref={(element: HTMLButtonElement) => (sideButton = element)}
               class="mb-1 me-1 shrink-0"
               size="sm"
               icon={PanelRight}
@@ -414,11 +443,12 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
       <aside
         ref={(element) => (right = element)}
         aria-label={t`Side pane`}
+        tabIndex={-1}
         class={cx(
-          "min-h-0 shrink-0 flex-col border-s border-hairline bg-surface pt-1",
+          "min-h-0 shrink-0 flex-col border-s border-hairline bg-surface pt-1 outline-none",
           rightShown() ? "xl:flex" : "xl:hidden",
           phonePanel() === "side" && !focus()
-            ? "max-xl:fixed max-xl:inset-y-0 max-xl:end-0 max-xl:z-40 max-xl:flex max-xl:w-80"
+            ? "max-xl:fixed max-xl:inset-y-0 max-xl:end-0 max-xl:z-50 max-xl:flex max-xl:w-80"
             : "max-xl:hidden",
         )}
         style={{ width: `${layout().rightSize}%`, "min-width": "14rem", "max-width": "32rem" }}

@@ -169,6 +169,55 @@ test("open to the side shows two editors, and close split leaves one", async ({ 
   await expect(page.locator(".ProseMirror")).toHaveCount(1)
 })
 
+for (const width of [1024, 375]) {
+  test(`below 1280 px the side pane opens over the doc and closes again at ${width} px, by mouse, keyboard and touch`, async ({
+    page,
+    browser,
+  }) => {
+    const project = await createProject(page)
+    const doc = await createDoc(page, project.id, unique("Narrow side"))
+    for (const input of ["mouse", "keyboard", "touch"] as const) {
+      const context = await browser.newContext({
+        storageState: OWNER_STATE,
+        viewport: { width, height: 800 },
+        hasTouch: input === "touch",
+      })
+      try {
+        const narrow = await context.newPage()
+        await narrow.goto(`/p/${project.slug}/docs/${doc.id}`)
+        await expect(narrow.locator(".ProseMirror").first()).toBeVisible()
+        const pane = narrow.getByRole("complementary", { name: "Side pane", exact: true })
+        await expect(pane).toBeHidden()
+        const show = narrow.getByRole("button", { name: "Show side pane", exact: true })
+
+        if (input === "mouse") await show.click()
+        else if (input === "touch") await show.tap()
+        else {
+          await show.focus()
+          await narrow.keyboard.press("Enter")
+          await expect(pane).toBeFocused()
+        }
+        await expect(pane).toBeInViewport()
+        await expect(pane.getByRole("tab", { name: "Outline", exact: true })).toBeVisible()
+
+        // The pane closes by the backdrop beside it, over the app's sidebar too, or by Escape,
+        // which gives focus back.
+        if (input === "mouse") await narrow.mouse.click(8, 400)
+        else if (input === "touch") await narrow.touchscreen.tap(8, 400)
+        else {
+          await pane.getByRole("tab", { name: "Outline", exact: true }).focus()
+          await narrow.keyboard.press("Escape")
+          await expect(show).toBeFocused()
+        }
+        await expect(pane).toBeHidden()
+        await expect(show).toHaveAttribute("aria-expanded", "false")
+      } finally {
+        await context.close()
+      }
+    }
+  })
+}
+
 test("Ctrl+E toggles the editor between editing and reading", async ({ page }) => {
   const project = await createProject(page)
   const doc = await createDoc(page, project.id, unique("Mode doc"))
