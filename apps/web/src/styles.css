@@ -14,3 +14,14 @@
     --toast-bottom: calc(3.0625rem + var(--safe-bottom) + 1rem);
   }
 }
+
+/*
+ * A short window (200 to 400 % zoom, a phone on its side): the page scrolls, not the board alone,
+ * so its header and column strip scroll away; the board is as tall as the main area shows.
+ */
+@media (max-height: 32rem) {
+  #main {
+    container: main / size;
+    --board-short: 100cqh;
+  }
+}

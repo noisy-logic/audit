@@ -839,6 +839,39 @@ test("on a phone, a strip of the columns says which one is shown and jumps to an
   )
 })
 
+test("at 200 and 400 % zoom the page scrolls, the header scrolls away and a column fills the view", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Zoomed")
+  for (const index of [1, 2, 3, 4, 5, 6]) await createTask(page.request, board, `Zoomed ${index}`)
+  // 1440 × 900 and 1280 × 1024 screens at 200 and 400 %.
+  for (const [width, height] of [
+    [720, 450],
+    [320, 256],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`/p/${board.key}/board`)
+    const column = page.getByRole("region", { name: [...board.columns.keys()][0], exact: true })
+    await expect(column.locator("[data-card-title]").first()).toBeVisible()
+    await page.locator("main").evaluate((main) => main.scrollTo(0, main.scrollHeight))
+    const layout = await page.evaluate(() => {
+      const main = document.querySelector("main")!
+      const view = main.getBoundingClientRect()
+      const heading = document.querySelector("main h1")!.getBoundingClientRect()
+      const first = document.querySelector("[data-column-id]")!.getBoundingClientRect()
+      return {
+        scrolls: main.scrollHeight > main.clientHeight,
+        headingGone: heading.bottom <= view.top,
+        // The column takes the view's height, less the board's own padding.
+        columnShare: first.height / main.clientHeight,
+      }
+    })
+    expect(layout.scrolls, `${width}×${height}`).toBe(true)
+    expect(layout.headingGone, `${width}×${height}`).toBe(true)
+    expect(layout.columnShare, `${width}×${height}`).toBeGreaterThan(0.9)
+  }
+})
+
 /** The ids of a column's cards in order, every page of it, as the server has them. */
 const columnOrder = async (request: Parameters<typeof api>[0], board: Created, column: string) => {
   interface Page {

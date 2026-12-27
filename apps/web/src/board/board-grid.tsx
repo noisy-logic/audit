@@ -195,7 +195,7 @@ export const BoardGrid = (props: {
 
   return (
     <ContextMenu
-      class="flex min-h-0 flex-1 flex-col"
+      class="flex min-h-0 flex-1 flex-col short:flex-none"
       entries={menuEntries()}
       accepts={(target) => {
         const id = target.closest<HTMLElement>("[data-task-id]")?.dataset["taskId"]
@@ -221,7 +221,8 @@ export const BoardGrid = (props: {
         ref={(element) => selection().setBoard(element)}
         label={t`Tasks by column`}
         class={cx(
-          "min-h-0 flex-1 px-4 py-4 md:px-8 lg:px-10",
+          // A short window: as tall as the main area shows, so a column fills it once scrolled to.
+          "min-h-0 flex-1 px-4 py-4 md:px-8 lg:px-10 short:h-(--board-short) short:flex-none short:py-1",
           data().view.isPlaceholderData && "opacity-60",
         )}
       >

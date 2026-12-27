@@ -167,7 +167,8 @@ const BoardScreen = (
 
   return (
     <div
-      class="flex min-h-0 flex-1 flex-col"
+      // A short window: the page grows and `main` scrolls (`styles.css`).
+      class="flex min-h-0 flex-1 flex-col short:flex-none"
       onFocusIn={keyboard.onFocusIn}
       onFocusOut={keyboard.onFocusOut}
       style={{
@@ -242,7 +243,7 @@ const BoardScreen = (
               })
             }}
           />
-          <div class="relative flex min-h-0 flex-1 flex-col">
+          <div class="relative flex min-h-0 flex-1 flex-col short:flex-none">
             {/* Over the empty board, not above it: typing does not push the columns down. */}
             <Show when={data.filtered() && data.shown() === 0 && !data.view.isPlaceholderData}>
               <p
