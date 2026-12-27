@@ -16,6 +16,7 @@ import {
   recordComponentTrail,
   removeSecret,
   searchMembers,
+  teamsSeenBy,
   sendComponentNotification,
   writeSecret,
 } from "@audit/application/components/host"
@@ -969,6 +970,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
                 ),
               ),
       team: (teamId) => run(teamFor(teamId)),
+      teams: (viewerId) => run(teamsSeenBy(viewerId)),
       exports: (handler) => register("export", () => entry.exports.push(handler)),
       search: (viewerId, text, limit) => run(searchMembers(viewerId, text, limit)),
     },

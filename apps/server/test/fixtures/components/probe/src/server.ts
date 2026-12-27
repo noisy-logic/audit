@@ -58,6 +58,9 @@ const server: ComponentServer = {
         return json({ error: (error as Error).message })
       }
     })
+    host.http.route("GET", "/teams", async ({ query }) =>
+      json(await host.people.teams(query.get("viewer") ?? "")),
+    )
     host.http.route("GET", "/can/:entityId", async ({ params, user }) =>
       json({ can: await host.people.can(user.id, "entity.read", params.entityId!) }),
     )

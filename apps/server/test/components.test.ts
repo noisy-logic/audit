@@ -565,6 +565,28 @@ describe("the host API", () => {
     })
   })
 
+  test("teams are listed as the viewer may see them", async () => {
+    const name = `Probe crew ${crypto.randomUUID().slice(0, 8)}`
+    await runAs(
+      db,
+      owner.actor,
+    )(identity.createTeam.execute({ name, slug: name.toLowerCase().replaceAll(" ", "-") }))
+    const teams = async (viewer: string) =>
+      json<ReadonlyArray<{ id: string; name: string; projectId: string | null }>>(
+        await api.get(
+          `/api/components/probe/teams?${new URLSearchParams({ viewer })}`,
+          memberCookie,
+        ),
+      )
+    // A workspace team is seen by every member.
+    expect((await teams(member.userId)).find((team) => team.name === name)).toMatchObject({
+      projectId: null,
+    })
+    // An unknown or malformed viewer sees none.
+    expect(await teams("00000000-0000-4000-8000-000000000000")).toEqual([])
+    expect(await teams("not-an-id")).toEqual([])
+  })
+
   test("members and permissions are looked up for the component", async () => {
     expect(
       await json(await api.get(`/api/components/probe/users/${owner.userId}`, memberCookie)),

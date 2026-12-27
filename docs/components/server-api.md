@@ -195,7 +195,8 @@ that existed before it was installed, so the handler must be idempotent.
 - `host.tasks.due(userId, { from, to, projectId? })` lists the tasks a person sees that are due
   in the window (at most a year), for a calendar.
 - `host.people.team(teamId)` answers a live team's scope (`projectId`, `null` for a workspace
-  team). `host.people.holds` also takes core's workspace permissions by name (`teams.manage`).
+  team). `host.people.teams(viewerId)` lists the teams that person may see, as the app lists
+  them (`{ id, name, projectId }`, by name): what an invitation picker offers. `host.people.holds` also takes core's workspace permissions by name (`teams.manage`).
 - `host.people.exports(fn)` adds sections of its own to a person's export of their data while it
   runs; `fn(userId)` answers JSON, only what that person may see.
 - A bundled component that takes over a built-in feature keeps its bare names:

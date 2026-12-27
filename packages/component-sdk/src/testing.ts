@@ -1621,6 +1621,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
       },
       /** No teams in memory: every team is unknown. */
       team: async (teamId) => io(async () => (record("people", "team", null, [teamId]), null)),
+      teams: async (viewerId) => io(async () => (record("people", "teams", null, [viewerId]), [])),
       exports: (handler) => void exportHandlers.push(handler),
       search: async (viewerId, query, limit) => {
         refuse(userSearchProblem(query, limit))

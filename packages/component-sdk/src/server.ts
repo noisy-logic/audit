@@ -73,6 +73,13 @@ export interface ComponentUser {
   readonly locale: string
 }
 
+/** A team as `host.people.teams` lists it: workspace-wide (`projectId` null) or a project's. */
+export interface ComponentTeam {
+  readonly id: string
+  readonly name: string
+  readonly projectId: string | null
+}
+
 /** A member found by `people.search`, as the viewer may see them. */
 export interface ComponentUserMatch extends Omit<ComponentUser, "email"> {
   /** `null` unless the viewer may see it in the app: admins and the owner, or their own. */
@@ -124,6 +131,11 @@ export interface ComponentPeople {
   readonly team: (
     teamId: string,
   ) => Promise<{ readonly id: string; readonly projectId: string | null } | null>
+  /**
+   * The teams `viewerId` may see, as the app lists them to that person: every workspace team, and
+   * the own teams of projects they may see. By name; none for an unknown or deactivated viewer.
+   */
+  readonly teams: (viewerId: string) => Promise<ReadonlyArray<ComponentTeam>>
   /**
    * Adds sections of its own (`{ events: [...] }`) to a person's export of their data, while it
    * runs; what it returns must be JSON and only what that person may see. Its declared

@@ -200,6 +200,21 @@ export const searchMembers = (viewerId: string, query: string, limit: number) =>
     }))
   })
 
+/**
+ * The teams an active member may see, as the app lists them: workspace teams and the own teams of
+ * projects they may see, by name. An unknown or deactivated viewer gets none.
+ */
+export const teamsSeenBy = (viewerId: string) =>
+  Effect.gen(function* () {
+    if (!Schema.is(UserId)(viewerId)) return []
+    const role = yield* (yield* Authz).workspaceRole(viewerId)
+    if (role === null) return []
+    const teams = yield* (yield* IdentityReads).listTeams({ _tag: "user", userId: viewerId, role })
+    return teams
+      .map((team) => ({ id: team.id as string, name: team.name, projectId: team.projectId }))
+      .toSorted((a, b) => a.name.localeCompare(b.name))
+  })
+
 /** Whether an active member may do `action` (such as `doc.read`) on an entity. */
 export const memberCan = (userId: string, action: string, entityId: string) =>
   Effect.gen(function* () {
