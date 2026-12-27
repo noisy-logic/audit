@@ -1,6 +1,7 @@
 import type { BoardView } from "@audit/domain/tasks/schema"
 import { createAttachedRef } from "@audit/kit/attached.ts"
 import { BoardColumn, DropIndicator } from "@audit/kit/board"
+import { createMedia, PHONE } from "@audit/kit/media.ts"
 import type { MenuEntry } from "@audit/kit/menu"
 import { cx, fieldInput, quietField } from "@audit/kit/recipes.ts"
 import { Skeleton } from "@audit/kit/skeleton"
@@ -112,6 +113,27 @@ export const ColumnView = (props: ColumnViewProps) => {
   })
   onCleanup(() => rows.disconnect())
 
+  // A phone shows one column at a time: only the one in view and those beside it draw their
+  // cards, the rest keep their height and draw nothing until a swipe brings them near.
+  const phone = createMedia(PHONE)
+  const [near, setNear] = createSignal(!phone())
+  const drawn = () => !phone() || near()
+  onMount(() => {
+    const board = section?.parentElement
+    if (section === undefined || board === null || board === undefined) return setNear(true)
+    // Until the first answer, from its place: the board opens scrolled to its first column.
+    setNear([...board.children].indexOf(section) <= 1)
+    const watch = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1)
+        if (entry !== undefined) setNear(entry.isIntersecting)
+      },
+      { root: board, rootMargin: "0px 100%" },
+    )
+    watch.observe(section)
+    onCleanup(() => watch.disconnect())
+  })
+
   onMount(() => {
     if (section === undefined || scroller === undefined) return
     const stop = props.drag.registerColumn(props.column.id, {
@@ -128,7 +150,9 @@ export const ColumnView = (props: ColumnViewProps) => {
   })
   props.exposeReveal((id) => {
     const index = props.ids.indexOf(id)
-    if (index >= 0) virtualizer.scrollToIndex(index, { align: "auto" })
+    if (index < 0) return
+    setNear(true)
+    virtualizer.scrollToIndex(index, { align: "auto" })
   })
 
   // The next page loads before the last loaded card comes into view.
@@ -213,7 +237,12 @@ export const ColumnView = (props: ColumnViewProps) => {
         >
           {/* Rows are keyed by card, not by the virtualizer's item objects (new on every
               measure): a card keeps its element, and the focus in it, while the list moves. */}
-          <For each={virtualizer.getVirtualItems().map((row) => String(row.key))}>
+          <For
+            each={virtualizer
+              .getVirtualItems()
+              .filter((row) => drawn() || row.index === kept())
+              .map((row) => String(row.key))}
+          >
             {(id) => {
               const row = () => virtualizer.getVirtualItems().find((item) => item.key === id)
               return (
