@@ -221,9 +221,9 @@ export const calendarRoutes = (host: ServerHost, calendar: CalendarService, feed
   // The pages of the built-in calendar, kept in notifications, emails and bookmarks, lead to its
   // page with the same query (an event and its day).
   host.http.hook("GET", "/calendar", async ({ query }) => redirect(`/x/${host.id}/`, query))
-  host.http.hook("GET", "/p/:key/calendar", async ({ params, query }) => {
+  host.http.hook("GET", "/p/:slug/calendar", async ({ params, query }) => {
     const next = new URLSearchParams(query)
-    next.set("project", params["key"] ?? "")
+    next.set("project", params["slug"] ?? "")
     return redirect(`/x/${host.id}/`, next)
   })
 }
@@ -233,7 +233,8 @@ const redirect = (path: string, query: URLSearchParams) => {
   const kept = new URLSearchParams()
   for (const name of ["event", "date", "project"]) {
     const value = query.get(name)
-    if (value !== null && /^[A-Za-z0-9-]{1,64}$/.test(value)) kept.set(name, value)
+    // A project's address keeps the letters of its name, in any script.
+    if (value !== null && /^[\p{L}\p{M}\p{N}-]{1,64}$/u.test(value)) kept.set(name, value)
   }
   const search = kept.toString()
   return new Response(null, {

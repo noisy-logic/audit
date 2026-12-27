@@ -39,8 +39,8 @@ The parts of [`audit-component.json`](manifest.md) worth reading:
   calendar, also those made while it was off, and it announces `event.changed` and
   `calendar.changed`.
 - `contributes.jobs`: `reminder`, one job per upcoming reminder.
-- `contributes.aliases`: `/ical/:file` (the feed) and `/calendar`, `/p/:key/calendar` (its pages
-  from before it was a component, `:key` being the project's address, which now lead to
+- `contributes.aliases`: `/ical/:file` (the feed) and `/calendar`, `/p/:slug/calendar` (its pages
+  from before it was a component, `:slug` being the project's address, which now lead to
   `/x/calendar/`). An alias answers only while the component runs.
 - `contributes.personalData` and `sessionlessAccess`: attendee rows and sent reminders go with
   their person; the feed token is a way in without a session, so core deletes it when the person

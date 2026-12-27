@@ -69,7 +69,11 @@
     },
     "jobs": [{ "name": "reminder" }],
     "seed": true,
-    "aliases": [{ "path": "/ical/:file" }, { "path": "/calendar" }, { "path": "/p/:key/calendar" }],
+    "aliases": [
+      { "path": "/ical/:file" },
+      { "path": "/calendar" },
+      { "path": "/p/:slug/calendar" }
+    ],
     "personalData": [
       { "table": "feed_tokens", "column": "user_id" },
       { "table": "event_attendees", "column": "principal_id" },
