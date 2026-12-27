@@ -188,12 +188,14 @@ describe("subscribers that come and go", () => {
     // The rename waits behind the failed creation.
     expect(backlog.waiting).toBe(1)
     expect(history("lagging", beta)).toEqual([])
-    const list = (await (await api.get("/api/admin/components", cookie)).json()) as {
-      installed: ReadonlyArray<{ id: string; lastError: string | null }>
-    }
-    expect(list.installed.find((row) => row.id === "lagging")?.lastError).toContain(
-      "waits for the owner to retry it",
-    )
+    // The note on the component is written right after the event is set aside.
+    const note = await eventually(async () => {
+      const list = (await (await api.get("/api/admin/components", cookie)).json()) as {
+        installed: ReadonlyArray<{ id: string; lastError: string | null }>
+      }
+      return list.installed.find((row) => row.id === "lagging")?.lastError ?? undefined
+    })
+    expect(note).toContain("waits for the owner to retry it")
 
     delete reports.fail.lagging
     const retried = await api.post("/api/admin/components/lagging/events/retry", cookie, {
