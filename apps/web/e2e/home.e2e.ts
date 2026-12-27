@@ -60,8 +60,8 @@ test("shows late and due tasks, what waits for the person and their projects; a 
     await expect(home).toHaveURL(new RegExp(`/p/${project.slug}/t/${due.number}$`))
     await expect(home.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(soon)
 
-    // A task stays open a moment before it counts as opened, as in v2.1.0; then home lists it,
-    // and its project, among what was opened lately.
+    // A task stays open a moment before it counts as opened, as in v2.1.0 (its project too); then
+    // home lists the task among what was opened lately (the project is under Projects).
     await expect
       .poll(
         async () =>
@@ -82,7 +82,6 @@ test("shows late and due tasks, what waits for the person and their projects; a 
     await expect(home).toHaveURL(/^https?:\/\/[^/]+\/$/)
     const recent = home.getByRole("region", { name: "Recently opened" })
     await expect(recent.getByRole("link", { name: soon })).toBeVisible()
-    await expect(recent.getByRole("link", { name: project.name })).toBeVisible()
   } finally {
     await someone.context.close()
   }
