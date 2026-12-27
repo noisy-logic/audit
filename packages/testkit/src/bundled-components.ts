@@ -1,6 +1,6 @@
 /**
- * The official components a server needs in its bundled folder to start: calendar and the
- * assistant, whose data it adopts at every start (`adoptBundledComponents`). Each is built once for
+ * The official components a server needs in its bundled folder to start: calendar, the assistant
+ * and the graph, whose data it adopts at every start (`adoptBundledComponents`). Each is built once for
  * a given source and shared by every test process, then copied into each test's `componentsDir`.
  */
 import { buildComponent } from "@audit/component-sdk/build"
@@ -15,6 +15,7 @@ const root = join(import.meta.dir, "../../..")
 const BUNDLED: Readonly<Record<string, ReadonlyArray<string>>> = {
   calendar: ["components/calendar", "packages/component-sdk/src"],
   assistant: ["components/assistant", "packages/component-sdk/src", "packages/genui/src"],
+  graph: ["components/graph", "packages/component-sdk/src"],
 }
 const SKIPPED: Readonly<Record<string, true>> = { node_modules: true, test: true, dist: true }
 

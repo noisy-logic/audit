@@ -216,8 +216,6 @@ export interface ItemTypeStoreShape {
   readonly findActiveNotificationKind: (
     kind: string,
   ) => Effect.Effect<{ readonly componentId: string | null } | undefined>
-  /** Linkable item types (not containers) of the components that run: an event, say. */
-  readonly linkableComponentItems: () => Effect.Effect<ReadonlyArray<EntityType>>
   /** The registered types that are not hidden (those of components that run), by name. */
   readonly visibleTypes: () => Effect.Effect<ReadonlyArray<VisibleEntityType>>
 }

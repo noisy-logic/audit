@@ -1,0 +1,26 @@
+{
+  "name": "@audit/component-graph",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "bench": "bun bench/graph.ts"
+  },
+  "dependencies": {
+    "@audit/component-sdk": "workspace:*",
+    "graphology": "0.26.0",
+    "graphology-layout-forceatlas2": "0.10.1",
+    "graphology-types": "0.24.8",
+    "sigma": "4.0.6"
+  },
+  "devDependencies": {
+    "@audit/application": "workspace:*",
+    "@audit/domain": "workspace:*",
+    "@audit/editor": "workspace:*",
+    "@audit/infrastructure": "workspace:*",
+    "@audit/server": "workspace:*",
+    "@audit/testkit": "workspace:*",
+    "effect": "4.1.4"
+  }
+}

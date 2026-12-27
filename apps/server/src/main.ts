@@ -33,7 +33,7 @@ import { Presence } from "@audit/application/realtime/presence"
 import { createHttpApp } from "./presentation/http/app.ts"
 import { MAX_REQUEST_BODY_BYTES, stagingDir, sweepStaging } from "./presentation/http/body.ts"
 import { rpcLayer, RpcUpgrade } from "./presentation/realtime/rpc.ts"
-import { adoptions, featureHttp } from "./features.ts"
+import { adoptions } from "./adoptions.ts"
 import { adoptBundledComponents } from "@audit/application/components/adoption"
 import { type RpcSocketData, rpcSocketHandlers } from "./presentation/realtime/websocket.ts"
 import type { SocketData } from "./presentation/socket-data.ts"
@@ -234,7 +234,6 @@ export const startServer = async (
       headers: components.headers,
       access: (userId, request) => trackAccess(tracker, collabRuntime, userId, request),
     },
-    features: featureHttp,
   })
 
   /**

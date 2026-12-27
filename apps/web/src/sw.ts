@@ -1,6 +1,6 @@
 /**
  * Service worker: precaches the app shell, its light pages and the reader's language; caches
- * on-demand libraries, heavy pages (editors, graph) and other languages when first used; shows
+ * on-demand libraries, heavy pages (editors) and other languages when first used; shows
  * Web Push notifications.
  * Built by vite-plugin-pwa (injectManifest); `self.__WB_MANIFEST` is injected at build time.
  */

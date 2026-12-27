@@ -1,14 +1,14 @@
 /**
- * Writes the OpenAPI document of everything the server serves under `/api` (`AuditApi` and the
- * built-in features' APIs, as the server registers them) to `docs/api/openapi.json` and a generated endpoint
+ * Writes the OpenAPI document of everything the server serves under `/api` (`AuditApi`) to `docs/api/openapi.json` and a generated endpoint
  * table to `docs/api/endpoints.md`. Run by `bun run docs:openapi` (and therefore `docs:build`).
  */
-import { featureHttp } from "../../../apps/server/src/features.ts"
+import { OpenApi } from "effect/http-api"
+import { AuditApi } from "../src/api.ts"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 const root = join(import.meta.dir, "..", "..", "..", "docs", "api")
-const spec = featureHttp.openApi as unknown as {
+const spec = OpenApi.fromApi(AuditApi) as unknown as {
   paths: Record<string, Record<string, { summary?: string; tags?: ReadonlyArray<string> }>>
 }
 

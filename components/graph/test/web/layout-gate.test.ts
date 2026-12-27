@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { APPLY_EVERY_MS, LayoutGate } from "./layout-gate.ts"
-import type { LayoutTick } from "./layout-protocol.ts"
+import { APPLY_EVERY_MS, LayoutGate } from "../../src/web/layout-gate.ts"
+import type { LayoutTick } from "../../src/web/layout-protocol.ts"
 
 const FRAME_MS = 1000 / 60
 

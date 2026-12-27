@@ -5,6 +5,7 @@ import * as docDaily from "@audit/application/docs/daily"
 import * as folderCommands from "@audit/application/docs/folders"
 import { resolveDocLink, resolveLinksToImported } from "@audit/application/docs/link-resolve"
 import * as docQueries from "@audit/application/docs/queries"
+import { linkUnlinkedMention, unlinkedMentions } from "@audit/application/docs/unlinked"
 import { getVaultImport } from "@audit/application/vault/import"
 import { Effect } from "effect"
 import type { GroupHandlers } from "../contract/handlers.ts"
@@ -14,6 +15,9 @@ export const docsHandlers: GroupHandlers<"docs", ServerServices> = {
   projectTree: ({ params }) => docQueries.projectTree(params.projectId),
   spaceTree: () => docQueries.spaceTree(),
   get: ({ params }) => docQueries.getDoc(params.docId),
+  unlinkedMentions: ({ params }) => unlinkedMentions(params.docId),
+  linkMention: ({ params, payload }) =>
+    linkUnlinkedMention.execute({ docId: params.docId, ...payload }),
   create: ({ payload }) => docCommands.createDoc.execute(payload),
   // A doc imported after links to it were written answers them, as one created from a link does.
   import: ({ payload }) =>

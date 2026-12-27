@@ -217,18 +217,6 @@ export const ItemTypeStoreLive = Layer.effect(
             }),
             Effect.orDie,
           ),
-      linkableComponentItems: () =>
-        db
-          .execute<{ type: string }>(
-            sql`select type from entity_types
-              where component_id is not null and linkable and not container
-                and not (type = any(audit_hidden_entity_types()))
-              order by type`,
-          )
-          .pipe(
-            Effect.map((result) => result.rows.map((row) => row.type as EntityType)),
-            Effect.orDie,
-          ),
       visibleTypes: () =>
         db
           .execute<{

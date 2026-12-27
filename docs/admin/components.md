@@ -15,8 +15,9 @@ as the server itself. See [0004](../decisions/0004-components.md).
 ## Where components come from
 
 - **Bundled**: packages shipped with the server, in the folder `COMPONENTS_DIR` (`/app/components`
-  in the container image). They can always be installed. The [calendar](calendar.md) is one: it is
-  installed at start, and on where the calendar was already in use.
+  in the container image). They can always be installed. The [calendar](calendar.md), the
+  [assistant](assistant.md) and the [graph](graph.md) are among them: each is installed at start,
+  and on where an upgraded workspace was already using it.
 - **Uploaded**: a package (`.zip`, at most 25 MB) you upload. Refused unless the server sets
   `COMPONENT_UPLOADS=true`; leave it off unless you need it.
 

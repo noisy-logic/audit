@@ -19,7 +19,7 @@ import { BlobStore } from "../shared/blob-store.ts"
 import { defineJob } from "../shared/jobs.ts"
 import { Effect, Schema } from "effect"
 import * as Command from "../command.ts"
-import { Contributions, type IndexedRef } from "../contributions.ts"
+import type { IndexedRef } from "../contributions.ts"
 import { ComponentStore } from "../components/ports.ts"
 import { componentSchemaName } from "@audit/domain/components/manifest"
 import { gatherIndexed } from "../search/indexed-events.ts"
@@ -70,20 +70,17 @@ export const purgeTrail = Command.make("trail.retention", {
 export const trailRetentionJob = defineJob("trail.retention", Schema.Struct({}))
 
 /**
- * The links that hold trees together besides core's: the running features', and those every
- * component with data declares (its schema stays until it is purged, running or not).
+ * The links that hold trees together besides core's: those every component with data declares
+ * (its schema stays until it is purged, running or not).
  */
 const itemLinks = Effect.gen(function* () {
   const components = yield* (yield* ComponentStore).list()
-  return [
-    ...(yield* Contributions).all("itemLinks"),
-    ...components.flatMap((component) =>
-      (component.manifest.contributes?.itemLinks ?? []).map((link) => ({
-        ...link,
-        table: `${componentSchemaName(component.id)}.${link.table}`,
-      })),
-    ),
-  ]
+  return components.flatMap((component) =>
+    (component.manifest.contributes?.itemLinks ?? []).map((link) => ({
+      ...link,
+      table: `${componentSchemaName(component.id)}.${link.table}`,
+    })),
+  )
 })
 
 const deleteBlob = (key: string) =>
@@ -103,8 +100,8 @@ const deleteBlob = (key: string) =>
  * transaction; returns the blob keys of the purged files so they are deleted after the commit.
  *
  * The `tree` CTE walks each expired entity's descendants along the links that cascade into it
- * (parent, project, comment target and replies, message threads, board, and the links features
- * and components contribute, `ItemLink`). A
+ * (parent, project, comment target and replies, message threads, board, and the links components
+ * declare, `ItemLink`). A
  * root is blocked when any row under it is live or still inside the window. The rest are deleted
  * in one statement; the cascades remove type rows and dependents in the same statement.
  */

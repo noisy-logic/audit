@@ -69,6 +69,11 @@ export const ASSISTANT_API = "/api/components/assistant"
 /**
  * Turns the bundled assistant on as the owner: a fresh workspace has it installed but off.
  */
+/** Turns the bundled graph on as the owner: a workspace set up after the first start has it off. */
+export const enableGraph = async (request: APIRequestContext): Promise<void> => {
+  await api(request, "POST", "/api/admin/components/graph/enable", { password: OWNER.password })
+}
+
 export const enableAssistant = async (request: APIRequestContext): Promise<void> => {
   await api(request, "POST", "/api/admin/components/assistant/enable", { password: OWNER.password })
 }

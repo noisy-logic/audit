@@ -10,7 +10,6 @@ import {
 } from "@audit/application/docs/folders"
 import { resolveDocLink } from "@audit/application/docs/link-resolve"
 import { uploadFile } from "@audit/application/files/commands"
-import { graph } from "@audit/application/graph/queries"
 import { backlinks, resolveEntities } from "@audit/application/references"
 import { createProject, updateProject } from "@audit/application/projects/commands"
 import { defaultBoardId } from "@audit/application/projects/read"
@@ -303,7 +302,7 @@ describe("folders, files and the project itself", () => {
     ])
   })
 
-  test("backlinks and the graph count a folder; rename and deletion follow it", async () => {
+  test("backlinks count a folder; rename and deletion follow it", async () => {
     const linking = await as(owner)(
       importDoc.execute({
         parentId: design,
@@ -315,8 +314,6 @@ describe("folders, files and the project itself", () => {
     expect(groups.flatMap((group) => group.items.map((item) => item.sourceId))).toContain(
       linking.id,
     )
-    const local = await as(owner)(graph({ root: old }))
-    expect(local.nodes.map((node) => node.id)).toEqual(expect.arrayContaining([old, linking.id]))
     await as(owner)(renameFolder.execute({ folderId: old as FolderId, title: "Older" }))
     expect((await as(owner)(resolveEntities([old])))[old]?.title).toBe("Older")
     expect((await as(ana)(backlinks(old))).length).toBeGreaterThan(0)

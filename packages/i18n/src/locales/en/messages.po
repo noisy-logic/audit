@@ -542,8 +542,8 @@ msgstr "{0} options"
 #. placeholder {0}: nodeTypeLabels()[node.type]
 #. placeholder {1}: node.title
 #: ../web-core/src/graph/canvas.ts
-msgid "{0}: {1}, {links, plural, one {# link} other {# links}}"
-msgstr "{0}: {1}, {links, plural, one {# link} other {# links}}"
+#~ msgid "{0}: {1}, {links, plural, one {# link} other {# links}}"
+#~ msgstr "{0}: {1}, {links, plural, one {# link} other {# links}}"
 
 #. placeholder {0}: typeLabel[current.type]
 #. placeholder {1}: current.title
@@ -2296,8 +2296,8 @@ msgstr "Changed elsewhere to “{0}”."
 #~ msgstr "Changing…"
 
 #: ../web-core/src/graph/canvas.ts
-msgid "Channel"
-msgstr "Channel"
+#~ msgid "Channel"
+#~ msgstr "Channel"
 
 #: ../web-core/src/actions/chat.ts
 msgid "Channel archived"
@@ -3674,8 +3674,8 @@ msgid "Divider"
 msgstr "Divider"
 
 #: ../web-core/src/graph/canvas.ts
-msgid "Doc"
-msgstr "Doc"
+#~ msgid "Doc"
+#~ msgstr "Doc"
 
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 #~ msgid "Doc compaction"
@@ -4190,8 +4190,8 @@ msgstr "Enter your password to confirm."
 #~ msgstr "Estimate"
 
 #: ../web-core/src/graph/canvas.ts
-msgid "Event"
-msgstr "Event"
+#~ msgid "Event"
+#~ msgstr "Event"
 
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
@@ -4427,8 +4427,8 @@ msgstr "Export"
 #~ msgstr "Field"
 
 #: ../web-core/src/graph/canvas.ts
-msgid "File"
-msgstr "File"
+#~ msgid "File"
+#~ msgstr "File"
 
 #: ../web-core/src/editor/slash-items.ts
 msgid "File attachment"
@@ -4581,8 +4581,8 @@ msgstr "Fold {label}"
 #~ msgstr "Fold or unfold the section at the cursor"
 
 #: ../web-core/src/graph/canvas.ts
-msgid "Folder"
-msgstr "Folder"
+#~ msgid "Folder"
+#~ msgstr "Folder"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "Folders"
@@ -4781,8 +4781,8 @@ msgstr "Go to projects"
 #~ msgstr "graph"
 
 #: ../web-core/src/graph/feature.ts
-msgid "Graph"
-msgstr "Graph"
+#~ msgid "Graph"
+#~ msgstr "Graph"
 
 #: ../../apps/web/src/components/graph/local-graph-pane.tsx
 #~ msgid "Graph depth"
@@ -7994,8 +7994,8 @@ msgid "component.permissions.enforcement"
 msgstr "Permissions are checked by the host API, not a sandbox. Without “Read everything”, “Act as the assistant” or “Contact other servers”, the host refuses those calls; the others describe what the component says it does. Its code runs inside the server and can do anything the server can: install only what you trust as much as the server itself."
 
 #: ../web-core/src/graph/canvas.ts
-msgid "Person"
-msgstr "Person"
+#~ msgid "Person"
+#~ msgstr "Person"
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 #~ msgid "Person access"
@@ -10159,7 +10159,6 @@ msgstr "Table"
 #~ msgstr "Tabs and panes"
 
 #: ../../apps/web/src/board/board-header.tsx
-#: ../web-core/src/graph/canvas.ts
 msgid "Tag"
 msgstr "Tag"
 
@@ -10214,7 +10213,6 @@ msgstr "Taking you to sign in…"
 #~ msgstr "Target ID"
 
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
-#: ../web-core/src/graph/canvas.ts
 msgid "Task"
 msgstr "Task"
 

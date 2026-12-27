@@ -1,8 +1,12 @@
 import { expect, test, type Page } from "@playwright/test"
-import { OWNER_STATE, api, unique } from "./helpers.ts"
+import { OWNER_STATE, api, enableGraph, unique } from "./helpers.ts"
 import { requireWebGL2 } from "./support/webgl.ts"
 
 test.use({ storageState: OWNER_STATE })
+
+test.beforeEach(async ({ page }) => {
+  await enableGraph(page.request)
+})
 
 const SPACE_ID = "018f0000-0000-7000-8000-000000000001"
 

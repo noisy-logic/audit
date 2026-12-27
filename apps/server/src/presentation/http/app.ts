@@ -6,18 +6,18 @@
  *   /api/*       → the AuditApi contract (sign-in included), uploads and exports
  *   /api/auth/redirect/callback/<tag>, /api/auth/recover/<token>, /api/auth/<provider>/* → sign-in
  *   /api/components/<id>/*, /hooks/<id>/*, /components/<id>/<version>/<file> → components
- *   built-in features' APIs (as `/api/*`) and public routes
  *   /files/*, /healthz, /readyz
  *   /*           → the built SPA
  */
 import { Realtime } from "@audit/application/realtime/realtime"
 import { Cause, Effect, type ManagedRuntime } from "effect"
+import { OpenApi } from "effect/http-api"
 import { Hono } from "hono"
 import { TrieRouter } from "hono/router/trie-router"
 import { type RpcUpgrade, rpcRoute } from "../realtime/rpc.ts"
 import { AuditApi } from "@audit/contracts/api"
 import { apiHandlers } from "./api/index.ts"
-import { type MountedApi, mountedApi } from "./contract/handlers.ts"
+import { mountedApi } from "./contract/handlers.ts"
 import { mountApi } from "./contract/mount.ts"
 import type { AppEnv } from "./env.ts"
 import { accessLog } from "./middleware/access-log.ts"
@@ -36,12 +36,8 @@ import { openApiRoute } from "./routes/openapi.ts"
 import { staticRoutes } from "./routes/static.ts"
 import type { ServerServices } from "./services.ts"
 
-/**
- * `F`: the services of the built-in features whose APIs it serves, which the runtime provides
- * besides core's (`ServerServices`).
- */
-export interface HttpAppDeps<F = never> {
-  readonly runtime: ManagedRuntime.ManagedRuntime<ServerServices | F | RpcUpgrade, unknown>
+export interface HttpAppDeps {
+  readonly runtime: ManagedRuntime.ManagedRuntime<ServerServices | RpcUpgrade, unknown>
   readonly config: {
     readonly url: URL
     readonly hsts: boolean
@@ -57,24 +53,15 @@ export interface HttpAppDeps<F = never> {
   readonly checkReady: () => Promise<boolean>
   /** The running components' routes, hooks, files and header additions. */
   readonly components: ComponentHttp
-  /** What built-in features serve: their APIs, their public routes and the OpenAPI document. */
-  readonly features: FeatureHttp<ServerServices | F>
 }
 
-export interface FeatureHttp<R> {
-  readonly apis: ReadonlyArray<MountedApi<R>>
-  /** Routes outside the API, such as a feed address; served after components'. */
-  readonly routes: ReadonlyArray<
-    (app: Hono<AppEnv>, runtime: ManagedRuntime.ManagedRuntime<R, unknown>) => void
-  >
-  /** Core's API with every feature's, as one document. */
-  readonly openApi: object
-}
+/** The document of everything served under `/api`. */
+export const openApiDocument = OpenApi.fromApi(AuditApi)
 
 /** `<connection id>:<sequence>` on every API response; see the middleware below. */
 export const REALTIME_POSITION_HEADER = "x-realtime-position"
 
-export const createHttpApp = <F>(deps: HttpAppDeps<F>): Hono<AppEnv> => {
+export const createHttpApp = (deps: HttpAppDeps): Hono<AppEnv> => {
   const app = new Hono<AppEnv>()
   app.use(
     requestId,
@@ -122,16 +109,14 @@ export const createHttpApp = <F>(deps: HttpAppDeps<F>): Hono<AppEnv> => {
       : c.text("Unauthorized", 401),
   )
   rpcRoute(app, deps.runtime, deps.rpc.upgrade)
-  openApiRoute(app, deps.features.openApi)
+  openApiRoute(app, openApiDocument)
   fileRoutes(app, deps.runtime)
   linkRoutes(app, deps.runtime)
   vaultRoutes(app, deps.runtime)
   mountApi<ServerServices>(app, deps.runtime, mountedApi(AuditApi, apiHandlers))
-  for (const api of deps.features.apis) mountApi<ServerServices | F>(app, deps.runtime, api)
   // After the contracts: their `/api/auth/…` routes win over a provider's pages.
   authRoutes(app, deps.runtime)
   componentRoutes(app, deps.runtime, deps.components)
-  for (const routes of deps.features.routes) routes(app, deps.runtime)
   healthRoutes(app, deps.checkReady)
   const allowed = allowedMethods(app)
   app.all("/api/*", (c) => {

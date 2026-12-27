@@ -536,8 +536,8 @@ msgstr ""
 #. placeholder {0}: nodeTypeLabels()[node.type]
 #. placeholder {1}: node.title
 #: ../web-core/src/graph/canvas.ts
-msgid "{0}: {1}, {links, plural, one {# link} other {# links}}"
-msgstr ""
+#~ msgid "{0}: {1}, {links, plural, one {# link} other {# links}}"
+#~ msgstr ""
 
 #. placeholder {0}: typeLabel[current.type]
 #. placeholder {1}: current.title
@@ -2241,8 +2241,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/graph/canvas.ts
-msgid "Channel"
-msgstr ""
+#~ msgid "Channel"
+#~ msgstr ""
 
 #: ../web-core/src/actions/chat.ts
 msgid "Channel archived"
@@ -3605,8 +3605,8 @@ msgid "Divider"
 msgstr ""
 
 #: ../web-core/src/graph/canvas.ts
-msgid "Doc"
-msgstr ""
+#~ msgid "Doc"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 #~ msgid "Doc compaction"
@@ -4113,8 +4113,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/graph/canvas.ts
-msgid "Event"
-msgstr ""
+#~ msgid "Event"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
@@ -4350,8 +4350,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/graph/canvas.ts
-msgid "File"
-msgstr ""
+#~ msgid "File"
+#~ msgstr ""
 
 #: ../web-core/src/editor/slash-items.ts
 msgid "File attachment"
@@ -4500,8 +4500,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/graph/canvas.ts
-msgid "Folder"
-msgstr ""
+#~ msgid "Folder"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "Folders"
@@ -4700,8 +4700,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/graph/feature.ts
-msgid "Graph"
-msgstr ""
+#~ msgid "Graph"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/graph/local-graph-pane.tsx
 #~ msgid "Graph depth"
@@ -7848,8 +7848,8 @@ msgid "component.permissions.enforcement"
 msgstr ""
 
 #: ../web-core/src/graph/canvas.ts
-msgid "Person"
-msgstr ""
+#~ msgid "Person"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 #~ msgid "Person access"
@@ -9992,7 +9992,6 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/board/board-header.tsx
-#: ../web-core/src/graph/canvas.ts
 msgid "Tag"
 msgstr ""
 
@@ -10047,7 +10046,6 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
-#: ../web-core/src/graph/canvas.ts
 msgid "Task"
 msgstr ""
 

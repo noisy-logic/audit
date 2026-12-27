@@ -41,7 +41,6 @@ import {
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
-import { Contributions } from "../contributions.ts"
 import {
   checkVersion,
   createEntity,
@@ -366,15 +365,6 @@ export const createProject = Command.make("project.create", {
       )
 
       yield* insertProjectChannel(projectId, slug, userId)
-      // What features give every project (their own containers), inside the same transaction.
-      for (const provisioner of (yield* Contributions).all("projectProvisioners")) {
-        yield* provisioner.provision({
-          id: projectId,
-          slug,
-          name: input.name,
-          createdBy: userId,
-        })
-      }
       yield* authz.rebuild({ containerId: projectId })
       yield* record({
         action: "project.created",

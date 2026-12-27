@@ -2,9 +2,9 @@
  * The web half of a feature, registered in one call: where its pages sit in the navigation, what
  * its realtime messages do to the cache, where its item types and notification kinds open, the
  * actions of its own targets, the views of tasks it keeps, its side view of the docs workspace and
- * its views of a project. Core asks these registries and names no feature. The built-in features
- * register at start (`registerBuiltInFeatures`); a component's interface, loaded at run time,
- * registers the same way and calls the returned function when the component is disabled.
+ * its views of a project. Core asks these registries and names no feature: a component's
+ * interface, loaded at run time, registers and calls the returned function when the component is
+ * disabled.
  */
 import type { QueryKey } from "@tanstack/query-core"
 import { type FeatureActions, registerFeatureActions } from "./actions/entity.ts"

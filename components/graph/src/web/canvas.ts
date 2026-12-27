@@ -8,11 +8,11 @@
  * the root, Enter opens the focused node, + and - zoom, 0 resets the view and Escape clears the
  * focus.
  */
-import { plural, t } from "@lingui/core/macro"
 import Graph from "graphology"
 import type { Attributes } from "graphology-types"
 import { DEFAULT_STYLES, Sigma } from "sigma"
-import type { Graph as GraphData, GraphNode, GraphNodeType } from "@audit/domain/graph/schema"
+import type { Graph as GraphData, GraphNode } from "../graph.ts"
+import type { GraphWords } from "./i18n.ts"
 import { LayoutGate, STILL_AFTER_MS } from "./layout-gate.ts"
 import {
   type LayoutControl,
@@ -22,7 +22,7 @@ import {
   startLayoutWorker,
 } from "./layout-protocol.ts"
 import { directionOf, nextInDirection } from "./nav.ts"
-import { NODE_COLORS } from "./node-colors.ts"
+import { nodeColor } from "./node-colors.ts"
 import { createGraphTrace } from "./trace.ts"
 
 export interface NodeAttributes {
@@ -73,21 +73,16 @@ export const nodeDegrees = (data: GraphData): ReadonlyMap<string, number> => {
   return counts
 }
 
-/** Translated names of the node types. */
-export const nodeTypeLabels = (): Readonly<Record<GraphNodeType, string>> => ({
-  doc: t`Doc`,
-  task: t`Task`,
-  event: t`Event`,
-  user: t`Person`,
-  channel: t`Channel`,
-  file: t`File`,
-  folder: t`Folder`,
-  tag: t`Tag`,
-})
+const TYPE_WORDS = ["doc", "task", "event", "user", "channel", "file", "folder", "tag"] as const
+type TypeWord = (typeof TYPE_WORDS)[number]
+
+/** A node type's name in `words`: core's types by name, any other (a component's) as an item. */
+export const nodeTypeLabel = (type: string, words: GraphWords): string =>
+  (TYPE_WORDS as ReadonlyArray<string>).includes(type) ? words[type as TypeWord] : words.item
 
 /** "Doc: Plan, 3 links": what a list row or the live region says about a node. */
-export const describeNode = (node: GraphNode, links: number): string =>
-  t`${nodeTypeLabels()[node.type]}: ${node.title}, ${plural(links, { one: "# link", other: "# links" })}`
+export const describeNode = (node: GraphNode, links: number, words: GraphWords): string =>
+  `${nodeTypeLabel(node.type, words)}: ${node.title}, ${(links === 1 ? words.link : words.links).replace("{count}", String(links))}`
 
 /**
  * The Graphology graph of `data`, seeded with the starting positions the layout worker gets, and
@@ -110,8 +105,8 @@ export const buildGraph = (
       y: positions[index * 2 + 1] ?? 0,
       // Small dots that grow with their links, as in Obsidian's graph view.
       size: (node.id === options.rootId ? 6 : 2.5) + Math.min(7, Math.sqrt(links) * 1.2),
-      color: NODE_COLORS[node.type],
-      faded: fadedColor(NODE_COLORS[node.type], 0.2),
+      color: nodeColor(node.type),
+      faded: fadedColor(nodeColor(node.type), 0.2),
       label: node.title,
       index,
     })

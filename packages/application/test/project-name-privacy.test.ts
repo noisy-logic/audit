@@ -16,7 +16,6 @@ import { createDocComment } from "@audit/application/docs/comments"
 import { saveDocContent } from "@audit/application/docs/content"
 import { exportDoc, getDoc } from "@audit/application/docs/queries"
 import { readEmbeds } from "@audit/application/docs/embeds"
-import { graph } from "@audit/application/graph/queries"
 import { deliverNotification } from "@audit/application/notifications/deliver"
 import { myNotifications } from "@audit/application/notifications/queries"
 import { buildPersonalExport } from "@audit/application/people/export"
@@ -233,10 +232,7 @@ describe("someone who may only know that a restricted project exists", () => {
     expect(json(embeds)).not.toMatch(SECRET)
   })
 
-  test("mentions, the graph and tags: the doc without its project's slug", async () => {
-    const local = await as(dora)(graph({ root: notesId }))
-    expect(local.nodes.map((node) => node.id)).toContain(briefId)
-    expect(json(local)).not.toMatch(SECRET)
+  test("tags: the doc without its project's slug", async () => {
     await database.superuser`insert into tags (path) values ('budget') on conflict do nothing`
     await database.superuser`
       insert into entity_tags (entity_id, tag_id)

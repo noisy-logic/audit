@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { directionOf, nextInDirection } from "./nav.ts"
+import { directionOf, nextInDirection } from "../../src/web/nav.ts"
 
 const points = [
   { id: "center", x: 100, y: 100 },

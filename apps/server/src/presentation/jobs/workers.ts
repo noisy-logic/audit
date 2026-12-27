@@ -41,7 +41,6 @@ import { backfillExternalLinks, linkBackfillJob } from "@audit/application/compo
 import { CurrentActor } from "@audit/domain/actor"
 import type { ApplicationServices } from "@audit/application/services"
 import { Jobs } from "@audit/application/shared/jobs"
-import { Contributions } from "@audit/application/contributions"
 import { Effect, Layer } from "effect"
 
 /** Reminders run hourly, on the hour, in UTC. */
@@ -138,16 +137,5 @@ export const jobWorkersLayer = Layer.effectDiscard(
     yield* jobs.schedule(docsCompactJob, DOC_COMPACTION_CRON, {})
     yield* jobs.schedule(trailRetentionJob, TRAIL_RETENTION_CRON, {})
     yield* jobs.schedule(softDeleteRetentionJob, SOFT_DELETE_RETENTION_CRON, {})
-    // Built-in features' jobs and their schedules, and their work that follows the event bus.
-    const contributions = yield* Contributions
-    for (const job of contributions.all("jobs")) {
-      yield* jobs.work(job.definition, (data, run) =>
-        job.run(data as never, run).pipe(asSystem, Effect.provide(context)),
-      )
-      if (job.schedule !== undefined) yield* jobs.schedule(job.definition, job.schedule, {})
-    }
-    for (const work of contributions.all("backgroundWork")) {
-      yield* work.start.pipe(asSystem, Effect.provide(context))
-    }
   }),
 )

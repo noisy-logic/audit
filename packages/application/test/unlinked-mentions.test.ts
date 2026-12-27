@@ -1,16 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createDoc, grantDocAccess, setDocRestricted } from "@audit/application/docs/commands"
-import { createFolder, setFolderRestricted } from "@audit/application/docs/folders"
 import { loadDocState, saveDocContent } from "@audit/application/docs/content"
-import { graph } from "@audit/application/graph/queries"
 import { linkUnlinkedMention, unlinkedMentions } from "@audit/application/docs/unlinked"
-import { createProject } from "@audit/application/projects/commands"
-import { defaultBoardId } from "@audit/application/projects/read"
 import { backlinks } from "@audit/application/references"
-import { createTask } from "@audit/application/tasks/commands"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
-import type { Graph, GraphQuery } from "@audit/domain/graph/schema"
-import type { BoardId, DocId, EntityId, FolderId, ProjectId } from "@audit/domain/ids"
+import type { DocId, EntityId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { jsonToState } from "@audit/editor/ydoc"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
@@ -29,12 +23,6 @@ const newDoc = (person: Person, title: string, parentId: EntityId = spaceId) =>
     person.actor,
   )(createDoc.execute({ parentId, title })).then((doc) => doc.id as DocId)
 
-const newFolder = (person: Person, title: string, parentId: EntityId = spaceId) =>
-  runAs(
-    database,
-    person.actor,
-  )(createFolder.execute({ parentId, title })).then((folder) => folder.id as FolderId)
-
 const save = (person: Person, docId: DocId, content: ReadonlyArray<JsonNode>) =>
   runAs(
     database,
@@ -50,27 +38,9 @@ const link = (targetId: string, title: string, targetType = "doc"): JsonNode => 
   type: "wikilink",
   attrs: { targetType, targetId, anchor: null, alias: null, title },
 })
-const mention = (id: string, label: string): JsonNode => ({
-  type: "mention",
-  attrs: { id, type: "user", label },
-})
 
 const restrict = (docId: DocId) =>
   runAs(database, owner.actor)(setDocRestricted.execute({ docId, restricted: true }))
-
-const graphAs = (person: Person, query: GraphQuery) =>
-  runAs(database, person.actor)(graph(query)) as Promise<Graph>
-
-const ids = (result: Graph) => result.nodes.map((node) => node.id).toSorted()
-const edgeKeys = (result: Graph) =>
-  result.edges.map((edge) => `${edge.source}>${edge.target}:${edge.kind}`).toSorted()
-
-const tag = async (entityId: string, path: string) => {
-  await database.superuser`insert into tags (path) values (${path}) on conflict do nothing`
-  await database.superuser`
-    insert into entity_tags (entity_id, tag_id)
-    select ${entityId}::uuid, id from tags where path = ${path}`
-}
 
 const failureTag = (exit: Exit.Exit<unknown, unknown>) =>
   Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
@@ -82,150 +52,6 @@ beforeAll(async () => {
 })
 
 afterAll(() => database.drop())
-
-describe("graph", () => {
-  test("local graph: depth 1 and 2, people, tasks and tags, nothing the viewer cannot see", async () => {
-    const hub = await newDoc(owner, "Hub")
-    const near = await newDoc(owner, "Near")
-    const far = await newDoc(owner, "Far")
-    const secret = await newDoc(owner, "Secret plan")
-    const behindSecret = await newDoc(owner, "Behind the secret")
-    const project = await runAs(database, owner.actor)(createProject.execute({ name: "Graph" }))
-    const boardId = (await runAs(
-      database,
-      owner.actor,
-    )(defaultBoardId(project.id as ProjectId))) as BoardId
-    const task = await runAs(database, owner.actor)(createTask.execute({ boardId, title: "Ship" }))
-
-    await save(owner, near, [paragraph(text("To "), link(hub, "Hub"), link(far, "Far"))])
-    await save(owner, hub, [
-      paragraph(mention(member.userId, "Mia"), link(task.id, "graph#1", "task")),
-    ])
-    await save(owner, secret, [paragraph(link(hub, "Hub"), link(behindSecret, "Behind"))])
-    await restrict(secret)
-    await tag(hub, "area/ops")
-    await tag(far, "area/ops")
-    await tag(secret, "area/secret")
-
-    const ownerOne = await graphAs(owner, { root: hub })
-    expect(ids(ownerOne)).toEqual(
-      [hub, near, secret, member.userId, task.id, "tag:area/ops"].toSorted(),
-    )
-
-    const one = await graphAs(member, { root: hub })
-    expect(ids(one)).toEqual([hub, near, member.userId, task.id, "tag:area/ops"].toSorted())
-    expect(one.nodes.find((node) => node.id === hub)?.depth).toBe(0)
-    expect(one.nodes.find((node) => node.id === task.id)?.ref?.ref).toBe("graph#1")
-    expect(edgeKeys(one)).toEqual(
-      [
-        `${near}>${hub}:wikilink`,
-        `${hub}>${member.userId}:mention`,
-        `${hub}>${task.id}:wikilink`,
-        `${hub}>tag:area/ops:tag`,
-      ].toSorted(),
-    )
-
-    // Depth 2 reaches Far through Near and through the shared tag, never through the hidden doc.
-    const two = await graphAs(member, { root: hub, depth: 2 })
-    expect(ids(two)).toEqual([hub, near, far, member.userId, task.id, "tag:area/ops"].toSorted())
-    expect(two.nodes.find((node) => node.id === far)?.depth).toBe(2)
-    const serialized = JSON.stringify(two)
-    expect(serialized).not.toContain(secret)
-    expect(serialized).not.toContain(behindSecret)
-    expect(serialized).not.toContain("Secret plan")
-    expect(serialized).not.toContain("area/secret")
-
-    // Types narrow the walk: only docs.
-    const docsOnly = await graphAs(member, { root: hub, depth: 2, types: "doc" })
-    expect(ids(docsOnly)).toEqual([hub, near, far].toSorted())
-  })
-
-  test("a root the viewer cannot see answers like a missing one", async () => {
-    const hidden = await newDoc(owner, "Hidden root")
-    await restrict(hidden)
-    const missing = "01900000-0000-7000-8000-000000000000" as EntityId
-    const hiddenExit = await exitAs(database, member.actor)(graph({ root: hidden }))
-    const missingExit = await exitAs(database, member.actor)(graph({ root: missing }))
-    expect(failureTag(hiddenExit)).toMatchObject({ _tag: "NotFound", entity: "entity" })
-    expect(failureTag(missingExit)).toMatchObject({ _tag: "NotFound", entity: "entity" })
-  })
-
-  test("global graph of a project: filters by folder, tag and date; caps with truncated", async () => {
-    const project = await runAs(database, owner.actor)(createProject.execute({ name: "Global" }))
-    const projectId = project.id as EntityId
-    const folder = await newFolder(owner, "Folder", projectId)
-    const inside = await newDoc(owner, "Inside", folder)
-    const outside = await newDoc(owner, "Outside", projectId)
-    const hidden = await newDoc(owner, "Hidden in project", projectId)
-    await save(owner, inside, [paragraph(link(outside, "Outside"), mention(member.userId, "Mia"))])
-    await save(owner, hidden, [paragraph(link(outside, "Outside"))])
-    await restrict(hidden)
-    await tag(inside, "topic")
-    await tag(hidden, "topic/sub")
-
-    const all = await graphAs(member, { projectId: project.id as ProjectId })
-    expect(ids(all)).toEqual([inside, outside, member.userId, "tag:topic"].toSorted())
-    expect(all.truncated).toBe(false)
-    expect(JSON.stringify(all)).not.toContain(hidden)
-    expect(JSON.stringify(all)).not.toContain("topic/sub")
-
-    const inFolder = await graphAs(member, { projectId: project.id as ProjectId, folder })
-    expect(ids(inFolder)).toEqual([inside, member.userId, "tag:topic"].toSorted())
-
-    const tagged = await graphAs(member, {
-      projectId: project.id as ProjectId,
-      tag: "#Topic",
-      types: "doc,tag",
-    })
-    expect(ids(tagged)).toEqual([inside, "tag:topic"].toSorted())
-
-    const future = await graphAs(member, { projectId: project.id as ProjectId, from: "2999-01-01" })
-    expect(future.nodes).toEqual([])
-    const today = new Date().toISOString().slice(0, 10)
-    const recent = await graphAs(member, {
-      projectId: project.id as ProjectId,
-      from: today,
-      to: today,
-      types: "doc",
-    })
-    expect(ids(recent)).toEqual([inside, outside].toSorted())
-
-    const capped = await graphAs(member, { projectId: project.id as ProjectId, limit: 2 })
-    expect(capped.nodes).toHaveLength(2)
-    expect(capped.truncated).toBe(true)
-    // Hidden docs never count toward the cap: two visible docs, so a cap of two is enough.
-    const exact = await graphAs(member, {
-      projectId: project.id as ProjectId,
-      types: "doc",
-      limit: 2,
-    })
-    expect(exact.truncated).toBe(false)
-  })
-
-  test("a project or folder the viewer cannot see answers like a missing one", async () => {
-    const secretProject = await runAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ name: "Hidden", visibility: "restricted" }))
-    const missing = "01900000-0000-7000-8000-000000000001" as ProjectId
-    for (const projectId of [secretProject.id as ProjectId, missing]) {
-      const exit = await exitAs(database, member.actor)(graph({ projectId }))
-      expect(failureTag(exit)).toMatchObject({ _tag: "NotFound", entity: "project" })
-    }
-    const folder = await newFolder(owner, "Hidden folder")
-    await runAs(
-      database,
-      owner.actor,
-    )(setFolderRestricted.execute({ folderId: folder, restricted: true }))
-    const exit = await exitAs(database, member.actor)(graph({ folder }))
-    expect(failureTag(exit)).toMatchObject({ _tag: "NotFound", entity: "folder" })
-  })
-
-  test("unknown node types are refused", async () => {
-    const exit = await exitAs(database, member.actor)(graph({ types: "doc,comment" }))
-    expect(failureTag(exit)).toMatchObject({ _tag: "ValidationError", field: "types" })
-  })
-})
 
 describe("unlinked mentions", () => {
   test("lists docs naming the title or an alias, not linking it, visible to the viewer", async () => {

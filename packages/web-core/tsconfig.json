@@ -14,6 +14,8 @@
     "../../components/mail/test/web",
     "../../components/calendar/src/web",
     "../../components/calendar/test/web",
+    "../../components/graph/src/web",
+    "../../components/graph/test/web",
     "../../components/mail/test/support/hoodiecrow.d.ts"
   ]
 }

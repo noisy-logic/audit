@@ -1,26 +1,20 @@
 /**
  * What core asks of whatever extends it, besides item types (`items.ts`): rankings fused into
- * search, work that follows an item's indexing, a person's data, what a new project gets, demo
- * data, sealed values a secret rotation re-seals, links between items that retention purges
- * together, background jobs and operator commands.
+ * search and a person's data.
  *
- * Core never names what answers: it asks this registry. Built-in features that will become
- * components register here at start, each in one place, as a component would; the component
- * runtime registers what running components contribute through the public API. An entry stays
- * until the effect `register` returned runs (a component that stops).
+ * Core never names what answers: it asks this registry. The component runtime registers what
+ * running components contribute through the public API. An entry stays until the effect
+ * `register` returned runs (a component that stops).
  */
 import type { Actor, CurrentActor } from "@audit/domain/actor"
 import type { EntityType } from "@audit/domain/entity"
-import type { EntityId, ProjectId, UserId } from "@audit/domain/ids"
-import { Context, Effect, Layer, type Scope } from "effect"
-import type { DemoSeed } from "./dev/seed-demo.ts"
+import type { EntityId, UserId } from "@audit/domain/ids"
+import { Context, Effect, Layer } from "effect"
 import type { PasswordBreaches } from "./admin/passwords.ts"
 import type { ComponentBundles, ComponentSchemas } from "./components/ports.ts"
 import { withdrawComponentAccess } from "./components/personal.ts"
 import type { AuthCipher, PasswordHasher } from "./identity/ports.ts"
 import type { ApplicationServices } from "./services.ts"
-import type { Sealed } from "./shared/secrets.ts"
-import type { JobDefinition, JobRun } from "./shared/jobs.ts"
 import { CommandScope } from "./trail.ts"
 import { gatherIndexed } from "./search/indexed-events.ts"
 
@@ -62,14 +56,6 @@ export interface IndexedRef {
   readonly type: EntityType
 }
 
-/** Runs in the transaction that indexed the items, so what it writes or enqueues goes with it. */
-export interface IndexFollower {
-  readonly indexed: (
-    items: ReadonlyArray<IndexedRef>,
-    reason: IndexReason,
-  ) => Effect.Effect<void, never, ContributionServices>
-}
-
 /** A person's data kept outside core's tables. */
 export interface PersonalData {
   /** Deletes or anonymises it, inside the member's deletion. */
@@ -89,42 +75,6 @@ export interface PersonalData {
   readonly withdrawAccess?: (userId: UserId) => Effect.Effect<void, never, CommandServices>
 }
 
-export interface NewProject {
-  readonly id: ProjectId
-  readonly slug: string
-  readonly name: string
-  readonly createdBy: UserId
-}
-
-/** What a new project gets besides its board and channel, inside its creation. */
-export interface ProjectProvisioner {
-  readonly provision: (project: NewProject) => Effect.Effect<void, never, CommandServices>
-}
-
-export interface DemoContent {
-  /** Rows of its content; a workspace holding any is not seeded again. */
-  readonly count: Effect.Effect<number, never, ContributionServices>
-  /** Adds its demo data after core's projects and before its channels, from the shared PRNG. */
-  readonly seed: (input: DemoSeed) => Effect.Effect<void, unknown, ContributionServices>
-}
-
-/** Values sealed under the server secret outside core's and components' stores. */
-export interface SealedValues {
-  /** Its count's name in the rotation's audit entry, such as `feedTokens`. */
-  readonly key: string
-  /** What one value is, for messages and the summary: `feed token`. */
-  readonly label: string
-  /** The sealing purpose. */
-  readonly purpose: string
-  /** Every sealed value, locked for the rotation's transaction. */
-  readonly list: Effect.Effect<
-    ReadonlyArray<{ readonly id: string; readonly sealed: Sealed }>,
-    never,
-    ContributionServices
-  >
-  readonly update: (id: string, sealed: Sealed) => Effect.Effect<void, never, ContributionServices>
-}
-
 /**
  * A column naming another item besides `parent_id`: retention purges an item with everything
  * linked under it, or keeps the whole group while one of them is live. Identifiers, not SQL.
@@ -136,47 +86,14 @@ export interface ItemLink {
   readonly child: string
 }
 
-/** A background job with its handler and, optionally, a schedule (UTC cron). */
-export interface FeatureJob {
-  // The data type of each job is its own; the registry keeps them side by side.
-  // oxlint-disable-next-line typescript/no-explicit-any
-  readonly definition: JobDefinition<string, any>
-  readonly run: (data: never, run: JobRun) => Effect.Effect<void, unknown, ContributionServices>
-  readonly schedule?: string
-}
-
-/** Work that runs for as long as the server does on an instance that runs jobs. */
-export interface BackgroundWork {
-  readonly start: Effect.Effect<void, never, ContributionServices | Scope.Scope>
-}
-
-/** An operator command: `audit <name> [args…]`. */
-export interface OperatorCommand {
-  readonly name: string
-  /** One line for `audit help`: `reembed   Drop embeddings and queue every item again`. */
-  readonly usage: string
-  readonly run: (
-    args: ReadonlyArray<string>,
-    print: (line: string) => void,
-  ) => Effect.Effect<void, unknown, ContributionServices>
-}
-
 export interface ContributionSlots {
   readonly rankers: Ranker
-  readonly indexFollowers: IndexFollower
   readonly personalData: PersonalData
-  readonly projectProvisioners: ProjectProvisioner
-  readonly demoContent: DemoContent
-  readonly sealedValues: SealedValues
-  readonly itemLinks: ItemLink
-  readonly jobs: FeatureJob
-  readonly backgroundWork: BackgroundWork
-  readonly commands: OperatorCommand
 }
 
 export type ContributionSlot = keyof ContributionSlots
 
-/** An entry and who contributed it: a feature's or a component's id. */
+/** An entry and who contributed it: the components' runtime. */
 export type Contributed<K extends ContributionSlot> = ContributionSlots[K] & {
   readonly owner: string
 }
@@ -234,21 +151,19 @@ export const contributedRankings = (input: {
   })
 
 /**
- * Tells every follower that `items` were indexed, in the caller's transaction, and announces them
- * (`ItemsIndexed`) with the caller's events once it commits.
+ * Announces that `items` were indexed (`ItemsIndexed`) with the caller's events once its
+ * transaction commits.
  */
 export const followIndexing = (items: ReadonlyArray<IndexedRef>, reason: IndexReason) =>
   Effect.gen(function* () {
     if (items.length === 0) return
     gatherIndexed((yield* CommandScope).events, items, reason)
-    for (const follower of (yield* Contributions).all("indexFollowers")) {
-      yield* follower.indexed(items, reason)
-    }
   })
 
 /**
- * Withdraws what lets `userId` in without a session: in every feature (`withdrawAccess`) and in
- * every installed component, from the tables its manifest declares (`sessionlessAccess`), so a
+ * Withdraws what lets `userId` in without a session: in every running component's contribution
+ * (`withdrawAccess`) and in every installed component, from the tables its manifest declares
+ * (`sessionlessAccess`), so a
  * stopped or disabled one is covered too. Runs in the transaction revoking their credentials.
  */
 export const withdrawAccess = (userId: UserId) =>

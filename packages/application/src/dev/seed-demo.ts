@@ -12,17 +12,7 @@ import * as tasks from "../tasks/commands.ts"
 import { type Actor, CurrentActor } from "@audit/domain/actor"
 import type { BoardId, ChannelId, MessageId, ProjectId, UserId } from "@audit/domain/ids"
 import { Data, Effect } from "effect"
-import { Contributions } from "../contributions.ts"
 import { DevReads } from "./ports.ts"
-
-/** What a feature's demo data builds on: core's people and projects, and the shared PRNG. */
-export interface DemoSeed {
-  readonly owner: Actor
-  readonly random: Random
-  readonly people: ReadonlyArray<Person>
-  readonly projects: ReadonlyArray<{ readonly id: ProjectId }>
-  readonly log: (line: string) => Effect.Effect<void>
-}
 
 /** The workspace state forbids seeding: content exists, or members exist without `--force`. */
 export class SeedRefused extends Data.TaggedError("SeedRefused")<{ readonly message: string }> {}
@@ -345,11 +335,7 @@ const seedChannels = (owner: Owner, rnd: Random, people: ReadonlyArray<Person>) 
 export const seedDemo = (options: { readonly force: boolean }) =>
   Effect.gen(function* () {
     const counts = yield* readCounts
-    const contributed = (yield* Contributions).all("demoContent")
-    let featureRows = 0
-    for (const content of contributed) featureRows += yield* content.count
-    const hasContent =
-      counts.projects + counts.tasks + counts.docs + counts.messages + featureRows > 0
+    const hasContent = counts.projects + counts.tasks + counts.docs + counts.messages > 0
     if (hasContent) {
       return yield* Effect.fail(
         new SeedRefused({
@@ -368,10 +354,7 @@ export const seedDemo = (options: { readonly force: boolean }) =>
     const rnd = makeRandom(SEED)
     const owner = yield* ensureOwner(counts.members)
     const people = yield* invitePeople(owner)
-    const projectRefs = yield* seedProjects(owner, rnd, people)
-    for (const content of contributed) {
-      yield* content.seed({ owner: owner.actor, random: rnd, people, projects: projectRefs, log })
-    }
+    yield* seedProjects(owner, rnd, people)
     yield* seedChannels(owner, rnd, people)
     yield* log(`done. Owner login: ${OWNER_EMAIL} / ${DEMO_PASSWORD}`)
   })

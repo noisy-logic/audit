@@ -1,11 +1,15 @@
 import { expect, test } from "@playwright/test"
-import { OWNER_STATE } from "./helpers.ts"
+import { enableGraph, OWNER_STATE } from "./helpers.ts"
 import { requireWebGL2 } from "./support/webgl.ts"
 
 test.use({ storageState: OWNER_STATE, viewport: { width: 1600, height: 1000 } })
 
 // A shared CI machine has slow minutes: the budget holds when one of three tries meets it.
 test.describe.configure({ retries: 2 })
+
+test.beforeEach(async ({ page }) => {
+  await enableGraph(page.request)
+})
 
 const NODES = 5000
 const EDGES = 10_000
@@ -78,13 +82,8 @@ const syntheticGraph = () => {
     id: nodeId(index),
     type: "doc",
     title: `Doc ${index}`,
-    ref: {
-      id: nodeId(index),
-      type: "doc",
-      title: `Doc ${index}`,
-      restricted: false,
-      deleted: false,
-    },
+    href: `/docs/${nodeId(index)}`,
+    projectId: null,
   }))
   const edges = Array.from({ length: EDGES }, (_, index) => ({
     source: nodeId(index % NODES),
@@ -105,11 +104,11 @@ const percentile = (values: ReadonlyArray<number>, p: number) => {
 test("a graph of 5,000 nodes stays interactive", async ({ page }) => {
   test.setTimeout(180_000)
   // The graph API answers with a fixture: the spec measures the client, not the server. The
-  // workspace graph without filters asks for a bare `/api/graph` (no query string), so the route
+  // workspace graph without filters asks for a bare `/api/components/graph/graph` (no query string), so the route
   // matches the path, whatever the query.
   const graph = syntheticGraph()
   await page.route(
-    (url) => url.pathname === "/api/graph",
+    (url) => url.pathname === "/api/components/graph/graph",
     (route) => route.fulfill({ json: graph }),
   )
   await page.goto("/")
