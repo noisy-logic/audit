@@ -11,13 +11,18 @@ import {
 import { setCommandPaletteOpen } from "@audit/web-core/palette/store"
 import type { SearchHit } from "@audit/domain/search/schema"
 import { quickFindQuery, searchResultsQuery } from "@audit/web-core/search"
+import { componentSearchQuery } from "@audit/web-core/search-page"
+import { componentHref, localized } from "@audit/web-core/extensions/text"
+import { i18n } from "@audit/web-core/i18n"
 import { sharesName } from "@audit/web-core/projects/names"
 import { t } from "@lingui/core/macro"
 import { useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
 import CircleCheck from "lucide-solid/icons/circle-check"
 import FileText from "lucide-solid/icons/file-text"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
+import Puzzle from "lucide-solid/icons/puzzle"
 import History from "lucide-solid/icons/rotate-ccw-clock"
+import Search from "lucide-solid/icons/search"
 import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { usePaletteOpen } from "../lib/reactive.ts"
@@ -70,7 +75,7 @@ export const Palette = (props: PaletteProps) => {
   // With nothing typed the server answers with the recent items. Typed, it is asked only for the
   // types this interface has a page for, so its limit is not spent on results that would be
   // left out (a calendar event, a doc).
-  const types = searchableTypes(router).join(",")
+  const types = searchableTypes(router.routeTree).join(",")
   /** The project whose pages are open: its hits come first, and `#34` is one of its tasks. */
   const openProject = () => {
     const slug = projectSlugFromPath(location().pathname)
@@ -96,6 +101,12 @@ export const Palette = (props: PaletteProps) => {
       staleTime: 15_000,
     }
   })
+  // What installed components find, a group each after the workspace's own results, as the
+  // search page lists them.
+  const fromComponents = useTypedQuery(() => ({
+    ...componentSearchQuery(searched()),
+    enabled: open() && searched() !== "",
+  }))
   const hits = () => (searched() === "" ? recents : found)
   const shownHits = createMemo((): ReadonlyArray<SearchHit> =>
     openProjectFirst(
@@ -170,6 +181,34 @@ export const Palette = (props: PaletteProps) => {
   // With nothing typed: the page's own actions first (in a project, "Create task"), what was
   // opened lately, the places, a few workspace commands (rare ones such as signing out wait to be
   // searched for). Typed: commands, places, then what the search found.
+  const componentGroups = createMemo((): ReadonlyArray<CommandGroup> =>
+    searched() === "" || searched() !== query().trim()
+      ? []
+      : (fromComponents.data ?? []).map((group) => ({
+          label: localized(group.title, i18n.locale),
+          items: group.hits.map((hit) => ({
+            id: `${HIT}${group.componentId}:${hit.id}`,
+            label: hit.title,
+            hint: localized(group.title, i18n.locale),
+            icon: Puzzle,
+            onSelect: () => void navigate({ href: componentHref(group.componentId, hit.path) }),
+          })),
+        })),
+  )
+  /** Everything the words find, on the search page with its filters and further pages. */
+  const searchPage = (): ReadonlyArray<CommandItem> =>
+    searched() === "" || !hasScreen(router, "/search")
+      ? []
+      : [
+          {
+            // Ranked as a result: Enter waits for the results before it, as for any other.
+            id: `${HIT}search-page`,
+            label: t`Search everything for “${searched()}”`,
+            icon: Search,
+            onSelect: () => void navigate({ to: "/search", search: { q: searched() } }),
+          },
+        ]
+
   const groups = createMemo((): ReadonlyArray<CommandGroup> =>
     query().trim() === ""
       ? [
@@ -187,6 +226,8 @@ export const Palette = (props: PaletteProps) => {
           { label: t`Commands`, items: [...local().page, ...local().commands] },
           { label: t`Go to`, items: local().places },
           { label: t`Results`, items: searched() === query().trim() ? hitItems() : [] },
+          ...componentGroups(),
+          { label: t`Search`, items: searched() === query().trim() ? searchPage() : [] },
         ],
   )
 
@@ -206,7 +247,10 @@ export const Palette = (props: PaletteProps) => {
       onQueryChange={type}
       groups={groups()}
       filter={false}
-      busy={query().trim() !== "" && (searched() !== query().trim() || hits().isFetching)}
+      busy={
+        query().trim() !== "" &&
+        (searched() !== query().trim() || hits().isFetching || fromComponents.isFetching)
+      }
       more={searched() !== "" && (found.data?.nextCursor ?? null) !== null}
       // A command named exactly, else the first row: what Enter runs is the row on top.
       preferred={preferredRow(

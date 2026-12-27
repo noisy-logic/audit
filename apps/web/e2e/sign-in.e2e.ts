@@ -79,7 +79,7 @@ const submitCredentials = async (page: Page, email: string, password: string) =>
 }
 
 const signedIn = (page: Page, origin: string) =>
-  expect(page).toHaveURL(`${origin}/projects`, { timeout: 15_000 })
+  expect(page).toHaveURL(`${origin}/`, { timeout: 15_000 })
 
 const signOut = async (page: Page) => {
   await page.getByRole("button", { name: /^Account:/ }).click()

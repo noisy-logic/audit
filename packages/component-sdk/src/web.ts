@@ -196,9 +196,12 @@ export interface EmbedProps {
   readonly id: string
 }
 
-/** A section on the side of a task's or a doc's page. */
+/**
+ * A section on the side of a task's or a doc's page, or on home (`id` is then the person's own,
+ * `projectId` null).
+ */
 export interface SectionProps {
-  readonly on: "task" | "doc"
+  readonly on: "task" | "doc" | "home"
   readonly id: string
   readonly projectId: string | null
 }

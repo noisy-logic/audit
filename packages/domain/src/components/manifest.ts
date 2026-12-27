@@ -279,10 +279,14 @@ export const ComponentContributions = Schema.Struct({
       }),
     ).check(Schema.isMaxLength(20)),
   ),
-  /** Sections on the side of a task's or a doc's page. */
+  /** Sections on the side of a task's or a doc's page, or on the person's home page. */
   sections: Schema.optionalKey(
     Schema.Array(
-      Schema.Struct({ id: OwnName, on: Schema.Literals(["task", "doc"]), title: LocalizedText }),
+      Schema.Struct({
+        id: OwnName,
+        on: Schema.Literals(["task", "doc", "home"]),
+        title: LocalizedText,
+      }),
     ).check(Schema.isMaxLength(10)),
   ),
   /** Views of the docs workspace's side pane. */

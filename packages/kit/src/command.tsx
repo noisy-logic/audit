@@ -236,10 +236,18 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                                   }}
                                 </Show>
                                 {/* On phones the hint (key, project) goes under the title, which keeps the width. */}
+                                {/* Each part takes its direction from its own text, so a
+                                    right-to-left name reads right in a left-to-right row. Both
+                                    give way when long; the hint first. */}
                                 <span class="flex min-w-0 items-baseline gap-3 max-sm:flex-col max-sm:gap-0">
-                                  <span class="max-w-full min-w-0 truncate">{item.label}</span>
+                                  <span dir="auto" class="max-w-full min-w-0 truncate">
+                                    {item.label}
+                                  </span>
                                   <Show when={item.hint}>
-                                    <span class="max-w-1/2 shrink-0 truncate text-sm text-fg-subtle max-sm:max-w-full">
+                                    <span
+                                      dir="auto"
+                                      class="min-w-0 shrink-2 truncate text-sm text-fg-subtle max-sm:max-w-full"
+                                    >
                                       {item.hint}
                                     </span>
                                   </Show>

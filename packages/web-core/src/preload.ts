@@ -27,6 +27,12 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
   // The session and the sidebar's lists (`routes/_app.tsx`).
   _app: { urls: ["/api/me", "/api/search/quick?q=", "/api/projects"] },
   "_app.projects.index": { urls: ["/api/members"] },
+  // Home asks for the person's tasks by their id, which the boot script does not know.
+  "_app.index": { urls: ["/api/notifications?archived=false", "/api/members"] },
+  // The archive (`view=archived`) asks for another list.
+  "_app.inbox": { urls: ["/api/notifications?archived=false", "/api/members"], search: ["item"] },
+  // The hits' request depends on the types this interface opens, known once the app runs.
+  "_app.search": { urls: ["/api/members"] },
   "_app.p.$slug.board": {
     urls: ["/api/projects/at/$slug/board", "/api/members", "/api/tags"],
     search: ["task", "comment", "new"],

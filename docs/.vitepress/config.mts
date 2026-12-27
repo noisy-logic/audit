@@ -41,6 +41,7 @@ export default defineConfig({
       {
         text: "User guide",
         items: [
+          { text: "Home", link: "/user/home" },
           { text: "Projects and board", link: "/user/projects-and-board" },
           { text: "Docs", link: "/user/docs" },
           { text: "Markdown dialect", link: "/user/markdown" },

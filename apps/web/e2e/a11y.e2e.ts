@@ -2,11 +2,8 @@ import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test"
 import { OWNER_STATE, api, enableCalendar, unique } from "./helpers.ts"
 
-/** Every main route of the signed-in app. The settings and admin routes are in `a11y-admin.e2e.ts`. `{project}`, `{channel}` and `{doc}` are filled from fixtures. */
+/** Every main route of the signed-in app. The settings and admin routes are in `a11y-admin.e2e.ts`; home, the inbox and search in their own specs. `{project}`, `{channel}` and `{doc}` are filled from fixtures. */
 const ROUTES: ReadonlyArray<string> = [
-  "/",
-  "/search",
-  "/inbox",
   "/projects",
   "/chat",
   "/docs",
@@ -17,7 +14,7 @@ const ROUTES: ReadonlyArray<string> = [
 ]
 
 /** Routes checked at a phone width, where the bottom tab bar and the sidebar sheet replace the rail. */
-const MOBILE_ROUTES: ReadonlyArray<string> = ["/", "/inbox", "/chat", "/docs", "/p/{project}/board"]
+const MOBILE_ROUTES: ReadonlyArray<string> = ["/chat", "/docs", "/p/{project}/board"]
 
 const BLOCKING_IMPACTS: ReadonlyArray<string> = ["serious", "critical"]
 

@@ -56,8 +56,15 @@ export const inboxHref = (notification: Notification): string | null => {
   const ref = text(payload, "ref")
   const task = ref === null ? null : parseTaskRef(ref)
   const commentId = text(payload, "commentId")
-  if (task !== null) {
-    const path = taskHref(task.slug, task.number)
+  // Without a ref the reader may read the task (its entity) but not see its project, whose name
+  // may be confidential: the task opens by its id.
+  const path =
+    task !== null
+      ? taskHref(task.slug, task.number)
+      : typeof payload["number"] === "number"
+        ? `/t/${entityId}`
+        : null
+  if (path !== null) {
     return commentId === null ? path : `${path}?comment=${encodeURIComponent(commentId)}`
   }
   // A doc comment mention is on the doc; older ones carried only the comment.
@@ -99,7 +106,9 @@ export const snippetOf = (notification: Notification): string =>
 export const subjectOf = (notification: Notification): string => {
   const { payload } = notification
   const title = text(payload, "title")
-  const ref = text(payload, "ref")
+  // A task of a project the reader may not see goes by its number alone, as on its page.
+  const number = payload["number"]
+  const ref = text(payload, "ref") ?? (typeof number === "number" ? `#${number}` : null)
   if (ref !== null) return title === null ? ref : `${ref} ${title}`
   return title ?? ""
 }

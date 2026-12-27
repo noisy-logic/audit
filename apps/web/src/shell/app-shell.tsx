@@ -139,7 +139,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   })
   const backHref = createMemo(() => {
     view()
-    return untrack(() => sidebarBackPath()) ?? "/projects"
+    return untrack(() => sidebarBackPath()) ?? "/"
   })
   // A navigation closes the phone drawer.
   createEffect(on(pathname, () => setDrawer(false), { defer: true }))

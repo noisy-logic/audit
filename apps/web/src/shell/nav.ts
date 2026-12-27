@@ -1,7 +1,7 @@
 import type { Icon } from "@audit/kit/button"
 import type { EntityType } from "@audit/domain/entity"
 import { navIconName, type NavIconName } from "@audit/web-core/navigation"
-import type { AnyRouter } from "@tanstack/solid-router"
+import type { AnyRoute, AnyRouter } from "@tanstack/solid-router"
 import Archive from "lucide-solid/icons/archive"
 import Bell from "lucide-solid/icons/bell"
 import Building from "lucide-solid/icons/building"
@@ -84,15 +84,21 @@ declare module "@tanstack/solid-router" {
   }
 }
 
-/**
- * The types of search result that have a page here: what the routes registered say they open, so
- * the list grows by itself as pages and components' pages arrive.
- */
-export const searchableTypes = (router: AnyRouter): ReadonlyArray<EntityType> => [
-  ...new Set(
-    Object.values(router.routesById).flatMap((route) => route.options.staticData?.opens ?? []),
-  ),
+const opensBelow = (route: AnyRoute): ReadonlyArray<EntityType> => [
+  ...(route.options.staticData?.opens ?? []),
+  ...Object.values<AnyRoute>(route.children ?? {}).flatMap(opensBelow),
 ]
+
+/**
+ * The types of search result that have a page here: what the routes under `route` (any route of
+ * the tree: its root is found) say they open, so the list grows by itself as pages and
+ * components' pages arrive. A loader has its route, not the router.
+ */
+export const searchableTypes = (route: AnyRoute): ReadonlyArray<EntityType> => {
+  let root = route
+  while (root.parentRoute !== undefined) root = root.parentRoute
+  return [...new Set(opensBelow(root))]
+}
 
 /**
  * Whether the app has a page for `path`. The sidebar, the phone tab bar, the palette and the `g`

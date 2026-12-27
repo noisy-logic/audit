@@ -30,9 +30,9 @@ describe("inboxHref", () => {
       "/p/ops/t/42?comment=c9",
     ],
     [
-      "a task whose project the reader may not see has no page to open",
+      "a task whose project the reader may not see opens by its id",
       { kind: "task_assigned", payload: { projectId: "p1", number: 42, title: "Plan" } },
-      null,
+      "/t/m1",
     ],
     ["chat mention opens the message", { payload: { channelId: "c1" } }, "/c/c1/t/m1"],
     [
@@ -74,12 +74,12 @@ describe("subjectOf", () => {
     expect(subjectOf(notification)).toBe("Quarterly plan")
   })
 
-  test("a task reads as its current ref and title, and as its title alone without a ref", () => {
+  test("a task reads as its current ref and title, and by its number without a ref", () => {
     const payload = { projectId: "p1", number: 42, title: "Fix login" }
     expect(subjectOf(note({ payload: { ...payload, ref: "engineering#42" } }))).toBe(
       "engineering#42 Fix login",
     )
-    expect(subjectOf(note({ payload }))).toBe("Fix login")
+    expect(subjectOf(note({ payload }))).toBe("#42 Fix login")
   })
 })
 

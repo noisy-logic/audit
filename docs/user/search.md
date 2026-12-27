@@ -19,8 +19,19 @@ its name. Inside a project, `#` and a number offer its tasks.
 
 ## Search page
 
-Open **Search** for full results. Filter by type (task, doc, message, channel, event, person, team,
-project), project, author, updated date range, and "mentions me". Results load in pages of up to 50.
+Open **Search** for full results, or pick **Search everything for “…”** at the end of the palette's
+results. The page and the palette list the same results in the same order.
+
+Filter by type, project, person (who wrote or changed it), when it was last updated (today, the past
+week, month or year, or a range of your own) and "mentions me". A range takes dates as you write
+them: `12/3`, `3 March`, `yesterday`, `next friday`, `in 3 days`, `en 3 días`; `next week` is its
+Monday. Naming a project first (`ops/`, `ops#`) searches only that project, as in the palette.
+
+Results come 20 at a time; **Show more results** loads the next ones. What installed components
+find, such as mail, follows in a group of its own; a component's results are only ever your own.
+
+Keyboard: `↓` from the search field goes to the results, `↑` and `↓` move between them and `Enter`
+opens one.
 
 Searchable content: task numbers and descriptions, project names and addresses, channel names and topics,
 event descriptions and locations, messages, comments, document text, people, teams, and file names.
