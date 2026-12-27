@@ -396,7 +396,9 @@ const PasskeysSection = (props: { base: string }) => {
             id: "added",
             header: t`Added`,
             phone: "labelled",
-            cell: (key) => formatDateTime(new Date(key.createdAt)),
+            cell: (key) => (
+              <span class="whitespace-nowrap">{formatDateTime(new Date(key.createdAt))}</span>
+            ),
           },
         ]}
         rowMenu={(key) => [{ label: t`Remove`, danger: true, onSelect: () => setRemoving(key) }]}
@@ -498,7 +500,9 @@ const SessionsSection = () => {
             id: "seen",
             header: t`Last active`,
             phone: "labelled",
-            cell: (entry) => formatDateTime(entry.lastSeenAt),
+            cell: (entry) => (
+              <span class="whitespace-nowrap">{formatDateTime(entry.lastSeenAt)}</span>
+            ),
           },
         ]}
         rowMenu={(entry) =>
@@ -598,7 +602,7 @@ const IdentitiesSection = (props: { security: OwnSecurity | undefined }) => {
             header: t`On`,
             phone: "labelled",
             from: "lg",
-            cell: (link) => formatDateTime(link.createdAt),
+            cell: (link) => <span class="whitespace-nowrap">{formatDateTime(link.createdAt)}</span>,
           },
         ]}
         rowMenu={(link) => [

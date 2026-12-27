@@ -169,9 +169,9 @@ export const AdminAuditPage = () => {
               header: t`Entity`,
               phone: "labelled",
               cell: (event) => (
-                <span class="flex min-w-0 flex-col">
-                  <span class="text-sm text-fg-subtle">{event.entityType ?? "—"}</span>
-                  <span class="truncate font-mono text-xs">{event.entityId ?? ""}</span>
+                <span class="block max-w-80 truncate text-sm text-fg-subtle">
+                  {event.entityType ?? "—"}{" "}
+                  <span class="font-mono text-xs">{event.entityId ?? ""}</span>
                 </span>
               ),
             },
@@ -180,7 +180,7 @@ export const AdminAuditPage = () => {
               header: t`When`,
               width: "w-44",
               phone: "labelled",
-              cell: (event) => formatDateTime(event.at),
+              cell: (event) => <span class="whitespace-nowrap">{formatDateTime(event.at)}</span>,
             },
           ]}
         />

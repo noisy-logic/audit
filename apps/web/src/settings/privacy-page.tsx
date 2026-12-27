@@ -64,7 +64,9 @@ export const PrivacyPage = () => {
               id: "since",
               header: t`Since`,
               phone: "labelled",
-              cell: (entry) => formatDateTime(entry.createdAt),
+              cell: (entry) => (
+                <span class="whitespace-nowrap">{formatDateTime(entry.createdAt)}</span>
+              ),
             },
           ]}
           rowMenu={(entry) => [

@@ -332,120 +332,125 @@ const ProviderSteps = (props: {
 
   return (
     <>
-      <form onSubmit={submit}>
-        <SettingsSection
-          title={t`Settings of ${label()}`}
-          description={
-            props.provider.redirectUri === null
-              ? t`Saved settings take effect after a switch, or at once for the provider in use.`
-              : t`Give the provider this return address: ${props.provider.redirectUri}`
-          }
-          footer={
-            <Button type="submit" variant="primary" disabled={!unsaved()} loading={saving()}>
-              {t`Save provider settings`}
-            </Button>
-          }
-        >
-          <For each={props.provider.fields}>
-            {(field) => {
-              const fieldId = createUniqueId()
-              return (
-                <SettingsRow
-                  label={text(field.label)}
-                  description={field.help === undefined ? undefined : text(field.help)}
-                  for={fieldId}
-                  stacked={field.kind === "list"}
-                >
-                  <Show
-                    when={field.kind === "boolean"}
-                    fallback={
-                      field.kind === "list" ? (
-                        <Textarea
-                          id={fieldId}
-                          rows={3}
-                          class="w-full"
-                          value={(
-                            (valueOf(field.name) as ReadonlyArray<string> | undefined) ?? []
-                          ).join("\n")}
-                          onInput={(event) =>
-                            setValues((current) => ({
-                              ...current,
-                              [field.name]: event.currentTarget.value
-                                .split("\n")
-                                .filter((line) => line.trim() !== ""),
-                            }))
-                          }
-                        />
-                      ) : (
-                        <Input
-                          id={fieldId}
-                          class="w-full sm:w-80"
-                          type={
-                            field.kind === "secret"
-                              ? "password"
-                              : field.kind === "number"
-                                ? "number"
-                                : field.kind === "url"
-                                  ? "url"
-                                  : "text"
-                          }
-                          dir={field.kind === "url" || field.kind === "secret" ? "ltr" : "auto"}
-                          required={
-                            field.required &&
-                            !(
+      {/* The built-in provider has nothing to set. */}
+      <Show when={props.provider.fields.length > 0 || !builtin()}>
+        <form onSubmit={submit}>
+          <SettingsSection
+            title={t`Settings of ${label()}`}
+            description={
+              props.provider.redirectUri === null
+                ? t`Saved settings take effect after a switch, or at once for the provider in use.`
+                : t`Give the provider this return address: ${props.provider.redirectUri}`
+            }
+            footer={
+              <Button type="submit" variant="primary" disabled={!unsaved()} loading={saving()}>
+                {t`Save provider settings`}
+              </Button>
+            }
+          >
+            <For each={props.provider.fields}>
+              {(field) => {
+                const fieldId = createUniqueId()
+                return (
+                  <SettingsRow
+                    label={text(field.label)}
+                    description={field.help === undefined ? undefined : text(field.help)}
+                    for={fieldId}
+                    stacked={field.kind === "list"}
+                  >
+                    <Show
+                      when={field.kind === "boolean"}
+                      fallback={
+                        field.kind === "list" ? (
+                          <Textarea
+                            id={fieldId}
+                            rows={3}
+                            class="w-full"
+                            value={(
+                              (valueOf(field.name) as ReadonlyArray<string> | undefined) ?? []
+                            ).join("\n")}
+                            onInput={(event) =>
+                              setValues((current) => ({
+                                ...current,
+                                [field.name]: event.currentTarget.value
+                                  .split("\n")
+                                  .filter((line) => line.trim() !== ""),
+                              }))
+                            }
+                          />
+                        ) : (
+                          <Input
+                            id={fieldId}
+                            class="w-full sm:w-80"
+                            type={
+                              field.kind === "secret"
+                                ? "password"
+                                : field.kind === "number"
+                                  ? "number"
+                                  : field.kind === "url"
+                                    ? "url"
+                                    : "text"
+                            }
+                            dir={field.kind === "url" || field.kind === "secret" ? "ltr" : "auto"}
+                            required={
+                              field.required &&
+                              !(
+                                field.kind === "secret" &&
+                                props.provider.secretsSet.includes(field.name)
+                              )
+                            }
+                            placeholder={
                               field.kind === "secret" &&
                               props.provider.secretsSet.includes(field.name)
-                            )
-                          }
-                          placeholder={
-                            field.kind === "secret" &&
-                            props.provider.secretsSet.includes(field.name)
-                              ? t`Set; leave empty to keep it`
-                              : undefined
-                          }
-                          autocomplete="off"
-                          value={
-                            field.kind === "secret"
-                              ? ((values()[field.name] as string | undefined) ?? "")
-                              : String(valueOf(field.name) ?? "")
-                          }
-                          onInput={(event) => {
-                            const raw = event.currentTarget.value
-                            setValues((current) => ({
-                              ...current,
-                              [field.name]: field.kind === "number" ? Number(raw) : raw,
-                            }))
-                          }}
-                        />
-                      )
-                    }
-                  >
-                    <Switch
-                      label={text(field.label)}
-                      hideLabel
-                      checked={valueOf(field.name) === true}
-                      onChange={(on) => setValues((current) => ({ ...current, [field.name]: on }))}
-                    />
-                  </Show>
-                </SettingsRow>
-              )
-            }}
-          </For>
-          <Show when={!builtin()}>
-            <SettingsRow
-              label={t`Link accounts by verified email`}
-              description={t`Your choice: someone the provider says owns an address already in the workspace is signed in as that person. Off: an admin links each one by hand.`}
-            >
-              <Switch
+                                ? t`Set; leave empty to keep it`
+                                : undefined
+                            }
+                            autocomplete="off"
+                            value={
+                              field.kind === "secret"
+                                ? ((values()[field.name] as string | undefined) ?? "")
+                                : String(valueOf(field.name) ?? "")
+                            }
+                            onInput={(event) => {
+                              const raw = event.currentTarget.value
+                              setValues((current) => ({
+                                ...current,
+                                [field.name]: field.kind === "number" ? Number(raw) : raw,
+                              }))
+                            }}
+                          />
+                        )
+                      }
+                    >
+                      <Switch
+                        label={text(field.label)}
+                        hideLabel
+                        checked={valueOf(field.name) === true}
+                        onChange={(on) =>
+                          setValues((current) => ({ ...current, [field.name]: on }))
+                        }
+                      />
+                    </Show>
+                  </SettingsRow>
+                )
+              }}
+            </For>
+            <Show when={!builtin()}>
+              <SettingsRow
                 label={t`Link accounts by verified email`}
-                hideLabel
-                checked={linkByEmail()}
-                onChange={setLinkByEmail}
-              />
-            </SettingsRow>
-          </Show>
-        </SettingsSection>
-      </form>
+                description={t`Your choice: someone the provider says owns an address already in the workspace is signed in as that person. Off: an admin links each one by hand.`}
+              >
+                <Switch
+                  label={t`Link accounts by verified email`}
+                  hideLabel
+                  checked={linkByEmail()}
+                  onChange={setLinkByEmail}
+                />
+              </SettingsRow>
+            </Show>
+          </SettingsSection>
+        </form>
+      </Show>
 
       <SettingsSection
         title={switchNeeded() ? t`Test before switching` : t`Test the provider in use`}

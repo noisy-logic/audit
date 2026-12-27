@@ -186,7 +186,9 @@ export const AdminInvitesPage = () => {
                 width: "w-32",
                 phone: "labelled",
                 from: "lg",
-                cell: (invite) => formatDate(invite.expiresAt),
+                cell: (invite) => (
+                  <span class="whitespace-nowrap">{formatDate(invite.expiresAt)}</span>
+                ),
               },
             ]}
             rowMenu={(invite) =>

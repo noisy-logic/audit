@@ -152,9 +152,9 @@ export const AdminMembersPage = () => {
                 cell: (member) =>
                   member.deactivatedAt === null ? (
                     member.lastSeenAt === null ? (
-                      t`Never signed in`
+                      <span class="whitespace-nowrap">{t`Never signed in`}</span>
                     ) : (
-                      formatDate(member.lastSeenAt)
+                      <span class="whitespace-nowrap">{formatDate(member.lastSeenAt)}</span>
                     )
                   ) : (
                     <Badge tone="warning">{t`Deactivated`}</Badge>

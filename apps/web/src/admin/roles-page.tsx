@@ -189,7 +189,9 @@ export const AdminRolesPage = () => {
                 width: "w-32",
                 phone: "labelled",
                 from: "lg",
-                cell: (entry) => formatDate(entry.createdAt),
+                cell: (entry) => (
+                  <span class="whitespace-nowrap">{formatDate(entry.createdAt)}</span>
+                ),
               },
             ]}
             rowMenu={(entry) => [

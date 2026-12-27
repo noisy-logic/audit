@@ -59,6 +59,7 @@ export const AdminTeamsPage = () => {
             rows={teams.isPending ? undefined : (teams.data ?? [])}
             rowId={(team) => team.id}
             rowLabel={(team) => team.name}
+            phone="stack"
             empty={<p class="px-4 py-3 text-sm text-fg-subtle">{t`No teams yet.`}</p>}
             columns={[
               {
@@ -67,7 +68,7 @@ export const AdminTeamsPage = () => {
                 cell: (team) => (
                   <button
                     type="button"
-                    class="truncate rounded-sm text-start font-medium text-fg-strong underline-offset-2 hover:underline"
+                    class="block max-w-full truncate rounded-sm text-start font-medium text-fg-strong underline-offset-2 hover:underline"
                     dir="auto"
                     onClick={() => setOpen(team)}
                   >
