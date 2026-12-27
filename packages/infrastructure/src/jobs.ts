@@ -159,6 +159,14 @@ export const pgBossLayer = (options: {
                     : { localGroupConcurrency: workOptions.perGroup }),
                 },
                 async (batch) => {
+                  // pg-boss waits a full polling interval after every batch, even with more jobs
+                  // due: under `perGroup` a group's backlog would run one job per interval. A
+                  // worker that just ran a batch looks again at once instead; it waits only once a
+                  // fetch comes back empty. The busy workers of the queue are this one and others
+                  // that will look again after their own batch anyway.
+                  for (const worker of boss.getWipData()) {
+                    if (worker.name === job.name && worker.count > 0) boss.notifyWorker(worker.id)
+                  }
                   for (const item of batch) {
                     const exit = await Effect.runPromiseExitWith(context)(
                       decode(item.data).pipe(
