@@ -128,7 +128,7 @@ export const ColumnView = (props: ColumnViewProps) => {
         const entry = entries.at(-1)
         if (entry !== undefined) setNear(entry.isIntersecting)
       },
-      { root: board, rootMargin: "0px 100%" },
+      { root: board, rootMargin: "0px 50%" },
     )
     watch.observe(section)
     onCleanup(() => watch.disconnect())
