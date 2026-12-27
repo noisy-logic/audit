@@ -840,15 +840,17 @@ test("an open card sits whole beside the panel, the board shows whole columns, a
   await expect(panel).toBeHidden()
   await expect.poll(position).toBe(before)
 
-  // Closed while the board is still moving there, and opened again while it is moving back: the
-  // place it goes back to is still the one the person had it at.
+  // Closed while the board is still moving there, and opened again while it is moving back, twice
+  // in a row: the place it goes back to is still the one the person had it at.
   const title = page.locator(`[data-task-id="${far.id}"] [data-card-title]`)
   await title.click()
-  await expect.poll(position).toBeGreaterThan(before)
-  await page.keyboard.press("Escape")
-  await expect(panel).toBeHidden()
-  await title.click()
-  await expect(panel).toBeVisible()
+  for (let round = 0; round < 2; round++) {
+    await expect.poll(position).toBeGreaterThan(before)
+    await page.keyboard.press("Escape")
+    await expect(panel).toBeHidden()
+    await title.click()
+    await expect(panel).toBeVisible()
+  }
   await expect.poll(cut).toBe(false)
   await page.keyboard.press("Escape")
   await expect(panel).toBeHidden()

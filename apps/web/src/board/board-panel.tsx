@@ -121,6 +121,7 @@ export const createBoardPanel = (options: {
    * some place in between, which is not where the person had it.
    */
   let returning: number | undefined
+  let returned = 0
   const restoreScroll = () => {
     const moved = scrolled
     scrolled = undefined
@@ -134,7 +135,9 @@ export const createBoardPanel = (options: {
     returning = moved.from
     // After the board took its full width back, so the way back is not cut short.
     requestAnimationFrame(() => board.scrollTo({ left: moved.from, behavior: scrollMotion() }))
-    window.setTimeout(() => (returning = undefined), SCROLL_BACK_MS)
+    // Each way back has its own time: an earlier one running out must not end this one.
+    window.clearTimeout(returned)
+    returned = window.setTimeout(() => (returning = undefined), SCROLL_BACK_MS)
   }
   /** The panel's element, found from its title once it is drawn. */
   let panelTitle: HTMLElement | undefined
