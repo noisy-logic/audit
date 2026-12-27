@@ -94,14 +94,19 @@ const placeGutter = (button: HTMLElement, editable: boolean) => {
   else button.style.setProperty("position-anchor", button.dataset["anchor"] ?? null)
 }
 
+const toggleLabel = (folded: boolean, label: string) =>
+  folded ? t`Unfold ${label}` : t`Fold ${label}`
+
 const toggleButton = (view: EditorView, blockKey: string, folded: boolean, label: string) => {
   const button = document.createElement("button")
   button.type = "button"
   button.className = "fold-toggle"
   button.contentEditable = "false"
   button.tabIndex = toggleTabIndex(view)
+  button.dataset["foldKey"] = blockKey
+  if (folded) button.dataset["folded"] = ""
   button.setAttribute("aria-expanded", String(!folded))
-  button.setAttribute("aria-label", folded ? t`Unfold ${label}` : t`Fold ${label}`)
+  button.setAttribute("aria-label", toggleLabel(folded, label))
   button.addEventListener("mousedown", (event) => event.preventDefault())
   button.addEventListener("click", () => setFold(view, blockKey, !folded))
   return button
@@ -134,7 +139,8 @@ const decorate = (doc: PmNode, folds: Folds): DecorationSet => {
     const isHeading = node.type.name === "heading"
     const anchor = `--fold-${String(headings)}`
     if (isHeading) headings += 1
-    const toggleKey = `fold:${block.key}:${folded ? 1 : 0}:${label}`
+    // Not the label: typing in a heading keeps its toggle, whose name the plugin view renames.
+    const toggleKey = `fold:${block.key}:${folded ? 1 : 0}`
     if (!isHeading) {
       decorations.push(
         Decoration.widget(pos + 1, (view) => toggleButton(view, block.key, folded, label), {
@@ -317,11 +323,24 @@ export const Folding = Extension.create<FoldingOptions>({
         props: {
           decorations: (state) => key.getState(state)?.decorations,
         },
-        // Switching between editing and reading keeps the drawn toggles: retab them.
+        // Switching between editing and reading keeps the drawn toggles: retab them. A heading
+        // or callout whose text changed keeps its toggle too: rename it.
         view: (initial) => {
           let editable = initial.editable
           return {
-            update: (view) => {
+            update: (view, previous) => {
+              if (view.state.doc !== previous.doc) {
+                const labels = new Map(
+                  foldables(view.state.doc).map((block) => [block.key, labelOf(block.node)]),
+                )
+                for (const button of view.dom.querySelectorAll<HTMLElement>(".fold-toggle")) {
+                  const label = labels.get(button.dataset["foldKey"] ?? "")
+                  if (label === undefined) continue
+                  const name = toggleLabel(button.dataset["folded"] !== undefined, label)
+                  if (button.getAttribute("aria-label") !== name)
+                    button.setAttribute("aria-label", name)
+                }
+              }
               if (view.editable === editable) return
               editable = view.editable
               const tabIndex = toggleTabIndex(view)

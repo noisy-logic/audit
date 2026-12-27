@@ -65,6 +65,7 @@ import type * as Y from "yjs"
 import { fromStore } from "../lib/reactive.ts"
 import { createEditor } from "./binding.ts"
 import { EmbedScope } from "./blocks.tsx"
+import { CaretScroll } from "./caret-scroll.ts"
 import { RichTextScopeContext, type RichTextScope } from "./chips.tsx"
 import { ChipMenu, DocRendererContext } from "./link-preview.tsx"
 import { editorNodeViews } from "./node-views.tsx"
@@ -325,6 +326,7 @@ const Surface = (props: EditorSurfaceProps) => {
         : extension,
     ),
     keys,
+    CaretScroll,
     ...(variant === "collab" ? [] : [UndoRedo]),
     Placeholder.configure({ placeholder: () => props.placeholder ?? "" }),
     CodeHighlight,

@@ -216,14 +216,26 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
   const provider = connection.provider
   const [synced, setSynced] = createSignal(provider.isSynced)
   const [pending, setPending] = createSignal(provider.hasUnsyncedChanges)
+  // Each key is sent and confirmed within moments: "Saving" holds until nothing has waited for a
+  // short while, instead of the status bar changing twice on every key.
+  let settle: ReturnType<typeof setTimeout> | undefined
   const follow = () => {
     setSynced(provider.isSynced)
-    setPending(provider.hasUnsyncedChanges)
+    if (provider.hasUnsyncedChanges) {
+      clearTimeout(settle)
+      settle = undefined
+      setPending(true)
+    } else
+      settle ??= setTimeout(() => {
+        settle = undefined
+        setPending(provider.hasUnsyncedChanges)
+      }, 300)
   }
   provider.on("synced", follow)
   provider.on("unsyncedChanges", follow)
   provider.on("status", follow)
   onCleanup(() => {
+    clearTimeout(settle)
     provider.off("synced", follow)
     provider.off("unsyncedChanges", follow)
     provider.off("status", follow)
