@@ -7180,6 +7180,10 @@ msgstr "Ninguno"
 msgid "Not a date, so it stays {saved}. Enter a date like {example}"
 msgstr "No es una fecha, así que sigue siendo {saved}. Escribe una fecha como {example}"
 
+#: ../web-core/src/tasks/update.ts
+msgid "Not assigned: that person cannot see this task. Share its project or board with them first."
+msgstr "Sin asignar: esa persona no puede ver esta tarea. Comparte antes con ella su proyecto o tablero."
+
 #: ../../apps/web/src/routes/_app.admin.email.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Not configured"
@@ -7942,6 +7946,7 @@ msgstr "Aquí no se puede restablecer la contraseña. Pregunta al propietario de
 #~ msgstr "Registros pendientes"
 
 #: ../../apps/web/src/projects/projects-page.tsx
+#: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/navigation.ts
 msgid "People"
 msgstr "Personas"

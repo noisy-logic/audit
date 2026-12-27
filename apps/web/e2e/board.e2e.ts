@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test"
-import { anotherMember, api, BASE_URL, openBoard, paragraph, unique } from "./helpers.ts"
+import { anotherMember, api, OWNER, BASE_URL, openBoard, paragraph, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -538,6 +538,49 @@ test("a task on a board shared alone opens by its id, its project named only as 
   // Someone who may see the project goes on to the task's address under it.
   await page.goto(`/t/${task.id}`)
   await expect(page).toHaveURL(new RegExp(`/p/${board.slug}/t/${task.number}$`))
+})
+
+test("assignees are picked from the keyboard, and someone who cannot see the task is told why", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Assign keys", { visibility: "restricted" })
+  const task = await createTask(page.request, board, unique("Assign me"))
+  // A member of the workspace, not of this restricted project.
+  const someone = await anotherMember(page, browser)
+  await someone.context.close()
+  await page.goto(`/p/${board.slug}/board?task=${task.number}`)
+  const panel = page.getByRole("dialog", { name: new RegExp(`^#${task.number}\\b`) })
+  const field = panel.getByRole("button", { name: /^Assignees/ })
+  const find = page.getByRole("combobox", { name: "Find a person", exact: true })
+
+  // Typing leaves one person; Enter assigns them and the field keeps the focus.
+  await field.click()
+  await expect(find).toBeFocused()
+  await page.keyboard.type(OWNER.name.slice(0, 4))
+  await page.keyboard.press("Enter")
+  const me = page.getByRole("option", { name: OWNER.name, exact: true })
+  await expect(me).toHaveAttribute("aria-selected", "true")
+  await expect(find).toBeFocused()
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  await expect(field).toHaveAccessibleName(`Assignees ${OWNER.name}`)
+
+  // Arrows move through the list; Enter on someone who cannot see the task says why.
+  await field.click()
+  await page.keyboard.type(someone.name)
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("ArrowUp")
+  await expect(find).toHaveAttribute(
+    "aria-activedescendant",
+    (await page.getByRole("option", { name: someone.name, exact: true }).getAttribute("id"))!,
+  )
+  await page.keyboard.press("Enter")
+  await expect(page.getByText(/that person cannot see this task/)).toBeVisible()
+  await expect(page.getByRole("option", { name: someone.name, exact: true })).toHaveAttribute(
+    "aria-selected",
+    "false",
+  )
 })
 
 test("the palette finds a task by its ref, and by its number inside its project", async ({

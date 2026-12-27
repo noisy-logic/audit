@@ -237,7 +237,7 @@ export type SearchFieldProps = Omit<InputProps, "type" | "icon" | "end" | "onInp
 /** Search: a magnifier, a clear button once there is text, Escape clears. */
 export const SearchField = (props: SearchFieldProps) => {
   const strings = useStrings()
-  const [local, rest] = splitProps(props, ["value", "onValueChange", "shortcut"])
+  const [local, rest] = splitProps(props, ["value", "onValueChange", "shortcut", "onKeyDown"])
   return (
     <Input
       type="search"
@@ -247,6 +247,9 @@ export const SearchField = (props: SearchFieldProps) => {
       value={local.value}
       onInput={(event) => local.onValueChange(event.currentTarget.value)}
       onKeyDown={(event) => {
+        // The page's own keys first (a list it drives); what it takes, the field leaves alone.
+        if (typeof local.onKeyDown === "function") local.onKeyDown(event)
+        if (event.defaultPrevented) return
         if (event.key === "Escape" && local.value !== "") {
           event.preventDefault()
           event.stopPropagation()

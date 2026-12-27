@@ -7188,6 +7188,10 @@ msgstr "None"
 msgid "Not a date, so it stays {saved}. Enter a date like {example}"
 msgstr "Not a date, so it stays {saved}. Enter a date like {example}"
 
+#: ../web-core/src/tasks/update.ts
+msgid "Not assigned: that person cannot see this task. Share its project or board with them first."
+msgstr "Not assigned: that person cannot see this task. Share its project or board with them first."
+
 #: ../../apps/web/src/routes/_app.admin.email.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Not configured"
@@ -7950,6 +7954,7 @@ msgstr "Password resets are not available here. Ask the workspace owner."
 #~ msgstr "Pending sign-ups"
 
 #: ../../apps/web/src/projects/projects-page.tsx
+#: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/navigation.ts
 msgid "People"
 msgstr "People"

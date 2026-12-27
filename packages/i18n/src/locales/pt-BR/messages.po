@@ -7179,6 +7179,10 @@ msgstr "Nenhum"
 msgid "Not a date, so it stays {saved}. Enter a date like {example}"
 msgstr "Não é uma data, então continua {saved}. Digite uma data como {example}"
 
+#: ../web-core/src/tasks/update.ts
+msgid "Not assigned: that person cannot see this task. Share its project or board with them first."
+msgstr "N�o atribu�do: essa pessoa n�o pode ver esta tarefa. Compartilhe antes o projeto ou o quadro com ela."
+
 #: ../../apps/web/src/routes/_app.admin.email.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Not configured"
@@ -7941,6 +7945,7 @@ msgstr "Não é possível redefinir a senha aqui. Fale com o proprietário do es
 #~ msgstr "Cadastros pendentes"
 
 #: ../../apps/web/src/projects/projects-page.tsx
+#: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/navigation.ts
 msgid "People"
 msgstr "Pessoas"

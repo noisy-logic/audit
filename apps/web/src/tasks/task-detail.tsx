@@ -292,6 +292,12 @@ const AssigneesField = (props: {
         ? props.value.filter((other) => other !== userId)
         : [...props.value, userId],
     )
+  /** The person the arrow keys are on; the first again whenever the search changes. */
+  const [active, setActive] = createSignal(0)
+  const activePerson = () => {
+    const list = found()
+    return list[Math.min(active(), list.length - 1)]
+  }
   const summary = () => (
     <span id={`${id}-value`} class="flex min-w-0 flex-1 items-center gap-2">
       <Show
@@ -346,51 +352,88 @@ const AssigneesField = (props: {
           )}
         >
           <div class="flex flex-col gap-2">
+            {/* The field keeps focus: arrows move through the people, Enter adds or removes the
+                one they are on (the only one left, after typing). */}
             <SearchField
               size="sm"
               value={query()}
-              onValueChange={setQuery}
+              onValueChange={(text) => {
+                setQuery(text)
+                setActive(0)
+              }}
+              role="combobox"
+              aria-expanded="true"
+              aria-controls={`${id}-people`}
+              aria-autocomplete="list"
+              aria-activedescendant={
+                activePerson() === undefined ? undefined : `${id}-${activePerson()!.userId}`
+              }
               aria-label={t`Find a person`}
               placeholder={t`Find a person`}
+              onKeyDown={(event) => {
+                const count = found().length
+                if (count === 0) return
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  event.preventDefault()
+                  const step = event.key === "ArrowDown" ? 1 : -1
+                  setActive((at) => (Math.min(at, count - 1) + step + count) % count)
+                  document
+                    .getElementById(`${id}-${activePerson()!.userId}`)
+                    ?.scrollIntoView({ block: "nearest" })
+                } else if (event.key === "Enter" && !event.isComposing) {
+                  event.preventDefault()
+                  toggle(activePerson()!.userId)
+                }
+              }}
             />
-            <ul class="flex max-h-60 flex-col overflow-y-auto">
+            <div
+              id={`${id}-people`}
+              role="listbox"
+              aria-multiselectable="true"
+              aria-label={t`People`}
+              class="flex max-h-60 flex-col overflow-y-auto"
+            >
               <For
                 each={found()}
                 fallback={
-                  <li class="px-2 py-3 text-center text-sm text-fg-subtle">{t`Nobody found.`}</li>
+                  <p class="px-2 py-3 text-center text-sm text-fg-subtle">{t`Nobody found.`}</p>
                 }
               >
-                {(member) => {
+                {(member, index) => {
                   const chosen = () => props.value.includes(member.userId)
                   return (
-                    <li>
-                      <button
-                        type="button"
-                        role="checkbox"
-                        aria-checked={chosen()}
-                        class={item}
-                        onClick={() => toggle(member.userId)}
+                    // Options are reached from the field (aria-activedescendant), so they take neither focus nor keys.
+                    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus
+                    <div
+                      id={`${id}-${member.userId}`}
+                      role="option"
+                      aria-selected={chosen()}
+                      data-highlighted={activePerson()?.userId === member.userId ? "" : undefined}
+                      class={item}
+                      onPointerMove={() => setActive(index())}
+                      // The field keeps focus, so the keys go on working after a click.
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => toggle(member.userId)}
+                    >
+                      <span
+                        class={cx(
+                          "flex size-4 shrink-0 items-center justify-center rounded-sm ring-1 ring-inset forced-colors:border",
+                          chosen() ? "bg-checked text-checked-fg ring-checked" : "ring-control",
+                        )}
                       >
-                        <span
-                          class={cx(
-                            "flex size-4 shrink-0 items-center justify-center rounded-sm ring-1 ring-inset forced-colors:border",
-                            chosen() ? "bg-checked text-checked-fg ring-checked" : "ring-control",
-                          )}
-                        >
-                          <Show when={chosen()}>
-                            <Check size={12} stroke-width={3} aria-hidden="true" />
-                          </Show>
-                        </span>
-                        <Avatar name={member.displayName} size="xs" />
-                        <span class="min-w-0 truncate" dir="auto">
-                          {member.displayName}
-                        </span>
-                      </button>
-                    </li>
+                        <Show when={chosen()}>
+                          <Check size={12} stroke-width={3} aria-hidden="true" />
+                        </Show>
+                      </span>
+                      <Avatar name={member.displayName} size="xs" decorative />
+                      <span class="min-w-0 truncate" dir="auto">
+                        {member.displayName}
+                      </span>
+                    </div>
                   )
                 }}
               </For>
-            </ul>
+            </div>
           </div>
         </Popover>
       </Show>
