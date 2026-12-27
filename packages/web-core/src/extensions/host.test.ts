@@ -11,7 +11,7 @@ const { createComponentHost } = await import("./host.ts")
 const { createWebContext } = await import("./context.ts")
 const { mountSlot } = await import("./slots.ts")
 const { dispatchComponentRealtime } = await import("./realtime.ts")
-const { navigationEntries } = await import("../navigation.ts")
+const { entryPath, navigationEntries } = await import("../navigation.ts")
 const { featureCommands } = await import("../palette/commands.ts")
 const { featureSlashCommands } = await import("./slash-commands.ts")
 
@@ -209,6 +209,33 @@ describe("component host", () => {
         ?.label(),
     ).toBe("Knowledge end")
     expect(listed.some((entry) => entry.group === "components")).toBe(false)
+    host.dispose()
+  })
+
+  test("its project views are listed with the project's, before Settings, and go when it is off", async () => {
+    const viewing = component("viewing", {
+      projectViews: [{ id: "timeline", title: "Timeline", icon: "calendar" }],
+    })
+    const view = () => ({ unmount: () => {} })
+    const { host } = hostWith({
+      [viewing.web!]: () => ({ default: { projectViews: { timeline: view } } }),
+    })
+    host.sync([viewing])
+    await settled()
+    const project = () => navigationEntries.get().filter((entry) => entry.group === "project")
+    expect(project().map((entry) => entry.label())).toEqual([
+      "Board",
+      "List",
+      "Docs",
+      "Timeline",
+      "Settings",
+    ])
+    const timeline = project().find((entry) => entry.label() === "Timeline")
+    expect(timeline?.icon).toBe("calendar")
+    expect(entryPath(timeline!, "ops")).toBe("/p/ops/x/viewing/timeline")
+    host.sync([])
+    await settled()
+    expect(project().some((entry) => entry.label() === "Timeline")).toBe(false)
     host.dispose()
   })
 

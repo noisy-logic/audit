@@ -305,8 +305,7 @@ msgstr ""
 #~ msgid "{0} comments"
 #~ msgstr ""
 
-#. placeholder {0}: nameOf(failed, props.componentId)
-#. placeholder {0}: props.state.component.name
+#. placeholder {0}: props.name
 #: ../../apps/web/src/components/component-slot.tsx
 msgid "{0} could not load"
 msgstr ""
@@ -2371,6 +2370,7 @@ msgstr ""
 
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/components/component-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
@@ -6177,6 +6177,7 @@ msgstr ""
 msgid "It no longer signs you in. Sign-ins with your password still work."
 msgstr ""
 
+#: ../../apps/web/src/components/component-slot.tsx
 #: ../web-core/src/app-update.ts
 msgid "It opens once you are back online."
 msgstr ""
@@ -8347,6 +8348,10 @@ msgstr ""
 msgid "Not assigned: that person cannot see this task. Share its project or board with them first."
 msgstr ""
 
+#: ../../apps/web/src/components/component-slot.tsx
+msgid "Not available offline."
+msgstr ""
+
 #: ../../apps/web/src/admin/email-page.tsx
 #: ../../apps/web/src/admin/overview-page.tsx
 msgid "Not configured"
@@ -9365,6 +9370,7 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Pin to the sidebar"
@@ -9578,6 +9584,7 @@ msgstr ""
 
 #: ../../apps/web/src/admin/projects-page.tsx
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/home/home-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/search/search-labels.ts
@@ -11895,6 +11902,7 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Switch project"
 msgstr ""
@@ -12943,6 +12951,8 @@ msgstr ""
 msgid "This page has not been opened on this device yet. It opens once you are back online."
 msgstr ""
 
+#: ../../apps/web/src/components/component-slot.tsx
+#: ../../apps/web/src/shell/route-states.tsx
 #: ../web-core/src/app-update.ts
 msgid "This page is not available offline."
 msgstr ""

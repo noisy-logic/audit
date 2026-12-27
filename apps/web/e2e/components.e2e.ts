@@ -88,6 +88,68 @@ test("the probe's page, note page, badge, settings and palette work", async ({ p
   await expect(page).toHaveURL(/\/x\/probe$/)
 })
 
+test("its project view is listed with the project's views, in the frame a board has", async ({
+  page,
+}) => {
+  const [first, second] = await Promise.all(
+    ["Probe view one", "Probe view two"].map((name) =>
+      api<{ id: string; slug: string; name: string }>(page.request, "POST", "/api/projects", {
+        name: unique(name),
+      }),
+    ),
+  )
+  await page.goto(`/p/${first!.slug}/board`)
+  const views = page.getByRole("navigation", { name: "Project views" })
+  const listed = views.getByRole("link", { name: "Probe view", exact: true })
+  await expect(listed).toHaveAttribute("href", `/p/${first!.slug}/x/probe/notes`)
+  // Among the project's own views, before Settings.
+  const names = await views.getByRole("link").allTextContents()
+  expect(names.indexOf("Probe view")).toBeGreaterThan(names.indexOf("List"))
+  expect(names.indexOf("Probe view")).toBeLessThan(names.indexOf("Settings"))
+  await expect(listed.locator("svg")).toHaveCount(1)
+  await expect(listed).not.toHaveAttribute("aria-current", "page")
+
+  await listed.click()
+  await expect(page).toHaveURL(new RegExp(`/p/${first!.slug}/x/probe/notes$`))
+  await expect(listed).toHaveAttribute("aria-current", "page")
+  await expect(page.getByText(`Probe view of ${first!.slug}, count 0`)).toBeVisible()
+  await expect(page).toHaveTitle(new RegExp(`^Probe view · ${first!.name}`))
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
+  await expect(crumbs.getByRole("link", { name: "Projects" })).toBeVisible()
+  await expect(crumbs.getByRole("link", { name: first!.name })).toHaveAttribute(
+    "href",
+    `/p/${first!.slug}/board`,
+  )
+  await expect(crumbs).toContainText("Probe view")
+  await page.getByRole("button", { name: "Count up" }).click()
+  await expect(page).toHaveURL(/\?count=1$/)
+
+  // Switching project keeps the same view.
+  await crumbs.getByRole("button", { name: "Switch project" }).click()
+  await page.getByRole("link", { name: second!.name, exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/p/${second!.slug}/x/probe/notes$`))
+  await expect(page.getByText(`Probe view of ${second!.slug}, count 0`)).toBeVisible()
+  await expect(views.getByRole("link", { name: "Probe view", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  )
+
+  // On a phone, the project's navigation behind More lists it too.
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page
+    .getByRole("navigation", { name: "Primary", exact: true })
+    .getByRole("button", { name: "More", exact: true })
+    .click()
+  const drawer = page.getByRole("dialog")
+  const phoneViews = drawer.getByRole("navigation", { name: "Project views" })
+  await expect(phoneViews.getByRole("link", { name: "Probe view", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  )
+  await phoneViews.getByRole("link", { name: "Board", exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/p/${second!.slug}/board$`))
+})
+
 test("a component that throws shows a readable failure with a retry", async ({ page }) => {
   await page.goto("/x/probe?explode=1")
   const failure = page.getByRole("alert").filter({ hasText: "Probe could not load" })

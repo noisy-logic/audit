@@ -14,12 +14,16 @@ import { usePageTitle } from "./page-title.ts"
 /** What went wrong, in the reader's words, for a page that could not load. */
 const describe = (error: unknown, online: boolean) => {
   if (!online || errorKind(error) === "network") {
-    return {
-      title: t`You are offline`,
-      description: isChunkError(error)
-        ? t`This page has not been opened on this device yet. It opens once you are back online.`
-        : t`The page loads again as soon as the connection is back.`,
-    }
+    // A page whose code was never downloaded says so in the words of the offline notice.
+    return isChunkError(error)
+      ? {
+          title: t`This page is not available offline.`,
+          description: t`This page has not been opened on this device yet. It opens once you are back online.`,
+        }
+      : {
+          title: t`You are offline`,
+          description: t`The page loads again as soon as the connection is back.`,
+        }
   }
   if (errorKind(error) === "forbidden") {
     return {

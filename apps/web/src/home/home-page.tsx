@@ -213,7 +213,16 @@ export const HomePage = (props: { me: () => Me }) => {
               </Show>
             </Section>
 
-            <ComponentSections on="home" id={props.me().userId} projectId={null} />
+            <ComponentSections
+              on="home"
+              id={props.me().userId}
+              projectId={null}
+              frame={(section) => (
+                <Section title={section.title} more={section.more}>
+                  {section.children}
+                </Section>
+              )}
+            />
           </div>
 
           <div class="flex min-w-0 flex-col gap-8">

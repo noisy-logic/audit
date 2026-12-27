@@ -119,13 +119,19 @@ embeds: {
 }
 ```
 
-### A section of a task or a doc
+### A section of a task or a doc, or on home
 
 ```tsx
 sections: {
   attendees: solid((props: SectionProps) => <Attendees on={props.on} id={props.id} />)
 }
 ```
+
+The app draws the section's title. On home it is one of home's sections: its title is a level 2
+heading, beside it a link to the component's first page (its first `navigation` entry), and below
+it what the slot draws, which titles its own parts with level 3 headings and keeps to a few rows,
+as home's own sections do. A section cannot hide itself: when there is nothing to show, it says so
+in one quiet line.
 
 ### A link card
 
@@ -142,9 +148,19 @@ sideViews: { graph: lazy(() => import("./web/local-graph.tsx")) },
 projectViews: { calendar: lazy(() => import("./web/project-calendar.tsx")) },
 ```
 
+A project view is listed with the project's own views, in the sidebar and in the phone's drawer,
+after Docs and before Settings, with its manifest `title` and `icon`, marked as the current page
+while it is open. The app draws its frame as a board's: the breadcrumb to the project, the
+project switcher (which opens the same view of the other project) and its pin, the tab's name and
+the phone's way back. The view draws the rest, its own header included.
+
 A project view keeps what it shows in its address as a page does: it reads `props.search` and
 sets it with `props.setSearch(query, { replace: true })`, so a link or a reload shows the same
 view.
+
+Offline, a place whose code the browser never stored (opened for the first time, or without the
+service worker) says it opens once back online, and loads by itself when the connection returns.
+What the place read before stays in `context.queryClient` and shows offline.
 
 ### A sign-in screen
 

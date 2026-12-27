@@ -39,8 +39,8 @@ export interface SwitcherRow {
 export const projectSwitcher = (
   projects: ReadonlyArray<ProjectSummary>,
   current: string | null,
-  /** The project page the person is on, which the switch keeps them on. */
-  page: "board" | "list" = "board",
+  /** The project page the person is on, below `/p/<slug>/`, which the switch keeps them on. */
+  page = "board",
 ) => {
   const open = projects.flatMap((project) =>
     project.metadataOnly || project.status === "deleted" || project.slug === null

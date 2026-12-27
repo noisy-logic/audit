@@ -47,6 +47,7 @@
       "panels": ["workspace", "user"]
     },
     "sections": [{ "id": "latest", "on": "home", "title": "Latest probe notes" }],
+    "projectViews": [{ "id": "notes", "title": "Probe view", "icon": "scroll-text" }],
     "slashCommands": [
       {
         "id": "insert-note",

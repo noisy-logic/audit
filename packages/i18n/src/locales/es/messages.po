@@ -305,8 +305,7 @@ msgstr "{0} no puede listar sus personas, así que si las demás pueden iniciar 
 #~ msgid "{0} comments"
 #~ msgstr "{0} comentarios"
 
-#. placeholder {0}: nameOf(failed, props.componentId)
-#. placeholder {0}: props.state.component.name
+#. placeholder {0}: props.name
 #: ../../apps/web/src/components/component-slot.tsx
 msgid "{0} could not load"
 msgstr "{0} no se pudo cargar"
@@ -2422,6 +2421,7 @@ msgstr "Identidad visual guardada"
 
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/components/component-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
@@ -6258,6 +6258,7 @@ msgstr "Se mueve a la papelera con todo lo que contiene. Deshacer lo recupera to
 msgid "It no longer signs you in. Sign-ins with your password still work."
 msgstr "Ya no sirve para iniciar sesión. Los inicios de sesión con tu contraseña siguen funcionando."
 
+#: ../../apps/web/src/components/component-slot.tsx
 #: ../web-core/src/app-update.ts
 msgid "It opens once you are back online."
 msgstr "Se abrirá cuando vuelvas a estar en línea."
@@ -8452,6 +8453,10 @@ msgstr "No es una fecha, así que sigue siendo {saved}. Escribe una fecha como {
 msgid "Not assigned: that person cannot see this task. Share its project or board with them first."
 msgstr "Sin asignar: esa persona no puede ver esta tarea. Comparte antes con ella su proyecto o tablero."
 
+#: ../../apps/web/src/components/component-slot.tsx
+msgid "Not available offline."
+msgstr "No disponible sin conexión."
+
 #: ../../apps/web/src/admin/email-page.tsx
 #: ../../apps/web/src/admin/overview-page.tsx
 msgid "Not configured"
@@ -9503,6 +9508,7 @@ msgstr "Fijar"
 #~ msgstr "Fijar en la barra lateral"
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Pin to the sidebar"
@@ -9724,6 +9730,7 @@ msgstr "Vistas del proyecto"
 
 #: ../../apps/web/src/admin/projects-page.tsx
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/home/home-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/search/search-labels.ts
@@ -12054,6 +12061,7 @@ msgstr "Cambiar {label}"
 #~ msgstr "Cambiar idioma"
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Switch project"
 msgstr "Cambiar de proyecto"
@@ -13118,6 +13126,8 @@ msgstr "No se pudo cargar esta página"
 msgid "This page has not been opened on this device yet. It opens once you are back online."
 msgstr "Esta página aún no se abrió en este dispositivo. Se abrirá cuando vuelvas a tener conexión."
 
+#: ../../apps/web/src/components/component-slot.tsx
+#: ../../apps/web/src/shell/route-states.tsx
 #: ../web-core/src/app-update.ts
 msgid "This page is not available offline."
 msgstr "Esta página no está disponible sin conexión."
