@@ -206,45 +206,83 @@ available: (context) => {
 
 ## The context
 
-| Member         | What it gives                                                                                                                      |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `componentId`  | its id                                                                                                                             |
-| `locale`       | the person's language (`pt-BR`)                                                                                                    |
-| `timeZone`     | the person's time zone                                                                                                             |
-| `user`         | `{ id, name, role }`; `null` only on a sign-in screen                                                                              |
-| `api`          | its own routes, `/api/components/<id>/…`: `fetch`, `json(method, path, body?, headers?)` (rejects with `ComponentApiError`), `url` |
-| `onRealtime`   | `(topic, handler)` for each `host.realtime.publish` of its server; returns the stop                                                |
-| `queryClient`  | the app's query cache; keys starting with its id are its own                                                                       |
-| `messages`     | `(catalogs) => (key) => text`: its own words in the person's language, English last                                                |
-| `theme`        | `Readable<"light" \| "dark">`, followed live                                                                                       |
-| `token`        | a design token's value now (`color-accent`, `radius-md`)                                                                           |
-| `toast`        | the app's toasts: `{ title, description?, tone?, action? }`                                                                        |
-| `confirm`      | the app's confirm dialog: `Promise<boolean>`                                                                                       |
-| `href`         | the app address of one of its pages                                                                                                |
-| `navigate`     | opens one of its pages                                                                                                             |
-| `open`         | opens any app path, or an item by reference                                                                                        |
-| `itemHref`     | where an item opens; `undefined` when restricted or deleted                                                                        |
-| `withProof`    | runs a request and, when the server asks the person to confirm it is them, asks and runs it again with `Reauth-Proof`              |
-| `availability` | what its server's `host.http.availability` said for this person                                                                    |
+| Member         | What it gives                                                                                                                                                                                                                           |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `componentId`  | its id                                                                                                                                                                                                                                  |
+| `locale`       | the person's language (`pt-BR`)                                                                                                                                                                                                         |
+| `timeZone`     | the person's time zone                                                                                                                                                                                                                  |
+| `user`         | `{ id, name, role }`; `null` only on a sign-in screen                                                                                                                                                                                   |
+| `api`          | its own routes, `/api/components/<id>/…`: `fetch`, `json(method, path, body?, headers?)` (rejects with `ComponentApiError`), `url`. Sent as the app's requests are: a write finishes after the page closes, or "Leave site?" asks first |
+| `onRealtime`   | `(topic, handler)` for each `host.realtime.publish` of its server; returns the stop                                                                                                                                                     |
+| `queryClient`  | the app's query cache; keys starting with its id are its own                                                                                                                                                                            |
+| `messages`     | `(catalogs) => (key) => text`: its own words in the person's language, English last                                                                                                                                                     |
+| `theme`        | `Readable<"light" \| "dark">`, followed live                                                                                                                                                                                            |
+| `token`        | a design token's value now (`color-accent`, `radius-md`)                                                                                                                                                                                |
+| `toast`        | the app's toasts: `{ title, description?, tone?, action? }`                                                                                                                                                                             |
+| `confirm`      | the app's confirm dialog: `Promise<boolean>`                                                                                                                                                                                            |
+| `href`         | the app address of one of its pages                                                                                                                                                                                                     |
+| `navigate`     | opens one of its pages                                                                                                                                                                                                                  |
+| `open`         | opens any app path, or an item by reference                                                                                                                                                                                             |
+| `itemHref`     | where an item opens; `undefined` when restricted or deleted                                                                                                                                                                             |
+| `withProof`    | runs a request and, when the server asks the person to confirm it is them, asks and runs it again with `Reauth-Proof`                                                                                                                   |
+| `availability` | what its server's `host.http.availability` said for this person                                                                                                                                                                         |
 
 Answers are typed by the caller (`api.json<Note[]>(…)`): routes on the server return plain
 `Response`s, so there is no schema to carry the types across. Keep the shapes in one module both
 halves import.
 
-## What it shares with the app
+## What it imports, and what it gets from the context
 
-Solid (`solid-js`, `solid-js/web`, `solid-js/store`), the kit's words (`@audit/kit/strings`) and
-web-core's language (`@audit/web-core/i18n`) are the app's own: the builder turns every import of
-them into a read of the app's copy, so a component lives in the app's reactive graph and owner
-tree. The rest of the kit and of web-core it uses is bundled into its `web.js`, so it costs the app
-nothing and draws exactly as the app does, with the app's stylesheet. Other packages, the query
-client's Solid bindings and the router included, are bundled too; a component that wants
-`@tanstack/solid-query`'s hooks wraps its tree in its own `QueryClientProvider` with
-`context.queryClient`, and moves between pages with `context.navigate`.
+What keeps state, in a module or in the document, exists once: in the app. A second copy inside a
+bundle would keep a second state the app never sees: toasts nobody shows, a stack of dialogs of
+its own (so Escape would close the app's dialog and the component's at once, and focus and the
+scroll lock would fight), a context no provider fills. So each import is one of three kinds.
+
+**The app's own copy.** The builder turns each import into a read of the app's module; the app
+loads a module a component asks for once, and every component uses that one download:
+
+| Import                                                   | What it is                                                                       |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `solid-js`, `solid-js/web`, `solid-js/store`             | the app's Solid: a component lives in the app's reactive graph and owner tree    |
+| `@audit/kit/<module>`, every module of the [kit](kit.md) | the app's kit, with its Kobalte: one stack of dialogs and menus, the app's words |
+| `@audit/web-core/i18n`                                   | the app's language                                                               |
+| `@audit/web-core/toast`                                  | the app's toaster; the same as `context.toast`                                   |
+| `@audit/web-core/announce`                               | the app's one polite live region for screen readers                              |
+
+**Its own copy.** Helpers that keep nothing are bundled: `@audit/web-core/errors`,
+`@audit/web-core/format`, `@audit/web-core/links`, `@audit/web-core/list-navigation`,
+`@audit/web-core/path`, `@audit/web-core/platform`, `@audit/web-core/reduced-motion`,
+`@audit/web-core/store`, and any other package (`@tanstack/solid-query`, `lucide-solid`). A
+component that wants solid-query's hooks wraps its tree in its own `QueryClientProvider` with
+`context.queryClient`.
+
+**Refused.** Any other import of web-core, and these packages, fail the build with a message that
+names what to use instead:
+
+| Import                                                                                                         | Use instead                                            |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `@audit/web-core/api`, `preload`, `query-client`, `queries`, `query`, `route-data`, `upload`                   | `context.api`, `context.queryClient`                   |
+| `@audit/web-core/writes`                                                                                       | `context.api`, covered by "Leave site?"                |
+| `@audit/web-core/reauth`                                                                                       | `context.withProof`                                    |
+| `@audit/web-core/connection`, `realtime/*`                                                                     | `context.onRealtime`                                   |
+| `@audit/web-core/theme`                                                                                        | `context.theme`, `context.token`                       |
+| `@audit/web-core/entity-links`                                                                                 | `context.itemHref`, `context.open`                     |
+| `@audit/web-core/person-storage`, `sign-out`, `locale`                                                         | `context.user`, `context.locale`                       |
+| `@audit/web-core/web-features`, `navigation`, `actions/*`, `palette/*`, `shortcuts/*`, `inbox`, `extensions/*` | the places of its manifest, implemented in `defineWeb` |
+| the stores of the app's screens (`sidebar`, `board/*`, `chat/*`, `docs/*`, `editor/*`…)                        | its own state, kept by its server or its own module    |
+| `@kobalte/core/*`                                                                                              | the kit                                                |
+| `@tanstack/solid-router`                                                                                       | `context.href`, `context.navigate`                     |
+| `@audit/kit/kit.css`, `@audit/kit/tokens.css`                                                                  | nothing: the app's stylesheet has them                 |
+| a part of Solid the app does not share (`solid-js/h`)                                                          | `solid-js`, `solid-js/web`, `solid-js/store`           |
+
+A small page that uses the kit's button, table, dialog, menu and field is 1.2 KB gzipped in its
+own `web.js`; the kit it uses is the app's, about 37 KB the first time any screen or component
+needs those parts. With its own copy of the kit it would be 45 KB, downloaded again for each
+component.
 
 A bundle records the Solid version it was built against. When it loads, it compares it once with
 the app's: on another minor it refuses to run and says it needs a build for this version of
-Audit. The builder refuses an import of a part of Solid the app does not share (`solid-js/h`).
+Audit.
 
 ## Turning on, off and updating
 

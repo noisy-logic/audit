@@ -1,7 +1,7 @@
 /**
  * Where installed components meet the app: the one component host, fed by the list of enabled
  * components, loading entry modules from their package URLs and publishing the app's shared
- * modules for Solid components the first time one loads. Nothing here runs, and none of it
+ * modules (Solid, the kit…) for them. Nothing here runs, and none of it
  * downloads, while the workspace has no component with a web half (`startComponents` comes in its
  * own chunk, imported only then).
  */
@@ -16,32 +16,25 @@ import { dependencies } from "../../package.json"
 import { appDeps } from "./app-deps.ts"
 import { enabledComponents } from "./watch.ts"
 import { confirmDialog } from "./confirm.tsx"
+import { sharedModules } from "./shared-modules.ts"
 
-let published: Promise<void> | undefined
+const loaders: Readonly<Record<string, () => Promise<object>>> = sharedModules
 
 /**
- * Publishes the shared modules with their versions; later calls return the same promise.
- * A failed load (offline) is forgotten, so the next component tries again.
+ * Where a bundle's shims find the app's modules. Each loads when a bundle first imports it, so a
+ * component downloads only the kit modules it uses that no screen has loaded yet.
  */
+const runtime: ComponentRuntime = {
+  load: (spec) =>
+    Object.hasOwn(loaders, spec)
+      ? (loaders[spec]!() as Promise<Readonly<Record<string, unknown>>>)
+      : undefined,
+  versions: { "solid-js": dependencies["solid-js"] },
+}
+
 const publishRuntime = (): Promise<void> => {
-  published ??= import("./shared-modules.ts").then(
-    ({ sharedModules }) => {
-      const modules: Readonly<Record<string, object>> = sharedModules
-      const runtime: ComponentRuntime = {
-        load: (spec) =>
-          Object.hasOwn(modules, spec)
-            ? Promise.resolve(modules[spec] as Readonly<Record<string, unknown>>)
-            : undefined,
-        versions: { "solid-js": dependencies["solid-js"] },
-      }
-      Object.defineProperty(globalThis, RUNTIME_KEY, { value: runtime, configurable: true })
-    },
-    (error: unknown) => {
-      published = undefined
-      throw error
-    },
-  )
-  return published
+  Object.defineProperty(globalThis, RUNTIME_KEY, { value: runtime, configurable: true })
+  return Promise.resolve()
 }
 
 const STYLE_ATTRIBUTE = "data-audit-component-style"

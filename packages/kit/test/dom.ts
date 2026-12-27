@@ -14,7 +14,7 @@ const still = document.createElement("style")
 still.textContent = "* { animation-name: none !important; }"
 
 /** Disposes every render and empties the page; focus goes back to the page itself. */
-const cleanup = () => {
+export const cleanup = () => {
   for (const dispose of mounted.splice(0)) dispose()
   document.body.innerHTML = ""
   // happy-dom keeps a removed element as `activeElement`, and the next Tab would start from it.

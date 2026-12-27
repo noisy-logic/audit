@@ -27,7 +27,7 @@ test("its notes are a group of the search page and hits of the palette", async (
   await expect(group.getByRole("link", { name: text })).toBeVisible()
 
   await page.keyboard.press("Control+k")
-  const palette = page.getByRole("dialog", { name: "Command palette" })
+  const palette = page.getByRole("dialog", { name: "Search or run a command" })
   await palette.getByRole("combobox").fill(text)
   await expect(palette.getByRole("option", { name: text })).toHaveAttribute("aria-selected", "true")
   await palette.getByRole("combobox").press("Enter")

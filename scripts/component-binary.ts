@@ -1,13 +1,17 @@
 /**
  * `bun run test:component-binary`: the compiled server runs components. Compiles `audit` with
- * `bun build --compile`, builds the probe test component, Mail, Calendar, the assistant and the
- * graph into a COMPONENTS_DIR, starts the binary on a throwaway database (which adopts Calendar,
- * the assistant and the graph), sets the owner's password through the one-time link
- * `create-owner` prints, installs the probe and Mail through the API, enables Calendar, the
- * assistant and the graph and calls one route of each: the assistant, with no provider, answers
- * that there is no AI. Everything is removed afterwards. Exits 0 when the routes answer as expected, 1 otherwise.
+ * `bun build --compile`, builds the probe test component, the documentation's example, Mail,
+ * Calendar, the assistant and the graph into a COMPONENTS_DIR, starts the binary on a throwaway
+ * database (which adopts Calendar, the assistant and the graph), sets the owner's password through
+ * the one-time link `create-owner` prints, installs the probe, the example and Mail through the
+ * API, enables Calendar, the assistant and the graph and calls one route of each: the assistant,
+ * with no provider, answers that there is no AI. The web halves of the probe (plain DOM, with a
+ * chunk and a stylesheet) and of the example (Solid and the kit) are fetched as the app fetches
+ * them. Everything is removed afterwards. Exits 0 when everything answers as expected, 1
+ * otherwise.
  */
 import { buildComponent } from "../packages/component-sdk/src/build.ts"
+import { RUNTIME_KEY } from "../packages/component-sdk/src/shared.ts"
 import { basename, join } from "node:path"
 import {
   appEnv,
@@ -59,9 +63,13 @@ try {
   )
   if (compiled.exitCode !== 0) throw new Error("bun build --compile failed")
 
-  step("build the probe, mail, calendar, assistant and graph components")
+  step("build the probe, the example, mail, calendar, assistant and graph components")
   const probe = await buildComponent({
     dir: join(root, "apps/server/test/fixtures/components/probe"),
+    outDir: components,
+  })
+  const example = await buildComponent({
+    dir: join(root, "docs/components/example"),
     outDir: components,
   })
   const mail = await buildComponent({ dir: join(root, "components/mail"), outDir: components })
@@ -202,6 +210,54 @@ try {
   if (info.id !== "probe" || info.version !== probe.manifest.version) {
     throw new Error(`unexpected answer: ${JSON.stringify(info)}`)
   }
+  const greeting = JSON.parse(
+    await installAndCall("hello", basename(example.file), "/greeting"),
+  ) as { text?: unknown }
+  if (typeof greeting.text !== "string" || !greeting.text.startsWith("Hello, ")) {
+    throw new Error(`unexpected answer: ${JSON.stringify(greeting)}`)
+  }
+
+  step("load the web halves of the probe and the example as the app does")
+  const enabled = (await (
+    await expectStatus(
+      await fetch(`${origin}/api/components`, { headers: { cookie } }),
+      200,
+      "listing the enabled components",
+    )
+  ).json()) as ReadonlyArray<{ id: string; web: string | null; style: string | null }>
+  /** A file of a component's package as the browser gets it: its text, checked as served. */
+  const served = async (path: string, type: string) => {
+    const response = await expectStatus(
+      await fetch(new URL(path, origin), { headers: { cookie } }),
+      200,
+      `GET ${path}`,
+    )
+    if (!response.headers.get("content-type")?.startsWith(type))
+      throw new Error(`${path} is served as ${response.headers.get("content-type")}`)
+    if (response.headers.get("x-content-type-options") !== "nosniff")
+      throw new Error(`${path} is served without nosniff`)
+    return response.text()
+  }
+  const webOf = (id: string) => {
+    const entry = enabled.find((component) => component.id === id)
+    if (entry?.web == null) throw new Error(`${id} is listed without its web bundle`)
+    return entry
+  }
+  const probeWeb = webOf("probe")
+  const probeCode = await served(probeWeb.web!, "text/javascript")
+  // Its note page is a chunk beside `web.js`, imported relatively.
+  const chunk = /chunks\/[\w.-]+\.js/.exec(probeCode)?.[0]
+  if (chunk === undefined) throw new Error("the probe's bundle names no chunk")
+  await served(new URL(`./${chunk}`, new URL(probeWeb.web!, origin)).pathname, "text/javascript")
+  if (probeWeb.style === null) throw new Error("the probe is listed without its stylesheet")
+  await served(probeWeb.style, "text/css")
+  // Solid and the kit's button come from the app, not from a copy inside the bundle.
+  const exampleCode = await served(webOf("hello").web!, "text/javascript")
+  if (!exampleCode.includes(RUNTIME_KEY))
+    throw new Error("the example's bundle does not read the app's modules")
+  for (const shared of ["solid-js", "@audit/kit/button"])
+    if (!exampleCode.includes(JSON.stringify(shared)))
+      throw new Error(`the example's bundle does not take ${shared} from the app`)
   // Reads Mail's own table, so its migrations and grants are in place.
   const accounts = await installAndCall("mail", basename(mail.file), "/accounts")
   const listed = JSON.parse(accounts) as { accounts?: unknown }

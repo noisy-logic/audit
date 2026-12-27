@@ -1,19 +1,60 @@
 /**
- * The app's copies of the modules components share (`SHARED_MODULES` of the SDK). Every one of them
- * is in the app shell already, so sharing them downloads nothing more.
+ * The app's copies of the modules components share (`SHARED_MODULES` of the SDK), each loaded
+ * when the first component that imports it loads. Most are in the app shell already, so that costs
+ * nothing; a kit module no screen has drawn yet (the table, the date picker) is downloaded once
+ * and serves every component.
  */
 import type { SharedModule } from "@audit/component-sdk/shared"
-import * as kitStrings from "@audit/kit/strings"
-import * as i18n from "@audit/web-core/i18n"
-import * as solidJs from "solid-js"
-import * as solidJsStore from "solid-js/store"
-import * as solidJsWeb from "solid-js/web"
 
 /** Each shared module by import name; the record type makes a missing or extra one an error. */
-export const sharedModules: Readonly<Record<SharedModule, object>> = {
-  "solid-js": solidJs,
-  "solid-js/web": solidJsWeb,
-  "solid-js/store": solidJsStore,
-  "@audit/kit/strings": kitStrings,
-  "@audit/web-core/i18n": i18n,
+export const sharedModules: Readonly<Record<SharedModule, () => Promise<object>>> = {
+  "solid-js": () => import("solid-js"),
+  "solid-js/web": () => import("solid-js/web"),
+  "solid-js/store": () => import("solid-js/store"),
+  "@audit/kit/attached.ts": () => import("@audit/kit/attached.ts"),
+  "@audit/kit/avatar": () => import("@audit/kit/avatar"),
+  "@audit/kit/badge": () => import("@audit/kit/badge"),
+  "@audit/kit/banner": () => import("@audit/kit/banner"),
+  "@audit/kit/board": () => import("@audit/kit/board"),
+  "@audit/kit/button": () => import("@audit/kit/button"),
+  "@audit/kit/card": () => import("@audit/kit/card"),
+  "@audit/kit/choice": () => import("@audit/kit/choice"),
+  "@audit/kit/command": () => import("@audit/kit/command"),
+  "@audit/kit/date": () => import("@audit/kit/date"),
+  "@audit/kit/dialog": () => import("@audit/kit/dialog"),
+  "@audit/kit/empty": () => import("@audit/kit/empty"),
+  "@audit/kit/escape.ts": () => import("@audit/kit/escape.ts"),
+  "@audit/kit/field": () => import("@audit/kit/field"),
+  "@audit/kit/filter-bar": () => import("@audit/kit/filter-bar"),
+  "@audit/kit/kbd": () => import("@audit/kit/kbd"),
+  "@audit/kit/media.ts": () => import("@audit/kit/media.ts"),
+  "@audit/kit/menu": () => import("@audit/kit/menu"),
+  "@audit/kit/metric": () => import("@audit/kit/metric"),
+  "@audit/kit/page": () => import("@audit/kit/page"),
+  "@audit/kit/pagination": () => import("@audit/kit/pagination"),
+  "@audit/kit/polymorphic.ts": () => import("@audit/kit/polymorphic.ts"),
+  "@audit/kit/popover": () => import("@audit/kit/popover"),
+  "@audit/kit/pressed-keys.ts": () => import("@audit/kit/pressed-keys.ts"),
+  "@audit/kit/recipes.ts": () => import("@audit/kit/recipes.ts"),
+  "@audit/kit/resizable": () => import("@audit/kit/resizable"),
+  "@audit/kit/return-focus.ts": () => import("@audit/kit/return-focus.ts"),
+  "@audit/kit/select": () => import("@audit/kit/select"),
+  "@audit/kit/settings": () => import("@audit/kit/settings"),
+  "@audit/kit/sheet-drag.ts": () => import("@audit/kit/sheet-drag.ts"),
+  "@audit/kit/sheet": () => import("@audit/kit/sheet"),
+  "@audit/kit/sidebar": () => import("@audit/kit/sidebar"),
+  "@audit/kit/skeleton": () => import("@audit/kit/skeleton"),
+  "@audit/kit/spinner": () => import("@audit/kit/spinner"),
+  "@audit/kit/split-button": () => import("@audit/kit/split-button"),
+  "@audit/kit/strings": () => import("@audit/kit/strings"),
+  "@audit/kit/table": () => import("@audit/kit/table"),
+  "@audit/kit/tabs": () => import("@audit/kit/tabs"),
+  "@audit/kit/toast": () => import("@audit/kit/toast"),
+  "@audit/kit/tooltip": () => import("@audit/kit/tooltip"),
+  "@audit/kit/tree": () => import("@audit/kit/tree"),
+  "@audit/kit/virtual-list": () => import("@audit/kit/virtual-list"),
+  "@audit/kit/virtualizer.ts": () => import("@audit/kit/virtualizer.ts"),
+  "@audit/web-core/i18n": () => import("@audit/web-core/i18n"),
+  "@audit/web-core/toast": () => import("@audit/web-core/toast"),
+  "@audit/web-core/announce": () => import("@audit/web-core/announce"),
 }

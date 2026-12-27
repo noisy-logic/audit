@@ -14,9 +14,9 @@ import {
 import { localized } from "@audit/web-core/extensions/text"
 import { mountSlot, type SlotHandle } from "@audit/web-core/extensions/slots"
 import { i18n } from "@audit/web-core/i18n"
-import { createMemo, For, getOwner, runWithOwner } from "solid-js"
+import { createMemo, For, getOwner } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
-import { ComponentSlot } from "./component-slot.tsx"
+import { ComponentSlot, createSlotOwner } from "./component-slot.tsx"
 import { componentHost } from "./runtime.ts"
 
 const useReady = () => {
@@ -155,14 +155,7 @@ export const useComponentBlockHost = (): ComponentBlockHost => {
       if (source === undefined || state?.status !== "ready") return
       mounted.set(
         element,
-        mountSlot(
-          source,
-          element,
-          block,
-          state.context,
-          () => {},
-          (mount) => runWithOwner(owner, mount) as ReturnType<typeof mount>,
-        ),
+        mountSlot(source, element, block, state.context, () => {}, createSlotOwner(owner)),
       )
     },
     unmount: (element) => {

@@ -1,6 +1,7 @@
 /**
  * The context a component's web code gets (`WebContext` of `@audit/component-sdk/web`), made from
- * the app's own parts: the API by plain `fetch` to the component's routes, the realtime
+ * the app's own parts: the API to the component's routes, sent as the app's own requests are (a
+ * write outlives the page or keeps "Leave site?" up until it is done), the realtime
  * connection's component messages, the query cache, the theme on `<html>`, the toasts, the
  * reauthentication dialog and the item links. What only the interface can do (navigate, show its
  * confirm dialog) comes in `ContextDeps`.
@@ -19,6 +20,7 @@ import type { QueryClient } from "@tanstack/query-core"
 import { Schema } from "effect"
 import { withProof } from "../reauth.ts"
 import { toast } from "../toast.ts"
+import { sendRequest } from "../writes.ts"
 import { onComponentRealtime } from "./realtime.ts"
 import { componentHref } from "./text.ts"
 
@@ -79,7 +81,7 @@ const apiOf = (componentId: string): ComponentApi => {
   const url = (path: string) =>
     `/api/components/${componentId}${path.startsWith("/") ? path : `/${path}`}`
   const send = (path: string, init?: RequestInit) =>
-    fetch(url(path), { credentials: "same-origin", ...init })
+    sendRequest(globalThis.fetch, url(path), { credentials: "same-origin", ...init })
   return {
     fetch: send,
     url,

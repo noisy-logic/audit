@@ -15,6 +15,7 @@ example/
   src/server.ts            the server module
   src/web.tsx              the web module: its places in the interface
   src/web/                 the Solid components the web module draws
+  src/style.css            its own CSS, beside the `x:` classes it uses
   migrations/0001_visits.sql
   test/hello.test.ts       the server half, on a test host
   test/web/                the web half, mounted in a test
@@ -34,6 +35,7 @@ example/
   "engines": { "audit": ">=2.0.0 <4" },
   "server": "server.js",
   "web": "web.js",
+  "style": "style.css",
   "migrations": "migrations",
   "permissions": ["members.read"],
   "contributes": {

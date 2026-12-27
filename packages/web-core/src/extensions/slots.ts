@@ -29,8 +29,9 @@ const messageOf = (error: unknown): string =>
 
 /**
  * Mounts `source` into `element`, which is marked as the component's so its scoped stylesheet
- * applies. `onStatus` hears every change; `wrap` runs the component's mount (the interface runs it
- * under the owner of the place, so a Solid component inherits the app's contexts).
+ * applies. `onStatus` hears every change; `wrap` runs the component's mount and updates (the
+ * interface runs them under the owner of the place, so a Solid component inherits the app's
+ * contexts) and hands it `fail` for what the component throws later, from an effect of its own.
  */
 export const mountSlot = <P>(
   source: SlotSource<P>,
@@ -38,7 +39,7 @@ export const mountSlot = <P>(
   props: P,
   context: WebContext,
   onStatus: (status: SlotStatus) => void,
-  wrap: <A>(mount: () => A) => A = (mount) => mount(),
+  wrap: <A>(mount: () => A, fail: (error: unknown) => void) => A = (mount) => mount(),
 ): SlotHandle<P> => {
   element.setAttribute(COMPONENT_SCOPE_ATTRIBUTE, context.componentId)
   let current = props
@@ -63,7 +64,7 @@ export const mountSlot = <P>(
     (slot) => {
       if (gone) return
       try {
-        mounted = wrap(() => slot(element, current, context))
+        mounted = wrap(() => slot(element, current, context), fail)
         onStatus({ status: "mounted" })
       } catch (error) {
         fail(error)
@@ -79,14 +80,14 @@ export const mountSlot = <P>(
       const target = mounted
       if (target === undefined || gone) return
       try {
-        if (target.update !== undefined) wrap(() => target.update?.(next))
+        if (target.update !== undefined) wrap(() => target.update?.(next), fail)
         else {
           target.unmount()
           element.replaceChildren()
           resolveSlot(source).then((slot) => {
             if (gone || mounted !== target) return
             try {
-              mounted = wrap(() => slot(element, current, context))
+              mounted = wrap(() => slot(element, current, context), fail)
             } catch (error) {
               fail(error)
             }

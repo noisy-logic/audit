@@ -13,6 +13,7 @@ import type { ComponentState } from "@audit/web-core/extensions/host"
 import { mountSlot, type SlotHandle, type SlotStatus } from "@audit/web-core/extensions/slots"
 import { t } from "@lingui/core/macro"
 import {
+  catchError,
   createEffect,
   createSignal,
   getOwner,
@@ -20,6 +21,7 @@ import {
   Match,
   on,
   onCleanup,
+  type Owner,
   runWithOwner,
   Switch,
 } from "solid-js"
@@ -42,6 +44,41 @@ export const nameOf = (state: ComponentState, fallback: string) =>
 
 type Ready = Extract<ComponentState, { status: "ready" }>
 
+/**
+ * The `wrap` of `mountSlot` for one place: a slot runs under `owner`, the place's, so a Solid
+ * component gets the app's contexts. Solid sends what throws under an owner to the nearest error
+ * boundary, the page's, which would replace the whole page: an owner of the place's own catches it
+ * instead. A throw while mounting or updating goes back to `mountSlot`, one later (from an effect of
+ * the component) fails the place alone.
+ */
+export const createSlotOwner = (owner: Owner | null) => {
+  let boundary: Owner | null = null
+  let running = false
+  // What threw while running, kept apart from what throws later.
+  const thrown: unknown[] = []
+  let failLater: (error: unknown) => void = () => {}
+  runWithOwner(owner, () =>
+    catchError(
+      () => {
+        boundary = getOwner()
+      },
+      (error) => {
+        if (running) thrown.push(error)
+        else failLater(error)
+      },
+    ),
+  )
+  return <A,>(mount: () => A, fail: (error: unknown) => void): A => {
+    failLater = fail
+    running = true
+    thrown.length = 0
+    const result = runWithOwner(boundary, mount)
+    running = false
+    if (thrown.length > 0) throw thrown[0]
+    return result as A
+  }
+}
+
 export interface ComponentSlotProps<P> {
   readonly componentId: string
   /** The slot in a ready component's web module, if it has one. */
@@ -63,7 +100,7 @@ const Mount = <P,>(props: {
   readonly class?: string
   readonly size?: "sm" | "lg"
 }) => {
-  const owner = getOwner()
+  const wrap = createSlotOwner(getOwner())
   const [status, setStatus] = createSignal<SlotStatus>({ status: "loading" })
   const [attempt, setAttempt] = createSignal(0)
   let element: HTMLDivElement | undefined
@@ -72,14 +109,7 @@ const Mount = <P,>(props: {
     on([() => props.source, attempt], ([source]) => {
       handle?.unmount()
       if (element === undefined) return
-      handle = mountSlot(
-        source,
-        element,
-        props.props,
-        props.state.context,
-        setStatus,
-        (mount) => runWithOwner(owner, mount) as ReturnType<typeof mount>,
-      )
+      handle = mountSlot(source, element, props.props, props.state.context, setStatus, wrap)
     }),
   )
   createEffect(

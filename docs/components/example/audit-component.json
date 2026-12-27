@@ -7,6 +7,7 @@
   "engines": { "audit": ">=2.0.0 <4" },
   "server": "server.js",
   "web": "web.js",
+  "style": "style.css",
   "migrations": "migrations",
   "permissions": ["members.read"],
   "contributes": {

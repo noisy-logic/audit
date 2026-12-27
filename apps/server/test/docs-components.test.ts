@@ -6,6 +6,7 @@
  * troubleshooting page quotes is still written by the server's code.
  */
 import { afterAll, beforeAll, expect, test } from "bun:test"
+import { BUNDLED_WEB_CORE, SHARED_MODULES } from "@audit/component-sdk/shared"
 import { startTestServer, type TestServer } from "@audit/component-sdk/testing/server"
 import { Glob } from "bun"
 import { readdir, readFile } from "node:fs/promises"
@@ -84,6 +85,15 @@ test("the web API page names every place and every member of the context", async
   ]
   expect(names.length).toBeGreaterThan(25)
   expect(names.filter((name) => !text.includes(`\`${name}\``))).toEqual([])
+})
+
+test("the web API page lists every module a component shares with the app or carries itself", async () => {
+  const text = await page("web-api.md")
+  const listed = [
+    ...SHARED_MODULES.filter((spec) => !spec.startsWith("@audit/kit/")),
+    ...BUNDLED_WEB_CORE,
+  ]
+  expect(listed.filter((spec) => !text.includes(`\`${spec}\``))).toEqual([])
 })
 
 test("the server API page names every member of ServerHost", async () => {

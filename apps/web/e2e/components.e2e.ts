@@ -4,7 +4,8 @@
  * is used: its page and note page, the sidebar entry with its badge, its settings panels and its
  * palette command, its failure panel, and turned off while its page is open.
  *
- * `E2E_SHOTS_DIR` saves screenshots of the probe's page there, light and dark, at 1440 and 390 px.
+ * `E2E_SHOTS_DIR` saves screenshots there of the probe's page, its failure and its page turned off,
+ * light and dark, at 1440, 1024 and 375 px.
  */
 import { expect, test, type Page } from "@playwright/test"
 import { mkdirSync } from "node:fs"
@@ -14,14 +15,18 @@ import { api, BASE_URL, unique } from "./helpers.ts"
 
 const SHOTS = process.env.E2E_SHOTS_DIR ?? ""
 
-/** Saves `name` light and dark at desktop and phone width, then restores the page as it was. */
+/** Saves `name` light and dark at desktop, tablet and phone width, then restores the page as it was. */
 const shoot = async (page: Page, name: string) => {
   if (SHOTS === "") return
   mkdirSync(SHOTS, { recursive: true })
   const size = page.viewportSize() ?? { width: 1440, height: 900 }
-  for (const width of [1440, 390]) {
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [375, 812],
+  ] as const) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      await page.setViewportSize({ width, height })
       await page.emulateMedia({ colorScheme: scheme })
       await page.waitForTimeout(150)
       await page.screenshot({ path: join(SHOTS, `${name}-${scheme}-${width}.png`), fullPage: true })
@@ -77,7 +82,7 @@ test("the probe's page, note page, badge, settings and palette work", async ({ p
 
   // Its page is a place of the palette.
   await page.keyboard.press("Control+k")
-  const palette = page.getByRole("dialog", { name: "Command palette" })
+  const palette = page.getByRole("dialog", { name: "Search or run a command" })
   await palette.getByRole("combobox").fill("Probe")
   await palette.getByRole("option", { name: "Probe" }).first().click()
   await expect(page).toHaveURL(/\/x\/probe$/)
@@ -88,6 +93,7 @@ test("a component that throws shows a readable failure with a retry", async ({ p
   const failure = page.getByRole("alert").filter({ hasText: "Probe could not load" })
   await expect(failure.getByText("The probe exploded on purpose")).toBeVisible()
   await expect(failure.getByRole("button", { name: "Try again" })).toBeVisible()
+  await shoot(page, "probe-failure")
   // The rest of the app is still there.
   await expect(sidebarEntry(page)).toBeVisible()
 })
@@ -97,6 +103,7 @@ test("turned off while its page is open, it says so, and its places are gone", a
   await expect(page.getByRole("heading", { name: "Probe", level: 1 })).toBeVisible()
   await turnOff(page.request, "probe")
   await expect(page.getByText("Probe was turned off")).toBeVisible()
+  await shoot(page, "probe-off")
   await expect(sidebarEntry(page)).toBeHidden()
 
   await page.goto("/settings/x/probe")

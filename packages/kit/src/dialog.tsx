@@ -72,7 +72,9 @@ const Frame = (props: FrameProps) => {
       footer?.querySelector<HTMLElement>("button:not(:disabled)")
     if (target === null || target === undefined) return
     event.preventDefault()
-    target.focus({ preventScroll: true })
+    // After this update: a dialog open below still traps focus until its trap pauses for this
+    // one, and would take focus back to what last had it there.
+    queueMicrotask(() => target.focus({ preventScroll: true }))
   }
   return (
     <Base.Root open={props.open} onOpenChange={props.onOpenChange}>

@@ -10,9 +10,11 @@
  * deterministically: the same sources give the same bytes, so the same SHA-256.
  *
  * The web bundle (`src/web.ts` or `src/web.tsx`, see `@audit/component-sdk/web`) takes Solid, the
- * query client's and the router's bindings, the kit and part of web-core from the app
- * (`SHARED_MODULES`): each such import becomes a shim that reads the app's copy, and the bundle
- * checks once, when it loads, that the app runs the minor versions it was built against. Its
+ * kit and web-core's language, toasts and announcements from the app (`SHARED_MODULES`): each such
+ * import becomes a shim that reads the app's copy, and the bundle checks once, when it loads, that
+ * the app runs the minor versions it was built against. An import of a module that keeps the
+ * app's state, the rest of web-core, Kobalte or the router, fails the build and says what to use
+ * instead (`refusedImport`). Its
  * `.tsx` files go through Solid's own JSX compiler. The stylesheet is Tailwind: the component's
  * `x:`-prefixed classes found in `src/`, then `src/style.css`, all scoped to the component's own
  * elements (see `scopeStylesheet`).
@@ -36,11 +38,10 @@ import { parseArgs } from "node:util"
 // @ts-expect-error: the preset ships without types.
 import solidPreset from "babel-preset-solid"
 import {
-  APP_OWNED_IMPORT,
   COMPONENT_CLASS_PREFIX,
   COMPONENT_SCOPE_ATTRIBUTE,
   COMPONENT_STYLE_LAYER,
-  packageOf,
+  refusedImport,
   RUNTIME_KEY,
   SHARED_MODULES,
   type SharedModule,
@@ -74,20 +75,24 @@ const packageExportNames = async (spec: string): Promise<ReadonlyArray<string>> 
 
 const exportNames = new Map<string, Promise<ReadonlyArray<string>>>()
 
+const PACKAGES_DIR = join(import.meta.dir, "../..")
+const WEB_CORE_SRC = join(PACKAGES_DIR, "web-core", "src")
+
 /**
  * The source of one of the app's shared modules. Read beside the SDK rather than through a
  * dependency: web-core depends on the SDK's web contract, and the cycle would be the only one.
  */
 const appModuleSource = (spec: string): string => {
-  const [, pkg, name] = /^@audit\/(kit|web-core)\/(.+)$/.exec(spec) ?? []
-  return join(
-    import.meta.dir,
-    "../..",
-    pkg ?? "",
-    "src",
-    pkg === "kit" ? `${name}.tsx` : `${name}.ts`,
-  )
+  const [, pkg = "", name = ""] = /^@audit\/(kit|web-core)\/(.+)$/.exec(spec) ?? []
+  const file = name.endsWith(".ts") ? name : `${name}${pkg === "kit" ? ".tsx" : ".ts"}`
+  return join(PACKAGES_DIR, pkg, "src", file)
 }
+
+/** The import name of a web-core source file (`…/web-core/src/docs/tree.ts` → `@audit/web-core/docs/tree`). */
+const webCoreSpec = (path: string): string | undefined =>
+  path.startsWith(`${WEB_CORE_SRC}/`)
+    ? `@audit/web-core/${path.slice(WEB_CORE_SRC.length + 1).replace(/\.tsx?$/, "")}`
+    : undefined
 
 /** The exports of a shared module: the app's own modules read from their source, packages loaded. */
 export const sharedExportNames = (spec: SharedModule): Promise<ReadonlyArray<string>> => {
@@ -177,17 +182,10 @@ const compileSolid = async (source: string, path: string): Promise<string> => {
   return result.code
 }
 
-/** The source files of the app's shared modules, by path, for imports made inside the kit. */
-const sharedFiles = new Map<string, SharedModule>(
-  SHARED_MODULES.filter((spec) => spec.startsWith("@audit/")).map((spec) => [
-    appModuleSource(spec),
-    spec,
-  ]),
-)
-
 /**
- * Replaces shared imports with shims, refuses app-owned modules the app does not share, takes the
- * SDK's browser helpers from the builder (a component needs no installed SDK) and compiles JSX.
+ * Replaces shared imports with shims, refuses modules that keep the app's state (also one a
+ * bundled web-core helper imports by a relative path), takes the SDK's browser helpers from the
+ * builder (a component needs no installed SDK) and compiles JSX.
  */
 const webPlugin = (versions: Readonly<Record<string, string>>): BunPlugin => ({
   name: "audit-component-web",
@@ -199,22 +197,21 @@ const webPlugin = (versions: Readonly<Record<string, string>>): BunPlugin => ({
     build.onResolve({ filter: /^@audit\/component-sdk\/web(?:\/solid)?$/ }, (args) => ({
       path: resolveFile(args.path.endsWith("/solid") ? "./web-solid.ts" : "./web.ts"),
     }))
-    build.onResolve({ filter: APP_OWNED_IMPORT }, (args) => {
-      if (!isShared(args.path)) {
-        throw new Error(
-          `${args.path} is not one of the modules the app shares with components; a copy of ${packageOf(args.path)} would not share the app's state`,
-        )
-      }
-      return { path: `${args.path}.js`, namespace: "audit-shared" }
-    })
-    // The kit and web-core are bundled, but the modules of theirs the app shares are the app's,
-    // whether the component imports them or a bundled kit module does (`./strings.tsx`).
-    build.onResolve({ filter: /^@audit\/(?:kit|web-core)\// }, (args) =>
-      isShared(args.path) ? { path: `${args.path}.js`, namespace: "audit-shared" } : undefined,
+    const decide = (spec: string, importer: string) => {
+      if (isShared(spec)) return { path: `${spec}.js`, namespace: "audit-shared" }
+      const refusal = refusedImport(spec)
+      if (refusal !== undefined) throw new Error(`${refusal} (imported by ${importer})`)
+      // A web-core helper comes from the builder's own copy: a component need not install it.
+      return spec.startsWith("@audit/web-core/") ? { path: appModuleSource(spec) } : undefined
+    }
+    build.onResolve(
+      { filter: /^(?:solid-js|@audit\/(?:kit|web-core)|@kobalte|@tanstack\/solid-router)(?:\/|$)/ },
+      (args) => decide(args.path, args.importer),
     )
+    // A bundled web-core helper's own imports (`./i18n.ts`) are judged as the same import by name.
     build.onResolve({ filter: /^\.\.?\// }, (args) => {
-      const spec = sharedFiles.get(resolve(dirname(args.importer), args.path))
-      return spec === undefined ? undefined : { path: `${spec}.js`, namespace: "audit-shared" }
+      const spec = webCoreSpec(resolve(dirname(args.importer), args.path))
+      return spec === undefined ? undefined : decide(spec, args.importer)
     })
     build.onLoad({ filter: /.*/, namespace: "audit-runtime" }, () => ({
       contents: runtimeShim(versions),
@@ -433,6 +430,13 @@ export const buildComponent = async (options: BuildOptions): Promise<BuiltPackag
       content: await buildStylesheet(dir, manifest.id, await Bun.file(style).text()),
       compress: true,
     })
+  } else if (manifest.web !== undefined) {
+    // Without a stylesheet its `x:` classes would draw unstyled, and nothing would say why.
+    const css = new TextDecoder().decode(await buildStylesheet(dir, manifest.id, ""))
+    if (css.includes(`.${COMPONENT_CLASS_PREFIX}\\:`))
+      throw new Error(
+        `${MANIFEST_FILE} names no stylesheet, but src uses ${COMPONENT_CLASS_PREFIX}: classes: add "style": "style.css" and src/style.css`,
+      )
   }
   if (manifest.migrations !== undefined) {
     const folder = join(dir, "migrations")
