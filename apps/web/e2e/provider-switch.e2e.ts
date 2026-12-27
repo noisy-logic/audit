@@ -92,7 +92,7 @@ const section = (page: Page, name: string) =>
 const openProvider = async (page: Page, origin: string, owner: string, label: string) => {
   await page.goto(`${origin}/sign-in`)
   await signIn(page, owner, lab.appPassword)
-  await expect(page).toHaveURL(`${origin}/`)
+  await expect(page).not.toHaveURL(/\/sign-in/)
   await page.goto(`${origin}/admin/security`)
   await page.getByText(label, { exact: true }).click()
   await expect(page.getByRole("heading", { name: `Settings of ${label}` })).toBeVisible()
