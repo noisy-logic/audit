@@ -1,5 +1,8 @@
 import { createRenderEffect, on } from "solid-js"
 
+/** How long focus is offered again once an overlay is gone, while the page is still inert. */
+const FRAMES_AFTER = 60
+
 /**
  * Overlays opened by their `open` prop (not by a Kobalte trigger) give focus back to the element
  * that had it when they opened. Pass the result as the content's `onCloseAutoFocus`.
@@ -30,29 +33,32 @@ export const createReturnFocus = (open: () => boolean) => {
       event.preventDefault()
       return
     }
-    // Redrawn while the overlay was open (a list that renders its rows again): its successor,
-    // known by the same id, takes focus.
-    const target =
-      opener === null || opener.isConnected || opener.id === ""
-        ? opener
-        : document.getElementById(opener.id)
+    const element = opener
     opener = null
-    if (target === null || !target.isConnected) return
+    // Redrawn while the overlay was open or on its way out (a list that renders its rows again):
+    // its successor, known by the same id, takes focus.
+    const target = () =>
+      element === null || element.isConnected || element.id === ""
+        ? element
+        : document.getElementById(element.id)
+    if (target()?.isConnected !== true) return
     event.preventDefault()
-    target.focus({ preventScroll: true })
-    // A focus trap still up while the overlay animates out (a dialog closed by its own submit)
-    // can take focus back to a field that leaves with it; once that field is gone, focus is given
-    // again. Watched for as long as an overlay takes to go.
+    target()?.focus({ preventScroll: true })
+    // An overlay that closes by its own submit keeps its focus trap, and the page behind it inert,
+    // until it has animated out: a focus given sooner does not hold. So once it is gone, focus is
+    // given again, unless it already holds or has moved on.
     const overlay = event.currentTarget instanceof Node ? event.currentTarget : null
-    const until = performance.now() + 1000
+    let left = FRAMES_AFTER
     const settle = () => {
-      const active = document.activeElement
-      if (!target.isConnected || active === target) return
-      // The page outside a modal stays inert until it has gone: a focus given too soon is lost.
-      if (active === null || active === document.body || overlay?.contains(active) === true)
-        target.focus({ preventScroll: true })
-      if (document.activeElement !== target && performance.now() < until)
-        requestAnimationFrame(settle)
+      if (open()) return
+      if (overlay?.isConnected !== true) {
+        const active = document.activeElement
+        if (active !== null && active !== document.body) return
+        target()?.focus({ preventScroll: true })
+        // The page may stay inert for a moment longer than the overlay.
+        if (document.activeElement !== document.body || --left === 0) return
+      }
+      requestAnimationFrame(settle)
     }
     requestAnimationFrame(settle)
   }
