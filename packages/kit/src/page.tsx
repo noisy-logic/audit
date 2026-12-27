@@ -139,13 +139,31 @@ export const PageHeader = (props: PageHeaderProps) => {
 /** Pixels of a compact title kept in view however little room the row has. */
 const TITLE_KEEPS = 112
 
-export type Sibling = { id: string; label: string; href: string }
+/** `code`: a short id shown before the label ("ENG"), kept whole while a long label is cut. */
+export type Sibling = { id: string; label: string; code?: string; href: string }
+
+/**
+ * A code and a name, the name in its own direction: a right-to-left name is cut at its own end,
+ * not at the start the code's direction would give it.
+ */
+const CodedName = (props: { code?: string; name: string }) => (
+  <>
+    <Show when={props.code}>
+      <span class="shrink-0">{props.code}</span>
+    </Show>
+    <span dir="auto" class="min-w-0 truncate">
+      {props.name}
+    </span>
+  </>
+)
 
 export type BreadcrumbsProps = {
   /** The type: links back to its list. */
   type: { label: string; href: string; icon?: Icon }
   /** The object, strong; omit on lists. */
   object?: string
+  /** The object's short id, before its name ("ENG"). */
+  objectCode?: string
   /** The object's own page, when `page` follows it. */
   objectHref?: string
   /** A view of the object ("Board"), after it; it is then the current page. */
@@ -192,17 +210,21 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
             <Base.Link
               current={props.page === undefined}
               href={props.page === undefined ? undefined : props.objectHref}
-              class="truncate rounded-md px-1 font-medium text-fg-strong"
-              title={props.object}
+              class="flex min-w-0 gap-1 rounded-md px-1 font-medium text-fg-strong"
+              title={
+                props.objectCode === undefined
+                  ? props.object
+                  : `${props.objectCode} ${props.object ?? ""}`
+              }
             >
-              {props.object}
+              <CodedName code={props.objectCode} name={props.object ?? ""} />
             </Base.Link>
             <Show when={props.siblings}>
               {(siblings) => (
                 <Switcher
                   label={props.switchLabel ?? strings.switchTo(props.type.label)}
                   siblings={siblings()}
-                  current={props.object ?? ""}
+                  current={{ label: props.object ?? "", code: props.objectCode }}
                 />
               )}
             </Show>
@@ -241,12 +263,21 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
   )
 }
 
-const Switcher = (props: { label: string; siblings: ReadonlyArray<Sibling>; current: string }) => {
+const Switcher = (props: {
+  label: string
+  siblings: ReadonlyArray<Sibling>
+  current: { label: string; code?: string }
+}) => {
   const strings = useStrings()
   const [query, setQuery] = createSignal("")
-  const shown = createMemo(() =>
-    props.siblings.filter((sibling) => sibling.label.toLowerCase().includes(query().toLowerCase())),
-  )
+  const shown = createMemo(() => {
+    const wanted = query().toLowerCase()
+    return props.siblings.filter((sibling) =>
+      `${sibling.code ?? ""} ${sibling.label}`.toLowerCase().includes(wanted),
+    )
+  })
+  const isCurrent = (sibling: Sibling) =>
+    sibling.label === props.current.label && sibling.code === props.current.code
   return (
     <Popover
       placement="bottom-start"
@@ -279,14 +310,17 @@ const Switcher = (props: { label: string; siblings: ReadonlyArray<Sibling>; curr
             <li>
               <a
                 href={sibling.href}
+                aria-label={
+                  sibling.code === undefined ? undefined : `${sibling.code} ${sibling.label}`
+                }
                 class={cx(item, "hover:bg-tint aria-[current=page]:font-medium")}
-                aria-current={sibling.label === props.current ? "page" : undefined}
+                aria-current={isCurrent(sibling) ? "page" : undefined}
               >
-                <span class="min-w-0 flex-1 truncate" dir="auto">
-                  {sibling.label}
+                <span class="flex min-w-0 flex-1 gap-1">
+                  <CodedName code={sibling.code} name={sibling.label} />
                 </span>
                 {/* The project open now, marked by more than its spoken `aria-current`. */}
-                <Show when={sibling.label === props.current}>
+                <Show when={isCurrent(sibling)}>
                   <Check size={14} aria-hidden="true" class="shrink-0 text-fg-subtle" />
                 </Show>
               </a>

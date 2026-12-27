@@ -134,14 +134,16 @@ const BoardScreen = (
       <Breadcrumbs
         label={t`Breadcrumb`}
         type={{ label: t`Projects`, href: "/projects", icon: FolderKanban }}
-        object={`${props.project.key} ${props.project.name}`}
+        object={props.project.name}
+        objectCode={props.project.key}
         objectHref={`/p/${props.project.key}/board`}
         page={t`Board`}
         siblings={(projects.data ?? [])
           .filter((candidate) => !candidate.metadataOnly && candidate.status !== "deleted")
           .map((candidate) => ({
             id: candidate.id,
-            label: `${candidate.key} ${candidate.name}`,
+            label: candidate.name,
+            code: candidate.key,
             href: `/p/${candidate.key}/board`,
           }))}
         switchLabel={t`Switch project`}

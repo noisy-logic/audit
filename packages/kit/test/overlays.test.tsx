@@ -43,7 +43,9 @@ describe("Breadcrumbs", () => {
       />
     ))
     expect(screen.getByRole("navigation", { name: "Breadcrumbs" })).toBeTruthy()
-    expect(screen.getByText("Website").getAttribute("aria-current")).toBe("page")
+    expect(
+      screen.getByText("Website").closest("[aria-current]")?.getAttribute("aria-current"),
+    ).toBe("page")
     await user.click(screen.getByRole("button", { name: "Star this board" }))
     expect(starred).toBe(true)
     await user.click(screen.getByRole("button", { name: "Switch Board" }))
@@ -55,6 +57,34 @@ describe("Breadcrumbs", () => {
     ])
     await user.keyboard("plat")
     expect(switcher.getAllByRole("link").map((link) => link.textContent)).toEqual(["Platform"])
+  })
+
+  test("a code stays whole and a right-to-left name reads in its own direction", async () => {
+    const { screen, user } = render(() => (
+      <Breadcrumbs
+        type={{ label: "Projects", href: "#projects" }}
+        object="مشروع الإطلاق"
+        objectCode="RTL"
+        siblings={[
+          { id: "rtl", label: "مشروع الإطلاق", code: "RTL", href: "#rtl" },
+          { id: "eng", label: "Engineering", code: "ENG", href: "#eng" },
+        ]}
+        switchLabel="Switch project"
+      />
+    ))
+    const name = screen.getByText("مشروع الإطلاق")
+    expect(name.getAttribute("dir")).toBe("auto")
+    expect(name.textContent).toBe("مشروع الإطلاق")
+    await user.click(screen.getByRole("button", { name: "Switch project" }))
+    await settle()
+    const switcher = within(screen.getByRole("dialog", { name: "Switch project" }))
+    expect(
+      switcher.getByRole("link", { name: "RTL مشروع الإطلاق" }).getAttribute("aria-current"),
+    ).toBe("page")
+    await user.keyboard("eng")
+    expect(switcher.getAllByRole("link").map((link) => link.getAttribute("aria-label"))).toEqual([
+      "ENG Engineering",
+    ])
   })
 })
 

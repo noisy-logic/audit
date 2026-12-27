@@ -29,7 +29,8 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
       <Breadcrumbs
         label={t`Breadcrumb`}
         type={{ label: t`Projects`, href: "/projects", icon: FolderKanban }}
-        object={`${project().key} ${project().name}`}
+        object={project().name}
+        objectCode={project().key}
         objectHref={`/p/${project().key}/board`}
         page={key()}
       />
