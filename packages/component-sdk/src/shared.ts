@@ -48,6 +48,7 @@ export const KIT_MODULES = [
   "@audit/kit/escape.ts",
   "@audit/kit/field",
   "@audit/kit/filter-bar",
+  "@audit/kit/hover-card",
   "@audit/kit/icon-copy.ts",
   "@audit/kit/kbd",
   "@audit/kit/media.ts",
