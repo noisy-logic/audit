@@ -6,10 +6,19 @@
  * query cache as `queryClient` (a component that wants `@tanstack/solid-query`'s hooks bundles it
  * and wraps its tree in its `QueryClientProvider` with that client).
  */
-import { createComponent, createContext, type JSX, useContext } from "solid-js"
+import {
+  createComponent,
+  createContext,
+  createEffect,
+  type JSX,
+  on,
+  onCleanup,
+  useContext,
+} from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
-import { render } from "solid-js/web"
-import type { Slot, WebContext } from "./web.ts"
+import { insert, render } from "solid-js/web"
+import { COMPONENT_SCOPE_ATTRIBUTE } from "./shared.ts"
+import type { RichTextEditProps, RichTextValue, Slot, WebContext } from "./web.ts"
 
 const Context = createContext<WebContext>()
 
@@ -18,6 +27,63 @@ export const useComponent = (): WebContext => {
   const context = useContext(Context)
   if (context === undefined) throw new Error("useComponent is called outside a component's slot")
   return context
+}
+
+/**
+ * The app's rich text editor as a Solid component (`context.richText.edit`). `value` is where it
+ * starts; changing it later replaces the text, so pass a value that changes only when the text
+ * should be replaced (another event), not the one `onChange` just reported.
+ */
+export const RichTextEditor = (props: RichTextEditProps): JSX.Element => {
+  const context = useComponent()
+  const element = document.createElement("div")
+  const current = (): RichTextEditProps => ({
+    value: props.value,
+    label: props.label,
+    onChange: (value) => props.onChange(value),
+    ...(props.placeholder === undefined ? {} : { placeholder: props.placeholder }),
+    ...(props.project === undefined ? {} : { project: props.project }),
+    ...(props.autofocus === undefined ? {} : { autofocus: props.autofocus }),
+  })
+  const mounted = context.richText.edit(element, current())
+  createEffect(
+    on(
+      () => props.value,
+      () => mounted.update?.(current()),
+      { defer: true },
+    ),
+  )
+  onCleanup(() => mounted.unmount())
+  return element
+}
+
+/**
+ * Puts what a component draws in a portal back under its stylesheet. The kit's dialogs, popovers
+ * and menus draw at the end of the page, outside the component's place, where its scoped rules
+ * (`x:` classes, `style.css`) do not reach: wrap its own markup there in `Scoped`. It adds no box.
+ */
+export const Scoped = (props: { readonly children: JSX.Element }): JSX.Element => {
+  const element = document.createElement("div")
+  element.setAttribute(COMPONENT_SCOPE_ATTRIBUTE, useComponent().componentId)
+  element.style.display = "contents"
+  insert(element, () => props.children)
+  return element
+}
+
+/** Saved rich text drawn read-only by the app (`context.richText.view`). */
+export const RichText = (props: { readonly value: RichTextValue }): JSX.Element => {
+  const context = useComponent()
+  const element = document.createElement("div")
+  const mounted = context.richText.view(element, { value: props.value })
+  createEffect(
+    on(
+      () => props.value,
+      (value) => mounted.update?.({ value }),
+      { defer: true },
+    ),
+  )
+  onCleanup(() => mounted.unmount())
+  return element
 }
 
 /**

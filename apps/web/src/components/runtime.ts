@@ -16,6 +16,7 @@ import { dependencies } from "../../package.json"
 import { appDeps } from "./app-deps.ts"
 import { enabledComponents } from "./watch.ts"
 import { confirmDialog } from "./confirm.tsx"
+import { richTextHost } from "./rich-text-host.tsx"
 import { sharedModules } from "./shared-modules.ts"
 
 const loaders: Readonly<Record<string, () => Promise<object>>> = sharedModules
@@ -91,6 +92,7 @@ export const componentHost = createComponentHost({
       },
       navigate: (path, options) => appDeps().navigate(path, options),
       confirm: confirmDialog,
+      richText: richTextHost(() => appDeps().owner),
     }),
 })
 

@@ -6,7 +6,7 @@ import { startRealtime } from "@audit/web-core/realtime/connection"
 import { loadShell } from "@audit/web-core/route-data"
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/solid-router"
-import { createEffect, onCleanup, onMount } from "solid-js"
+import { createEffect, getOwner, onCleanup, onMount } from "solid-js"
 import { followLocale } from "../lib/locale.ts"
 import { watchComponents } from "../components/watch.ts"
 import { AppShell } from "../shell/app-shell.tsx"
@@ -64,6 +64,7 @@ function AppLayout() {
   const context = Route.useRouteContext()
   const session = useQuery(() => sessionQuery)
   const me = () => session.data ?? context().me
+  const owner = getOwner()
 
   onMount(() => {
     const stopFeatures = registerBuiltInRealtime()
@@ -72,6 +73,7 @@ function AppLayout() {
       queryClient,
       navigate: (path, options) =>
         void router.navigate({ href: path, replace: options?.replace === true }),
+      owner,
     })
     onCleanup(() => {
       stopComponents()

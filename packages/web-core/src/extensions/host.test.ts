@@ -1,3 +1,4 @@
+import { createTestContext } from "@audit/component-sdk/testing/web"
 import "../../test/dom.ts"
 import { describe, expect, test } from "bun:test"
 import type { ComponentWeb, Readable, WebContext } from "@audit/component-sdk/web"
@@ -55,6 +56,7 @@ const hostWith = (modules: Readonly<Record<string, () => unknown>>) => {
         user: () => ({ id: "u1", name: "Mia", role: "member" }),
         navigate: () => {},
         confirm: async () => true,
+        richText: createTestContext().context.richText,
       }),
     timeoutMs: 1000,
   })

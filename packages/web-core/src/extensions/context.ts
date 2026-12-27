@@ -31,6 +31,7 @@ export interface ContextDeps {
   readonly user: () => WebUser | null
   readonly navigate: (path: string, options?: { readonly replace?: boolean }) => void
   readonly confirm: WebContext["confirm"]
+  readonly richText: WebContext["richText"]
 }
 
 /** Texts from a component's catalogs: the exact locale, its language, any of that language, English. */
@@ -158,4 +159,5 @@ export const createWebContext = (
     return withProof(action, request)
   },
   availability,
+  richText: deps.richText,
 })

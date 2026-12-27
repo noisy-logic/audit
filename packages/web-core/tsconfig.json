@@ -16,8 +16,6 @@
     "../../apps/server/test/fixtures/components/probe/src/note-page.ts",
     "../../components/mail/src/web",
     "../../components/mail/test/web",
-    "../../components/calendar/src/web",
-    "../../components/calendar/test/web",
     "../../components/graph/src/web",
     "../../components/graph/test/web",
     "../../components/mail/test/support/hoodiecrow.d.ts"

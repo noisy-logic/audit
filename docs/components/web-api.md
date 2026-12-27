@@ -226,6 +226,40 @@ available: (context) => {
 | `itemHref`     | where an item opens; `undefined` when restricted or deleted                                                                                                                                                                             |
 | `withProof`    | runs a request and, when the server asks the person to confirm it is them, asks and runs it again with `Reauth-Proof`                                                                                                                   |
 | `availability` | what its server's `host.http.availability` said for this person                                                                                                                                                                         |
+| `richText`     | the app's rich text: `edit(element, props)` draws its editor, `view(element, { value })` its reader; loaded the first time one is drawn                                                                                                 |
+
+### Rich text
+
+A field of rich text (an event's description, a note) uses the app's own editor: links, mentions,
+`#34`, embeds and Markdown shortcuts work as everywhere in the app, and the value is the JSON the
+server's `host.richText` reads. Neither the editor nor the reader is in the component's bundle;
+they download the first time one is drawn, and a quiet placeholder shows until then. From Solid:
+
+```tsx
+import { RichText, RichTextEditor } from "@audit/component-sdk/web/solid"
+
+<RichTextEditor label="Description" value={saved()} onChange={(doc) => setDraft(doc)} />
+<RichText value={event().description} />
+```
+
+`value` is where the editor starts; a new `value` replaces the text, so pass the saved text, not
+the one `onChange` just reported. Without Solid, `context.richText.edit(element, props)` and
+`context.richText.view(element, { value })` return `{ update, unmount }` like a slot.
+
+### Dialogs and other portals
+
+The kit's dialogs, popovers and menus draw at the end of the page, outside the component's place,
+where its stylesheet does not reach. Wrap the component's own markup inside them in `Scoped`:
+
+```tsx
+import { Scoped } from "@audit/component-sdk/web/solid"
+
+;<Dialog open={open()} onOpenChange={setOpen} title="New event">
+  <Scoped>
+    <form class="x:flex x:flex-col x:gap-4">…</form>
+  </Scoped>
+</Dialog>
+```
 
 Answers are typed by the caller (`api.json<Note[]>(…)`): routes on the server return plain
 `Response`s, so there is no schema to carry the types across. Keep the shapes in one module both
