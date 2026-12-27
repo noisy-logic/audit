@@ -11,7 +11,7 @@
     "no-underscore-dangle": [
       "warn",
       {
-        "allow": ["_tag", "__WB_MANIFEST"]
+        "allow": ["_tag", "__WB_MANIFEST", "__typename"]
       }
     ]
   },

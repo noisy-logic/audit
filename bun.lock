@@ -122,6 +122,17 @@
         "effect": "4.1.4",
       },
     },
+    "components/github": {
+      "name": "@audit/component-github",
+      "version": "0.1.0",
+      "dependencies": {
+        "@audit/component-sdk": "workspace:*",
+      },
+      "devDependencies": {
+        "@audit/server": "workspace:*",
+        "@audit/testkit": "workspace:*",
+      },
+    },
     "components/mail": {
       "name": "@audit/component-mail",
       "version": "0.2.0",
@@ -393,6 +404,8 @@
     "@audit/component-calendar": ["@audit/component-calendar@workspace:components/calendar"],
 
     "@audit/component-example-hello": ["@audit/component-example-hello@workspace:docs/components/example"],
+
+    "@audit/component-github": ["@audit/component-github@workspace:components/github"],
 
     "@audit/component-mail": ["@audit/component-mail@workspace:components/mail"],
 
