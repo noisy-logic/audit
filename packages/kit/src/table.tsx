@@ -4,6 +4,7 @@ import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Ellipsis from "lucide-solid/icons/ellipsis"
 import { createMemo, For, Index, Show, type JSX } from "solid-js"
 import { Checkbox } from "./choice.tsx"
+import { createMedia, PHONE } from "./media.ts"
 import { Menu, type MenuEntry } from "./menu.tsx"
 import { cx, iconButton } from "./recipes.ts"
 import { Skeleton } from "./skeleton.tsx"
@@ -79,6 +80,9 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
   const strings = useStrings()
   const selectable = () => props.selected !== undefined
   const stack = () => props.phone === "stack"
+  // One layout at a time: a stacked table on a phone is its list, not a hidden table beside it.
+  const phone = createMedia(PHONE)
+  const stacked = () => stack() && phone()
   const ids = createMemo(() => (props.rows ?? []).map(props.rowId))
   const allSelected = () => ids().length > 0 && ids().every((id) => props.selected?.has(id))
   const someSelected = () => !allSelected() && ids().some((id) => props.selected?.has(id))
@@ -202,151 +206,152 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
 
   return (
     <div class={cx("relative min-w-0 overflow-auto", props.class)}>
-      <table
-        class={cx(
-          "w-full border-separate border-spacing-0 text-base text-fg",
-          stack() && "max-md:hidden",
-        )}
-        aria-busy={props.rows === undefined || undefined}
-      >
-        <caption class="sr-only">{props.label}</caption>
-        <thead>
-          <tr>
-            <Show when={selectable()}>
-              <th
-                scope="col"
-                class={cx(
-                  "sticky top-0 z-20 w-10 border-b border-fill ps-3",
-                  head(),
-                  !stack() && pinCheck,
-                  "max-md:z-30",
-                )}
-              >
-                <Checkbox
-                  label={strings.selectAll}
-                  hideLabel
-                  checked={allSelected()}
-                  indeterminate={someSelected()}
-                  disabled={ids().length === 0}
-                  onChange={(on) => props.onSelectedChange?.(on ? new Set(ids()) : new Set())}
-                />
-              </th>
-            </Show>
-            <For each={props.columns}>
-              {(column) => (
-                <th
-                  scope="col"
-                  aria-sort={
-                    column.sortable
-                      ? props.sort?.column === column.id
-                        ? props.sort.direction
-                        : "none"
-                      : undefined
-                  }
-                  class={cx(
-                    "sticky top-0 z-20 border-b border-fill whitespace-nowrap",
-                    head(),
-                    cellPad(),
-                    column.align === "end" ? "text-end" : "text-start",
-                    column.kind === "key" ? "w-20" : column.width,
-                    isTitle(column) && column.width === undefined && titleWidth,
-                    column.phone === "hidden" && "max-md:hidden",
-                    column.from && fromClass[column.from],
-                    pinOf(column),
-                    pinOf(column) && "max-md:z-30",
-                  )}
-                >
-                  {column.sortable ? sortHeader(column) : column.header}
-                </th>
-              )}
-            </For>
-            <Show when={props.rowMenu}>
-              <th scope="col" class={cx("sticky top-0 z-20 w-12 border-b border-fill", head())}>
-                <span class="sr-only">{strings.moreActions}</span>
-              </th>
-            </Show>
-          </tr>
-        </thead>
-        <tbody>
-          <Show
-            when={props.rows}
-            fallback={
-              <Index each={Array.from({ length: 5 })}>
-                {() => (
-                  <tr>
-                    <td colSpan={span()} class={cx("border-b border-hairline", cellPad())}>
-                      <Skeleton class="h-4 w-full max-w-prose" />
-                    </td>
-                  </tr>
-                )}
-              </Index>
-            }
+      <Show
+        when={stacked()}
+        fallback={
+          <table
+            class="w-full border-separate border-spacing-0 text-base text-fg"
+            aria-busy={props.rows === undefined || undefined}
           >
-            {(rows) => (
-              <For
-                each={rows()}
+            <caption class="sr-only">{props.label}</caption>
+            <thead>
+              <tr>
+                <Show when={selectable()}>
+                  <th
+                    scope="col"
+                    class={cx(
+                      "sticky top-0 z-20 w-10 border-b border-fill ps-3",
+                      head(),
+                      !stack() && pinCheck,
+                      "max-md:z-30",
+                    )}
+                  >
+                    <Checkbox
+                      label={strings.selectAll}
+                      hideLabel
+                      checked={allSelected()}
+                      indeterminate={someSelected()}
+                      disabled={ids().length === 0}
+                      onChange={(on) => props.onSelectedChange?.(on ? new Set(ids()) : new Set())}
+                    />
+                  </th>
+                </Show>
+                <For each={props.columns}>
+                  {(column) => (
+                    <th
+                      scope="col"
+                      aria-sort={
+                        column.sortable
+                          ? props.sort?.column === column.id
+                            ? props.sort.direction
+                            : "none"
+                          : undefined
+                      }
+                      class={cx(
+                        "sticky top-0 z-20 border-b border-fill whitespace-nowrap",
+                        head(),
+                        cellPad(),
+                        column.align === "end" ? "text-end" : "text-start",
+                        column.kind === "key" ? "w-20" : column.width,
+                        isTitle(column) && column.width === undefined && titleWidth,
+                        column.phone === "hidden" && "max-md:hidden",
+                        column.from && fromClass[column.from],
+                        pinOf(column),
+                        pinOf(column) && "max-md:z-30",
+                      )}
+                    >
+                      {column.sortable ? sortHeader(column) : column.header}
+                    </th>
+                  )}
+                </For>
+                <Show when={props.rowMenu}>
+                  <th scope="col" class={cx("sticky top-0 z-20 w-12 border-b border-fill", head())}>
+                    <span class="sr-only">{strings.moreActions}</span>
+                  </th>
+                </Show>
+              </tr>
+            </thead>
+            <tbody>
+              <Show
+                when={props.rows}
                 fallback={
-                  <tr>
-                    <td colSpan={span()} class="p-0">
-                      {emptyRow()}
-                    </td>
-                  </tr>
+                  <Index each={Array.from({ length: 5 })}>
+                    {() => (
+                      <tr>
+                        <td colSpan={span()} class={cx("border-b border-hairline", cellPad())}>
+                          <Skeleton class="h-4 w-full max-w-prose" />
+                        </td>
+                      </tr>
+                    )}
+                  </Index>
                 }
               >
-                {(row) => (
-                  <tr
-                    data-selected={props.selected?.has(props.rowId(row)) || undefined}
-                    class="group/row hover:bg-tint data-selected:bg-tint"
-                  >
-                    <Show when={selectable()}>
-                      <td
-                        class={cx(
-                          "w-10 border-b border-hairline ps-3 align-middle group-last/row:border-b-0",
-                          pinCheck,
-                          pinnedFill,
-                        )}
-                      >
-                        {selectBox(row)}
-                      </td>
-                    </Show>
-                    <For each={props.columns}>
-                      {(column) => (
-                        <td
-                          class={cx(
-                            "border-b border-hairline bg-inherit align-baseline group-last/row:border-b-0",
-                            cellPad(),
-                            column.align === "end" && "text-end tabular-nums",
-                            column.kind === "key" && keyCell,
-                            isTitle(column) &&
-                              cx(
-                                "font-medium text-fg-strong",
-                                column.width === undefined && titleWidth,
-                              ),
-                            column.phone === "hidden" && "max-md:hidden",
-                            column.from && fromClass[column.from],
-                            pinOf(column) && cx(pinOf(column), pinnedFill),
-                          )}
-                        >
-                          {column.cell(row)}
+                {(rows) => (
+                  <For
+                    each={rows()}
+                    fallback={
+                      <tr>
+                        <td colSpan={span()} class="p-0">
+                          {emptyRow()}
                         </td>
-                      )}
-                    </For>
-                    <Show when={props.rowMenu}>
-                      <td class="w-12 border-b border-hairline pe-3 text-end align-middle group-last/row:border-b-0">
-                        {rowMenu(row)}
-                      </td>
-                    </Show>
-                  </tr>
+                      </tr>
+                    }
+                  >
+                    {(row) => (
+                      <tr
+                        data-selected={props.selected?.has(props.rowId(row)) || undefined}
+                        class="group/row hover:bg-tint data-selected:bg-tint"
+                      >
+                        <Show when={selectable()}>
+                          <td
+                            class={cx(
+                              "w-10 border-b border-hairline ps-3 align-middle group-last/row:border-b-0",
+                              pinCheck,
+                              pinnedFill,
+                            )}
+                          >
+                            {selectBox(row)}
+                          </td>
+                        </Show>
+                        <For each={props.columns}>
+                          {(column) => (
+                            <td
+                              class={cx(
+                                "border-b border-hairline bg-inherit align-baseline group-last/row:border-b-0",
+                                cellPad(),
+                                column.align === "end" && "text-end tabular-nums",
+                                column.kind === "key" && keyCell,
+                                isTitle(column) &&
+                                  cx(
+                                    "font-medium text-fg-strong",
+                                    column.width === undefined && titleWidth,
+                                  ),
+                                column.phone === "hidden" && "max-md:hidden",
+                                column.from && fromClass[column.from],
+                                pinOf(column) && cx(pinOf(column), pinnedFill),
+                              )}
+                            >
+                              {column.cell(row)}
+                            </td>
+                          )}
+                        </For>
+                        <Show when={props.rowMenu}>
+                          <td class="w-12 border-b border-hairline pe-3 text-end align-middle group-last/row:border-b-0">
+                            {rowMenu(row)}
+                          </td>
+                        </Show>
+                      </tr>
+                    )}
+                  </For>
                 )}
-              </For>
-            )}
-          </Show>
-        </tbody>
-      </table>
-      <Show when={stack()}>
-        {/* Phones: two lines per row; the table above is hidden there, so nothing is read twice. */}
+              </Show>
+            </tbody>
+          </table>
+        }
+      >
+        {/* Phones: two lines per row, in place of the table. */}
         <ul
-          class="divide-y divide-hairline md:hidden"
+          class="divide-y divide-hairline"
           aria-label={props.label}
           aria-busy={props.rows === undefined || undefined}
         >

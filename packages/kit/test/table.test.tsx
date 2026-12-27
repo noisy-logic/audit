@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { createSignal } from "solid-js"
 import { DataTable, type Column, type Sort } from "../src/table.tsx"
 import { expectFocus, focused, render, settle } from "./dom.ts"
@@ -108,8 +108,47 @@ describe("DataTable", () => {
   })
 })
 
+const stacked = () => (
+  <DataTable
+    label="Tasks"
+    phone="stack"
+    columns={columns}
+    rows={rows}
+    rowId={(row) => row.id}
+    rowLabel={(row) => row.title}
+  />
+)
+
 describe("DataTable on phones", () => {
+  let media: { mockRestore: () => void } | undefined
+  /** The window as wide as a phone (`true`) or wider. */
+  const asPhone = (phone: boolean) => {
+    media?.mockRestore()
+    media = spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          matches: phone && query.includes("max-width"),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    )
+  }
+  afterEach(() => media?.mockRestore())
+
+  test("a stacked table draws one layout: the table from 768 px, the list below", () => {
+    asPhone(false)
+    const wide = render(stacked)
+    expect(wide.screen.getByRole("table", { name: "Tasks" })).toBeTruthy()
+    expect(wide.screen.queryByRole("list", { name: "Tasks" })).toBeNull()
+    asPhone(true)
+    const narrow = render(stacked)
+    expect(narrow.screen.getByRole("list", { name: "Tasks" })).toBeTruthy()
+    expect(narrow.screen.queryByRole("table")).toBeNull()
+  })
+
   test("a stacked table also lists each row as key and title, then its other values; labelled ones say what they are", () => {
+    asPhone(true)
     type Task = {
       id: string
       key: string
