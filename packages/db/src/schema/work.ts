@@ -21,24 +21,36 @@ const inList = (column: AnyPgColumn, values: ReadonlyArray<string>) =>
 
 export const columnCategories = ["backlog", "todo", "in_progress", "done", "canceled"] as const
 export const taskPriorities = ["none", "low", "medium", "high", "urgent"] as const
-export const notificationKinds = [
-  "task_due_soon",
-  "task_overdue",
-  "task_assigned",
-  "mention",
-  "doc_review_due",
-  "direct_message",
-  "thread_reply",
-  "task_unassigned",
-  "task_changed",
-  "comment_added",
-  "invite_accepted",
-  "event_invited",
-  "event_changed",
-  "event_reminder",
-  "ai_proposal",
-  "component",
-] as const
+/** Core kinds keep their bare names; a component's are `<component id>:<kind>`. */
+type NotificationKindName =
+  | "task_due_soon"
+  | "task_overdue"
+  | "task_assigned"
+  | "mention"
+  | "doc_review_due"
+  | "direct_message"
+  | "thread_reply"
+  | "task_unassigned"
+  | "task_changed"
+  | "comment_added"
+  | "invite_accepted"
+  | "event_invited"
+  | "event_changed"
+  | "event_reminder"
+  | "ai_proposal"
+  | "component"
+  | `${string}:${string}`
+
+/**
+ * The registry of notification kinds that notifications and preferences must name, like
+ * `entity_types`: core rows seeded by the migration, a component's written when it registers them
+ * and deleted on purge after its notifications and preferences. Kinds of an installed component
+ * that is not enabled are hidden.
+ */
+export const notificationKinds = pgTable("notification_kinds", {
+  kind: text("kind").primaryKey().$type<NotificationKindName>(),
+  componentId: text("component_id"),
+})
 
 /** A board belongs to a project. Its access grants live in `container_access` like other containers. */
 export const boards = pgTable(
@@ -203,8 +215,14 @@ export const notifications = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull().$type<(typeof notificationKinds)[number]>(),
-    /** `null` only for `component` notifications, which have no entity. */
+    kind: text("kind")
+      .notNull()
+      .references(() => notificationKinds.kind, { onDelete: "restrict" })
+      .$type<NotificationKindName>(),
+    /**
+     * Required for core kinds, never set for `component` (a page, no entity), optional for a
+     * component's own kinds.
+     */
     entityId: uuid("entity_id").references(() => entities.id, { onDelete: "cascade" }),
     actorId: uuid("actor_id").references(() => user.id),
     payload: jsonb("payload").notNull().default({}).$type<Record<string, unknown>>(),
@@ -214,8 +232,12 @@ export const notifications = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check("notifications_kind_check", inList(t.kind, notificationKinds)),
-    check("notifications_entity_check", sql`(${t.kind} = 'component') = (${t.entityId} is null)`),
+    check(
+      "notifications_entity_check",
+      sql`case when ${t.kind} = 'component' then ${t.entityId} is null
+        when strpos(${t.kind}, ':') > 0 then true
+        else ${t.entityId} is not null end`,
+    ),
     index("notifications_inbox_idx").on(t.userId, t.archivedAt, t.createdAt),
     index("notifications_group_idx").on(t.userId, t.groupKey),
     index("notifications_entity_idx").on(t.entityId),
@@ -231,13 +253,15 @@ export const notificationPrefs = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull().$type<(typeof notificationKinds)[number]>(),
+    kind: text("kind")
+      .notNull()
+      .references(() => notificationKinds.kind, { onDelete: "restrict" })
+      .$type<NotificationKindName>(),
     channel: text("channel").notNull().$type<(typeof notificationChannels)[number]>(),
     enabled: boolean("enabled").notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.kind, t.channel] }),
-    check("notification_prefs_kind_check", inList(t.kind, notificationKinds)),
     check("notification_prefs_channel_check", inList(t.channel, notificationChannels)),
   ],
 )

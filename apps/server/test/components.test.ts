@@ -811,7 +811,23 @@ describe("disabling, uninstalling and purging", () => {
     expect((await jobRuns()).length).toBeGreaterThan(0)
   })
 
-  test("purging is confirmed by typing the id, and drops the schema and secrets", async () => {
+  test("purging is confirmed by typing the id, and drops the schema, secrets, items and kinds", async () => {
+    // What the component registered and wrote into core before it was uninstalled.
+    await probeSql(`insert into entity_types (type, component_id, container)
+      values ('probe:box', 'probe', true), ('probe:note', 'probe', false)`)
+    await probeSql(
+      `insert into notification_kinds (kind, component_id) values ('probe:ping', 'probe')`,
+    )
+    const [box] = await probeSql<{ id: string }>(
+      `insert into entities (type, title) values ('probe:box', 'Box') returning id`,
+    )
+    await probeSql(
+      `insert into entities (type, title, parent_id) values ('probe:note', 'Note', '${box!.id}')`,
+    )
+    await probeSql(`insert into notifications (user_id, kind, group_key)
+      values ('${owner.userId}', 'probe:ping', 'probe:ping')`)
+    await probeSql(`insert into notification_prefs (user_id, kind, channel, enabled)
+      values ('${owner.userId}', 'probe:ping', 'email', false)`)
     const unconfirmed = await api.post("/api/admin/components/probe/purge", ownerCookie, {
       confirm: "yes",
     })
@@ -838,6 +854,13 @@ describe("disabling, uninstalling and purging", () => {
     expect(
       await probeSql("select 1 from component_migrations where component_id = 'probe'"),
     ).toEqual([])
+    expect(await probeSql("select type from entities where type like 'probe:%'")).toEqual([])
+    expect(await probeSql("select 1 from notifications where kind = 'probe:ping'")).toEqual([])
+    expect(await probeSql("select 1 from notification_prefs where kind = 'probe:ping'")).toEqual([])
+    expect(await probeSql("select 1 from entity_types where component_id = 'probe'")).toEqual([])
+    expect(await probeSql("select 1 from notification_kinds where component_id = 'probe'")).toEqual(
+      [],
+    )
     expect(await installedOf("probe")).toBeUndefined()
     const trail = await json<{ events: ReadonlyArray<unknown> }>(
       await api.get("/api/trail?action=component.purged", ownerCookie),

@@ -146,6 +146,7 @@ describe("embeds", () => {
         anchor: null,
         type: "task",
         title: "Rotate keys",
+        href: "/p/OPS/t/1",
         key: "OPS-1",
         projectKey: "OPS",
         number: 1,

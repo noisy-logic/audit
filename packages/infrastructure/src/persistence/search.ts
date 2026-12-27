@@ -45,7 +45,6 @@ interface HitRow {
   readonly project_id: string | null
   readonly updated_at: Date
   readonly snippet: string | null
-  readonly url: string
 }
 
 const toHitRow = (row: HitRow): SearchHitRow => ({
@@ -55,46 +54,20 @@ const toHitRow = (row: HitRow): SearchHitRow => ({
   projectId: row.project_id,
   updatedAt: row.updated_at,
   snippet: row.snippet,
-  url: row.url,
 })
 
 /** Escapes LIKE wildcards so the user's text matches literally. */
 export const likeEscape = (text: string) => text.replace(/[\\%_]/g, "\\$&")
 
 /**
- * Navigation target per entity type, the paths the web's entity links use; the join aliases come
- * from `hitJoins`. An event opens its details on its day (UTC, as `EntityRef.startsAt`), a person
- * the conversation with them, a team its page (the project settings for a project's own team), a
- * board its project's board, a calendar the calendar page showing it (its project's for a project
- * calendar), and a file its preview (`/files/<id>`, served outside the app).
+ * Hit columns over an alias `m`; `snippet` is raw (unescaped) text. Where a hit opens is its
+ * type's resolver's (`itemRoutes`), so no hit query joins a feature's tables.
  */
-const hitUrl = sql`(case m.type
-  when 'task' then '/p/' || p.key || '/t/' || t.number
-  when 'doc' then case when p.key is null then '/docs/' || m.id else '/p/' || p.key || '/docs/' || m.id end
-  when 'project' then '/p/' || own.key
-  when 'channel' then '/c/' || m.id
-  when 'message' then '/c/' || ms.channel_id
-  when 'event' then '/calendar?event=' || m.id
-    || coalesce('&date=' || to_char(ev.starts_at at time zone 'UTC', 'YYYY-MM-DD'), '')
-  when 'user' then '/dm/' || m.id
-  when 'team' then case when p.key is null then '/admin/teams?team=' || m.id else '/p/' || p.key || '/settings' end
-  when 'file' then '/files/' || m.id
-  when 'board' then '/p/' || p.key || '/board'
-  when 'calendar' then case when p.key is null then '/calendar' else '/p/' || p.key || '/calendar' end
-  else '/'
-end)`
-
-/** Joins for the navigation target; every hit query selects from an alias `m` and uses these. */
-const hitJoins = sql`
-  left join tasks t on t.id = m.id
-  left join projects p on p.id = m.project_id
-  left join projects own on own.id = m.id
-  left join messages ms on ms.id = m.id
-  left join events ev on ev.id = m.id`
-
-/** Hit columns; `snippet` is raw (unescaped) text. */
 const hitColumns = (snippet: SQL) =>
-  sql`m.id, m.type, m.title, m.project_id, m.updated_at, ${snippet} as snippet, ${hitUrl} as url`
+  sql`m.id, m.type, m.title, m.project_id, m.updated_at, ${snippet} as snippet`
+
+/** Types search finds (`entity_types.searchable`), read once per statement. */
+const searchableTypes = sql`array(select st.type from entity_types st where st.searchable)`
 
 interface SwitchRow {
   readonly doc_id: string
@@ -145,7 +118,7 @@ const afterKeyset = (rank: SQL, keyset: SearchKeyset | null): SQL =>
 
 /** The filter as conditions on `entities e`; visibility is not included. */
 const filterConditions = (filter: SearchFilter): SQL[] => {
-  const conditions: SQL[] = [sql`e.deleted_at is null`]
+  const conditions: SQL[] = [sql`e.deleted_at is null`, sql`e.type = any(${searchableTypes})`]
   if (filter.types !== undefined && filter.types.length > 0)
     conditions.push(
       sql`e.type in (${sql.join(
@@ -285,10 +258,33 @@ export const SearchStoreLive = Layer.effect(
         }
         return page().pipe(Effect.orDie)
       },
+      listEntityIds: (type, afterId, limit, projectId) =>
+        db
+          .select({ id: entities.id })
+          .from(entities)
+          .where(
+            and(
+              eq(entities.type, type),
+              afterId === null ? undefined : gt(entities.id, afterId),
+              projectId === undefined ? undefined : eq(entities.projectId, projectId),
+            ),
+          )
+          .orderBy(asc(entities.id))
+          .limit(limit)
+          .pipe(
+            Effect.map((rows) => rows.map((row) => row.id as EntityId)),
+            Effect.orDie,
+          ),
       updateSearchText: (entityId, searchText) =>
         db
           .update(entities)
           .set({ searchText })
+          .where(eq(entities.id, entityId))
+          .pipe(Effect.asVoid, Effect.orDie),
+      updateTitleAndText: (entityId, title, searchText) =>
+        db
+          .update(entities)
+          .set({ title, searchText })
           .where(eq(entities.id, entityId))
           .pipe(Effect.asVoid, Effect.orDie),
       updateDocText: (docId, contentText) =>
@@ -370,7 +366,6 @@ export const SearchReadsLive = Layer.effect(
         return hits(sql`
             select ${hitColumns(snippet)}
             from entities m
-            ${hitJoins}
             where m.id in (${sql.join(
               ids.map((id) => sql`${id}`),
               sql`, `,
@@ -395,7 +390,6 @@ export const SearchReadsLive = Layer.effect(
           select ${hitColumns(sql`''`)}
           from recent_items ri
           join entities m on m.id = ri.entity_id
-          ${hitJoins}
           where ri.user_id = ${userId} and m.deleted_at is null and ${visibilityCondition(viewer, sql`m.id`)}
           order by ri.viewed_at desc
           limit ${limit}`),
@@ -403,8 +397,9 @@ export const SearchReadsLive = Layer.effect(
         hits(sql`
         select ${hitColumns(sql`''`)}
         from entities m
-        ${hitJoins}
-        where t.id is not null and m.deleted_at is null and ${visibilityCondition(viewer, sql`m.id`)}
+        join tasks t on t.id = m.id
+        join projects p on p.id = t.project_id
+        where m.deleted_at is null and ${visibilityCondition(viewer, sql`m.id`)}
           and (p.key || '-' || t.number) ilike ${`${likeEscape(q)}%`}
         order by t.number
         limit ${limit}`),
@@ -414,8 +409,8 @@ export const SearchReadsLive = Layer.effect(
         return hits(sql`
         select ${hitColumns(sql`''`)}
         from entities m
-        ${hitJoins}
-        where m.deleted_at is null and ${visibilityCondition(viewer, sql`m.id`)}
+        where m.deleted_at is null and m.type = any(${searchableTypes})
+          and ${visibilityCondition(viewer, sql`m.id`)}
           and (m.title ilike ${contains} or m.title % ${q})
         order by (m.title ilike ${prefix}) desc, similarity(m.title, ${q}) desc, m.title
         limit ${limit}`)

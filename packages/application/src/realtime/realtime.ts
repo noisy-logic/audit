@@ -53,7 +53,6 @@ const personalEvents: Partial<Record<DomainEvent["_tag"], true>> = {
   NotificationChanged: true,
   ReadStateChanged: true,
   PreferencesChanged: true,
-  ComponentRealtime: true,
 }
 
 /** Event kinds announcing a soft deletion, after which `entity.read` fails for everyone. */
@@ -84,9 +83,23 @@ interface Subscription {
 }
 
 const inScope = (subscription: Subscription, event: DomainEvent): boolean => {
-  // Notifications, per-user read state and component pushes go only to their recipient.
+  // Notifications and per-user read state go only to their recipient.
   if (personalEvents[event._tag] === true && "userId" in event) {
     return subscription.inbox && subscription.userId === event.userId
+  }
+  // A component's push goes where its audience is; `readersFor` then keeps an item's to its readers.
+  if (event._tag === "ComponentRealtime") {
+    switch (event.audience) {
+      case "user":
+        return subscription.inbox && subscription.userId === event.userId
+      case "readers":
+        return (
+          subscription.workspace ||
+          (event.entityId !== null && subscription.entityIds.has(event.entityId))
+        )
+      case "workspace":
+        return subscription.workspace
+    }
   }
   if (event._tag === "DocChanged") {
     // `entityId` is the comment for comment kinds; `entity:<docId>` subscribers get them all.

@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { type SQL, sql } from "drizzle-orm"
 import { PgDialect } from "drizzle-orm/pg-core"
-import { entityTypes } from "@audit/db/schema/core"
-import { containerTypes, roleOnEntity, visibleTo } from "@audit/infrastructure/persistence/access"
+import { roleOnEntity, visibleTo } from "@audit/infrastructure/persistence/access"
 import type { EntityId, UserId } from "@audit/domain/ids"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { addPerson, type Person, setupWorkspace } from "@audit/testkit/fixtures"
@@ -23,7 +22,10 @@ const render = (query: SQL) => {
   return database.superuser.unsafe<Record<string, unknown>[]>(text, params as string[])
 }
 
-const containers = sql.raw(containerTypes.map((t) => `'${t}'`).join(", "))
+/** The registry's containers: the oracle reads `entity_types`, never `entities.is_container`. */
+const containers = sql`select t.type from entity_types t where t.container`
+let containerTypes: ReadonlySet<string> = new Set()
+let entityTypes: ReadonlyArray<string> = []
 const directory = sql.raw(`'user', 'team'`)
 
 /** Test ids come from the database, so branding them for the access helpers is safe. */
@@ -121,8 +123,7 @@ const expectedPaths = (rows: Row[]) => {
     const known = memo.get(row.id)
     if (known) return known
     const parent = row.parent_id === null ? undefined : byId.get(row.parent_id)
-    const stop =
-      row.restricted || (containerTypes as readonly string[]).includes(row.type) || !parent
+    const stop = row.restricted || containerTypes.has(row.type) || !parent
     const path = stop || parent === undefined ? [row.id] : [row.id, ...pathOf(parent)]
     memo.set(row.id, path)
     return path
@@ -156,6 +157,16 @@ beforeAll(async () => {
   const guest = await addPerson(database, owner, "Gus", "guest")
   const admin = await addPerson(database, owner, "Ada", "admin")
   people = [owner, member, guest, admin]
+  // A component's container and item types take part in the random edits like core's.
+  await database.superuser.unsafe(
+    `insert into entity_types (type, component_id, container)
+     values ('test:box', 'test', true), ('test:item', 'test', false)`,
+  )
+  const types = await database.superuser.unsafe<{ type: string; container: boolean }[]>(
+    `select type, container from entity_types order by type`,
+  )
+  entityTypes = types.map((row) => row.type)
+  containerTypes = new Set(types.filter((row) => row.container).map((row) => row.type))
 })
 
 afterAll(() => database.drop())

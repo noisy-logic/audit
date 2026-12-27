@@ -11,7 +11,7 @@ import type { ResourceRole } from "@audit/domain/roles"
 import { and, eq, isNull, type SQL, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
-import { rebuildContainerAccess, roleOnEntity, visibleTo } from "./access.ts"
+import { hiddenTypes, rebuildContainerAccess, roleOnEntity, visibleTo } from "./access.ts"
 import { publicSettings } from "./workspace-settings.ts"
 
 /** SQL condition: `idColumn` is an entity `actor` can see. The system sees everything. */
@@ -46,9 +46,11 @@ export const AccessStoreLive = Layer.effect(
           .select({ id: entities.id })
           .from(entities)
           .where(
-            includeDeleted
-              ? eq(entities.id, entityId)
-              : and(eq(entities.id, entityId), isNull(entities.deletedAt)),
+            and(
+              eq(entities.id, entityId),
+              includeDeleted ? undefined : isNull(entities.deletedAt),
+              sql`${entities.type} <> all(${hiddenTypes})`,
+            ),
           )
           .pipe(
             Effect.map((rows) => rows.length > 0),

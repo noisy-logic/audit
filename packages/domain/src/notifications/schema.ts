@@ -1,7 +1,9 @@
 import { Schema } from "effect"
+import { COMPONENT_ENTITY_TYPE } from "../entity.ts"
 import { EntityId, NotificationId, UserId } from "../ids.ts"
 
-export const NotificationKind = Schema.Literals([
+/** The core's notification kinds, seeded in the `notification_kinds` registry. */
+export const CoreNotificationKind = Schema.Literals([
   "task_due_soon",
   "task_overdue",
   "task_assigned",
@@ -17,9 +19,27 @@ export const NotificationKind = Schema.Literals([
   "event_changed",
   "event_reminder",
   "ai_proposal",
-  /** Sent by a component; the only kind without an entity. */
+  /** Sent by a component without a kind of its own; it names a page, never an entity. */
   "component",
 ])
+export type CoreNotificationKind = typeof CoreNotificationKind.Type
+
+/**
+ * A kind a component registered, `<component id>:<kind>` (named like a component's entity types).
+ * It may name an entity, which its recipient must be able to read, or only a page.
+ */
+export const ComponentNotificationKind = Schema.TemplateLiteral([
+  Schema.String,
+  ":",
+  Schema.String,
+]).check(Schema.isPattern(COMPONENT_ENTITY_TYPE))
+export type ComponentNotificationKind = typeof ComponentNotificationKind.Type
+
+/**
+ * A core kind or a component's. The shape alone does not make a component kind real: it must be
+ * registered (`notification_kinds`) and its component enabled, which only the store can tell.
+ */
+export const NotificationKind = Schema.Union([CoreNotificationKind, ComponentNotificationKind])
 export type NotificationKind = typeof NotificationKind.Type
 
 export const NotificationChannel = Schema.Literals(["in_app", "push", "email"])
@@ -28,7 +48,10 @@ export type NotificationChannel = typeof NotificationChannel.Type
 export const Notification = Schema.Struct({
   id: NotificationId,
   kind: NotificationKind,
-  /** `null` only for `component` notifications, which point at a component page instead. */
+  /**
+   * `null` for `component` notifications, which point at a component page instead, and for a
+   * component kind's that name no entity.
+   */
   entityId: Schema.NullOr(EntityId),
   actorId: Schema.NullOr(UserId),
   payload: Schema.Record(Schema.String, Schema.Unknown),

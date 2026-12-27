@@ -98,6 +98,19 @@ export const componentSchemasLayer = Layer.effect(
               await tx.unsafe(BOUNDS)
               await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
               await tx.unsafe(`drop schema if exists "${componentSchemaName(id)}" cascade`)
+              // Its entities (and what hangs off them: references, grants, comments) and its
+              // notifications go before its registry rows, which the foreign keys keep until then.
+              await tx`
+                delete from public.entities
+                where type in (select type from public.entity_types where component_id = ${id})`
+              await tx`
+                delete from public.notifications
+                where kind in (select kind from public.notification_kinds where component_id = ${id})`
+              await tx`
+                delete from public.notification_prefs
+                where kind in (select kind from public.notification_kinds where component_id = ${id})`
+              await tx`delete from public.entity_types where component_id = ${id}`
+              await tx`delete from public.notification_kinds where component_id = ${id}`
               // Its migrations and secrets go with the row.
               await tx`delete from public.components where id = ${id}`
             }),

@@ -1767,7 +1767,6 @@ msgstr "Bloqueia"
 
 #: ../../apps/web/src/components/actions/project-actions.ts
 #: ../../apps/web/src/components/chat/dialogs.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/shortcuts-help.tsx
@@ -1902,7 +1901,6 @@ msgstr "Por provedor"
 #: ../../apps/web/src/components/calendar/calendar-workspace.tsx
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/components/shell/navigation.tsx
 #: ../../apps/web/src/components/shortcuts-help.tsx
@@ -2069,7 +2067,6 @@ msgstr "Alterando…"
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/routes/_app.admin.channels.$channelId.tsx
 msgid "Channel"
@@ -2457,7 +2454,6 @@ msgid "Command palette"
 msgstr "Paleta de comandos"
 
 #: ../../apps/web/src/components/docs/comments-panel.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 msgid "Comment"
 msgstr "Comentário"
@@ -3264,7 +3260,6 @@ msgstr "Divisor"
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 msgid "Doc"
 msgstr "Documento"
@@ -3768,7 +3763,6 @@ msgstr "Estimativa"
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 msgid "Event"
 msgstr "Evento"
@@ -3980,7 +3974,6 @@ msgstr "Campo"
 
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 msgid "File"
 msgstr "Arquivo"
@@ -4124,6 +4117,7 @@ msgid "Fold or unfold the section at the cursor"
 msgstr "Recolher ou expandir a seção onde está o cursor"
 
 #: ../../apps/web/src/components/graph/global-graph.tsx
+#: ../../apps/web/src/components/search/entity-type.tsx
 msgid "Folder"
 msgstr "Pasta"
 
@@ -4771,6 +4765,10 @@ msgstr "Ela abre quando você voltar a ficar online."
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
 msgid "Italic"
 msgstr "Itálico"
+
+#: ../../apps/web/src/components/search/entity-type.tsx
+msgid "Item"
+msgstr "Item"
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 msgid "Item access"
@@ -5505,7 +5503,6 @@ msgstr "Menções, atribuições, prazos e respostas que dizem respeito a você.
 
 #: ../../apps/web/src/components/actions/member-actions.ts
 #: ../../apps/web/src/components/chat/saved-threads.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 msgid "Message"
 msgstr "Mensagem"
@@ -7210,7 +7207,6 @@ msgstr "Permissões"
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/routes/_app.admin.access.tsx
@@ -8936,7 +8932,6 @@ msgstr "O modo fonte está desativado neste espaço de trabalho. Um administrado
 msgid "Sources"
 msgstr "Fontes"
 
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 msgid "Space"
 msgstr "Espaço"
@@ -9187,7 +9182,6 @@ msgstr "ID do alvo"
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/components/task-panel/task-sheet.tsx
 msgid "Task"
@@ -9269,7 +9263,6 @@ msgstr "Tarefas que alguém atribui a você, ou tira de você, aparecem aqui."
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
 #: ../../apps/web/src/components/project-settings/options.ts
 #: ../../apps/web/src/components/search/entity-type.tsx
 #: ../../apps/web/src/routes/_app.admin.teams.tsx

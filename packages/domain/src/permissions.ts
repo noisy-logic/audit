@@ -1,7 +1,9 @@
 /**
  * What each role may do. Resource actions are named `<entity>.<verb>`; the verb decides the minimum
- * role on the resource. Workspace capabilities come from the workspace role alone.
+ * role on the resource. A component's types carry their component (`mail:thread.read`), so an
+ * action splits at its last dot. Workspace capabilities come from the workspace role alone.
  */
+import { COMPONENT_ENTITY_TYPE } from "./entity.ts"
 import type { ResourceRole, WorkspaceRole } from "./roles.ts"
 
 const verbRoles = {
@@ -23,19 +25,23 @@ const verbRoles = {
 export type ResourceVerb = keyof typeof verbRoles
 export type ResourceAction = `${string}.${ResourceVerb}`
 
-/** Whether `value` names a resource action, such as `doc.read`, from outside the type system. */
+/**
+ * Whether `value` names a resource action, such as `doc.read` or `mail:thread.read`, from outside
+ * the type system.
+ */
 export const isResourceAction = (value: string): value is ResourceAction => {
-  const dot = value.indexOf(".")
+  const dot = value.lastIndexOf(".")
+  const subject = value.slice(0, dot)
   return (
     dot > 0 &&
-    /^[a-z_]+$/.test(value.slice(0, dot)) &&
+    (/^[a-z_]+$/.test(subject) || COMPONENT_ENTITY_TYPE.test(subject)) &&
     Object.hasOwn(verbRoles, value.slice(dot + 1))
   )
 }
 
-/** `task.update` → `editor`. */
+/** `task.update` → `editor`; `mail:thread.read` → `viewer`. */
 export const minimumRole = (action: ResourceAction): ResourceRole => {
-  const verb = action.slice(action.indexOf(".") + 1) as ResourceVerb
+  const verb = action.slice(action.lastIndexOf(".") + 1) as ResourceVerb
   return verbRoles[verb]
 }
 

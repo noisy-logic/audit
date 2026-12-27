@@ -24,9 +24,38 @@
                     },
                     "emailEnabled": {
                       "type": "boolean"
+                    },
+                    "signupOpen": {
+                      "type": "boolean"
+                    },
+                    "workspaceName": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "accentColor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
-                  "required": ["needsSetup", "emailEnabled"],
+                  "required": [
+                    "needsSetup",
+                    "emailEnabled",
+                    "signupOpen",
+                    "workspaceName",
+                    "accentColor"
+                  ],
                   "additionalProperties": false
                 }
               }
@@ -23633,6 +23662,9 @@
                       "title": {
                         "type": "string"
                       },
+                      "href": {
+                        "type": "string"
+                      },
                       "key": {
                         "type": "string"
                       },
@@ -23901,6 +23933,9 @@
                           "title": {
                             "type": "string"
                           },
+                          "href": {
+                            "type": "string"
+                          },
                           "key": {
                             "type": "string"
                           },
@@ -24096,7 +24131,8 @@
                                   "duplicates",
                                   "scheduled_for",
                                   "wikilink",
-                                  "tag"
+                                  "tag",
+                                  "external"
                                 ]
                               }
                             },
@@ -24104,6 +24140,9 @@
                               "type": "string"
                             },
                             "updatedAt": {
+                              "type": "string"
+                            },
+                            "href": {
                               "type": "string"
                             },
                             "projectKey": {
@@ -24245,24 +24284,32 @@
                         "format": "uuid"
                       },
                       "kind": {
-                        "type": "string",
-                        "enum": [
-                          "task_due_soon",
-                          "task_overdue",
-                          "task_assigned",
-                          "mention",
-                          "doc_review_due",
-                          "direct_message",
-                          "thread_reply",
-                          "task_unassigned",
-                          "task_changed",
-                          "comment_added",
-                          "invite_accepted",
-                          "event_invited",
-                          "event_changed",
-                          "event_reminder",
-                          "ai_proposal",
-                          "component"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "task_due_soon",
+                              "task_overdue",
+                              "task_assigned",
+                              "mention",
+                              "doc_review_due",
+                              "direct_message",
+                              "thread_reply",
+                              "task_unassigned",
+                              "task_changed",
+                              "comment_added",
+                              "invite_accepted",
+                              "event_invited",
+                              "event_changed",
+                              "event_reminder",
+                              "ai_proposal",
+                              "component"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                          }
                         ]
                       },
                       "entityId": {
@@ -40025,21 +40072,30 @@
                             "format": "uuid"
                           },
                           "type": {
-                            "type": "string",
-                            "enum": [
-                              "user",
-                              "team",
-                              "project",
-                              "board",
-                              "task",
-                              "doc",
-                              "comment",
-                              "channel",
-                              "message",
-                              "calendar",
-                              "event",
-                              "file",
-                              "space"
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "user",
+                                  "team",
+                                  "project",
+                                  "board",
+                                  "task",
+                                  "doc",
+                                  "comment",
+                                  "channel",
+                                  "message",
+                                  "calendar",
+                                  "event",
+                                  "file",
+                                  "space",
+                                  "folder"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                              }
                             ]
                           },
                           "title": {
@@ -40192,21 +40248,30 @@
                         "format": "uuid"
                       },
                       "type": {
-                        "type": "string",
-                        "enum": [
-                          "user",
-                          "team",
-                          "project",
-                          "board",
-                          "task",
-                          "doc",
-                          "comment",
-                          "channel",
-                          "message",
-                          "calendar",
-                          "event",
-                          "file",
-                          "space"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "user",
+                              "team",
+                              "project",
+                              "board",
+                              "task",
+                              "doc",
+                              "comment",
+                              "channel",
+                              "message",
+                              "calendar",
+                              "event",
+                              "file",
+                              "space",
+                              "folder"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                          }
                         ]
                       },
                       "title": {
@@ -44485,6 +44550,9 @@
                                 "type": "string"
                               },
                               "title": {
+                                "type": "string"
+                              },
+                              "href": {
                                 "type": "string"
                               },
                               "key": {

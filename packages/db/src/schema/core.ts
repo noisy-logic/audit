@@ -20,21 +20,42 @@ import { createdAt, entityPk, id, timestamptz, tsvector, updatedAt } from "./col
 const inList = (column: AnyPgColumn, values: ReadonlyArray<string>) =>
   sql`${column} in (${sql.raw(values.map((v) => `'${v}'`).join(", "))})`
 
-export const entityTypes = [
-  "user",
-  "team",
-  "project",
-  "board",
-  "task",
-  "doc",
-  "comment",
-  "channel",
-  "message",
-  "calendar",
-  "event",
-  "file",
-  "space",
-] as const
+/** Core entity types keep their bare names; a component's are `<component id>:<type>`. */
+type EntityTypeName =
+  | "user"
+  | "team"
+  | "project"
+  | "board"
+  | "task"
+  | "doc"
+  | "comment"
+  | "channel"
+  | "message"
+  | "calendar"
+  | "event"
+  | "file"
+  | "space"
+  | "folder"
+  | `${string}:${string}`
+
+/**
+ * The registry of entity types, core and component, that `entities.type` must name. The core rows
+ * are seeded by the migration; a component's are written when it registers them and deleted, after
+ * its entities, when it is purged (the foreign keys restrict). A type whose `component_id` names a
+ * component that is installed but not enabled is hidden from every read; one whose component has no
+ * row (`calendar`, `event`: owned by a component that is not extracted yet) stays visible.
+ * `container` is fixed once an entity of the type exists (`entity_types_container_fixed`).
+ */
+export const entityTypes = pgTable("entity_types", {
+  type: text("type").primaryKey().$type<EntityTypeName>(),
+  componentId: text("component_id"),
+  /** Grants on it are materialised in `container_access` and stop the access path above it. */
+  container: boolean("container").notNull().default(false),
+  /** Links, mentions and embeds may point at it. */
+  linkable: boolean("linkable").notNull().default(true),
+  /** Search finds it. */
+  searchable: boolean("searchable").notNull().default(true),
+})
 
 /**
  * One row per referenceable thing; each type table shares this row's ID. Anchors permissions,
@@ -45,7 +66,10 @@ export const entities = pgTable(
   "entities",
   {
     id: id(),
-    type: text("type").notNull().$type<(typeof entityTypes)[number]>(),
+    type: text("type")
+      .notNull()
+      .references(() => entityTypes.type, { onDelete: "restrict" })
+      .$type<EntityTypeName>(),
     projectId: uuid("project_id").references((): AnyPgColumn => entities.id, {
       onDelete: "cascade",
     }),
@@ -68,9 +92,13 @@ export const entities = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'`),
+    /**
+     * `entity_types.container` of `type`, copied by a trigger on insert and on a change of type so
+     * the access checks read it without a join. Never written by application code.
+     */
+    isContainer: boolean("is_container").notNull().default(false),
   },
   (t) => [
-    check("entities_type_check", inList(t.type, entityTypes)),
     index("entities_search_gin").using("gin", t.search),
     index("entities_title_trgm").using("gin", t.title.op("gin_trgm_ops")),
     index("entities_project_idx").on(t.projectId, t.type),
@@ -80,6 +108,10 @@ export const entities = pgTable(
       .on(t.parentId, t.createdAt.desc())
       .where(sql`${t.type} = 'message'`),
     index("entities_access_path_gin").using("gin", t.accessPath),
+    // The few containers, for the `container_access` rebuild, without reading every entity.
+    index("entities_container_idx")
+      .on(t.id)
+      .where(sql`${t.isContainer}`),
   ],
 )
 
@@ -324,11 +356,15 @@ export const referenceKinds = [
   "scheduled_for",
   "wikilink",
   "tag",
+  "external",
 ] as const
 
 /**
  * A link from one entity to another. `target_id` is null while a `[[Title]]` link is unresolved;
  * `target_title` is then the title it names. `target_anchor` is a heading id or `^` and a block id.
+ * An `external` reference points outside the workspace: `target_key` is the provider's canonical
+ * key (`github:issue:<repo id>:12`) and `snippet` the URL its author wrote; nothing else about the
+ * target (title, state) is stored, so it never outlives the viewer's access to it.
  */
 export const references = pgTable(
   "references",
@@ -340,6 +376,7 @@ export const references = pgTable(
     targetId: uuid("target_id").references(() => entities.id, { onDelete: "cascade" }),
     targetAnchor: text("target_anchor"),
     targetTitle: text("target_title"),
+    targetKey: text("target_key"),
     kind: text("kind").notNull().$type<(typeof referenceKinds)[number]>(),
     snippet: text("snippet"),
     createdBy: uuid("created_by").references(() => user.id),
@@ -347,17 +384,24 @@ export const references = pgTable(
   },
   (t) => [
     check("references_kind_check", inList(t.kind, referenceKinds)),
+    // An external reference names its target by key alone; every other kind by id or title.
     check(
       "references_target_check",
-      sql`${t.targetId} is not null or ${t.targetTitle} is not null`,
+      sql`case when ${t.kind} = 'external'
+        then ${t.targetKey} is not null and ${t.targetId} is null and ${t.targetTitle} is null
+        else ${t.targetKey} is null and (${t.targetId} is not null or ${t.targetTitle} is not null) end`,
     ),
     uniqueIndex("references_source_target_kind_uq").on(
       t.sourceId,
-      sql`coalesce(${t.targetId}::text, ${t.targetTitle})`,
+      sql`coalesce(${t.targetId}::text, ${t.targetKey}, ${t.targetTitle})`,
       t.kind,
       sql`coalesce(${t.targetAnchor}, '')`,
     ),
     index("references_target_kind_idx").on(t.targetId, t.kind),
+    /** Backlinks of an external target: every source that names that key. */
+    index("references_target_key_idx")
+      .on(t.targetKey)
+      .where(sql`${t.targetKey} is not null`),
     /** Unresolved links by the title they name, to resolve them when that doc is created. */
     index("references_unresolved_title_idx")
       .on(sql`lower(${t.targetTitle})`)

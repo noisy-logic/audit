@@ -98,7 +98,10 @@ export interface ComponentSchemasShape {
     id: ComponentId,
     files: ReadonlyArray<ComponentMigrationFile>,
   ) => Effect.Effect<ReadonlyArray<string>, ComponentMigrationFailed>
-  /** Drops the schema with everything in it, and the component's row, migrations and secrets. */
+  /**
+   * Drops the schema with everything in it, the entities of its registered types, its
+   * notifications and their preferences, its registry rows, and its row, migrations and secrets.
+   */
   readonly purge: (id: ComponentId) => Effect.Effect<void>
 }
 
