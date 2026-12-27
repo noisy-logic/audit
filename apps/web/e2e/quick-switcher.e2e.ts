@@ -68,7 +68,7 @@ test("the quick switcher opens docs by title and heading, and creates missing on
   const missing = `${randomWord()} ${randomWord()}`
   await page.keyboard.press("ControlOrMeta+o")
   await input.fill(missing)
-  const create = page.getByRole("option", { name: `Create doc “${missing}”` })
+  const create = page.getByRole("option", { name: `Create doc “${missing}”`, exact: true })
   await expect(create).toBeVisible()
   await input.press("Enter")
   await expect(page.getByRole("dialog")).toHaveCount(0)

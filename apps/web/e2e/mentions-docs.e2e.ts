@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test"
 import { api, mentionDoc, unique } from "./helpers.ts"
 
+// Mentions shown in docs and opening docs; the chat part is in `mentions-chat.e2e.ts`.
+
 interface ProjectDetail {
   readonly id: string
   readonly slug: string
