@@ -37,4 +37,23 @@ describe("Tabs", () => {
       expectFocus(screen.getByRole("tab", { name: "Settings" }))
     })
   }
+
+  test("icons only: each tab keeps its label as its name, and the arrows still move", async () => {
+    const Glyph = () => <svg />
+    const [value, setValue] = createSignal("overview")
+    const { screen, user } = render(() => (
+      <Tabs
+        label="Sections"
+        iconsOnly
+        items={items.map((item) => ({ ...item, icon: Glyph }))}
+        value={value()}
+        onChange={setValue}
+      />
+    ))
+    expect(screen.getByRole("tab", { name: "Overview" }).textContent).toBe("")
+    await user.click(screen.getByRole("tab", { name: "Activity" }))
+    expect(value()).toBe("activity")
+    await user.keyboard("{ArrowRight}")
+    expect(value()).toBe("settings")
+  })
 })

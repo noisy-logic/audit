@@ -122,13 +122,18 @@ export const IconButton = (props: IconButtonProps) => {
     "tooltip",
     "type",
   ])
-  // The tooltip's trigger props carry handlers of their own (pointer, focus, click); the caller's
-  // run as well instead of being replaced.
+  // The tooltip's trigger props carry handlers of their own (pointer, focus, click) and a ref; the
+  // caller's run as well instead of being replaced. A menu's trigger needs its ref to place the
+  // menu beside the button.
   const withTooltip = (extra: Record<string, unknown>) => {
     const merged: Record<string, unknown> = { ...extra }
     for (const [key, handler] of Object.entries(rest)) {
       const own = extra[key]
-      if (!key.startsWith("on") || typeof handler !== "function" || typeof own !== "function")
+      if (
+        !(key.startsWith("on") || key === "ref") ||
+        typeof handler !== "function" ||
+        typeof own !== "function"
+      )
         continue
       merged[key] = (event: Event) => {
         ;(own as (event: Event) => void)(event)
