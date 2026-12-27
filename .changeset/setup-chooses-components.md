@@ -5,7 +5,7 @@
 
 A new workspace starts with only what its owner chooses. The setup page lists the official components that come with the server (calendar, assistant, graph), in the browser's language, with what each is for and the permissions it asks for. The chosen ones are installed and started together with the workspace: if one fails, or the workspace cannot be made, none of them stays and no workspace is made, and the page says which one failed. Sign-in providers are not offered at setup. Choosing none gives a minimal workspace.
 
-Nothing of a component nobody chose is left in the database: a server that starts on a database nobody has set up removes what earlier versions made for the calendar, the assistant and the graph. It never removes anything once there is a workspace, a person or an installed package, or when any of those tables holds a row. A setup whose server stopped part way is undone at the next start.
+Nothing of a component nobody chose is left in the database: a server that starts on a database nobody has set up removes what earlier versions made for the calendar, the assistant and the graph. It never removes anything once there is a workspace, a person or an installed package, or when any of those tables holds a row. A setup whose server stopped part way is undone at the next start, or by `audit create-owner`, which waits for a setup running on a server and otherwise sets up as the page does with no component chosen. The audit entries of the components turned on at setup are written with the workspace, in the same step.
 
 An upgraded workspace keeps what it had: the components it was using stay on, the others installed and off.
 

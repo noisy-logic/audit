@@ -6,6 +6,8 @@
  * nothing but the official packages and reveal nothing once the workspace exists.
  */
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
+import { join } from "node:path"
+import { SQL } from "bun"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { PASSWORD } from "@audit/testkit/fixtures"
 import { Option, Redacted } from "effect"
@@ -334,4 +336,117 @@ test("a setup whose server died part way is taken back at the next start", async
   expect(await schemas(db)).toEqual([])
   expect((await server.setUp([])).status).toBe(204)
   expect(await installed(db)).toEqual([])
+})
+
+test("the entries of the components turned on commit with the workspace, or neither does", async () => {
+  const db = await freshDatabase()
+  const server = await start(db)
+  // The audit log refuses a component's entry: the setup has to fail as a whole.
+  await db.superuser.unsafe(`
+    create function public.refuse_component_entries() returns trigger language plpgsql as $$
+    begin
+      if new.action = 'component.installed' then raise exception 'refused on purpose'; end if;
+      return new;
+    end $$;
+    create trigger refuse_component_entries before insert on public.trail_events
+      for each row execute function public.refuse_component_entries();`)
+  expect((await server.setUp(["calendar"])).status).toBeGreaterThanOrEqual(400)
+  expect(await workspaces(db)).toEqual([])
+  expect(await installed(db)).toEqual([])
+  expect(await schemas(db)).toEqual([])
+
+  await db.superuser.unsafe(`drop trigger refuse_component_entries on public.trail_events`)
+  expect((await server.setUp(["calendar"])).status).toBe(204)
+  const entries = await db.superuser`
+    select action, meta -> 'details' as details from public.trail_events
+    where action in ('workspace.created', 'component.installed', 'components.chosen_at_setup')
+    order by seq`
+  expect(entries.map((row: { action: string }) => row.action)).toEqual([
+    "workspace.created",
+    "component.installed",
+    "components.chosen_at_setup",
+  ])
+  expect(entries[2].details).toEqual({ components: ["calendar"] })
+})
+
+/** `audit create-owner` on the command line, against `db`, while no server needs to run. */
+const createOwnerCli = async (db: TestDatabase, email: string) => {
+  const cli = Bun.spawn(
+    ["bun", join(import.meta.dir, "../src/cli.ts"), "create-owner", "--email", email],
+    {
+      env: {
+        ...Bun.env,
+        AUDIT_URL: "http://localhost:1",
+        DATABASE_URL: Redacted.value(db.config.databaseUrl),
+        AUDIT_SECRET_KEY: Redacted.value(db.config.secretKey),
+        DATA_DIR: db.config.dataDir,
+        COMPONENTS_DIR: db.config.componentsDir,
+        WEB_DIST: db.config.webDist,
+        LOG_LEVEL: "error",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  )
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(cli.stdout).text(),
+    new Response(cli.stderr).text(),
+    cli.exited,
+  ])
+  return { stdout, stderr, code, cli }
+}
+
+test("create-owner takes back what a setup that died left, like a server starting", async () => {
+  const db = await freshDatabase()
+  await buildCustom(
+    db.config.componentsDir,
+    "mail",
+    `export default { activate: async () => { await new Promise((done) => setTimeout(done, 20000)) } }`,
+  )
+  const dying = await spawnServer(db.config, { SETUP_TOKEN: TOKEN })
+  try {
+    void fetch(`${dying.origin}/api/setup`, {
+      method: "POST",
+      headers: { origin: dying.origin, "content-type": "application/json" },
+      body: JSON.stringify({ ...OWNER, token: TOKEN, components: ["calendar", "mail"] }),
+    }).catch(() => undefined)
+    await until(db, calendarOn)
+  } finally {
+    await dying.crash()
+  }
+  expect(await schemas(db)).toEqual(["component_calendar"])
+
+  const created = await createOwnerCli(db, "rescue@example.test")
+  expect(created.code).toBe(0)
+  expect(created.stdout).toContain("rescue@example.test: workspace created.")
+  expect(await workspaces(db)).toEqual(["Workspace"])
+  expect(await installed(db)).toEqual([])
+  expect(await schemas(db)).toEqual([])
+})
+
+test("create-owner waits for a setup running elsewhere, then adds the owner to its workspace", async () => {
+  const db = await freshDatabase()
+  const holder = new SQL(Redacted.value(db.config.databaseUrl), { max: 1 })
+  try {
+    await holder`select pg_advisory_lock(hashtext('audit:components:setup'))`
+    const pending = createOwnerCli(db, "second@example.test")
+    // The command waits on the setup's lock, the workspace not made yet.
+    await eventually(async () => {
+      const [waiting] = await db.superuser`
+        select count(*)::int as n from pg_locks
+        where locktype = 'advisory' and not granted
+          and database = (select oid from pg_database where datname = current_database())`
+      return waiting.n > 0 ? true : undefined
+    })
+    expect(await workspaces(db)).toEqual([])
+    // Meanwhile the setup holding the lock makes the workspace, then lets go.
+    await db.superuser`insert into public.workspace (name) values ('Kestrel')`
+    await holder`select pg_advisory_unlock(hashtext('audit:components:setup'))`
+    const created = await pending
+    expect(created.code).toBe(0)
+    expect(created.stdout).toContain("second@example.test: owner account created.")
+    expect(await workspaces(db)).toEqual(["Kestrel"])
+  } finally {
+    await holder.close()
+  }
 })

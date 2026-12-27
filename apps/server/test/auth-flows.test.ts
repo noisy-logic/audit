@@ -7,7 +7,7 @@ import { createHmac } from "node:crypto"
 import { issueRecoveryLink } from "@audit/application/auth/account"
 import { redirectCallbackPath } from "@audit/application/auth/provider"
 import { configDigest } from "@audit/application/auth/state"
-import { createOwner, resetPassword } from "@audit/application/admin/operator"
+import { addOwner, resetPassword } from "@audit/application/admin/operator"
 import { createDoc } from "@audit/application/docs/commands"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { EntityId } from "@audit/domain/ids"
@@ -443,7 +443,7 @@ describe("recovery", () => {
       const created = await runAs(
         db,
         system,
-      )(createOwner({ email: "second.owner@example.test", name: "Second", workspaceName: "W" }))
+      )(addOwner({ email: "second.owner@example.test", name: "Second", workspaceName: "W" }))
       expect(created).toMatchObject({ status: "created", link: "recovery" })
       const [credentials] = await db.superuser`
         select count(*)::int as n from account a join "user" u on u.id = a.user_id

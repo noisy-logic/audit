@@ -35,14 +35,18 @@ and the permissions it asks for. Those you choose are installed, migrated and st
 with the workspace: if one fails to start, or the workspace cannot be made, none of them stays and
 no workspace is made, and the page names the component that failed; try again with or without it.
 Sign-in providers are not offered there: they take effect at the next start and need their settings
-first. Choose none for a minimal workspace; with `COMPONENTS=false`, choosing one is refused.
+first. Choose none for a minimal workspace; with `COMPONENTS=false`, choosing one is refused. The
+audit log records each chosen component's installation in the same step as the workspace, and what
+was chosen (`components.chosen_at_setup`).
 
 Until someone chooses them, nothing of the official components is in the database: a server that
 starts on a database nobody has set up removes what the core migrations made for the calendar,
 the assistant and the graph. It never removes anything once a workspace, a person or a package
 exists, or when any of their tables holds a row (a restore under way): it logs an
 error instead. A setup whose server stopped part way is undone at the next start, unless another
-server is running a setup at that moment.
+server is running a setup at that moment. `audit create-owner` on a database with no workspace
+sets up as the page does with no component chosen: it waits for a setup running on a server (then
+adds the owner to its workspace) and undoes one whose server stopped first.
 
 Later, **Admin → Components** lists the official components that came with the server and whether
 each is installed (`GET /api/admin/components/official`). Installing one takes its package from

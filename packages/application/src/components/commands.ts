@@ -55,7 +55,7 @@ import { emit, record } from "../trail.ts"
 import { queueLinkBackfill } from "./link-backfill.ts"
 import { type Consent, enforcementText, permissionInfo, requireConsent } from "./consent.ts"
 import { inspectPackage, type InspectedPackage } from "./package.ts"
-import { officialPackages, offeredAtSetup } from "./official.ts"
+import { type OfficialPackage, officialPackages, offeredAtSetup } from "./official.ts"
 import {
   ComponentBundles,
   ComponentEvents,
@@ -899,6 +899,32 @@ const takeBackAbandoned = Effect.gen(function* () {
   }
 })
 
+/**
+ * `createWorkspace` with the entries of the components turned on for it, in one transaction: a
+ * workspace never exists without the record of what it was set up with, even when the process
+ * dies right after. `createWorkspace` runs inside as a nested command (a savepoint).
+ */
+const createWorkspaceWith = <A, E, R, E2, R2>(
+  createWorkspace: Effect.Effect<A, E, R>,
+  chosen: ReadonlyArray<ComponentId>,
+  entries: Effect.Effect<void, E2, R2>,
+) =>
+  Command.make("components.chosen_at_setup", {
+    input: Schema.Struct({}),
+    output: Schema.Unknown,
+    idempotent: false,
+    authorize: () => Effect.void,
+    run: () =>
+      Effect.gen(function* () {
+        const created = yield* createWorkspace
+        yield* entries
+        yield* record({ action: "components.chosen_at_setup", details: { components: chosen } })
+        return created as unknown
+      }),
+  })
+    .execute({})
+    .pipe(Effect.map((created) => created as A))
+
 /** `turnOnAtSetup`'s work, once it holds its locks. */
 const setUpWith = <A, E, R>(
   chosen: ReadonlyArray<string>,
@@ -979,7 +1005,12 @@ const setUpWith = <A, E, R>(
           Effect.fail(failure(wanted[turnedOn.length - 1], error.message)),
         NotFound: (error) => Effect.fail(failure(wanted[turnedOn.length - 1], error.message)),
       }),
-      Effect.andThen(createWorkspace),
+      Effect.andThen(
+        Effect.gen(function* () {
+          if (wanted.length === 0) return yield* createWorkspace
+          return yield* createWorkspaceWith(createWorkspace, wanted, entriesOf(official, turnedOn))
+        }),
+      ),
       Effect.exit,
     )
     if (started._tag === "Failure") {
@@ -988,6 +1019,15 @@ const setUpWith = <A, E, R>(
       for (const id of stored.toReversed()) yield* takeBack(id)
       return yield* Effect.failCause(started.cause)
     }
+    return started.value
+  })
+
+/** The lifecycle entries of the components a setup turned on, as `install` and `enable` write. */
+const entriesOf = (
+  official: ReadonlyMap<string, OfficialPackage>,
+  turnedOn: ReadonlyArray<{ readonly id: ComponentId; readonly ran: ReadonlyArray<string> }>,
+) =>
+  Effect.gen(function* () {
     for (const { id, ran } of turnedOn) {
       const { inspected } = official.get(id)!
       const version = inspected.manifest.version
@@ -1002,7 +1042,6 @@ const setUpWith = <A, E, R>(
       yield* step("component.enabled", id, { version })
       yield* step("component.activated", id, { version })
     }
-    return started.value
   })
 
 /**
