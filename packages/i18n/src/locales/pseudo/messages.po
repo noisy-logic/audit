@@ -1188,8 +1188,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/ai-feature.ts
-msgid "AI"
-msgstr ""
+#~ msgid "AI"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-ai-menu.tsx
 #~ msgid "AI actions"
@@ -1560,8 +1560,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/ai-feature.ts
-msgid "Assistant"
-msgstr ""
+#~ msgid "Assistant"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #~ msgid "Assistant settings"
