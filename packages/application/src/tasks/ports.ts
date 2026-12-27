@@ -21,6 +21,7 @@ import type {
   Priority,
   RelationKind,
   RichDoc,
+  SearchWord,
 } from "@audit/domain/tasks/schema"
 import { Context, type Effect } from "effect"
 
@@ -77,8 +78,8 @@ export interface TaskRowFilter {
   readonly tags?: ReadonlyArray<string>
   readonly priority?: Priority
   readonly category?: ColumnCategory
-  /** Case-insensitive substring of the title, matched literally. */
-  readonly titleContains?: string
+  /** Each word a case-insensitive substring of the title, matched literally, or the number. */
+  readonly words?: ReadonlyArray<SearchWord>
   /** Assigned to this user, or a comment on the task mentions them. */
   readonly mentioning?: UserId
 }

@@ -179,6 +179,7 @@ export const BoardHeader = (props: {
             search={text()}
             onSearchChange={typeText}
             searchLabel={t`Search this board`}
+            searchPlaceholder={t`Search titles and #numbers`}
             filters={[
               {
                 id: "assignee",

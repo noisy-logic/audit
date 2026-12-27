@@ -129,6 +129,37 @@ export const dueWindow = (
   }
 }
 
+/** One word of a task search: found in the title, or, written as `34` or `#34`, the number. */
+export interface SearchWord {
+  /** The word as typed, matched case-insensitively inside the title. */
+  readonly text: string
+  /** The task number the word names, when it is one. */
+  readonly number?: number
+}
+
+/**
+ * The words of a task search (`TaskFilter.text`): a task matches when each of them is in its
+ * title or names its number, in any order and anywhere apart.
+ */
+export const searchWords = (text: string): ReadonlyArray<SearchWord> =>
+  text
+    .split(/\s+/)
+    .filter((word) => word !== "")
+    .map((word) => {
+      const number = /^#?(\d{1,9})$/.exec(word)?.[1]
+      return number === undefined ? { text: word } : { text: word, number: Number(number) }
+    })
+
+/** Whether a task of `title` and `number` matches every word of `words` (`searchWords`). */
+export const matchesSearchWords = (
+  words: ReadonlyArray<SearchWord>,
+  title: string,
+  number: number,
+): boolean => {
+  const lower = title.toLowerCase()
+  return words.every((word) => word.number === number || lower.includes(word.text.toLowerCase()))
+}
+
 /** Filters shared by board, list and saved filters. Empty fields match everything. */
 export const TaskFilter = Schema.Struct({
   assigneeId: Schema.optionalKey(UserId),
@@ -145,6 +176,7 @@ export const TaskFilter = Schema.Struct({
    * of "Next 7 days" means the next seven days whenever it opens. Applies with the bounds above.
    */
   due: Schema.optionalKey(DuePreset),
+  /** Words each found in the title, or naming the task's number (`searchWords`). */
   text: Schema.optionalKey(Schema.String),
   /** Tasks where the caller is an assignee or was @mentioned. */
   mentionsMe: Schema.optionalKey(Schema.Boolean),

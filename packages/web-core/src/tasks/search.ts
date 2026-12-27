@@ -1,5 +1,11 @@
 import { Result, Schema } from "effect"
-import { dueWindow, ListTasksQuery, type TaskCard } from "@audit/domain/tasks/schema"
+import {
+  dueWindow,
+  ListTasksQuery,
+  matchesSearchWords,
+  searchWords,
+  type TaskCard,
+} from "@audit/domain/tasks/schema"
 import { taskName } from "../entity-links.ts"
 
 /** Keys that hold plain strings; TanStack's default search parser turns "123" into a number. */
@@ -96,11 +102,11 @@ const dayStart = (day: string) => new Date(`${day}T00:00:00Z`).getTime()
  * tasks), so the same tasks show as the server's filters would give.
  */
 export function matchesTaskQuery(task: TaskCard, query: ListTasksQuery): boolean {
-  const text = query.text?.toLowerCase()
+  const text = query.text
   if (
     text !== undefined &&
-    !task.title.toLowerCase().includes(text) &&
-    !taskName(task).toLowerCase().includes(text)
+    !matchesSearchWords(searchWords(text), task.title, task.number) &&
+    !taskName(task).toLowerCase().includes(text.trim().toLowerCase())
   ) {
     return false
   }

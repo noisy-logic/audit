@@ -9296,6 +9296,10 @@ msgstr "Buscar proyectos"
 msgid "Search this board"
 msgstr "Buscar en este tablero"
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Search titles and #numbers"
+msgstr "Buscar títulos y #números"
+
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #~ msgid "Search to link…"
 #~ msgstr "Buscar para enlazar…"

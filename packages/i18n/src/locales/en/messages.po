@@ -9304,6 +9304,10 @@ msgstr "Search projects"
 msgid "Search this board"
 msgstr "Search this board"
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Search titles and #numbers"
+msgstr "Search titles and #numbers"
+
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #~ msgid "Search to link…"
 #~ msgstr "Search to link…"

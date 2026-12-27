@@ -9,7 +9,7 @@ import { minimumRole } from "@audit/domain/permissions"
 import { type ResourceRole, roleAtLeast } from "@audit/domain/roles"
 import { taskRef } from "@audit/domain/projects/refs"
 import { parseTagQuery } from "@audit/domain/tags/schema"
-import { dueWindow, type TaskCard, type TaskFilter } from "@audit/domain/tasks/schema"
+import { dueWindow, searchWords, type TaskCard, type TaskFilter } from "@audit/domain/tasks/schema"
 import { Effect } from "effect"
 import { type TaskRow, type TaskRowFilter, TaskReads } from "./ports.ts"
 import { TagStore } from "../tags/ports.ts"
@@ -28,6 +28,7 @@ export const filterConditions = (filter: TaskFilter) =>
     const actor = yield* CurrentActor
     const me = actorUserId(actor)
     const { text, tags: named } = parseTagQuery(filter.text ?? "")
+    const words = searchWords(text)
     const tags = [...new Set([...(filter.tag === undefined ? [] : [filter.tag]), ...named])]
     // A preset is read on the day of the request; with explicit bounds too, both hold.
     const window = filter.due === undefined ? undefined : dueWindow(filter.due)
@@ -41,7 +42,7 @@ export const filterConditions = (filter: TaskFilter) =>
       ...(filter.category === undefined ? {} : { category: filter.category }),
       ...(after.length === 0 ? {} : { dueAfter: yield* latest("dueAfter", after) }),
       ...(before.length === 0 ? {} : { dueBefore: yield* earliest("dueBefore", before) }),
-      ...(text === "" ? {} : { titleContains: text }),
+      ...(words.length === 0 ? {} : { words }),
       ...(filter.mentionsMe === true && me !== null ? { mentioning: me } : {}),
       ...(filter.completed === undefined ? {} : { completed: filter.completed }),
     }
