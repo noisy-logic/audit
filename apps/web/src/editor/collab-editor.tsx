@@ -7,6 +7,7 @@
  */
 import { awarenessUsers } from "@audit/web-core/docs/doc-editor"
 import { collabExtensions, type CollabUser } from "@audit/web-core/editor/collab-extensions"
+import { CommentHighlight, type AnchorRange } from "@audit/web-core/editor/comments-anchor"
 import type { AnyExtension, Editor } from "@tiptap/core"
 import { createSignal, onCleanup, untrack, type JSX } from "solid-js"
 import { EditorSurface, type CollabSource, type EditorContext } from "./editor-surface.tsx"
@@ -20,6 +21,8 @@ export interface CollabEditorProps extends EditorContext {
   /** Where this reader's folds of this doc are kept. */
   readonly foldKey?: string | null
   readonly extensions?: ReadonlyArray<AnyExtension>
+  /** Open comments on a selection, highlighted in the text; read again on each change. */
+  readonly commentAnchors?: () => ReadonlyArray<AnchorRange>
   readonly keys?: Readonly<Record<string, (editor: Editor) => boolean>>
   readonly autofocus?: boolean | "end"
   readonly class?: string
@@ -50,6 +53,12 @@ export const CollabEditor = (props: CollabEditorProps) => {
       {...props}
       variant="collab"
       collabSchema={(base) => collabExtensions(base, source.ydoc, source.provider, source.user)}
+      extensions={[
+        ...(props.extensions ?? []),
+        ...(props.commentAnchors === undefined
+          ? []
+          : [CommentHighlight.configure({ getAnchors: props.commentAnchors })]),
+      ]}
       tags
       editable={props.editable && synced()}
     />

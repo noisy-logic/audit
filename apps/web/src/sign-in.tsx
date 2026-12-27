@@ -274,7 +274,8 @@ export const SignInPage = (props: { redirect?: string; error?: string; continuin
           }
         >
           <Show when={leaving()}>
-            <Banner tone="warning">
+            {/* A status, not an alert: nothing went wrong, the session just ends later. */}
+            <Banner tone="info">
               {t`You signed out while offline. The session ends as soon as the server can be reached.`}
             </Banner>
           </Show>

@@ -45,6 +45,20 @@ export const ShortcutsHelp = (props: { places: Accessor<ReadonlyArray<ShortcutLi
         { keys: ["Esc"], label: t`Clear the selection` },
       ],
     },
+    {
+      title: t`Docs`,
+      lines: [
+        { keys: [mod, "O"], label: t`Quick switcher: open a doc by title, alias or heading` },
+        { keys: [mod, "Alt", "N"], label: t`New document` },
+        { keys: [mod, "Shift", "D"], label: t`Open today's daily note` },
+        { keys: [mod, "E"], label: t`Switch between editing and reading` },
+        { keys: [mod, "."], label: t`Focus on the document; Esc to come back` },
+        { keys: [mod, "Alt", "\\"], label: t`Open or close the split` },
+        { keys: [mod, "Alt", "←"], label: t`Back in the tab's history` },
+        { keys: [mod, "Alt", "→"], label: t`Forward in the tab's history` },
+        { keys: ["F2"], label: t`Rename in the file tree` },
+      ],
+    },
   ]
   return (
     <Dialog

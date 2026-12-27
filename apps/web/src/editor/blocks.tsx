@@ -14,6 +14,7 @@ import { isDark, renderDiagram, type DiagramResult } from "@audit/web-core/edito
 import { embedQuery } from "@audit/web-core/docs/queries"
 import { docAnchorHref, docHref, taskPageHref } from "@audit/web-core/entity-links"
 import { formatLongDay } from "@audit/web-core/format"
+import { subscribeScopes } from "@audit/web-core/realtime/scopes"
 import { taskDetailQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
@@ -24,11 +25,13 @@ import Paperclip from "lucide-solid/icons/paperclip"
 import {
   createContext,
   createComputed,
+  createEffect,
   createMemo,
   createSignal,
   For,
   Index,
   Match,
+  onCleanup,
   Show,
   Switch,
   useContext,
@@ -54,6 +57,11 @@ export const TaskEmbedCard = (props: { readonly taskId: string }) => {
     ...taskDetailQuery(props.taskId as TaskId),
     enabled: props.taskId !== "",
   }))
+  // Its changes reach only `entity:<taskId>`; read once it resolved, so a pending read never suspends.
+  createEffect(() => {
+    if (scope.docId !== null && !task.isPending && task.data !== undefined)
+      onCleanup(subscribeScopes([`entity:${props.taskId}`]))
+  })
   return (
     <div data-block-card="" class={CARD}>
       <Switch
@@ -345,6 +353,15 @@ export const EmbedBlock = (props: {
     ...embedQuery((id() ?? "") as EntityId, props.anchor),
     enabled: id() !== null && !loop() && !tooDeep,
   }))
+  // Edits of an embedded doc reach only `entity:<docId>` subscribers. A memo, so a refetched embed
+  // does not restart the connection.
+  const followed = createMemo(() =>
+    !embed.isPending && embed.data?._tag === "DocEmbed" ? embed.data.targetId : null,
+  )
+  createEffect(() => {
+    const target = followed()
+    if (target !== null) onCleanup(subscribeScopes([`entity:${target}`]))
+  })
   const docLink = (data: Extract<EmbedContent, { _tag: "DocEmbed" }>) => {
     const href =
       data.anchor === null
