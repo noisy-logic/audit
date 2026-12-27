@@ -1774,12 +1774,15 @@ test("rows keep their own heights after a filter is cleared, and the card menu k
   const [first] = [...board.columns.keys()]
   const last = [...board.columns.keys()].at(-1)!
   const lane = page.getByRole("list", { name: first, exact: true })
-  await expect(lane.getByRole("listitem")).toHaveCount(12)
+  // The cards the column holds; only those near the view are drawn.
+  const holds = (count: number) =>
+    expect(lane.getByRole("listitem").first()).toHaveAttribute("aria-setsize", String(count))
+  await holds(12)
   const search = page.getByRole("searchbox", { name: "Search this board" })
   await search.fill("Tall")
-  await expect(lane.getByRole("listitem")).toHaveCount(6)
+  await holds(6)
   await search.fill("")
-  await expect(lane.getByRole("listitem")).toHaveCount(12)
+  await holds(12)
   await expect
     .poll(() =>
       lane.evaluate((list) => {

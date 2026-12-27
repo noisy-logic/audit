@@ -69,7 +69,7 @@ const layout = (page: Page, name: "Board" | "List") =>
 const column = (page: Page, name: string) => page.getByRole("region", { name, exact: true })
 const card = (page: Page, title: string) => page.getByRole("button", { name: title, exact: true })
 
-test("My tasks opens as a board by category; each card names its project and its full ref", async ({
+test("My tasks opens as a board by category; each card names its project and number", async ({
   page,
 }) => {
   const where = await project(page.request, "Mine board")
@@ -89,7 +89,12 @@ test("My tasks opens as a board by category; each card names its project and its
   await expect(todo.getByRole("button", { name: title, exact: true })).toBeVisible()
   const item = todo.getByRole("listitem").filter({ has: card(page, title) })
   await expect(item).toContainText(where.name)
-  await expect(item).toContainText(`${where.slug}#${created.number}`)
+  // The project is named once: the card shows #1, and its controls say the full ref.
+  await expect(item).not.toContainText(where.slug)
+  await expect(item).toContainText(`#${created.number}`)
+  await expect(
+    item.getByRole("button", { name: `Actions for ${where.slug}#${created.number}`, exact: true }),
+  ).toHaveCount(1)
   // Mine by default: someone else's task stays out.
   await expect(page.getByRole("button", { name: /^Someone else's/ })).toHaveCount(0)
   await expect(page.getByRole("button", { name: /^Remove Assignee/ })).toBeVisible()
