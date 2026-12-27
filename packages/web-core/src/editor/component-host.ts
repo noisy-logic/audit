@@ -1,40 +1,66 @@
 /**
- * Where the editor meets installed components, without naming any: the component runtime provides
- * one host (`ComponentBlockHost` and, optionally, a way to run a component's own slash commands),
- * and every editor draws component blocks and lists component commands through it. Without a host
- * the blocks show a plain placeholder with the component's name and only the blocks' own "insert"
- * commands are listed.
+ * Where the editor and the read-only text meet installed components, without naming any and
+ * without the editor: the component runtime, which loads only in a workspace that has components,
+ * provides the one block host (`ComponentBlockHost`), and every editor (`component-blocks.ts`) and
+ * reader draws component blocks through it. Until it does, and for a component turned off, a block
+ * shows its fence's source. A component's own slash commands reach the editor as feature slash
+ * commands (`featureSlashItems`).
  */
 import type { EnabledComponent } from "@audit/domain/components/schema"
 import { createStore, type Readable } from "../store.ts"
-import { blockComponent, type ComponentBlockHost } from "./component-blocks.ts"
-import { knownComponents } from "../extensions/known.ts"
-import { localized } from "../extensions/text.ts"
 
-/** What running a component's slash command puts at the caret: a block of it, or text. */
-export type ComponentInsert =
-  | { readonly kind: "block"; readonly language: string; readonly source: string }
-  | { readonly kind: "text"; readonly text: string }
-
-/** The runtime's side of the editor: its block renderer and its slash commands. */
-export interface ComponentEditorHost extends ComponentBlockHost {
-  /**
-   * Runs one of `component`'s declared slash commands (`contributes.slashCommands`); resolves to
-   * what to insert, or `null` when the command inserted nothing (it opened a dialog, say).
-   */
-  readonly runSlashCommand?: (
-    component: EnabledComponent,
-    commandId: string,
-  ) => Promise<ComponentInsert | null>
+/** What a mounted block shows. */
+export interface DocBlockMount {
+  readonly language: string
+  readonly source: string
+  readonly editable: boolean
+  /** Replaces the fence's text; does nothing while the text is read-only. */
+  readonly onChange: (source: string) => void
 }
 
-const host = createStore<ComponentEditorHost | null>(null)
+/** Where a component's web module is: still loading, ready to render, or failed. */
+export type WebStatus = "loading" | "ready" | "failed"
 
-/** The host editors use now; changes when the runtime provides or withdraws it. */
-export const componentEditorHost: Readable<ComponentEditorHost | null> = host
+/** What the component runtime provides: its module loader and its renderer. */
+export interface ComponentBlockHost {
+  /** The state already known for a component's module, without starting a load. */
+  readonly webStatus: (component: EnabledComponent) => WebStatus
+  /** Starts loading a component's module (once; a failed load is retried). */
+  readonly loadWeb: (component: EnabledComponent) => void
+  /** Called whenever a module finishes loading or fails; returns the unsubscribe. */
+  readonly onWebChange: (listener: () => void) => () => void
+  /** Renders the block into `element`, or updates the one already there, keeping its state. */
+  readonly mount: (element: HTMLElement, block: DocBlockMount) => void
+  readonly unmount: (element: HTMLElement) => void
+}
+
+/** The component and block type a fence language names, or `null` for an ordinary language. */
+export const parseBlockLanguage = (
+  language: string,
+): { readonly componentId: string; readonly type: string } | null => {
+  const match = /^([a-z][a-z0-9-]{0,39})\.([A-Za-z0-9_-]{1,64})$/.exec(language)
+  return match === null ? null : { componentId: match[1] ?? "", type: match[2] ?? "" }
+}
+
+/** The enabled component that renders blocks of `language`, if any. */
+export const blockComponent = (
+  components: ReadonlyArray<EnabledComponent>,
+  language: string,
+): EnabledComponent | null => {
+  const parsed = parseBlockLanguage(language)
+  if (parsed === null) return null
+  const component = components.find((candidate) => candidate.id === parsed.componentId)
+  const declared = component?.contributes.docBlocks?.some((block) => block.type === parsed.type)
+  return component !== undefined && declared === true ? component : null
+}
+
+const host = createStore<ComponentBlockHost | null>(null)
+
+/** The host provided now; changes when the runtime provides or withdraws it. */
+export const componentBlockHost: Readable<ComponentBlockHost | null> = host
 
 /** Provides the host; the returned function withdraws it again (only if it is still this one). */
-export const provideComponentEditorHost = (next: ComponentEditorHost): (() => void) => {
+export const provideComponentBlockHost = (next: ComponentBlockHost): (() => void) => {
   host.set(next)
   return () => {
     if (host.get() === next) host.set(null)
@@ -42,39 +68,24 @@ export const provideComponentEditorHost = (next: ComponentEditorHost): (() => vo
 }
 
 /**
- * The host without a runtime: every block "loads" at once and shows a placeholder naming its
- * component, so the reader knows what the fence is for and its source stays one click away.
+ * The host one place talks to: whichever is provided when it asks; with none, a module that never
+ * loads, so the source shows. `within` runs each mount and update where the place lives, so a block
+ * drawn as a Solid component reads the app's contexts. Module loads of a host provided later are
+ * followed, and so is the change of host.
  */
-export const placeholderHost = (label: (componentName: string) => string): ComponentBlockHost => ({
-  webStatus: () => "ready",
-  loadWeb: () => undefined,
-  onWebChange: () => () => undefined,
-  mount: (element, block) => {
-    const name = blockComponent(knownComponents(), block.language)?.name ?? block.language
-    element.dataset["componentPlaceholder"] = ""
-    element.textContent = label(name)
-  },
-  unmount: (element) => {
-    element.textContent = ""
-  },
-})
-
-/**
- * The host the editor's `ComponentBlocks` extension talks to: whichever is provided when it asks,
- * else `fallback`. Module loads of a host provided later are followed, and so is the change of host.
- */
-export const currentBlockHost = (fallback: ComponentBlockHost): ComponentBlockHost => {
-  const active = () => host.get() ?? fallback
+export const currentBlockHost = (
+  within: (run: () => void) => void = (run) => run(),
+): ComponentBlockHost => {
   /** Which host drew each element, so it is the one that removes it. */
   const drawnBy = new WeakMap<HTMLElement, ComponentBlockHost>()
   return {
-    webStatus: (component) => active().webStatus(component),
-    loadWeb: (component) => active().loadWeb(component),
+    webStatus: (component) => host.get()?.webStatus(component) ?? "loading",
+    loadWeb: (component) => host.get()?.loadWeb(component),
     onWebChange: (listener) => {
-      let stop = active().onWebChange(listener)
+      let stop = host.get()?.onWebChange(listener) ?? (() => undefined)
       const stopHost = host.subscribe(() => {
         stop()
-        stop = active().onWebChange(listener)
+        stop = host.get()?.onWebChange(listener) ?? (() => undefined)
         listener()
       })
       return () => {
@@ -83,51 +94,19 @@ export const currentBlockHost = (fallback: ComponentBlockHost): ComponentBlockHo
       }
     },
     mount: (element, block) => {
-      const drawing = active()
+      const drawing = host.get()
       const previous = drawnBy.get(element)
       if (previous !== undefined && previous !== drawing) previous.unmount(element)
+      if (drawing === null) {
+        drawnBy.delete(element)
+        return
+      }
       drawnBy.set(element, drawing)
-      drawing.mount(element, block)
+      within(() => drawing.mount(element, block))
     },
     unmount: (element) => {
       drawnBy.get(element)?.unmount(element)
       drawnBy.delete(element)
     },
   }
-}
-
-/** One command a component brings to the `/` menu. */
-export interface ComponentCommand {
-  readonly key: string
-  readonly title: string
-  readonly keywords: ReadonlyArray<string>
-  /** What to insert; `null` when nothing goes in. */
-  readonly run: () => Promise<ComponentInsert | null>
-}
-
-/**
- * The `/` commands of the enabled components in `locale`: one per block type they draw (an empty
- * fence of that block), then their own slash commands when the host can run them.
- */
-export const componentCommands = (
-  components: ReadonlyArray<EnabledComponent>,
-  locale: string,
-): ReadonlyArray<ComponentCommand> => {
-  const runner = host.get()?.runSlashCommand
-  return components.flatMap((component) => [
-    ...(component.contributes.docBlocks ?? []).map((block): ComponentCommand => ({
-      key: `component-block:${component.id}.${block.type}`,
-      title: localized(block.title, locale),
-      keywords: [component.name.toLowerCase(), block.type.toLowerCase()],
-      run: async () => ({ kind: "block", language: `${component.id}.${block.type}`, source: "" }),
-    })),
-    ...(runner === undefined
-      ? []
-      : (component.contributes.slashCommands ?? []).map((command): ComponentCommand => ({
-          key: `component-command:${component.id}.${command.id}`,
-          title: localized(command.title, locale),
-          keywords: [component.name.toLowerCase(), ...(command.keywords ?? [])],
-          run: () => runner(component, command.id),
-        }))),
-  ])
 }

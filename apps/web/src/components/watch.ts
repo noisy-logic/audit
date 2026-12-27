@@ -4,6 +4,7 @@
  * of it; a page of a component opened directly loads it too, and reads the same list.
  */
 import type { EnabledComponent } from "@audit/domain/components/schema"
+import { provideComponentBlockHost } from "@audit/web-core/editor/component-host"
 import { enabledComponentsQuery } from "@audit/web-core/extensions/enabled"
 import { createStore, type Readable } from "@audit/web-core/store"
 import { QueryObserver } from "@tanstack/query-core"
@@ -24,7 +25,10 @@ export const watchComponents = (deps: AppDeps): (() => void) => {
     list.set(result.data)
     if (started || result.data.length === 0) return
     started = true
-    void import("./runtime.ts")
+    // The runtime, and the editor's host of component blocks it draws through.
+    void import("./places.tsx").then((places) =>
+      provideComponentBlockHost(places.createComponentBlockHost()),
+    )
   })
   return () => {
     stop()

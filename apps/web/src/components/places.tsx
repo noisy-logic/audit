@@ -2,7 +2,7 @@
  * The places core screens offer installed components, each a Solid component a screen drops in
  * where the place is: side sections of a task or a doc, embeds of a component's items in docs,
  * cards of the links it recognises, its views of the docs workspace's side pane and of a project,
- * and doc blocks for the editor (`componentBlockHost`). Each draws nothing while no component
+ * and doc blocks for the editor and the read-only text (`createComponentBlockHost`). Each draws nothing while no component
  * fills it, so a screen never names a component.
  */
 import type { EmbedProps, LinkCardProps } from "@audit/component-sdk/web"
@@ -10,7 +10,7 @@ import {
   parseBlockLanguage,
   type ComponentBlockHost,
   type DocBlockMount,
-} from "@audit/web-core/editor/component-blocks"
+} from "@audit/web-core/editor/component-host"
 import { localized } from "@audit/web-core/extensions/text"
 import { mountSlot, type SlotHandle } from "@audit/web-core/extensions/slots"
 import { i18n } from "@audit/web-core/i18n"
@@ -128,19 +128,19 @@ export const ComponentProjectView = (props: {
 )
 
 /**
- * The editor's host of component blocks (`componentBlocks` of web-core): a fenced block whose
- * language names a ready component's block type is drawn by it. Call it inside the doc screen's
- * owner, so a Solid block gets the app's contexts.
+ * The host of component blocks the runtime provides to the editor and the read-only text
+ * (`web-core/editor/component-host`): a fenced block whose language names a ready component's
+ * block type is drawn by it, under the owner of the place that mounts it, so a Solid block gets
+ * the app's contexts.
  */
-export const useComponentBlockHost = (): ComponentBlockHost => {
-  const owner = getOwner()
+export const createComponentBlockHost = (): ComponentBlockHost => {
   const mounted = new Map<HTMLElement, SlotHandle<DocBlockMount>>()
   return {
     webStatus: (component) => {
       const state = componentHost.state(component.id).get()
       return state.status === "ready" ? "ready" : state.status === "failed" ? "failed" : "loading"
     },
-    // The host loads every enabled component's entry already.
+    // The runtime loads every enabled component's entry already.
     loadWeb: () => {},
     onWebChange: (listener) => componentHost.states.subscribe(listener),
     mount: (element, block) => {
@@ -155,7 +155,7 @@ export const useComponentBlockHost = (): ComponentBlockHost => {
       if (source === undefined || state?.status !== "ready") return
       mounted.set(
         element,
-        mountSlot(source, element, block, state.context, () => {}, createSlotOwner(owner)),
+        mountSlot(source, element, block, state.context, () => {}, createSlotOwner(getOwner())),
       )
     },
     unmount: (element) => {

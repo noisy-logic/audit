@@ -22,6 +22,7 @@ import {
   TaskEmbedCard,
 } from "./blocks.tsx"
 import { MentionChip, TagChip, WikilinkChip } from "./chips.tsx"
+import { ComponentBlockView } from "./component-block-view.tsx"
 import { ChipMenu, DocRendererContext } from "./link-preview.tsx"
 import "./rich-text.css"
 
@@ -186,7 +187,13 @@ const Node = (props: {
       <Match when={node().type === "codeBlock"}>
         <Show
           when={text("language") === "mermaid" && props.variant === "doc" && code().trim() !== ""}
-          fallback={<CodeView language={text("language")} code={code()} />}
+          fallback={
+            <ComponentBlockView
+              language={text("language")}
+              source={code()}
+              fallback={<CodeView language={text("language")} code={code()} />}
+            />
+          }
         >
           <MermaidDiagram source={code()} />
         </Show>

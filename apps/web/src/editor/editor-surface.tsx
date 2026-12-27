@@ -18,12 +18,7 @@ import { WikilinkInput } from "@audit/web-core/docs/wikilink-query"
 import { AttachmentCaret } from "@audit/web-core/editor/attachment-caret"
 import { CodeHighlight } from "@audit/web-core/editor/code-highlight-plugin"
 import { createComponentBlocks } from "@audit/web-core/editor/component-blocks"
-import {
-  componentCommands,
-  componentEditorHost,
-  currentBlockHost,
-  placeholderHost,
-} from "@audit/web-core/editor/component-host"
+import { currentBlockHost } from "@audit/web-core/editor/component-host"
 import type { CollabUser } from "@audit/web-core/editor/collab-extensions"
 import { createEditorExtensions } from "@audit/web-core/editor/extensions"
 import { FindReplace } from "@audit/web-core/editor/find-replace"
@@ -36,10 +31,9 @@ import { ObsidianKeys } from "@audit/web-core/editor/obsidian-keys"
 import { refLabel } from "@audit/web-core/editor/picker-rows"
 import { RestrictedClipboard } from "@audit/web-core/editor/restricted-clipboard"
 import { SlashCommand, type SlashItem, type SlashState } from "@audit/web-core/editor/slash"
-import { docSlashItems } from "@audit/web-core/editor/slash-items"
+import { docSlashItems, featureSlashItems } from "@audit/web-core/editor/slash-items"
 import { TagInput } from "@audit/web-core/editor/tag-input"
-import { knownComponents, onKnownComponentsChange } from "@audit/web-core/extensions/known"
-import { i18n } from "@audit/web-core/i18n"
+import { featureSlashCommands } from "@audit/web-core/extensions/slash-commands"
 import { emptyDoc } from "@audit/web-core/tasks/rich-text"
 import { toast } from "@audit/web-core/toast"
 import type { HocuspocusProvider } from "@hocuspocus/provider"
@@ -55,7 +49,17 @@ import {
   type Range,
 } from "@tiptap/core"
 import { Placeholder, UndoRedo } from "@tiptap/extensions"
-import { createEffect, createSignal, getOwner, onMount, Show, Suspense, untrack, type JSX } from "solid-js"
+import {
+  createEffect,
+  createSignal,
+  getOwner,
+  onMount,
+  runWithOwner,
+  Show,
+  Suspense,
+  untrack,
+  type JSX,
+} from "solid-js"
 import type * as Y from "yjs"
 import { fromStore } from "../lib/reactive.ts"
 import { createEditor } from "./binding.ts"
@@ -299,8 +303,9 @@ const Surface = (props: EditorSurfaceProps) => {
     views,
     ...(variant === "collab"
       ? {
+          // Blocks drawn as Solid components read the app's contexts from where the editor is.
           componentBlocks: createComponentBlocks(
-            currentBlockHost(placeholderHost((name) => t`${name} block`)),
+            currentBlockHost((run) => runWithOwner(owner, run)),
           ),
         }
       : {}),
@@ -384,11 +389,9 @@ const Surface = (props: EditorSurfaceProps) => {
   })
   const live = editor
 
-  // Slash commands follow the language, the enabled components and what the place allows.
-  const components = fromStore({ get: knownComponents, subscribe: onKnownComponentsChange })
-  const componentHost = fromStore(componentEditorHost)
+  // Slash commands follow the language, the features' commands and what the place allows.
+  const featureCommands = fromStore(featureSlashCommands)
   createEffect(() => {
-    void componentHost()
     const files = props.upload !== undefined
     const items: ReadonlyArray<SlashItem> = full
       ? docSlashItems(
@@ -400,32 +403,7 @@ const Surface = (props: EditorSurfaceProps) => {
           },
           [
             ...blockSlashItems(),
-            ...(variant === "collab"
-              ? componentCommands(components(), i18n.locale).map((command): SlashItem => ({
-                  key: command.key,
-                  title: command.title,
-                  keywords: command.keywords,
-                  run: (target, range) => {
-                    target.chain().focus().deleteRange(range).run()
-                    void command.run().then((insert) => {
-                      if (insert === null || target.isDestroyed) return
-                      if (insert.kind === "text")
-                        target.chain().focus().insertContent(insert.text).run()
-                      else
-                        target
-                          .chain()
-                          .focus()
-                          .insertContent({
-                            type: "codeBlock",
-                            attrs: { language: insert.language },
-                            content:
-                              insert.source === "" ? [] : [{ type: "text", text: insert.source }],
-                          })
-                          .run()
-                    })
-                  },
-                }))
-              : []),
+            ...(variant === "collab" ? featureSlashItems(featureCommands()) : []),
           ],
         ).filter((entry) => files || (entry.key !== "image" && entry.key !== "file"))
       : chatSlashItems(() => pickFile(null, "file")).filter(

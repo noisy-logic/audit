@@ -4,12 +4,8 @@ import { Editor } from "@tiptap/core"
 import StarterKit from "@tiptap/starter-kit"
 import type { EnabledComponent } from "@audit/domain/components/schema"
 import { setKnownComponents } from "../extensions/known.ts"
-import {
-  type ComponentBlockHost,
-  createComponentBlocks,
-  type DocBlockMount,
-  type WebStatus,
-} from "./component-blocks.ts"
+import { createComponentBlocks } from "./component-blocks.ts"
+import type { ComponentBlockHost, DocBlockMount, WebStatus } from "./component-host.ts"
 
 const component: EnabledComponent = {
   id: "t",
