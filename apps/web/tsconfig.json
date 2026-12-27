@@ -29,5 +29,5 @@
     "../../components/mail/test/support/hoodiecrow.d.ts"
   ],
   // Server code without the DOM: checked with the root tsconfig.
-  "exclude": ["e2e/support/auth-lab.ts"]
+  "exclude": ["e2e/support/auth-lab.ts", "e2e/support/switch-lab.ts"]
 }
