@@ -9,7 +9,7 @@ import { projectRights, useProject } from "../projects/project-context.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { TaskDetailView } from "./task-detail.tsx"
-import { Suspense } from "solid-js"
+import { createEffect, createSignal, onCleanup, Suspense } from "solid-js"
 import { TaskLoader, TaskSkeleton } from "./task-loader.tsx"
 
 /** A task on a page of its own: the address to share; the board opens it in its side panel. */
@@ -23,7 +23,9 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
     enabled: project().defaultBoardId !== null,
   }))
   const key = () => `${project().key}-${props.number}`
-  usePageTitle(() => key())
+  // The tab reads the task's title once it is in, as the board's open panel does.
+  const [title, setTitle] = createSignal("")
+  usePageTitle(() => (title() === "" ? key() : `${key()} ${title()}`))
   useTopBar({
     crumbs: () => (
       <Breadcrumbs
@@ -45,17 +47,21 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
       {/* Solid Query suspends while the task first loads: its outline shows meanwhile. */}
       <Suspense fallback={<TaskSkeleton />}>
         <TaskLoader project={project()} number={props.number}>
-          {(task) => (
-            <TaskDetailView
-              task={task()}
-              layout="page"
-              projectWritable={projectRights(project()).write}
-              members={members.data ?? []}
-              labels={labels.data ?? []}
-              columns={board.data?.columns ?? []}
-              comment={props.comment}
-            />
-          )}
+          {(task) => {
+            createEffect(() => setTitle(task().title))
+            onCleanup(() => setTitle(""))
+            return (
+              <TaskDetailView
+                task={task()}
+                layout="page"
+                projectWritable={projectRights(project()).write}
+                members={members.data ?? []}
+                labels={labels.data ?? []}
+                columns={board.data?.columns ?? []}
+                comment={props.comment}
+              />
+            )
+          }}
         </TaskLoader>
       </Suspense>
     </div>

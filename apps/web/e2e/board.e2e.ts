@@ -648,6 +648,8 @@ test("a title typed and not yet saved is saved when the page reloads or the brow
 
   // The same on the task's own page.
   await page.goto(`/p/${board.key}/t/${taskNumber(task.key)}`)
+  // The tab names the task by its key and title.
+  await expect(page).toHaveTitle(new RegExp(`^${task.key} ${beforeBack} · `))
   const onPage = page.getByRole("textbox", { name: "Title", exact: true })
   const typedOnPage = unique("Typed on the page")
   await onPage.fill(typedOnPage)
