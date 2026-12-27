@@ -1,0 +1,24 @@
+{
+  "manifestVersion": 2,
+  "id": "rooms-report",
+  "name": "Rooms report",
+  "version": "1.0.0",
+  "description": { "en": "Posts each room booking to a channel." },
+  "author": "audit tests",
+  "license": "Apache-2.0",
+  "engines": { "audit": ">=2.0.0 <4" },
+  "server": "server.js",
+  "migrations": "migrations",
+  "permissions": ["content.read", "content.write"],
+  "requires": { "rooms.availability": "^1.0.0" },
+  "contributes": {
+    "events": {
+      "subscribe": [
+        { "type": "rooms:booked", "durable": true },
+        { "type": "TaskChanged", "durable": true }
+      ]
+    },
+    "cli": [{ "name": "summary", "description": "Prints what the report has seen" }],
+    "seed": true
+  }
+}

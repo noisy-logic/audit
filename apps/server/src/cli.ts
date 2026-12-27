@@ -4,6 +4,7 @@
  */
 import "./composition/no-telemetry.ts"
 import { CurrentActor } from "@audit/domain/actor"
+import { ValidationError } from "@audit/domain/errors"
 import { chainTrail } from "@audit/application/trail-chain"
 import { verifyTrail } from "@audit/application/trail-queries"
 import type { TrailHead, TrailVerification } from "@audit/domain/trail/schema"
@@ -17,6 +18,8 @@ import { makeInfrastructureLayer, makeTrailLayer } from "./composition/layers.ts
 import { startServer } from "./main.ts"
 import pkg from "../package.json" with { type: "json" }
 import { seedDemo } from "@audit/application/dev/seed-demo"
+import { ComponentRuntime, ComponentStore } from "@audit/application/components/ports"
+import { componentRuntimeLayer } from "@audit/infrastructure/components/runtime"
 import { basename } from "node:path"
 import {
   BackupError,
@@ -57,6 +60,8 @@ Commands:
                                from the previous AUDIT_SECRET_KEY, read from AUDIT_PREVIOUS_SECRET_KEY or the
                                first line on stdin
   trail verify                 Re-check the audit log hash chain
+  component <id> <command> [args]
+                               Run a component's own operator command
 
 Exit codes: 0 ok, 1 error or refusal, 2 integrity failure (checksum, trail, migrations).`
 
@@ -120,15 +125,38 @@ const verify = async () => {
   process.exit(result.ok ? 0 : 2)
 }
 
+/**
+ * The infrastructure with the component runtime, for one-off work: components load and register
+ * there but nothing of theirs runs in the background (no job worker, no event handlers).
+ */
+const componentsRuntime = (config: AppConfigShape) =>
+  ManagedRuntime.make(
+    componentRuntimeLayer({ version: pkg.version, worker: false }).pipe(
+      Layer.provideMerge(makeInfrastructureLayer(config)),
+      Layer.orDie,
+    ),
+  )
+
+/** The installed components a one-off command may load: those wanted running. */
+const wantedComponents = Effect.gen(function* () {
+  const store = yield* ComponentStore
+  return (yield* store.list()).filter(
+    (row) => row.status === "enabled" || row.status === "failed" || row.status === "blocked",
+  )
+})
+
 const seed = async (force: boolean) => {
   const config = await loadConfig()
-  const runtime = ManagedRuntime.make(makeInfrastructureLayer(config).pipe(Layer.orDie))
+  const runtime = componentsRuntime(config)
   try {
     await runtime.runPromise(
-      seedDemo({ force }).pipe(
-        Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }),
-        Effect.orDie,
-      ),
+      Effect.gen(function* () {
+        yield* seedDemo({ force })
+        // Then each enabled component's own demo data, over the core data just made.
+        if (config.components) {
+          yield* (yield* ComponentRuntime).seed(yield* wantedComponents)
+        }
+      }).pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" }), Effect.orDie),
     )
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
@@ -398,6 +426,36 @@ const restoreCommand = async (path: string | undefined) => {
   )
   if (verdict !== undefined) console.log(describeVerdict(verdict))
 }
+/** `audit component <id> <command> [args…]`: one of a component's operator commands. */
+const componentCommand = async (
+  id: string | undefined,
+  name: string | undefined,
+  rest: ReadonlyArray<string>,
+) => {
+  if (id === undefined || name === undefined) {
+    console.log(usage)
+    process.exitCode = 1
+    return
+  }
+  const config = await loadConfig()
+  const runtime = componentsRuntime(config)
+  try {
+    await runtime.runPromise(
+      Effect.gen(function* () {
+        const component = (yield* wantedComponents).find((row) => row.id === id)
+        if (component === undefined) {
+          return yield* new ValidationError({ message: `${id} is not an enabled component` })
+        }
+        yield* (yield* ComponentRuntime).runCommand(component, name, rest, (line) =>
+          console.log(line),
+        )
+      }).pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "cli" })),
+    )
+  } finally {
+    await runtime.dispose()
+  }
+}
+
 switch (command) {
   case "serve":
     await serve()
@@ -439,6 +497,9 @@ switch (command) {
     break
   case "restore":
     await reportErrors(() => restoreCommand(sub))
+    break
+  case "component":
+    await reportErrors(() => componentCommand(sub, args[2], args.slice(3)))
     break
   default:
     console.log(usage)

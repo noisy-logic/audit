@@ -31,17 +31,18 @@ const inbox = (count: number) =>
 const subjects = async (h: Harness, path = "INBOX") =>
   (
     (await h.host
-      .sql`select m.subject from mail.messages m join mail.folders f on f.id = m.view_folder_id
+      .sql`select m.subject from component_mail.messages m join component_mail.folders f on f.id = m.view_folder_id
                       where f.path = ${path} order by m.uid`) as Array<{ subject: string }>
   ).map((row) => row.subject)
 
 const firstAccount = async (h: Harness) => {
-  const [row] = (await h.host.sql`select id from mail.accounts`) as Array<{ id: string }>
+  const [row] = (await h.host.sql`select id from component_mail.accounts`) as Array<{ id: string }>
   return (await accountById(h.host.db, row!.id))!
 }
 
 const folderNamed = async (h: Harness, path: string) => {
-  const [row] = (await h.host.sql`select id from mail.folders where path = ${path}`) as Array<{
+  const [row] = (await h.host
+    .sql`select id from component_mail.folders where path = ${path}`) as Array<{
     id: string
   }>
   return (await folderById(h.host.db, row!.id))!
@@ -79,20 +80,20 @@ describe("N1. mail the database refuses", () => {
     const accountId = await h.connectAccount()
     await eventually(async () => (await subjects(h)).length === 1)
     await h.host.sql.unsafe(`
-      create function mail.refuse_mail() returns trigger language plpgsql as $$
+      create function component_mail.refuse_mail() returns trigger language plpgsql as $$
       begin
         if new.subject like 'Refused%' then raise exception 'refused'; end if;
         return new;
       end $$;
-      create trigger refuse before insert on mail.messages
-        for each row execute function mail.refuse_mail();`)
+      create trigger refuse before insert on component_mail.messages
+        for each row execute function component_mail.refuse_mail();`)
     for (let n = 0; n < DEFAULT_LIMITS.syncChunk; n++) {
       h.imap.deliver("INBOX", raw({ id: `r${n}@example.org`, subject: `Refused ${n}` }))
     }
     await syncNow(h, accountId)
     await eventually(async () => {
       const [folder] = (await h.host
-        .sql`select top_uid from mail.folders where path = 'INBOX'`) as Array<{
+        .sql`select top_uid from component_mail.folders where path = 'INBOX'`) as Array<{
         top_uid: string | number
       }>
       return Number(folder!.top_uid) === 26
@@ -139,7 +140,7 @@ describe("N1. mail the database refuses", () => {
     const deleted = metas.filter((meta) => meta.flags?.has("\\Deleted") === true).length
     expect(await subjects(h)).toHaveLength(1 + metas.length - deleted)
     const [after] = (await h.host
-      .sql`select top_uid from mail.folders where path = 'INBOX'`) as Array<{
+      .sql`select top_uid from component_mail.folders where path = 'INBOX'`) as Array<{
       top_uid: string | number
     }>
     expect(Number(after!.top_uid)).toBe(metas.length + 1)
@@ -380,7 +381,7 @@ interface DraftState {
 
 const draftState = async (h: Harness, draftId: string): Promise<DraftState> => {
   const [row] = (await h.host
-    .sql`select state, sent_copy_done from mail.drafts where id = ${draftId}`) as Array<DraftState>
+    .sql`select state, sent_copy_done from component_mail.drafts where id = ${draftId}`) as Array<DraftState>
   return row!
 }
 
@@ -435,7 +436,8 @@ describe("N2 and N3. a crash at each step of a send", () => {
         const accountId = await h.connectAccount(h.alice, { sentCopy })
         await eventually(
           async () =>
-            (await h.host.sql`select 1 from mail.folders where role = 'sent'`).length === 1,
+            (await h.host.sql`select 1 from component_mail.folders where role = 'sent'`).length ===
+            1,
         )
         if (sentCopy === "provider") {
           // The provider files what it accepts.
@@ -452,7 +454,7 @@ describe("N2 and N3. a crash at each step of a send", () => {
         await Bun.sleep(200)
         crash.revive()
         // The restart: the lease runs out, the scheduled sync finds the draft.
-        await h.host.sql`update mail.drafts set lease_until = now() - interval '1 second'
+        await h.host.sql`update component_mail.drafts set lease_until = now() - interval '1 second'
                           where id = ${draftId} and state = 'sending'`
         await eventually(async () => {
           await h.host.jobs.enqueue("sync", null)
@@ -488,7 +490,7 @@ describe("N3. a send that does not end", () => {
       await h.host.runJobs()
       return (await draftState(h, draftId)).state === "unknown"
     }, 10_000)
-    await h.host.sql`update mail.drafts set lease_until = now() - interval '1 second'`
+    await h.host.sql`update component_mail.drafts set lease_until = now() - interval '1 second'`
     await h.host.jobs.enqueue("sync", null)
     await h.host.runJobs({ ignoreDelay: true })
     expect(h.servers.smtp.received).toHaveLength(1)
@@ -518,7 +520,7 @@ describe("N3. a send that does not end", () => {
     const running = h.host.runJobs()
     await eventually(() => h.servers.smtp.received.length === 1)
     // Another run took the draft over meanwhile.
-    await h.host.sql`update mail.drafts set attempts = attempts + 1 where id = ${draftId}`
+    await h.host.sql`update component_mail.drafts set attempts = attempts + 1 where id = ${draftId}`
     h.host.abortJobs()
     await running
     expect((await draftState(h, draftId)).state).toBe("sending")
@@ -582,11 +584,11 @@ describe("N7. a server that answers too slowly", () => {
     const h = harness
     await h.connectAccount()
     await eventually(async () => (await subjects(h)).length === 2)
-    const [withFiles] = (await h.host.sql`select id from mail.messages
+    const [withFiles] = (await h.host.sql`select id from component_mail.messages
                                          where subject = 'Quarterly report'`) as Array<{
       id: string
     }>
-    const [attachment] = (await h.host.sql`select id from mail.attachments
+    const [attachment] = (await h.host.sql`select id from component_mail.attachments
                                           where message_id = ${withFiles!.id} limit 1`) as Array<{
       id: string
     }>
@@ -597,7 +599,7 @@ describe("N7. a server that answers too slowly", () => {
       `/messages/${withFiles!.id}/attachments/${attachment!.id}`,
     )
     expect(download.status).toBe(200)
-    const [later] = (await h.host.sql`select id from mail.messages
+    const [later] = (await h.host.sql`select id from component_mail.messages
                                      where subject = 'Later'`) as Array<{ id: string }>
     const started = Date.now()
     const answer = await h.host.call(h.alice, "GET", `/messages/${later!.id}`)
@@ -617,14 +619,18 @@ describe("N8. moving and deleting without MOVE or UIDPLUS", () => {
       accounts: Array<{ id: string; deletesPermanently: boolean | null }>
     }>(h.host.call(h.alice, "GET", "/accounts"))
     expect(accounts.find((entry) => entry.id === accountId)?.deletesPermanently).toBe(false)
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
     await h.json(
       h.host.call(h.alice, "POST", "/messages/actions", {
         body: { messageIds: [message!.id], action: "delete" },
       }),
     )
     await eventually(async () => (await subjects(h, "Trash")).length === 1)
-    const [trashed] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    const [trashed] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
     const answer = await h.json<{ applied: number; markedOnly: number }>(
       h.host.call(h.alice, "POST", "/messages/actions", {
         body: { messageIds: [trashed!.id], action: "delete" },
@@ -639,7 +645,9 @@ describe("N8. moving and deleting without MOVE or UIDPLUS", () => {
     await h.connectAccount()
     await eventually(async () => (await subjects(h)).length === 1)
     await h.deactivate()
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
     await applyLocally(h.host.db, h.alice.id, [message!.id], "archive", undefined)
     // The connection dies right after the COPY went through.
     const real = await h.otherClient()
@@ -668,7 +676,7 @@ describe("N8. moving and deleting without MOVE or UIDPLUS", () => {
       await again.logout()
     }
     expect(h.imap.server.getMailbox("Archive").messages).toHaveLength(1)
-    expect(await h.host.sql`select 1 from mail.pending_actions`).toHaveLength(0)
+    expect(await h.host.sql`select 1 from component_mail.pending_actions`).toHaveLength(0)
   })
 })
 
@@ -678,17 +686,18 @@ describe("N9. filing in Sent for someone who left", () => {
     const h = harness
     const accountId = await h.connectAccount()
     await eventually(
-      async () => (await h.host.sql`select 1 from mail.folders where role = 'sent'`).length === 1,
+      async () =>
+        (await h.host.sql`select 1 from component_mail.folders where role = 'sent'`).length === 1,
     )
     const created = await h.json<{ draft: { id: string } }>(
       h.host.call(h.alice, "POST", "/drafts", {
         body: { accountId, to: [{ address: "bob@example.org" }], subject: "Left", text: "x" },
       }),
     )
-    await h.host.sql`update mail.drafts set state = 'sent', smtp_accepted_at = now(),
+    await h.host.sql`update component_mail.drafts set state = 'sent', smtp_accepted_at = now(),
                                             sent_copy_done = false
                       where id = ${created.draft.id}`
-    h.host.users.remove(h.alice.id)
+    h.host.people.remove(h.alice.id)
     await h.host.jobs.enqueue("sync", null)
     await h.host.runJobs({ ignoreDelay: true })
     await eventually(async () => (await draftState(h, created.draft.id)).sent_copy_done)
@@ -703,14 +712,15 @@ describe("N10. a draft settled from Sent", () => {
     const h = harness
     const accountId = await h.connectAccount(h.alice, { sentCopy: "provider" })
     await eventually(
-      async () => (await h.host.sql`select 1 from mail.folders where role = 'sent'`).length === 1,
+      async () =>
+        (await h.host.sql`select 1 from component_mail.folders where role = 'sent'`).length === 1,
     )
     const draftId = await queueDraft(h, accountId, "Filed")
     await h.host
-      .sql`insert into mail.draft_attachments (id, draft_id, filename, mime_type, size, content)
+      .sql`insert into component_mail.draft_attachments (id, draft_id, filename, mime_type, size, content)
                      values (${crypto.randomUUID()}, ${draftId}, 'a.txt', 'text/plain', 1, ${Buffer.from("a")})`
     const [{ message_id: messageId }] = (await h.host.sql`
-      update mail.drafts set state = 'sending', send_at = now() - interval '1 minute',
+      update component_mail.drafts set state = 'sending', send_at = now() - interval '1 minute',
                              lease_until = now() - interval '1 second', attempts = 1,
                              smtp_started_at = now() - interval '1 minute'
        where id = ${draftId} returning message_id`) as [{ message_id: string }]
@@ -720,7 +730,7 @@ describe("N10. a draft settled from Sent", () => {
       return (await draftState(h, draftId)).state === "sent"
     })
     expect(h.servers.smtp.received).toHaveLength(0)
-    expect(await h.host.sql`select 1 from mail.draft_attachments`).toHaveLength(0)
+    expect(await h.host.sql`select 1 from component_mail.draft_attachments`).toHaveLength(0)
   })
 })
 
@@ -730,7 +740,9 @@ describe("N11. the message document", () => {
     const h = harness
     await h.connectAccount()
     await eventually(async () => (await subjects(h)).length === 1)
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
     const answer = await h.host.call(h.alice, "GET", `/messages/${message!.id}/document`)
     expect(answer.status).toBe(200)
     expect(answer.headers.get("content-security-policy")).toContain("frame-ancestors 'self'")
@@ -743,7 +755,9 @@ describe("a pending action on a folder deleted elsewhere", () => {
     const h = harness
     await h.connectAccount()
     await eventually(async () => (await subjects(h)).length === 1)
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
     await h.json(
       h.host.call(h.alice, "POST", "/messages/actions", {
         body: { messageIds: [message!.id], action: "archive" },
@@ -751,7 +765,7 @@ describe("a pending action on a folder deleted elsewhere", () => {
     )
     await eventually(async () => (await subjects(h, "Archive")).length === 1)
     await eventually(
-      async () => (await h.host.sql`select 1 from mail.pending_actions`).length === 0,
+      async () => (await h.host.sql`select 1 from component_mail.pending_actions`).length === 0,
     )
     await h.deactivate()
     const other = await h.otherClient()
@@ -765,6 +779,6 @@ describe("a pending action on a folder deleted elsewhere", () => {
     } finally {
       await client.logout()
     }
-    expect(await h.host.sql`select 1 from mail.pending_actions`).toHaveLength(0)
+    expect(await h.host.sql`select 1 from component_mail.pending_actions`).toHaveLength(0)
   })
 })

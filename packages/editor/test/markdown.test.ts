@@ -396,6 +396,19 @@ describe("wikilinks and embeds", () => {
     expect(roundTrips(json)).toBe(`[[Plan#h-1|the plan]]<!--audit:doc:${ID}#h-1-->\n`)
   })
 
+  test("lossless export keeps a link to a component's item, its type and id", () => {
+    const json = doc(
+      para(
+        wikilink({ targetType: "rooms:room", targetId: ID, title: "Atlas" }),
+        text(" "),
+        wikilink({ targetType: "rooms-report:daily_note", targetId: ID, title: "Monday" }),
+      ),
+    )
+    expect(roundTrips(json)).toBe(
+      `[[Atlas]]<!--audit:rooms:room:${ID}--> [[Monday]]<!--audit:rooms-report:daily_note:${ID}-->\n`,
+    )
+  })
+
   test("portable export uses the current title and heading text", () => {
     const json = doc(para(wikilink({ targetId: ID, title: "Old", anchor: "h-1" })))
     const markdown = jsonToMarkdown(json, {

@@ -49,10 +49,10 @@ export const createMailServer = (options: MailOptions = {}): ComponentServer => 
     const sync: SyncDeps = { db: host.db, limits, log: host.log }
     const publish: MailContext["publish"] = {
       accounts: (userId, accountId) =>
-        host.realtime.publish(userId, "mail.accounts", { accountId }),
+        host.realtime.publish({ to: "user", userId }, "mail.accounts", { accountId }),
       folders: (userId, accountId, folderIds, refused) =>
         host.realtime.publish(
-          userId,
+          { to: "user", userId },
           "mail.folders",
           refused === undefined
             ? { accountId, folderIds }
@@ -64,7 +64,7 @@ export const createMailServer = (options: MailOptions = {}): ComponentServer => 
               },
         ),
       drafts: (userId, accountId, draftId) =>
-        host.realtime.publish(userId, "mail.drafts", { accountId, draftId }),
+        host.realtime.publish({ to: "user", userId }, "mail.drafts", { accountId, draftId }),
     }
     const sessions: Sessions = new Sessions({
       ...sync,
@@ -101,7 +101,7 @@ export const createMailServer = (options: MailOptions = {}): ComponentServer => 
       db: host.db,
       jobs: host.jobs,
       secrets: host.secrets,
-      users: host.users,
+      users: host.people,
       notifications: host.notifications,
       dialer,
       sessions,
@@ -153,7 +153,7 @@ export const createMailServer = (options: MailOptions = {}): ComponentServer => 
 
     /** Whether the account's owner is still an active member. */
     const active = async (account: Account): Promise<boolean> =>
-      (await host.users.get(account.userId)) !== null
+      (await host.people.get(account.userId)) !== null
 
     /** Whether a refused account is due another try (it may have been a passing failure). */
     const retryDue = (account: Account): boolean =>
@@ -182,7 +182,7 @@ export const createMailServer = (options: MailOptions = {}): ComponentServer => 
     // A member deactivated or removed: their connections stop at once (the cron is the backup).
     host.events.on("MembersChanged", async (event) => {
       const userId = event.data["userId"]
-      if (typeof userId !== "string" || (await host.users.get(userId)) !== null) return
+      if (typeof userId !== "string" || (await host.people.get(userId)) !== null) return
       for (const account of await accountsOf(host.db, userId)) await sessions.stop(account.id)
     })
 

@@ -1,7 +1,10 @@
 /**
- * `audit-component.json`, at the root of every component package. It is plain data: the app lists
- * a component, its navigation and its pages without running its code.
+ * `audit-component.json` version 2, at the root of every component package. It is plain data: the
+ * owner sees what a component will do before installing it, the app lists its navigation, pages,
+ * settings and item types without running its code, and the host refuses code that registers
+ * anything else (see `@audit/domain/components/contributions`).
  */
+import type { BeforeHookName, SubscribableEvent, TransformerName } from "./server.ts"
 
 /** One text for every language, or one per locale (`en` is the fallback). */
 export type LocalizedText = string | ({ readonly en: string } & Readonly<Record<string, string>>)
@@ -37,14 +40,10 @@ export interface ComponentPage {
   /** Path below `/x/<id>`, such as `/` or `/message/:messageId`. */
   readonly path: string
   readonly title: LocalizedText
-  /**
-   * `page` (default): the app gives it the padded, centred column of its own pages; start it with
-   * `PageHeader`. `full`: the whole content area edge to edge, for panes the page lays out itself.
-   */
   readonly layout?: "page" | "full"
 }
 
-export interface ComponentSlashCommand {
+export interface ComponentCommand {
   readonly id: string
   readonly title: LocalizedText
   readonly keywords?: ReadonlyArray<string>
@@ -59,15 +58,106 @@ export interface ComponentDocBlock {
   readonly title: LocalizedText
 }
 
+export type SettingType =
+  | "boolean"
+  | "string"
+  | "text"
+  | "number"
+  | "select"
+  | "url"
+  /** Stored sealed and never sent back to a browser. */
+  | "secret"
+  | "member"
+  | "project"
+  | "channel"
+
+export interface SettingField {
+  readonly key: string
+  readonly label: LocalizedText
+  readonly help?: LocalizedText
+  readonly type: SettingType
+  readonly default?: string | number | boolean
+  readonly options?: ReadonlyArray<{ readonly value: string; readonly label: LocalizedText }>
+  readonly required?: boolean
+}
+
+export interface ComponentItemType {
+  /** Stored as `<component id>:<name>`. */
+  readonly name: string
+  readonly title: LocalizedText
+  readonly icon: string
+  /** Grants on it flow down to the items under it. */
+  readonly container?: boolean
+  /** Can be the target of links. */
+  readonly linkable?: boolean
+  /** Its `index` text is found by search. */
+  readonly searchable?: boolean
+}
+
+export interface ComponentPermissionDeclaration {
+  /** Stored as `<component id>:<name>`; optionally two parts (`accounts.manage`). */
+  readonly name: string
+  /** `project`: can be given on one project. */
+  readonly scope: "workspace" | "project"
+  /** Whether roles may contain it. */
+  readonly grantable: boolean
+  /** Built-in roles that hold it; always includes `owner`. */
+  readonly defaultRoles: ReadonlyArray<ComponentUserRoleName>
+  readonly title: LocalizedText
+  readonly description?: LocalizedText
+}
+
+export type ComponentUserRoleName = "owner" | "admin" | "member" | "guest"
+
 export interface ComponentContributions {
   readonly navigation?: ReadonlyArray<ComponentNavigation>
   readonly pages?: ReadonlyArray<ComponentPage>
-  /** Which settings panels the web module provides. */
-  readonly settings?: ReadonlyArray<"workspace" | "user">
-  readonly slashCommands?: ReadonlyArray<ComponentSlashCommand>
+  readonly settings?: {
+    readonly workspace?: ReadonlyArray<SettingField>
+    readonly user?: ReadonlyArray<SettingField>
+    readonly project?: ReadonlyArray<SettingField>
+  }
+  readonly commands?: ReadonlyArray<ComponentCommand>
+  readonly slashCommands?: ReadonlyArray<ComponentCommand>
   readonly docBlocks?: ReadonlyArray<ComponentDocBlock>
-  /** Title of the component's group in search results; its server module provides the results. */
+  /** Title of its group in search results; its server module provides the results. */
   readonly search?: { readonly title: LocalizedText }
+  /** It ranks core's search hits (`host.search.rank`). */
+  readonly ranker?: boolean
+  readonly itemTypes?: ReadonlyArray<ComponentItemType>
+  readonly notifications?: ReadonlyArray<{ readonly kind: string; readonly title: LocalizedText }>
+  readonly permissions?: ReadonlyArray<ComponentPermissionDeclaration>
+  /** Roles over its own permissions only. */
+  readonly roles?: ReadonlyArray<{
+    readonly name: string
+    readonly title: LocalizedText
+    readonly description?: LocalizedText
+    readonly permissions: ReadonlyArray<string>
+  }>
+  /** Outside things it recognises by URL (URLPattern syntax). */
+  readonly links?: ReadonlyArray<{
+    readonly id: string
+    readonly title: LocalizedText
+    readonly patterns: ReadonlyArray<string>
+  }>
+  readonly hooks?: ReadonlyArray<BeforeHookName>
+  readonly transformers?: ReadonlyArray<TransformerName>
+  readonly events?: {
+    readonly subscribe?: ReadonlyArray<{
+      readonly type: SubscribableEvent | `${string}:${string}`
+      readonly durable?: boolean
+    }>
+    /** Its own events, published as `<component id>:<name>`. */
+    readonly emit?: ReadonlyArray<string>
+  }
+  readonly jobs?: ReadonlyArray<{ readonly name: string; readonly schedule?: string }>
+  /** `audit component <id> <name> [args…]`. */
+  readonly cli?: ReadonlyArray<{ readonly name: string; readonly description: string }>
+  readonly seed?: boolean
+  /** Stable public paths outside `/hooks/<id>`, served by its hook of the same path. */
+  readonly aliases?: ReadonlyArray<{ readonly path: string }>
+  /** Its tables holding a person's data, by the column naming them (deletion and export). */
+  readonly personalData?: ReadonlyArray<{ readonly table: string; readonly column: string }>
 }
 
 /** Additions to the Content-Security-Policy while the component is enabled. */
@@ -76,7 +166,7 @@ export type ComponentCsp = Partial<
 >
 
 export interface ComponentManifest {
-  readonly manifestVersion: 1
+  readonly manifestVersion: 2
   /** Lowercase letters, digits and `-`, starting with a letter; at most 40 characters. */
   readonly id: string
   readonly name: string
@@ -86,19 +176,26 @@ export interface ComponentManifest {
   readonly author?: string
   readonly homepage?: string
   readonly license?: string
-  /** Semver range of audit versions it runs on, such as `>=3.0.0 <4`. */
+  /** A Lucide icon name. */
+  readonly icon?: string
+  /** Semver range of audit versions it runs on, with an upper bound: `>=3.0.0 <4`. */
   readonly engines: { readonly audit: string }
+  /** `boot`: loads before the server listens (auth providers), from the bundled folder only. */
+  readonly phase?: "boot" | "ready"
   /** Server bundle, relative to the package root: one ES module with its dependencies bundled. */
   readonly server?: string
-  /** Web bundle, relative to the package root. */
   readonly web?: string
-  /** Stylesheet loaded with the web bundle. */
   readonly style?: string
   /** Folder of `*.sql` files, applied in name order, each once, in the component's own schema. */
   readonly migrations?: string
   readonly permissions: ReadonlyArray<ComponentPermission>
+  /** Services of other components it cannot run without, by id and version range. */
+  readonly requires?: Readonly<Record<string, string>>
+  /** Services it uses when present. */
+  readonly optional?: Readonly<Record<string, string>>
+  /** Services it offers, `<own id>.<name>` to version. */
+  readonly provides?: Readonly<Record<string, string>>
   readonly contributes?: ComponentContributions
   readonly csp?: ComponentCsp
-  /** Browser features the component's pages may use. */
   readonly permissionsPolicy?: ReadonlyArray<"camera" | "microphone" | "display-capture">
 }

@@ -55,7 +55,7 @@ describe("account hosts", () => {
         code: "smtp_host_not_allowed",
       })
     }
-    expect(await h.host.sql`select * from mail.accounts`).toHaveLength(0)
+    expect(await h.host.sql`select * from component_mail.accounts`).toHaveLength(0)
   })
 
   test("must be names on the allowed ports", async () => {
@@ -298,8 +298,10 @@ describe("image proxy", () => {
     const h = harness
     h.host.dns.set("images.mail.test", [IMAGES_ADDRESS])
     const accountId = await h.connectAccount()
-    await eventually(async () => (await h.host.sql`select 1 from mail.messages`).length === 1)
-    const [{ id }] = (await h.host.sql`select id from mail.messages`) as [{ id: string }]
+    await eventually(
+      async () => (await h.host.sql`select 1 from component_mail.messages`).length === 1,
+    )
+    const [{ id }] = (await h.host.sql`select id from component_mail.messages`) as [{ id: string }]
     const withheld = await h.json<{
       message: { document: string; remoteImages: number; blockedImages: number }
     }>(h.host.call(h.alice, "GET", `/messages/${id}`))

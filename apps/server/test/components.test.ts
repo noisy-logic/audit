@@ -481,18 +481,22 @@ describe("the host API", () => {
     expect(Date.now() - started).toBeLessThan(5_000)
   })
 
-  test("trail entries name the component and the member", async () => {
+  test("trail entries name the component acting for the member", async () => {
     const page = await json<{
       events: ReadonlyArray<{
         action: string
+        actorType: string
         actorId: string | null
-        meta: { details?: Record<string, unknown> }
+        onBehalfOf: string | null
+        meta: { component?: string; details?: Record<string, unknown> }
       }>
     }>(await api.get("/api/trail?action=component.probe.note.created", ownerCookie))
     expect(page.events.length).toBeGreaterThan(0)
     expect(page.events[0]).toMatchObject({
-      actorId: member.userId,
-      meta: { details: expect.objectContaining({ componentId: "probe" }) },
+      actorType: "component",
+      actorId: null,
+      onBehalfOf: member.userId,
+      meta: { component: "probe", details: expect.objectContaining({ componentId: "probe" }) },
     })
     const installed = await json<{
       events: ReadonlyArray<{ meta: { details?: Record<string, unknown> } }>
@@ -736,6 +740,11 @@ describe("disabling, uninstalling and purging", () => {
     expect(await json(response)).toMatchObject({ status: "disabled", active: false })
     expect((await api.get("/api/components/probe/me", memberCookie)).status).toBe(404)
     expect(await json<unknown>(await api.get("/api/components", memberCookie))).toEqual([])
+    // Its notifications leave the inbox while it is off.
+    const inbox = await json<ReadonlyArray<{ kind: string }>>(
+      await api.get("/api/notifications", memberCookie),
+    )
+    expect(inbox.some((item) => item.kind === "component")).toBe(false)
     expect(await probeSql("select key from pgboss.schedule where name = 'component.job'")).toEqual(
       [],
     )

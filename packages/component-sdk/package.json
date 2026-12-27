@@ -12,12 +12,16 @@
     "./server": "./src/server.ts",
     "./build": "./src/build.ts",
     "./rules": "./src/rules.ts",
-    "./shared": "./src/shared.ts"
+    "./shared": "./src/shared.ts",
+    "./testing": "./src/testing.ts",
+    "./testing/server": "./src/testing-server.ts"
   },
   "dependencies": {
     "@audit/application": "workspace:*",
     "@audit/domain": "workspace:*",
     "@audit/infrastructure": "workspace:*",
+    "@audit/server": "workspace:*",
+    "@audit/testkit": "workspace:*",
     "@tailwindcss/node": "4.3.5",
     "@tailwindcss/oxide": "4.3.5",
     "effect": "4.1.4",

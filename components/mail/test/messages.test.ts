@@ -21,8 +21,10 @@ describe("reading", () => {
     harness = await startHarness({ imap: { inbox: [{ raw: withParts() }] } })
     const h = harness
     await h.connectAccount()
-    await eventually(async () => (await h.host.sql`select 1 from mail.attachments`).length === 2)
-    const [{ id }] = (await h.host.sql`select id from mail.messages`) as [{ id: string }]
+    await eventually(
+      async () => (await h.host.sql`select 1 from component_mail.attachments`).length === 2,
+    )
+    const [{ id }] = (await h.host.sql`select id from component_mail.messages`) as [{ id: string }]
     const { message } = await h.json<{
       message: {
         subject: string
@@ -114,9 +116,11 @@ describe("reading", () => {
     })
     const h = harness
     await h.connectAccount()
-    await eventually(async () => (await h.host.sql`select 1 from mail.messages`).length === 1)
+    await eventually(
+      async () => (await h.host.sql`select 1 from component_mail.messages`).length === 1,
+    )
     const [{ id, body_fetched }] = (await h.host
-      .sql`select id, body_fetched from mail.messages`) as [
+      .sql`select id, body_fetched from component_mail.messages`) as [
       {
         id: string
         body_fetched: boolean
@@ -166,7 +170,9 @@ describe("threads", () => {
     })
     const h = harness
     const accountId = await h.connectAccount()
-    await eventually(async () => (await h.host.sql`select 1 from mail.messages`).length === 5)
+    await eventually(
+      async () => (await h.host.sql`select 1 from component_mail.messages`).length === 5,
+    )
     // The missing middle message arrives later, in Sent, and joins the same thread.
     h.imap.deliver(
       "Sent",
@@ -179,8 +185,11 @@ describe("threads", () => {
       }),
     )
     await h.json(h.host.call(h.alice, "POST", `/accounts/${accountId}/sync`))
-    await eventually(async () => (await h.host.sql`select 1 from mail.messages`).length === 6)
-    const threads = (await h.host.sql`select message_id, thread_id from mail.messages`) as Array<{
+    await eventually(
+      async () => (await h.host.sql`select 1 from component_mail.messages`).length === 6,
+    )
+    const threads = (await h.host
+      .sql`select message_id, thread_id from component_mail.messages`) as Array<{
       message_id: string
       thread_id: string
     }>
@@ -193,7 +202,7 @@ describe("threads", () => {
     expect(of("b1@example.org")).not.toBe(of("a1@example.org"))
 
     const [{ id: inboxId }] = (await h.host
-      .sql`select id from mail.folders where path = 'INBOX'`) as [{ id: string }]
+      .sql`select id from component_mail.folders where path = 'INBOX'`) as [{ id: string }]
     const first = await h.json<{
       threads: Array<{ threadId: string; messageCount: number; subject: string }>
       nextCursor: string
@@ -247,7 +256,9 @@ describe("search", () => {
     })
     const h = harness
     await h.connectAccount()
-    await eventually(async () => (await h.host.sql`select 1 from mail.messages`).length === 2)
+    await eventually(
+      async () => (await h.host.sql`select 1 from component_mail.messages`).length === 2,
+    )
     const search = async (q: string) =>
       (
         await h.json<{ messages: Array<{ subject: string }> }>(

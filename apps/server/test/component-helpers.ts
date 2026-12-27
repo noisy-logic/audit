@@ -5,6 +5,7 @@
 import { expect } from "bun:test"
 import { buildComponent } from "@audit/component-sdk/build"
 import { PASSWORD } from "@audit/testkit/fixtures"
+import { Redacted } from "effect"
 import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -116,3 +117,65 @@ export const buildCustom = (
     },
     files: { "src/server.ts": server, ...files },
   })
+
+export interface ServerProcess {
+  readonly origin: string
+  readonly process: Bun.Subprocess<"ignore", "pipe", "pipe">
+  /** Ends it at once, as a crash or `kill -9` would: no shutdown runs. */
+  readonly crash: () => Promise<void>
+}
+
+/**
+ * `audit serve` in a process of its own, ready once `/readyz` answers. `env` is added to the
+ * server's environment; the component code it runs reads it as the server does.
+ */
+export const spawnServer = async (
+  config: {
+    readonly databaseUrl: Redacted.Redacted
+    readonly secretKey: Redacted.Redacted
+    readonly dataDir: string
+    readonly componentsDir: string
+    readonly webDist: string
+  },
+  env: Record<string, string> = {},
+): Promise<ServerProcess> => {
+  const port = freePort()
+  const origin = `http://localhost:${port}`
+  const process = Bun.spawn(["bun", join(import.meta.dir, "../src/cli.ts"), "serve"], {
+    env: {
+      ...Bun.env,
+      AUDIT_URL: origin,
+      PORT: String(port),
+      DATABASE_URL: Redacted.value(config.databaseUrl),
+      AUDIT_SECRET_KEY: Redacted.value(config.secretKey),
+      DATA_DIR: config.dataDir,
+      COMPONENTS_DIR: config.componentsDir,
+      WEB_DIST: config.webDist,
+      LOG_LEVEL: "error",
+      ...env,
+    },
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const deadline = Date.now() + 30_000
+  while (
+    (await fetch(`${origin}/readyz`).then(
+      (response) => response.status,
+      () => 0,
+    )) !== 200
+  ) {
+    if (Date.now() > deadline || process.exitCode !== null) {
+      process.kill()
+      throw new Error(`serve did not start: ${await new Response(process.stderr).text()}`)
+    }
+    await Bun.sleep(100)
+  }
+  return {
+    origin,
+    process,
+    crash: async () => {
+      process.kill("SIGKILL")
+      await process.exited
+    },
+  }
+}

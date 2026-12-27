@@ -523,6 +523,10 @@ export const syncFolder = async (
   const lock = await client.getMailboxLock(start.path, { description: "sync" })
   try {
     const box = client.mailbox as MailboxObject
+    // imapflow raises `box.highestModseq` as the server reports changes, also ones made after this
+    // pass fetched its own: what is stored at the end is the value the pass fetched from, so a
+    // change reported meanwhile is fetched by the next pass rather than skipped.
+    const highestModseq = box.highestModseq
     let folder = start
     let changed = false
     if (folder.uidvalidity !== box.uidValidity) {
@@ -549,7 +553,7 @@ export const syncFolder = async (
             folder.id,
             box.uidValidity.toString(),
             Math.max(box.uidNext - 1, 0),
-            modseqText(box.highestModseq),
+            modseqText(highestModseq),
           ],
         )
       })
@@ -598,8 +602,8 @@ export const syncFolder = async (
         const condstore =
           client.enabled.has("CONDSTORE") &&
           folder.highestModseq !== null &&
-          box.highestModseq !== undefined
-        if (!condstore || box.highestModseq! > folder.highestModseq!) {
+          highestModseq !== undefined
+        if (!condstore || highestModseq! > folder.highestModseq!) {
           const updates = await client.fetchAll(
             range,
             { uid: true, flags: true },
@@ -635,7 +639,7 @@ export const syncFolder = async (
 
     await deps.db.query(`update folders set highest_modseq = $2 where id = $1`, [
       folder.id,
-      modseqText(box.highestModseq),
+      modseqText(highestModseq),
     ])
     return { changed, arrived }
   } finally {

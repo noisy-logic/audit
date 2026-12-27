@@ -1,0 +1,9 @@
+---
+"@audit/server": major
+---
+
+Components use manifest version 2: dependencies between components with version ranges, item types, permissions and roles, hooks, durable events, jobs, operator commands and settings forms are declared in `audit-component.json`, and a component whose code registers anything else does not start. Packages with manifest version 1 are refused; install their version 2 package (Mail 0.2.0). A component whose required service is missing is shown as blocked. The audit log names the component when one acts for a person. New: `audit component <id> <command>`.
+
+A component stops and shows as blocked, with the reason, while a service it requires is disabled, uninstalled or failed to update, and starts again once it is back. People can list and revoke what they let components do in their name (`GET /api/delegations`, `POST /api/delegations/:id/revoke`), and their export includes what a component or the assistant did for them. Links in docs and messages may point at a component's items.
+
+Durable component events are kept in a queue per component, written with the change: a component that is disabled, blocked, failing or being updated gets what it missed in order per item, a crashed server's delivery goes on within about 10 seconds, and an event that fails for about two hours waits for the owner to retry it (`GET /api/admin/components/:id/events`, `POST /api/admin/components/:id/events/retry`). A component that starts listening for project changes gets one for each existing project. Disabling, enabling, uninstalling or purging a component whose permissions people hold makes their open sessions check their rights again. Admins list and revoke anyone's delegations (`GET /api/admin/delegations`, `POST /api/admin/delegations/:id/revoke`). A component job cut off by a crash also goes on within about 10 seconds instead of 15 minutes. Mail no longer misses a flag changed by another client during a sync.

@@ -298,6 +298,12 @@ export const MathBlock = Node.create({
 export const WIKILINK_TARGETS = ["doc", "task", "user", "channel", "event", "file"] as const
 export type WikilinkTarget = (typeof WIKILINK_TARGETS)[number]
 
+/**
+ * A component's item type (`rooms:room`), which a wikilink may also name: the pattern of
+ * `COMPONENT_ENTITY_TYPE` in `@audit/domain/entity`, which this package does not depend on.
+ */
+export const COMPONENT_TARGET = /^[a-z][a-z0-9-]{0,39}:[a-z][a-z0-9_]{0,39}$/
+
 const targetAttrs = () => ({
   targetType: { default: "doc" },
   /** `null` while the link is unresolved: only `title` is known. */

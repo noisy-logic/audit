@@ -101,13 +101,37 @@ runs when it is disabled, updated or the server stops. What the host offers:
 | `host.http.route`        | `/api/components/<id><path>` for signed-in members, with `:name` parameters. Writes need the app's origin like every API route. Bodies up to 10 MiB, or `{ maxBodyBytes }` (at most 100 MiB) as the fourth argument.                                                                                                                 |
 | `host.http.hook`         | `/hooks/<id><path>` for anyone, without a session or origin check. Verify the caller yourself, for example with a signature or a secret. Bodies up to 1 MiB unless it sets `maxBodyBytes`.                                                                                                                                           |
 | `host.jobs`              | `handle` (with an optional `{ timeLimitMs }`), `enqueue` (JSON data, optional `startAfter` and `singletonKey`) and `schedule` (cron, UTC). See [Jobs](#jobs).                                                                                                                                                                        |
-| `host.events.on`         | App events such as `TaskChanged` after they commit. Best effort: an event published while the server stops is lost.                                                                                                                                                                                                                  |
+| `host.events.on`         | App events such as `TaskChanged` after they commit. Best effort, unless it passes `{ durable: true }` and the manifest says so: see [Durable events](#durable-events).                                                                                                                                                               |
 | `host.notifications`     | A notification to one member's inbox, push and email, by their settings and quiet hours. The same `groupKey` within five minutes folds into one.                                                                                                                                                                                     |
 | `host.realtime`          | Tells one member's open tabs that a topic changed. Send ids, never private content (8 KB at most).                                                                                                                                                                                                                                   |
 | `host.search.provide`    | Results for the search palette, under the manifest's `contributes.search.title`. Return only what that person may see.                                                                                                                                                                                                               |
 | `host.trail.record`      | An audit entry `component.<id>.<action>`, as the member who did it.                                                                                                                                                                                                                                                                  |
 | `host.net.resolvePublic` | The public addresses of a host name someone typed; connect to a returned address, not the name again. Rejects with `code: "unresolved"` (no address or a failed lookup: retry later) or `code: "not_public"` (local, private, loopback or link-local).                                                                               |
 | `host.log`               | Server logs, tagged with the component id.                                                                                                                                                                                                                                                                                           |
+
+### Durable events
+
+A durable subscription gets every event, at least once, with the same `id` each time it is handed
+over again; make the handler safe to run twice with the same event.
+
+- The event is queued in the transaction of the change that made it, for every component that
+  subscribes to it and is installed, also while it is disabled, failed, blocked or being updated.
+  It gets what it missed once it runs again. Purging the component drops its queue; while it is
+  uninstalled nothing is queued for it.
+- Events about the same item (`entityId`) arrive in the order they committed; one is not handed
+  over while an earlier one about that item waits. Events about different items, and events
+  without an item, may arrive in any order.
+- A handler that throws or passes its time limit is tried again after 1 s, then after twice as
+  long each time up to 10 minutes; later events about the same item wait. After 20 attempts the
+  event fails for good: the owner sees it, with its error, and can put it back in the queue
+  (`GET` and `POST /api/admin/components/<id>/events[/retry]`). Other items and other components
+  are not held up.
+- A server that stops or crashes during a delivery leaves it to another instance, or to itself
+  after a restart, within about 10 seconds. While the instance handling an event is alive, no
+  other one starts it.
+- A component that starts subscribing durably to `ProjectChanged` (installed, installed again, or
+  updated to a version that adds it) gets a `created` event, with no `actorId`, for each project
+  that exists then: provision what it keeps per project there and in its handler for new ones.
 
 ### Limits
 
@@ -133,6 +157,10 @@ about 30 seconds apart at first and doubling up to 10 minutes; then it is droppe
 one job at a time, and other components' jobs never wait for it. While a component is disabled its
 enqueued jobs wait and run once it is enabled again, keeping their `startAfter` and
 `singletonKey`; scheduled runs are skipped.
+
+A run cut off by a crash goes on, on another instance or on the same one once it is back, within
+about 10 seconds of the server's last sign of life. While the instance running a job is alive, no
+other one starts it.
 
 A handler gets the job's data and `{ signal }`, an `AbortSignal` aborted when the run passes its time
 limit or the component stops. Stop the work then, for example by closing the connection it uses:

@@ -1,4 +1,9 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
+import type { ImapFlow, MailboxObject } from "imapflow"
+import { DEFAULT_LIMITS } from "../src/options.ts"
+import { accountById } from "../src/store/accounts.ts"
+import { folderByRole } from "../src/store/folders.ts"
+import { type SyncDeps, syncFolder } from "../src/sync/sync.ts"
 import { BASIC_PLUGINS, eventually, PASSWORD, raw, USER } from "./support/servers.ts"
 import { type Harness, startHarness } from "./support/setup.ts"
 
@@ -33,12 +38,13 @@ interface Row {
 
 const rows = async (h: Harness): Promise<Array<Row>> =>
   (await h.host.sql`select m.id, m.uid, m.subject, m.seen, m.flagged, f.path as folder, m.message_id
-                     from mail.messages m join mail.folders f on f.id = m.view_folder_id
+                     from component_mail.messages m join component_mail.folders f on f.id = m.view_folder_id
                      where not m.hidden
                      order by f.path, m.uid`) as Array<Row>
 
 const folderId = async (h: Harness, path: string): Promise<string> => {
-  const [row] = (await h.host.sql`select id from mail.folders where path = ${path}`) as Array<{
+  const [row] = (await h.host
+    .sql`select id from component_mail.folders where path = ${path}`) as Array<{
     id: string
   }>
   return row!.id
@@ -64,7 +70,7 @@ describe("accounts", () => {
     expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
       "imap_auth_failed",
     )
-    expect(await h.host.sql`select * from mail.accounts`).toHaveLength(0)
+    expect(await h.host.sql`select * from component_mail.accounts`).toHaveLength(0)
 
     const created = await h.host.call(h.alice, "POST", "/accounts", {
       body: {
@@ -87,10 +93,11 @@ describe("accounts", () => {
     expect([...h.host.secretValues.values()]).toContain(PASSWORD)
     await eventually(
       async () =>
-        (await rows(h)).length >= 0 && (await h.host.sql`select 1 from mail.folders`).length > 0,
+        (await rows(h)).length >= 0 &&
+        (await h.host.sql`select 1 from component_mail.folders`).length > 0,
     )
     const dump = JSON.stringify(
-      await h.host.sql`select row_to_json(t) as r from (select * from mail.accounts) t`,
+      await h.host.sql`select row_to_json(t) as r from (select * from component_mail.accounts) t`,
     )
     expect(dump).not.toContain(PASSWORD)
     expect(JSON.stringify(h.host.logs)).not.toContain(PASSWORD)
@@ -101,8 +108,8 @@ describe("accounts", () => {
 
     await h.json(h.host.call(h.alice, "DELETE", `/accounts/${account.id}`))
     expect(h.host.secretValues.has(`account:${account.id}:password`)).toBe(false)
-    expect(await h.host.sql`select * from mail.messages`).toHaveLength(0)
-    expect(await h.host.sql`select * from mail.folders`).toHaveLength(0)
+    expect(await h.host.sql`select * from component_mail.messages`).toHaveLength(0)
+    expect(await h.host.sql`select * from component_mail.folders`).toHaveLength(0)
   })
 })
 
@@ -146,7 +153,8 @@ describe("first sync", () => {
     // After the first chunk of the inbox the database is gone, as if the process died there:
     // every transaction fails until the test brings it back.
     ;(h.host.db as { transaction: typeof original }).transaction = async (run) => {
-      const stored = (await h.host.sql`select count(*)::int as n from mail.messages`) as Array<{
+      const stored = (await h.host
+        .sql`select count(*)::int as n from component_mail.messages`) as Array<{
         n: number
       }>
       if (crashed || stored[0]!.n >= 2) {
@@ -158,7 +166,7 @@ describe("first sync", () => {
     const accountId = await h.connectAccount()
     await eventually(() => crashed)
     const [folder] = (await h.host
-      .sql`select low_uid, initial_done from mail.folders where path = 'INBOX'`) as Array<{
+      .sql`select low_uid, initial_done from component_mail.folders where path = 'INBOX'`) as Array<{
       low_uid: string
       initial_done: boolean
     }>
@@ -279,6 +287,133 @@ for (const [name, plugins] of [
   })
 }
 
+describe("a pass under concurrent changes", () => {
+  test("keeps the modseq it fetched from, so a flag change reported during the pass is fetched next time", async () => {
+    harness = await startHarness({ imap: { inbox: inbox(3) } })
+    const h = harness
+    const accountId = await h.connectAccount()
+    await eventually(async () => (await rows(h)).length === 3)
+    // Its own sessions stop: the passes below are the only ones.
+    await h.deactivate()
+    const sql = h.host.sql
+    const deps: SyncDeps = {
+      db: {
+        query: async (text, params = []) => sql.unsafe(text, [...params]),
+        transaction: (run) =>
+          sql.begin((tx) =>
+            run({ query: async (text, params = []) => tx.unsafe(text, [...params]) }),
+          ),
+      },
+      limits: DEFAULT_LIMITS,
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+    }
+    const change = async (uid: string, flag: string) => {
+      const other = await h.otherClient()
+      const lock = await other.getMailboxLock("INBOX")
+      await other.messageFlagsAdd(uid, [flag], { uid: true })
+      lock.release()
+      await other.logout()
+    }
+
+    const client = await h.otherClient()
+    await change("3", "\\Seen")
+    // Another client flags message 1 right after this pass fetched the changes, and the server's
+    // report of it reaches the connection before the pass ends.
+    let raced = false
+    const racing = new Proxy(client, {
+      get: (target, property) => {
+        if (property === "fetchAll" && !raced) {
+          return async (...args: Parameters<ImapFlow["fetchAll"]>) => {
+            const fetched = await target.fetchAll(...args)
+            raced = true
+            const before = (target.mailbox as MailboxObject).highestModseq
+            await change("1", "\\Flagged")
+            await target.noop()
+            expect((target.mailbox as MailboxObject).highestModseq).not.toBe(before)
+            return fetched
+          }
+        }
+        const value = Reflect.get(target, property, target) as unknown
+        return typeof value === "function" ? value.bind(target) : value
+      },
+    })
+    const pass = async (on: ImapFlow) => {
+      const account = (await accountById(deps.db, accountId))!
+      const folder = (await folderByRole(deps.db, accountId, "inbox"))!
+      await syncFolder(deps, on, account, folder)
+    }
+    await pass(racing)
+    expect(raced).toBe(true)
+    await pass(client)
+    await client.logout()
+    const inboxRows = (await rows(h)).filter((row) => row.folder === "INBOX")
+    expect(inboxRows.map((row) => [row.subject, row.seen, row.flagged])).toEqual([
+      ["Message 1", false, true],
+      ["Message 2", false, false],
+      ["Message 3", true, false],
+    ])
+  })
+})
+
+describe("a move on a server that does not report new UIDs", () => {
+  test("sent by an inbox pass, is found in its folder by that same pass", async () => {
+    harness = await startHarness({ imap: { inbox: inbox(3), plugins: BASIC_PLUGINS } })
+    const h = harness
+    await h.connectAccount()
+    // The first full pass is over, Archive included: nothing else will sync Archive by itself.
+    await eventually(
+      async () =>
+        (await h.host.sql`select 1 from component_mail.accounts where last_sync_at is not null`)
+          .length === 1,
+    )
+    const [one, two] = (await rows(h)).filter((row) => row.folder === "INBOX")
+
+    // Reads of pending actions from here on: the second waits until the test lets it go, the
+    // third is reported.
+    const db = h.host.db as { query: typeof h.host.db.query }
+    const query = db.query.bind(db)
+    const reached = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const third = Promise.withResolvers<void>()
+    let reads = 0
+    db.query = (async (text: string, params?: ReadonlyArray<unknown>) => {
+      if (text.includes("kind, data from pending_actions")) {
+        reads++
+        if (reads === 2) {
+          reached.resolve()
+          await release.promise
+        }
+        if (reads === 3) third.resolve()
+      }
+      return query(text, params)
+    }) as typeof db.query
+
+    // The person opens a message, which marks it read. Sending that (the first read) makes the
+    // server echo the flag in the inbox, so an inbox pass starts and reads the pending actions.
+    await h.json(
+      h.host.call(h.alice, "POST", "/messages/actions", {
+        body: { messageIds: [one!.id], action: "read" },
+      }),
+    )
+    await reached.promise
+    // Meanwhile they archive another one: its own flush queues behind that inbox pass, which
+    // sends the move.
+    await h.json(
+      h.host.call(h.alice, "POST", "/messages/actions", {
+        body: { messageIds: [two!.id], action: "archive" },
+      }),
+    )
+    release.resolve()
+    // The archive's own flush starts (the third read) only once the inbox pass has ended.
+    await third.promise
+    expect(h.imap.server.getMailbox("Archive").messages).toHaveLength(1)
+    const archived = (await rows(h)).filter((row) => row.folder === "Archive")
+    expect(archived.map((row) => [row.message_id, row.uid === null])).toEqual([
+      ["m2@example.org", false],
+    ])
+  })
+})
+
 describe("conflicts", () => {
   test("resolve in the server's favour", async () => {
     harness = await startHarness({ imap: { inbox: inbox(3) } })
@@ -316,7 +451,7 @@ describe("conflicts", () => {
       )
     })
     await eventually(
-      async () => (await h.host.sql`select 1 from mail.pending_actions`).length === 0,
+      async () => (await h.host.sql`select 1 from component_mail.pending_actions`).length === 0,
     )
   })
 })

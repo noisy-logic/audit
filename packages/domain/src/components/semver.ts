@@ -220,3 +220,13 @@ export const satisfies = (candidate: Version, range: Range): boolean =>
             version.patch === candidate.patch,
         )),
   )
+
+/**
+ * Whether every alternative of `range` has an upper bound, so no later major satisfies it by
+ * accident (`>=3.0.0 <4`, `^3.1.0`, `3.x`; not `>=3.0.0`).
+ */
+export const isBounded = (range: Range): boolean =>
+  range.length > 0 &&
+  range.every((set) =>
+    set.some(({ operator }) => operator === "<" || operator === "<=" || operator === "="),
+  )

@@ -22,6 +22,10 @@ export const joinHandlers: GroupHandlers<"join", ServerServices> = {
   accept: ({ payload }) =>
     Effect.gen(function* () {
       yield* limit
-      yield* identity.acceptInvite.execute(payload).pipe(systemActor("invite"))
+      // Only a component acting is ever refused before authorization; the server never is.
+      yield* identity.acceptInvite.execute(payload).pipe(
+        systemActor("invite"),
+        Effect.catchTag("Forbidden", (error) => Effect.die(error)),
+      )
     }),
 }

@@ -229,6 +229,15 @@ export const RoleStoreLive = Layer.effect(
             ),
       teamMembers: (teamId) =>
         userIds(sql`select user_id from team_members where team_id = ${teamId}`),
+      componentHolders: (componentId) =>
+        userIds(sql`
+          select m.user_id from workspace_members m
+          join permissions p on m.role = any(p.default_roles)
+          where p.component_id = ${componentId}
+          union
+          ${holdersOf(
+            sql`rp.permission in (select id from permissions where component_id = ${componentId})`,
+          )}`),
       permissionHolders: (wanted) =>
         wanted.length === 0
           ? Effect.succeed([])

@@ -4,7 +4,12 @@
  * a manifest that does not check, a file the manifest names but the package lacks, or an engine
  * range this server is not in.
  */
-import { ComponentManifest, isPackagePath, MANIFEST_FILE } from "@audit/domain/components/manifest"
+import {
+  ComponentManifest,
+  isPackagePath,
+  MANIFEST_FILE,
+  manifestVersionProblem,
+} from "@audit/domain/components/manifest"
 import {
   COMPONENT_MAX_ENTRIES,
   COMPONENT_MAX_MANIFEST_BYTES,
@@ -97,6 +102,8 @@ export const inspectPackage = (zip: Blob, appVersion: string) =>
         }),
       ),
     )
+    const versionProblem = manifestVersionProblem(json)
+    if (versionProblem !== null) return yield* refuse(`${MANIFEST_FILE}: ${versionProblem}`)
     const manifest = yield* Schema.decodeUnknownEffect(ComponentManifest)(json, {
       onExcessProperty: "error",
     }).pipe(Effect.mapError((issue) => refuse(`${MANIFEST_FILE}: ${issue.message}`)))

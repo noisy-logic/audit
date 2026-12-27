@@ -14,14 +14,15 @@
  * outside the database transaction. A lifecycle change on one instance takes effect on the others
  * at their next start.
  */
-import { CurrentActor } from "@audit/domain/actor"
-import type { ComponentId } from "@audit/domain/components/manifest"
+import { actorUserId, CurrentActor } from "@audit/domain/actor"
+import type { ComponentId, ComponentManifest } from "@audit/domain/components/manifest"
 import type {
   ComponentSource,
   EnabledComponent,
   InstalledComponent,
   ReauthProof,
 } from "@audit/domain/components/schema"
+import { missingRequirement } from "@audit/domain/components/requirements"
 import { compareVersions, parseVersion } from "@audit/domain/components/semver"
 import { Conflict, Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import type { UserId } from "@audit/domain/ids"
@@ -31,11 +32,13 @@ import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
 import { Reauthentication } from "../identity/ports.ts"
 import { AppConfig } from "../shared/config.ts"
+import { RoleStore } from "../roles/ports.ts"
 import { RateLimiter } from "../shared/rate-limiter.ts"
 import { emit, record } from "../trail.ts"
 import { inspectPackage, type InspectedPackage } from "./package.ts"
 import {
   ComponentBundles,
+  ComponentEvents,
   ComponentRuntime,
   ComponentSchemas,
   ComponentStore,
@@ -54,9 +57,10 @@ const lifecycle = Semaphore.makeUnsafe(1)
  * Runs a lifecycle change holding the lifecycle lock. Waiting for the lock can be interrupted (a
  * client going away); once held, the change runs to the end, so a disconnect never leaves a
  * component half-enabled, an update with migrations but its old code, or a purge unrecorded.
+ * Whatever the change did, the components whose required services stopped are blocked after it.
  */
 const exclusively = <A, E, R>(change: Effect.Effect<A, E, R>) =>
-  lifecycle.withPermit(Effect.uninterruptible(change))
+  lifecycle.withPermit(Effect.uninterruptible(Effect.ensuring(change, blockDependants)))
 
 /** Refused confirmations allowed per person; past them, no credential is even checked. */
 const REAUTH_BUCKET = "reauth"
@@ -129,9 +133,24 @@ const confirmOwner = (proof: ReauthProof) =>
     return yield* refused(problem)
   })
 
+/** Tells the open connections of whoever holds the component's permissions to check again. */
+const rightsChanged = (userIds: ReadonlyArray<UserId>) =>
+  Effect.gen(function* () {
+    if (userIds.length === 0) return
+    yield* emit({
+      _tag: "RolesChanged",
+      userIds: [...userIds],
+      entityId: null,
+      projectId: null,
+      actorId: actorUserId(yield* CurrentActor),
+      version: null,
+    })
+  })
+
 /**
  * One lifecycle step as its own command: authorized, recorded as `action` with the component id,
- * and announced to clients once it commits.
+ * and announced to clients once it commits. A component's permissions count only while it is
+ * enabled, so a step that enables it or ends that changes its holders' rights.
  */
 const step = <E = never, R = never>(
   action: string,
@@ -146,7 +165,13 @@ const step = <E = never, R = never>(
     authorize: () => requireManage,
     run: () =>
       Effect.gen(function* () {
+        const store = yield* ComponentStore
+        const before = (yield* store.find(componentId))?.status
         yield* run
+        const after = (yield* store.find(componentId))?.status
+        if ((before === "enabled") !== (after === "enabled")) {
+          yield* rightsChanged(yield* (yield* RoleStore).componentHolders(componentId))
+        }
         yield* record({ action, details: { componentId, ...details } })
         yield* emit({
           _tag: "ComponentsChanged",
@@ -161,6 +186,12 @@ const step = <E = never, R = never>(
 
 const failed = (message: string) => new ValidationError({ message, field: "component" })
 
+/** The event types `manifest` subscribes to durably. */
+const durableTypes = (manifest: ComponentManifest | undefined) =>
+  (manifest?.contributes?.events?.subscribe ?? [])
+    .filter((subscription) => subscription.durable === true)
+    .map((subscription) => subscription.type)
+
 /** Marks a component that could not start, keeping it wanted running (it is retried at start). */
 const markFailed = (id: ComponentId, status: "failed" | "disabled", message: string) =>
   step(
@@ -170,13 +201,82 @@ const markFailed = (id: ComponentId, status: "failed" | "disabled", message: str
     Effect.flatMap(ComponentStore, (store) => store.setStatus(id, status, message)),
   )
 
-/** Activates a stored component; on failure records it and leaves it `onFailure`. */
+/** Marks a component whose required services are missing: it starts once they are there. */
+const markBlocked = (id: ComponentId, message: string) =>
+  step(
+    "component.blocked",
+    id,
+    { error: message },
+    Effect.flatMap(ComponentStore, (store) => store.setStatus(id, "blocked", message)),
+  )
+
+/**
+ * Stops each running component whose required services no longer all run (their provider was
+ * disabled, uninstalled, or failed to start or update) and marks it blocked with the reason; it
+ * starts again once they are back. One stopped may be another's provider, so it repeats.
+ */
+const blockDependants = Effect.gen(function* () {
+  const store = yield* ComponentStore
+  const runtime = yield* ComponentRuntime
+  for (;;) {
+    const active = (yield* runtime.active()).map((component) => component.manifest)
+    const ids = new Set(active.map((manifest) => manifest.id))
+    const waiting = (yield* store.list())
+      .filter((row) => row.status !== "uninstalled" && !ids.has(row.id))
+      .map((row) => row.manifest)
+    const stranded = active
+      .map((manifest) => ({ manifest, reason: missingRequirement(manifest, active, waiting) }))
+      .find((candidate) => candidate.reason !== null)
+    if (stranded === undefined) return
+    yield* runtime.deactivate(stranded.manifest.id)
+    yield* markBlocked(stranded.manifest.id, stranded.reason!)
+  }
+}).pipe(Effect.catchCause((cause) => Effect.logError("Blocking dependants failed", cause)))
+
+/**
+ * Starts the components blocked on a service that may now be there, oldest first; one that
+ * starts may unblock the next.
+ */
+const retryBlocked = Effect.gen(function* () {
+  const store = yield* ComponentStore
+  const runtime = yield* ComponentRuntime
+  let started = true
+  while (started) {
+    started = false
+    for (const row of yield* store.list()) {
+      if (row.status !== "blocked") continue
+      const outcome = yield* Effect.result(runtime.activate(row))
+      if (outcome._tag === "Failure") {
+        yield* markFailed(row.id, "failed", outcome.failure.message)
+      } else if (outcome.success._tag === "Running") {
+        yield* step(
+          "component.activated",
+          row.id,
+          { version: row.version },
+          store.setStatus(row.id, "enabled", null),
+        )
+        started = true
+      }
+    }
+  }
+})
+
+/**
+ * Activates a stored component; on failure records it and leaves it `onFailure`. One whose
+ * required services are missing is left `blocked`, which is not a failure. One that starts may
+ * unblock others.
+ */
 const activateOrMark = (row: StoredComponent, onFailure: "failed" | "disabled", prefix = "") =>
   Effect.flatMap(ComponentRuntime, (runtime) => runtime.activate(row)).pipe(
     Effect.catchTag("ComponentActivationFailed", (error) =>
       markFailed(row.id, onFailure, `${prefix}${error.message}`).pipe(
         Effect.andThen(Effect.fail(failed(`${prefix}${error.message}`))),
       ),
+    ),
+    Effect.flatMap((outcome) =>
+      outcome._tag === "Blocked"
+        ? markBlocked(row.id, outcome.message).pipe(Effect.as(false))
+        : retryBlocked.pipe(Effect.as(true)),
     ),
   )
 
@@ -238,6 +338,10 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) 
     const inspected = yield* inspectPackage(zip, yield* appVersion)
     const { manifest } = inspected
     const id = manifest.id
+    // A boot component (an auth provider) runs before anyone can sign in: only the image's own.
+    if (manifest.phase === "boot" && source !== "bundled") {
+      return yield* failed(`${manifest.name} loads before sign-in; only bundled packages may`)
+    }
     const store = yield* ComponentStore
     const runtime = yield* ComponentRuntime
     const actor = yield* CurrentActor
@@ -255,12 +359,16 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) 
       )
     }
 
+    const events = yield* ComponentEvents
     if (existing === undefined || existing.status === "uninstalled") {
+      // Nothing was queued for it while it was not installed: what exists is caught up on.
       yield* step(
         "component.installed",
         id,
         { version: manifest.version, source, sha256: inspected.sha256 },
-        store.savePackage(row, "disabled"),
+        store
+          .savePackage(row, "disabled")
+          .pipe(Effect.andThen(events.catchUp(id, durableTypes(manifest)))),
       )
       yield* migrate(id, inspected).pipe(
         Effect.catchTag("ComponentMigrationFailed", (error) =>
@@ -275,8 +383,9 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) 
         { version: manifest.version },
         store.setStatus(id, "enabled", null),
       )
-      yield* activateOrMark(yield* installed(id), "failed")
-      yield* step("component.activated", id, { version: manifest.version })
+      if (yield* activateOrMark(yield* installed(id), "failed")) {
+        yield* step("component.activated", id, { version: manifest.version })
+      }
       return yield* describe(id)
     }
 
@@ -309,19 +418,27 @@ const installPackage = (zip: Blob, source: ComponentSource, proof: ReauthProof) 
     }
     const ran = migration.success
     if (ran.length > 0) yield* step("component.migrated", id, { version: manifest.version, ran })
+    const subscribed = new Set(durableTypes(existing.manifest))
     yield* step(
       "component.updated",
       id,
       { from: existing.version, to: manifest.version, source, sha256: inspected.sha256 },
-      store.savePackage(row, "enabled"),
+      store.savePackage(row, "enabled").pipe(
+        Effect.andThen(
+          events.catchUp(
+            id,
+            durableTypes(manifest).filter((type) => !subscribed.has(type)),
+          ),
+        ),
+      ),
     )
-    yield* activateOrMark(
+    const running = yield* activateOrMark(
       yield* installed(id),
       // The old code may not fit the migrated schema, so neither version runs.
       ran.length > 0 ? "disabled" : "failed",
       `Version ${manifest.version} failed to start${ran.length > 0 ? " after its migrations ran" : ""}: `,
     )
-    yield* step("component.activated", id, { version: manifest.version })
+    if (running) yield* step("component.activated", id, { version: manifest.version })
     return yield* describe(id)
   }).pipe(exclusively)
 
@@ -379,8 +496,9 @@ export const enableComponent = (id: ComponentId, proof: ReauthProof) =>
       { version: row.version },
       store.setStatus(id, "enabled", null),
     )
-    yield* activateOrMark(row, "failed")
-    yield* step("component.activated", id, { version: row.version })
+    if (yield* activateOrMark(row, "failed")) {
+      yield* step("component.activated", id, { version: row.version })
+    }
     return yield* describe(id)
   }).pipe(exclusively)
 
@@ -432,10 +550,51 @@ export const purgeComponent = (id: ComponentId, confirm: string) =>
         field: "component",
       })
     }
+    // Read before its roles go with the purge: their assignments go too.
+    const holders = yield* (yield* RoleStore).componentHolders(id)
     // The purge runs on the owner login; the entry is written once it is done.
     yield* schemas.purge(id)
-    yield* step("component.purged", id, { version: row.version })
+    yield* step(
+      "component.purged",
+      id,
+      { version: row.version },
+      (yield* ComponentEvents).drop(id).pipe(Effect.andThen(rightsChanged(holders))),
+    )
   }).pipe(exclusively)
+
+/** The durable events waiting for a component, and those that failed for good. */
+export const componentBacklog = (id: ComponentId) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    yield* asRow(yield* (yield* ComponentStore).find(id), id)
+    return yield* (yield* ComponentEvents).backlog(id)
+  })
+
+/** Puts failed durable events back in the component's queue: one, or all without `eventId`. */
+export const retryComponentEvents = (id: ComponentId, eventId: string | null) =>
+  Effect.gen(function* () {
+    yield* requireManage
+    yield* installed(id)
+    const events = yield* ComponentEvents
+    return yield* Command.make("component.events.retried", {
+      input: Schema.Struct({}),
+      output: Schema.Number,
+      idempotent: false,
+      authorize: () => requireManage,
+      run: () =>
+        Effect.gen(function* () {
+          const count = yield* events.retry(id, eventId)
+          if (count === 0) {
+            return yield* new NotFound({ entity: "failed event", id: eventId ?? id })
+          }
+          yield* record({
+            action: "component.events.retried",
+            details: { componentId: id, eventId, count },
+          })
+          return count
+        }),
+    }).execute({})
+  })
 
 /** Installed and bundled components, for the owner. */
 export const listComponents = Effect.gen(function* () {
@@ -511,44 +670,54 @@ export const searchComponents = (text: string) =>
   })
 
 /**
- * Starts the enabled components (and retries failed ones) when the server starts, as the system.
- * One that fails is marked failed with its error; the others and the server go on.
+ * Starts the enabled components (and retries failed and blocked ones) when the server starts, as
+ * the system: `boot` ones (auth providers) before it listens, the others once it does. One that
+ * fails is marked failed with its error; the others and the server go on.
  */
-export const startComponents = Effect.gen(function* () {
-  const config = yield* AppConfig
-  if (!config.components) {
-    yield* Effect.logWarning("Components are turned off (COMPONENTS=false); none was loaded")
-    return
-  }
-  const store = yield* ComponentStore
-  const runtime = yield* ComponentRuntime
-  for (const listed of yield* store.list()) {
-    if (listed.status !== "enabled" && listed.status !== "failed") continue
-    // Each one under the lifecycle lock, as a change the owner makes meanwhile could race it.
+export const startComponents = (phase: "boot" | "ready") =>
+  Effect.gen(function* () {
+    const config = yield* AppConfig
+    if (!config.components) {
+      yield* Effect.logWarning("Components are turned off (COMPONENTS=false); none was loaded")
+      return
+    }
+    const store = yield* ComponentStore
+    const runtime = yield* ComponentRuntime
+    // All of them under the lifecycle lock, as a change the owner makes meanwhile could race it:
+    // every one registers first, then they activate in dependency order.
     yield* exclusively(
       Effect.gen(function* () {
-        const row = yield* store.find(listed.id)
-        if (row === undefined || (row.status !== "enabled" && row.status !== "failed")) return
-        const started = yield* Effect.result(runtime.activate(row))
-        if (started._tag === "Success") {
-          if (row.status === "failed") {
-            yield* step(
-              "component.activated",
-              row.id,
-              { version: row.version },
-              store.setStatus(row.id, "enabled", null),
-            )
+        const wanted = (yield* store.list()).filter(
+          (row) =>
+            (row.status === "enabled" || row.status === "failed" || row.status === "blocked") &&
+            (row.manifest.phase ?? "ready") === phase,
+        )
+        for (const result of yield* runtime.startAll(wanted)) {
+          const row = wanted.find((candidate) => candidate.id === result.id)!
+          if (result.outcome === "running") {
+            if (row.status !== "enabled") {
+              yield* step(
+                "component.activated",
+                row.id,
+                { version: row.version },
+                store.setStatus(row.id, "enabled", null),
+              )
+            }
+            continue
           }
-          return
+          const message = result.message
+          if (result.outcome === "blocked") {
+            if (row.status !== "blocked" || row.lastError !== message)
+              yield* markBlocked(row.id, message)
+            continue
+          }
+          yield* Effect.logError(`Component ${row.id} failed to start`, message)
+          if (row.status !== "failed" || row.lastError !== message)
+            yield* markFailed(row.id, "failed", message)
         }
-        const message = started.failure.message
-        yield* Effect.logError(`Component ${row.id} failed to start`, message)
-        if (row.status !== "failed" || row.lastError !== message)
-          yield* markFailed(row.id, "failed", message)
       }),
     )
-  }
-}).pipe(
-  Effect.provideService(CurrentActor, { _tag: "system", reason: "components" }),
-  Effect.catchCause((cause) => Effect.logError("Starting components failed", cause)),
-)
+  }).pipe(
+    Effect.provideService(CurrentActor, { _tag: "system", reason: "components" }),
+    Effect.catchCause((cause) => Effect.logError("Starting components failed", cause)),
+  )

@@ -6,7 +6,12 @@
  * image, a link to a script URL) loses that element and keeps its text. Nothing is stored
  * half-cleaned.
  */
-import { BLOCK_ID_TYPES, STORED_FILE_SRC, WIKILINK_TARGETS } from "./extensions.ts"
+import {
+  BLOCK_ID_TYPES,
+  COMPONENT_TARGET,
+  STORED_FILE_SRC,
+  WIKILINK_TARGETS,
+} from "./extensions.ts"
 import { schema } from "./schema.ts"
 import { type JsonNode, isJsonNode } from "./json.ts"
 
@@ -148,7 +153,12 @@ const footnoteId = (value: unknown): string => {
 
 /** `targetType`, `targetId`, `anchor` and `title` of a wikilink or embed. */
 const targetAttrs = (attrs: Record<string, unknown>, kind: string): Record<string, unknown> => {
-  if (!(WIKILINK_TARGETS as ReadonlyArray<unknown>).includes(attrs.targetType)) {
+  // A link may name a component's item; an embed shows only what core can render.
+  const componentItem =
+    kind === "wikilink" &&
+    typeof attrs.targetType === "string" &&
+    COMPONENT_TARGET.test(attrs.targetType)
+  if (!componentItem && !(WIKILINK_TARGETS as ReadonlyArray<unknown>).includes(attrs.targetType)) {
     fail(`${kind} target type is not allowed`)
   }
   const targetId = attrs.targetId ?? null

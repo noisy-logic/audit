@@ -40,7 +40,8 @@ the next server start. The rest of the workspace keeps working.
 ## Enable, disable, uninstall, purge
 
 - **Disable** stops it: its pages, routes, background work and schedules stop; jobs waiting for it
-  are kept and run once it is enabled again. Enabling asks for your password again. The items it
+  are kept and run once it is enabled again. Enabling asks for your password again. Disabling, enabling, uninstalling or purging a
+  component whose permissions people hold makes their open sessions check their rights again. The items it
   added to the workspace and its own kinds of notification are hidden from everyone (search, links,
   backlinks, the inbox) until it is enabled again.
 - **Uninstall** removes its code. Its data (its schema, secrets, items and notifications) stays,
@@ -51,8 +52,26 @@ the next server start. The rest of the workspace keeps working.
 
 Every step is recorded in the audit trail as `component.installed`, `component.migrated`,
 `component.enabled`, `component.activated`, `component.updated`, `component.failed`,
-`component.disabled`, `component.uninstalled` or `component.purged`. Entries a component writes
+`component.disabled`, `component.uninstalled`, `component.purged` or `component.events.retried`. Entries a component writes
 itself are named `component.<id>.<action>`.
+
+## Events a component missed
+
+Components can ask for app events (a project created, a task changed) to be kept for them. Those
+wait in a queue per component while it is disabled, failed or blocked, and it gets them once it
+runs again. An event its code fails on is tried again for about two hours; after that it stays in
+the queue with its error and the component's list entry says so. Once the component is fixed, put
+it back (`POST /api/admin/components/<id>/events/retry`, with an `eventId` or for all of them);
+`GET /api/admin/components/<id>/events` lists them. Purging the component drops its queue.
+
+## What components may do for people
+
+A component may ask a person to let it act for them in its background work (for example to sync
+their calendar). Each person lists the ones they gave at `GET /api/delegations` and revokes one with
+`POST /api/delegations/<id>/revoke`. An owner or admin lists everyone's at
+`GET /api/admin/delegations` (`?userId=` for one person) and revokes any with
+`POST /api/admin/delegations/<id>/revoke`. Every revocation is recorded as
+`component.delegation.revoke`, under whoever revoked it.
 
 ## Several server instances
 

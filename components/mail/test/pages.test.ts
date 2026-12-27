@@ -29,7 +29,9 @@ const inbox = (count: number, seen = false) =>
 
 const messageCount = async (h: Harness) =>
   (
-    (await h.host.sql`select count(*)::int as count from mail.messages`) as Array<{ count: number }>
+    (await h.host.sql`select count(*)::int as count from component_mail.messages`) as Array<{
+      count: number
+    }>
   )[0]!.count
 
 interface ThreadPage {
@@ -65,12 +67,14 @@ describe("a refused action", () => {
     const accountId = await h.connectAccount()
     await eventually(async () => (await messageCount(h)) === 1)
     const [archive] = (await h.host
-      .sql`select id from mail.folders where path = 'Archive'`) as Array<{ id: string }>
+      .sql`select id from component_mail.folders where path = 'Archive'`) as Array<{ id: string }>
     // Another client removes the folder; moving there is refused.
     const other = await h.otherClient()
     await other.mailboxDelete("Archive")
     await other.logout()
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
     await h.json(
       h.host.call(h.alice, "POST", "/messages/actions", {
         body: { messageIds: [message!.id], action: "move", folderId: archive!.id },
@@ -93,8 +97,8 @@ describe("a refused action", () => {
       accountId,
       refused: { action: "move", messageIds: [message!.id] },
     })
-    const [shown] = (await h.host.sql`select f.path from mail.messages m
-                                      join mail.folders f on f.id = m.view_folder_id`) as Array<{
+    const [shown] = (await h.host.sql`select f.path from component_mail.messages m
+                                      join component_mail.folders f on f.id = m.view_folder_id`) as Array<{
       path: string
     }>
     expect(shown!.path).toBe("INBOX")
@@ -109,7 +113,7 @@ describe("paths that name a message", () => {
     await eventually(async () => (await messageCount(h)) === 1)
     h.imap.deliver("INBOX", raw({ id: "new@example.org", subject: "New" }))
     await eventually(() => h.host.sentNotifications.length === 1, 10_000)
-    const [row] = (await h.host.sql`select id, thread_id from mail.messages
+    const [row] = (await h.host.sql`select id, thread_id from component_mail.messages
                                     where subject = 'New'`) as Array<{
       id: string
       thread_id: string
@@ -261,7 +265,9 @@ describe("the message document", () => {
     const h = harness
     await h.connectAccount()
     await eventually(async () => (await messageCount(h)) === 1)
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
     const framed = await policyFor(h, message!.id, {
       "sec-fetch-dest": "iframe",
       "sec-fetch-site": "same-origin",
@@ -311,7 +317,9 @@ describe("the message document", () => {
     const h = harness
     await h.connectAccount()
     await eventually(async () => (await messageCount(h)) === 1)
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
     const document = await (
       await h.host.call(h.alice, "GET", `/messages/${message!.id}/document`)
     ).text()
@@ -366,7 +374,8 @@ describe("images per sender", () => {
     await eventually(async () => (await messageCount(h)) === 2)
     const idOf = async (subject: string) =>
       (
-        (await h.host.sql`select id from mail.messages where subject = ${subject}`) as Array<{
+        (await h.host
+          .sql`select id from component_mail.messages where subject = ${subject}`) as Array<{
           id: string
         }>
       )[0]!.id
@@ -430,7 +439,9 @@ describe("account preferences", () => {
       recipients: 100,
       undoMs: 300,
     })
-    const [message] = (await h.host.sql`select id from mail.messages`) as Array<{ id: string }>
+    const [message] = (await h.host.sql`select id from component_mail.messages`) as Array<{
+      id: string
+    }>
     type Shown = { message: { imagesAllowed: boolean } }
     expect(
       (await h.json<Shown>(h.host.call(h.alice, "GET", `/messages/${message!.id}`))).message
@@ -460,7 +471,7 @@ describe("member contacts", () => {
     const quinn = { ...member("quinn"), name: "Quinn Ray" }
     const zed = { ...member("zed"), name: "Zed Ray" }
     const admin = member("dora", "admin")
-    for (const person of [quinn, zed, admin]) h.host.users.add(person)
+    for (const person of [quinn, zed, admin]) h.host.people.add(person)
     await h.connectAccount()
     await eventually(async () => (await messageCount(h)) === 1)
     type Contacts = { contacts: Array<{ name: string; address: string; source: string }> }
@@ -514,12 +525,12 @@ describe("list order", () => {
     await h.connectAccount()
     await eventually(async () => (await messageCount(h)) === 5)
     const [inboxFolder] = (await h.host
-      .sql`select id from mail.folders where path = 'INBOX'`) as Array<{
+      .sql`select id from component_mail.folders where path = 'INBOX'`) as Array<{
       id: string
     }>
     const idOf = new Map(
       (
-        (await h.host.sql`select id, message_id from mail.messages`) as Array<{
+        (await h.host.sql`select id, message_id from component_mail.messages`) as Array<{
           id: string
           message_id: string
         }>

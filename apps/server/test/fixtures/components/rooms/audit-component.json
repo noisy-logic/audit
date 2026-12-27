@@ -1,0 +1,63 @@
+{
+  "manifestVersion": 2,
+  "id": "rooms",
+  "name": "Rooms",
+  "version": "1.0.0",
+  "description": { "en": "Meeting rooms and their bookings.", "pt-BR": "Salas e suas reservas." },
+  "author": "audit tests",
+  "license": "Apache-2.0",
+  "icon": "door-open",
+  "engines": { "audit": ">=2.0.0 <4" },
+  "server": "server.js",
+  "migrations": "migrations",
+  "permissions": ["members.read", "content.read", "content.write", "notifications"],
+  "provides": { "rooms.availability": "1.2.0" },
+  "contributes": {
+    "navigation": [{ "page": "/", "label": "Rooms", "icon": "door-open" }],
+    "pages": [
+      { "path": "/", "title": "Rooms" },
+      { "path": "/rooms/:id", "title": "Room" },
+      { "path": "/bookings/:id", "title": "Booking" }
+    ],
+    "itemTypes": [
+      {
+        "name": "room",
+        "title": "Room",
+        "icon": "door-open",
+        "container": true,
+        "linkable": true,
+        "searchable": true
+      },
+      {
+        "name": "booking",
+        "title": "Booking",
+        "icon": "calendar-check",
+        "linkable": true,
+        "searchable": true
+      }
+    ],
+    "notifications": [{ "kind": "booked", "title": "A room you manage was booked" }],
+    "permissions": [
+      {
+        "name": "manage",
+        "scope": "workspace",
+        "grantable": true,
+        "defaultRoles": ["owner", "admin"],
+        "title": "Manage rooms"
+      },
+      {
+        "name": "book",
+        "scope": "project",
+        "grantable": true,
+        "defaultRoles": ["owner", "admin"],
+        "title": "Book rooms"
+      }
+    ],
+    "roles": [{ "name": "booker", "title": "Booker", "permissions": ["book"] }],
+    "hooks": ["message.beforeCreate", "task.beforeCreate"],
+    "transformers": ["search.results"],
+    "events": { "emit": ["booked"] },
+    "jobs": [{ "name": "nightly", "schedule": "0 2 * * *" }],
+    "personalData": [{ "table": "bookings", "column": "booked_by" }]
+  }
+}

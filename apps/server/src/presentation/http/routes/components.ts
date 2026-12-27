@@ -3,6 +3,7 @@
  *
  *   /api/components/<id>/…          the component's routes, for signed-in members
  *   /hooks/<id>/…                   its hooks: no session and no origin check (it verifies callers)
+ *   a declared alias (GET)          the hook of the same path of the component that declared it
  *   GET /components/<id>/<sha256>/<file> its web bundle and stylesheet, for signed-in members
  *   POST /api/admin/components/upload  an uploaded package (multipart `file`, `password`, `totpCode`)
  */
@@ -40,6 +41,8 @@ export interface ComponentHttp {
     userId: string,
   ) => Promise<Response | undefined>
   readonly hook: (id: string, path: string, request: Request) => Promise<Response | undefined>
+  /** A stable public path a running component declared as an alias; `undefined` when none. */
+  readonly alias: (path: string, request: Request) => Promise<Response | undefined>
   /** By the package's hash, which the URL carries. */
   readonly asset: (id: string, sha256: string, file: string) => ComponentAsset | undefined
   /** CSP sources and Permissions-Policy features the running components add. */
@@ -148,6 +151,13 @@ export const componentRoutes = (
   app.all("/hooks/:id/*", async (c) => {
     const id = c.req.param("id")
     return (await http.hook(id, restOf(c, "/hooks", id), c.req.raw)) ?? notFound()
+  })
+  // Public paths kept stable for outside readers (an old feed address), served by the component
+  // that declared them; anything else goes on to the app.
+  app.get("*", async (c, next) => {
+    const response = await http.alias(c.req.path, c.req.raw)
+    if (response !== undefined) return response
+    await next()
   })
   app.get("/components/:id/:sha256/:file{.+}", (c) =>
     route(

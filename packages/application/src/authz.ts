@@ -15,6 +15,7 @@ import {
   isWorkspaceCapability,
   minimumRole,
   type Permission,
+  permissionComponent,
   type ResourceAction,
   resolveRights,
   type Rights,
@@ -174,13 +175,30 @@ export const authzLayer: Layer.Layer<Authz, never, AccessStore> = Layer.effect(
       Effect.gen(function* () {
         const actor = yield* CurrentActor
         if (actor._tag === "system") return
-        if (
-          actor._tag === "ai" &&
-          !(isWorkspaceCapability(permission) && aiCapabilities[permission] === true)
-        ) {
+        const aiMay = isWorkspaceCapability(permission) && aiCapabilities[permission] === true
+        const assistant = actor._tag === "ai" || (actor._tag === "component" && actor.assistant)
+        if (assistant && !aiMay) {
           return yield* new Forbidden({ action: permission, message: "Not available to the AI" })
         }
-        const held = yield* rights(actorUserId(actor) as UserId)
+        // A component acts with the AI's core rights plus its own permissions, never others'.
+        const own =
+          actor._tag === "component" && permissionComponent(permission) === actor.componentId
+        if (actor._tag === "component" && !aiMay && !own) {
+          return yield* new Forbidden({
+            action: permission,
+            message: "Not available to components",
+          })
+        }
+        const userId = actorUserId(actor)
+        // A component acting as itself holds its own permissions and nothing else.
+        if (userId === null) {
+          if (own) return
+          return yield* new Forbidden({
+            action: permission,
+            message: `${permission} is not allowed`,
+          })
+        }
+        const held = yield* rights(userId)
         if (held === null || !holds(held, permission, projectId ?? null)) {
           return yield* new Forbidden({
             action: permission,

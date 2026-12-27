@@ -1,5 +1,5 @@
 {
-  "manifestVersion": 1,
+  "manifestVersion": 2,
   "id": "probe",
   "name": "Probe",
   "version": "1.0.0",
@@ -10,7 +10,7 @@
   "author": "audit tests",
   "license": "Apache-2.0",
   "engines": {
-    "audit": ">=2.0.0"
+    "audit": ">=2.0.0 <4"
   },
   "server": "server.js",
   "web": "web.js",
@@ -38,7 +38,12 @@
         }
       }
     ],
-    "settings": ["workspace", "user"],
+    "settings": {
+      "workspace": [
+        { "key": "greeting", "label": "Greeting", "type": "string", "default": "hello" }
+      ],
+      "user": [{ "key": "loud", "label": "Loud", "type": "boolean", "default": false }]
+    },
     "slashCommands": [
       {
         "id": "insert-note",
@@ -57,7 +62,9 @@
     ],
     "search": {
       "title": "Probe notes"
-    }
+    },
+    "jobs": [{ "name": "record" }, { "name": "tick" }],
+    "events": { "subscribe": [{ "type": "ProfileUpdated" }] }
   },
   "csp": {
     "connect-src": ["https://api.probe.example"],

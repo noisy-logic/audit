@@ -25,7 +25,7 @@ export const hookRoutes = (ctx: MailContext): void => {
 
   /** The message, while it is still the person's and they are still an active member. */
   const owned = async (userId: string, messageId: string) => {
-    if ((await host.users.get(userId)) === null) return null
+    if ((await host.people.get(userId)) === null) return null
     const [row] = await host.db.query<{
       id: string
       account_id: string

@@ -19,8 +19,11 @@ import {
   ThreadView,
   UpdateChannelInput,
 } from "@audit/domain/chat/schema"
+import type { CurrentActor } from "@audit/domain/actor"
 import { Conflict, Forbidden, ValidationError } from "@audit/domain/errors"
-import { storedRichDoc } from "../rich-text.ts"
+import { markdownDoc, storedRichDoc } from "../rich-text.ts"
+import { askBefore } from "../components/hooks.ts"
+import { jsonToMarkdown } from "@audit/editor/markdown"
 import type {
   BoardId,
   ChannelId,
@@ -839,6 +842,22 @@ const postMessageRun = (input: Schema.Schema.Type<typeof PostMessageInput>, chan
     return yield* loadMessage(messageId, userId)
   })
 
+/** A message body as hooks see it (Markdown), and back only when a hook changed it. */
+const hookedBody = <I extends { readonly body: unknown }>(
+  input: I,
+  ask: (
+    markdown: string,
+  ) => Effect.Effect<{ readonly markdown: string }, ValidationError, CurrentActor>,
+) =>
+  Effect.gen(function* () {
+    // Lossless: a hook that rewrites the text keeps every link's and mention's target, which
+    // portable Markdown names by title only.
+    const markdown = jsonToMarkdown(input.body as JsonNode, { mode: "lossless" })
+    const answer = yield* ask(markdown)
+    if (answer.markdown === markdown) return input
+    return { ...input, body: yield* markdownDoc(answer.markdown, "body", "message") }
+  })
+
 export const postMessage = Command.make("message.post", {
   input: Schema.Struct({ channelId: ChannelIdSchema, ...PostMessageInput.fields }),
   output: Message,
@@ -847,6 +866,10 @@ export const postMessage = Command.make("message.post", {
       const authz = yield* Authz
       yield* authz.requireOn("message.post", entityOf(input.channelId))
     }),
+  hook: (input) =>
+    hookedBody(input, (markdown) =>
+      askBefore("message.beforeCreate", { channelId: input.channelId, markdown }),
+    ),
   run: (input) => postMessageRun(input, input.channelId),
 })
 
@@ -863,6 +886,10 @@ export const editMessage = Command.make("message.edit", {
       }
       yield* authz.requireOn("message.post", entityOf(message.channelId))
     }),
+  hook: (input) =>
+    hookedBody(input, (markdown) =>
+      askBefore("message.beforeUpdate", { messageId: input.messageId, markdown }),
+    ),
   run: (input) =>
     Effect.gen(function* () {
       const messageStore = yield* MessageStore

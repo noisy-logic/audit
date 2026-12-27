@@ -105,7 +105,7 @@ export interface PeopleReadsShape {
   readonly listExportAiConversations: (
     userId: UserId,
   ) => Effect.Effect<PersonalExport["aiConversations"]>
-  /** Trail entries the person made, in trail order. */
+  /** Trail entries the person made, or the AI or a component made for them, in trail order. */
   readonly listUserTrail: (userId: UserId) => Effect.Effect<PersonalExport["trail"]>
 }
 

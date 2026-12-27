@@ -13,13 +13,13 @@ const server: ComponentServer = {
     host.http.route("GET", "/notes", async () =>
       json(await host.db.query("select id, body from notes order by id")),
     )
-    host.http.route("POST", "/notes", async ({ request, user }) => {
+    host.http.route("POST", "/notes", async ({ request, user, person }) => {
       const { text } = (await request.json()) as { text: string }
       const [row] = await host.db.query<{ id: number }>(
         "insert into notes (body, author) values ($1, $2) returning id",
         [text, user.id],
       )
-      await host.trail.record({ action: "note.created", userId: user.id, details: { id: row!.id } })
+      await host.trail.record({ action: "note.created", as: person, details: { id: row!.id } })
       return json(row, 201)
     })
     host.http.route("POST", "/notes/rollback", async ({ user }) => {
@@ -43,12 +43,12 @@ const server: ComponentServer = {
     )
     host.http.route("GET", "/me", async ({ user }) => json(user))
     host.http.route("GET", "/users/:id", async ({ params }) =>
-      json(await host.users.get(params.id!)),
+      json(await host.people.get(params.id!)),
     )
     host.http.route("GET", "/users-search", async ({ query }) => {
       try {
         return json(
-          await host.users.search(
+          await host.people.search(
             query.get("viewer") ?? "",
             query.get("q") ?? "",
             Number(query.get("limit") ?? "10"),
@@ -59,7 +59,7 @@ const server: ComponentServer = {
       }
     })
     host.http.route("GET", "/can/:entityId", async ({ params, user }) =>
-      json({ can: await host.users.can(user.id, "entity.read", params.entityId!) }),
+      json({ can: await host.people.can(user.id, "entity.read", params.entityId!) }),
     )
     host.http.route("PUT", "/secrets/:name", async ({ params, request }) => {
       await host.secrets.set(params.name!, await request.text())
@@ -87,7 +87,7 @@ const server: ComponentServer = {
       return new Response(null, { status: 204 })
     })
     host.http.route("POST", "/realtime/:userId", async ({ params }) => {
-      await host.realtime.publish(params.userId!, "notes", { count: 1 })
+      await host.realtime.publish({ to: "user", userId: params.userId! }, "notes", { count: 1 })
       return new Response(null, { status: 204 })
     })
     host.http.route("GET", "/resolve/:host", async ({ params }) => {

@@ -1,8 +1,9 @@
 /**
  * Components as the API shows them: installed and bundled packages for the owner, the enabled
- * ones for the web client, and component search results.
+ * ones for the web client, component search results and durable event queues.
  */
 import { Schema } from "effect"
+import { UserId, Uuid } from "../ids.ts"
 import {
   ComponentContributions,
   ComponentId,
@@ -20,11 +21,18 @@ export const COMPONENT_MAX_MANIFEST_BYTES = 256 * 1024
 
 /**
  * `enabled`: wanted running and running (or about to, at start). `failed`: wanted running, but it
- * did not load or activate; it is tried again at the next start. `disabled`: turned off, by the
+ * did not load or activate; it is tried again at the next start. `blocked`: wanted running, but a
+ * service it requires is missing; it starts once its provider does. `disabled`: turned off, by the
  * owner or by an update that failed after its migrations ran. `uninstalled`: its code is gone,
  * its schema and secrets stay until it is purged.
  */
-export const ComponentStatus = Schema.Literals(["enabled", "disabled", "failed", "uninstalled"])
+export const ComponentStatus = Schema.Literals([
+  "enabled",
+  "disabled",
+  "failed",
+  "blocked",
+  "uninstalled",
+])
 export type ComponentStatus = typeof ComponentStatus.Type
 
 export const ComponentSource = Schema.Literals(["bundled", "upload"])
@@ -88,6 +96,23 @@ export const EnabledComponent = Schema.Struct({
 })
 export type EnabledComponent = typeof EnabledComponent.Type
 
+/** A person's consent that a component acts for them in its jobs, for them to review and revoke. */
+export const ComponentDelegation = Schema.Struct({
+  id: Schema.String,
+  componentId: ComponentId,
+  /** Who gave it. */
+  userId: UserId,
+  /** What the component said it needs it for. */
+  purpose: Schema.String,
+  createdAt: Schema.Date,
+  revokedAt: Schema.NullOr(Schema.Date),
+})
+export type ComponentDelegation = typeof ComponentDelegation.Type
+
+/** Whose delegations an admin lists: one person's, or everyone's without `userId`. */
+export const DelegationsQuery = Schema.Struct({ userId: Schema.optionalKey(UserId) })
+export type DelegationsQuery = typeof DelegationsQuery.Type
+
 /**
  * The owner proves it is them again: their password, or a current two-factor code for an account
  * without one.
@@ -134,3 +159,28 @@ export const ComponentSearchGroup = Schema.Struct({
   hits: Schema.Array(ComponentSearchHit),
 })
 export type ComponentSearchGroup = typeof ComponentSearchGroup.Type
+
+/** A durable event a component's handler failed on at every attempt; the owner may retry it. */
+export const FailedComponentEvent = Schema.Struct({
+  eventId: Uuid,
+  /** `TaskChanged`, or another component's `<id>:<name>`. */
+  type: Schema.String,
+  /** The item it is about; later events about it wait behind it. */
+  itemId: Schema.NullOr(Uuid),
+  attempts: Schema.Int,
+  error: Schema.NullOr(Schema.String),
+  failedAt: Schema.Date,
+  createdAt: Schema.Date,
+})
+export type FailedComponentEvent = typeof FailedComponentEvent.Type
+
+/** A component's queue of durable events: how many wait, and those that failed for good. */
+export const ComponentBacklog = Schema.Struct({
+  waiting: Schema.Int,
+  failed: Schema.Array(FailedComponentEvent),
+})
+export type ComponentBacklog = typeof ComponentBacklog.Type
+
+/** One failed event to put back in the queue, or every failed one without `eventId`. */
+export const RetryComponentEventsInput = Schema.Struct({ eventId: Schema.optionalKey(Uuid) })
+export type RetryComponentEventsInput = typeof RetryComponentEventsInput.Type

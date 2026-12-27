@@ -61,19 +61,23 @@ export const pgBossLayer = (options: {
             )
             await db.executeSql(`GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pgboss TO ${APP_ROLE}`)
             for (const job of options.jobs) {
-              const retry =
-                job.retry === undefined
+              const policy = {
+                ...(job.retry === undefined
                   ? {}
                   : {
                       retryLimit: job.retry.retryLimit,
                       retryDelay: job.retry.retryDelaySeconds,
                       retryBackoff: true,
                       retryDelayMax: job.retry.retryDelayMaxSeconds,
-                    }
+                    }),
+                ...(job.heartbeatSeconds === undefined
+                  ? {}
+                  : { heartbeatSeconds: job.heartbeatSeconds }),
+              }
               if ((await setup.getQueue(job.name)) === null)
-                await setup.createQueue(job.name, retry)
+                await setup.createQueue(job.name, policy)
               // A queue made before its policy existed takes it on.
-              else if (job.retry !== undefined) await setup.updateQueue(job.name, retry)
+              else if (Object.keys(policy).length > 0) await setup.updateQueue(job.name, policy)
             }
           } finally {
             await setup.stop({ graceful: true, timeout: 30_000, close: true })
@@ -190,6 +194,21 @@ export const pgBossLayer = (options: {
           Effect.promise(() => boss.getSchedules(job.name)).pipe(
             Effect.map((schedules) => schedules.map((schedule) => schedule.key)),
           ),
+        // pg-boss fails a claim that went stale only at its next supervise pass, then waits the retry
+        // delay: here it is due again at once. Its next fetch counts a new try, so the stale
+        // worker's completion, fenced on the try, cannot settle it.
+        reclaim: (job) =>
+          sql`
+            update pgboss.job
+            set state = 'retry', start_after = now(), heartbeat_on = null,
+              output = '{"message": "its worker stopped"}'::jsonb
+            where name = ${job.name} and state = 'active' and heartbeat_seconds is not null
+              and heartbeat_on + heartbeat_seconds * interval '1 second' < now()
+              and retry_count < retry_limit
+            returning id`.pipe(
+            Effect.map((rows) => rows.length),
+            Effect.orDie,
+          ),
       })
     }),
   )
@@ -217,6 +236,7 @@ export const recordingJobs = (): RecordingJobs => {
       schedule: () => Effect.void,
       unschedule: () => Effect.void,
       scheduleKeys: () => Effect.succeed([]),
+      reclaim: () => Effect.succeed(0),
     }),
   )
   return { enqueued, layer }

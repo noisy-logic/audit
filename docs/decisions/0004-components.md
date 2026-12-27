@@ -126,3 +126,42 @@ second instance would bridge with `LISTEN`/`NOTIFY` the same way.
 - CSP and Permissions-Policy take what enabled components add: `https:`/`wss:` origins without a
   wildcard for every host, for `connect-src`, `img-src`, `media-src` and `frame-src`; never
   `script-src`. Component web bundles are served from the app's own origin.
+
+## Amendment: API version 2 (December 2026)
+
+The rules above still hold; version 2 of the API changes how a component meets the app.
+
+- **The manifest declares, the code implements.** `audit-component.json` (`manifestVersion: 2`)
+  lists everything a component registers: item types, notification kinds, permissions and roles,
+  hooks, transformers, events (and whether each subscription is durable), jobs, operator
+  commands, demo data, aliases, services it provides or requires, and settings forms. After
+  `activate` the host compares what the code registered with the manifest and refuses to run a
+  component whose registrations differ. Version 1 packages are refused, also when already
+  installed: they are marked failed until their version 2 package is installed.
+- **Two phases.** Every enabled component's `register` (handlers only, no I/O) runs before any
+  `activate`, and components activate in dependency order. A component whose required service no
+  running component provides (or provides at a version outside its range) is `blocked`, not
+  failed, and starts once its provider does. A service call is time limited and rejects with
+  `ServiceUnavailable` once its provider stops; the consumer stays up.
+- **Boot phase.** A bundled component with `phase: "boot"` (an auth provider) starts before the
+  server listens; uploads may not use it. This replaces "components start after listen" for those
+  components only.
+- **Acting for people.** Core services (items, tasks, docs, chat, projects, files, people,
+  references, tags) run the app's own commands as an actor `component { componentId,
+  onBehalfOf }`, with the person's rights limited to an allowlist of commands and to the AI's
+  workspace rights plus the component's own permissions. The person comes from a handle only the
+  host makes: the signed-in person of a request, a stored delegation (rechecked on every use:
+  not revoked, still active, meeting the two-factor policy), or the component itself, which may
+  only touch its own item types. AI edits made through a component are recorded as the AI's. The
+  audit log shows the component next to the person.
+- **One transaction.** `host.transaction` runs the component's SQL and core services on one
+  connection; core's statements run with core's search path, so a component table named like one
+  of core's is never the one core reads or writes.
+- **Hooks and durable events.** Before-hooks from a closed catalogue run on the outermost command
+  only, after a first permission check and before the transaction, never on a replay; their
+  answer may change editable fields only and is decoded and authorized again. Content hooks that
+  fail are skipped; invite and sign-in hooks that fail refuse. Durable subscriptions get events
+  from rows of a queue per component written in the command's own transaction, handed over
+  under a lease the delivering instance renews: at least once, with the event's id, in commit
+  order per item, also after a crash (resumed once the lease runs out, about 10 s) and while the
+  subscriber is stopped. An event that fails 20 times waits for the owner to retry it.

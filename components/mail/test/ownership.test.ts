@@ -22,9 +22,11 @@ const ids = {
 beforeAll(async () => {
   h = await startHarness({ imap: { inbox: [{ raw: withParts() }] } })
   ids.account = await h.connectAccount()
-  await eventually(async () => (await h.host.sql`select 1 from mail.attachments`).length === 2)
+  await eventually(
+    async () => (await h.host.sql`select 1 from component_mail.attachments`).length === 2,
+  )
   const [message] = (await h.host
-    .sql`select id, folder_id, thread_id from mail.messages`) as Array<{
+    .sql`select id, folder_id, thread_id from component_mail.messages`) as Array<{
     id: string
     folder_id: string
     thread_id: string
@@ -33,7 +35,7 @@ beforeAll(async () => {
   ids.folder = message!.folder_id
   ids.thread = message!.thread_id
   const [attachment] = (await h.host
-    .sql`select id from mail.attachments where not inline`) as Array<{ id: string }>
+    .sql`select id from component_mail.attachments where not inline`) as Array<{ id: string }>
   ids.attachment = attachment!.id
   const draft = await h.json<{ draft: { id: string } }>(
     h.host.call(h.alice, "POST", "/drafts", {
@@ -96,7 +98,7 @@ describe("another person, even the workspace owner,", () => {
     ["an admin", admin],
   ] as const) {
     test(`cannot read or act on an account, message, attachment or draft by id (${label})`, async () => {
-      h.host.users.add(user)
+      h.host.people.add(user)
       for (const [method, path, body] of attempts()) {
         const answer = await h.host.call(user, method, path, body === undefined ? {} : { body })
         expect({ method, path, status: answer.status }).toEqual({ method, path, status: 404 })
@@ -127,20 +129,20 @@ describe("another person, even the workspace owner,", () => {
 
   test("left everything as it was", async () => {
     const [message] = (await h.host
-      .sql`select seen, folder_id from mail.messages where id = ${ids.message}`) as Array<{
+      .sql`select seen, folder_id from component_mail.messages where id = ${ids.message}`) as Array<{
       seen: boolean
       folder_id: string
     }>
     expect(message).toEqual({ seen: false, folder_id: ids.folder })
     const [draft] = (await h.host
-      .sql`select state, body_text from mail.drafts where id = ${ids.draft}`) as Array<{
+      .sql`select state, body_text from component_mail.drafts where id = ${ids.draft}`) as Array<{
       state: string
       body_text: string
     }>
     expect(draft!.state).toBe("draft")
     expect(draft!.body_text).not.toContain("Hijacked")
-    expect(await h.host.sql`select 1 from mail.draft_attachments`).toHaveLength(1)
-    expect(await h.host.sql`select 1 from mail.accounts`).toHaveLength(1)
+    expect(await h.host.sql`select 1 from component_mail.draft_attachments`).toHaveLength(1)
+    expect(await h.host.sql`select 1 from component_mail.accounts`).toHaveLength(1)
     // The account owner still reaches all of it.
     expect((await h.host.call(h.alice, "GET", `/messages/${ids.message}`)).status).toBe(200)
     expect((await h.host.call(h.alice, "GET", `/drafts/${ids.draft}`)).status).toBe(200)
@@ -151,11 +153,13 @@ describe("another person, even the workspace owner,", () => {
     const bobAccount = await h.connectAccount(h.bob)
     await eventually(
       async () =>
-        (await h.host.sql`select 1 from mail.messages where account_id = ${bobAccount}`).length ===
-        1,
+        (await h.host.sql`select 1 from component_mail.messages where account_id = ${bobAccount}`)
+          .length === 1,
     )
     const [own] = (await h.host
-      .sql`select id from mail.messages where account_id = ${bobAccount}`) as Array<{ id: string }>
+      .sql`select id from component_mail.messages where account_id = ${bobAccount}`) as Array<{
+      id: string
+    }>
     const answer = await h.host.call(h.bob, "POST", "/messages/actions", {
       body: { messageIds: [own!.id], action: "move", folderId: ids.folder },
     })
@@ -165,7 +169,9 @@ describe("another person, even the workspace owner,", () => {
     })
     expect(mixed.status).toBe(404)
     const [mine] = (await h.host
-      .sql`select seen from mail.messages where id = ${own!.id}`) as Array<{ seen: boolean }>
+      .sql`select seen from component_mail.messages where id = ${own!.id}`) as Array<{
+      seen: boolean
+    }>
     expect(mine!.seen).toBe(false)
   })
 

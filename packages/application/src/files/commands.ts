@@ -6,6 +6,7 @@ import { BlobStore } from "../shared/blob-store.ts"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
+import { askBefore } from "../components/hooks.ts"
 import { currentUser } from "../current-user.ts"
 import { createEntity, softDeleteEntity } from "../entities.ts"
 import { record } from "../trail.ts"
@@ -100,6 +101,15 @@ export const uploadFile = Command.make("file.upload", {
   input: UploadFileInput,
   output: FileRef,
   authorize: (input) => authorizeUpload(input.parentId),
+  hook: (input) =>
+    Effect.map(
+      askBefore("file.beforeStore", {
+        name: input.name,
+        type: input.content.type,
+        size: input.content.size,
+      }),
+      (answer) => ({ ...input, name: answer.name }),
+    ),
   // Hashing and storing happen before the transaction opens, so a large upload holds no
   // connection or lock while its bytes are read and written.
   prepare: (input) =>

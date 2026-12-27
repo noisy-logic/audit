@@ -117,6 +117,11 @@ export class CommandScope extends Context.Service<
     trailEntries: number
     /** Set by `nothingChanged`: the command wrote nothing, so it leaves no trail entry. */
     unchanged?: boolean
+    /**
+     * A component transaction (`host.transaction`), not a command: commands in it are outermost
+     * (allowlist, hooks) while their events wait for it to commit.
+     */
+    readonly outer?: true
   }
 >()("@audit/application/CommandScope") {}
 
@@ -177,6 +182,7 @@ export const writeTrail = (entry: TrailEntry) =>
       ...request,
       ...(entry.details === undefined ? {} : { details: entry.details }),
       ...(actor._tag === "system" ? { system: actor.reason } : {}),
+      ...(actor._tag === "component" ? { component: actor.componentId } : {}),
     }
     yield* store.append(
       {

@@ -57,6 +57,7 @@ const harness = () => {
         Command.IdempotencyStore.of({
           claim: () => Effect.succeed({ _tag: "Claimed" }),
           complete: () => Effect.void,
+          taken: () => Effect.succeed(false),
         }),
       ),
       Effect.provideService(CurrentActor, {

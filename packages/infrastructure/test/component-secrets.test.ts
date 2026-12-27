@@ -24,12 +24,12 @@ const id = "mail" as ComponentId
 let database: TestDatabase
 
 const manifest = {
-  manifestVersion: 1,
+  manifestVersion: 2,
   id,
   name: "Mail",
   version: "1.0.0",
   description: "Mail",
-  engines: { audit: ">=2.0.0" },
+  engines: { audit: ">=2.0.0 <4" },
   permissions: ["secrets"],
 } as ComponentManifest
 

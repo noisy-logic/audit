@@ -16,13 +16,25 @@ export interface JobDefinition<Name extends string = string, S extends Schema.To
   readonly name: Name
   readonly schema: S
   readonly retry?: RetryPolicy
+  /**
+   * A running job's claim not renewed for this many seconds (at least 10) belongs to a worker that
+   * died; its worker renews it at half that. `reclaim` puts such a job back. Without it, the job
+   * waits for the queue's 15-minute expiry.
+   */
+  readonly heartbeatSeconds?: number
 }
 
 export const defineJob = <const Name extends string, S extends Schema.Top>(
   name: Name,
   schema: S,
   retry?: RetryPolicy,
-): JobDefinition<Name, S> => (retry === undefined ? { name, schema } : { name, schema, retry })
+  heartbeatSeconds?: number,
+): JobDefinition<Name, S> => ({
+  name,
+  schema,
+  ...(retry === undefined ? {} : { retry }),
+  ...(heartbeatSeconds === undefined ? {} : { heartbeatSeconds }),
+})
 
 export type JobData<J extends JobDefinition> = J["schema"]["Type"]
 
@@ -81,6 +93,12 @@ export interface JobsShape {
   ) => Effect.Effect<void>
   /** Removes the schedule of `job` under `key`. */
   readonly unschedule: (job: JobDefinition, key: string) => Effect.Effect<void>
+  /**
+   * Puts back, due at once, the running jobs of `job` whose worker stopped renewing their claim
+   * (`heartbeatSeconds`), as their next try; how many. A live worker renews its claim, so its job
+   * is never taken, and the stale worker could not mark the new try done.
+   */
+  readonly reclaim: (job: JobDefinition) => Effect.Effect<number>
   /** The keys `job` has schedules under. */
   readonly scheduleKeys: (job: JobDefinition) => Effect.Effect<ReadonlyArray<string>>
 }

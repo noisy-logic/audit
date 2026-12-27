@@ -1,9 +1,23 @@
 /**
- * The server side of a component. The package's server bundle default-exports
- * `defineServer({ activate })`; the app calls `activate` with the host when the component is
- * enabled or the server starts. The API is promises and plain data, so a component depends on
- * neither the app's libraries nor their versions.
+ * The server side of a component, API version 2. The package's server bundle default-exports
+ * `defineComponent({ register, activate })`. The host first calls every enabled component's
+ * `register` (handlers only: no I/O), then `activate` in dependency order, providers before the
+ * components that require them. What the code registers must be what `audit-component.json`
+ * declares; the host refuses to start a component whose registrations differ.
+ *
+ * The API is promises and plain data, so a component depends on neither the app's libraries nor
+ * their versions. Its types import the app's event shapes, which erase at build time.
  */
+import type { DomainEvent } from "@audit/domain/events"
+import type {
+  BeforeHookName,
+  BeforeHookPayloads,
+  SubscribableEvent,
+  TransformerName,
+  TransformerValues,
+} from "@audit/domain/components/hooks"
+
+export type { BeforeHookName, SubscribableEvent, TransformerName }
 
 export interface ComponentLogger {
   readonly info: (message: string, details?: Readonly<Record<string, unknown>>) => void
@@ -24,7 +38,7 @@ export interface ComponentQueries {
  * table. Tables come from the package's migrations.
  */
 export interface ComponentDatabase extends ComponentQueries {
-  /** Commits when `run` resolves, rolls back when it rejects. */
+  /** Commits when `run` resolves, rolls back when it rejects. Its own SQL only. */
   readonly transaction: <A>(run: (tx: ComponentQueries) => Promise<A>) => Promise<A>
 }
 
@@ -45,27 +59,50 @@ export interface ComponentUser {
   readonly locale: string
 }
 
-/** A member found by `users.search`, as the viewer may see them. */
+/** A member found by `people.search`, as the viewer may see them. */
 export interface ComponentUserMatch extends Omit<ComponentUser, "email"> {
   /** `null` unless the viewer may see it in the app: admins and the owner, or their own. */
   readonly email: string | null
 }
 
-export interface ComponentUsers {
+/**
+ * Who a write is made as. Only the host makes these: a route gets the signed-in person
+ * (`request.person`), a job gets one from a stored delegation (`host.delegations.use`), and
+ * `host.self` is the component itself. A request body or a hook's input can never name the person.
+ */
+export interface Acting {
+  readonly kind: "person" | "assistant" | "component"
+  /** The person whose rights apply; `null` for the component itself. */
+  readonly userId: string | null
+}
+
+export interface Person extends Acting {
+  readonly kind: "person" | "assistant"
+  readonly userId: string
+  /**
+   * The same person with the AI's identity: for edits an assistant made for them. The audit log
+   * shows them as the AI's, and only what the AI may do is allowed.
+   */
+  readonly assistant: () => Person
+}
+
+export interface ComponentPeople {
   /**
    * `null` for someone who is not an active member. It includes the email for the component's own
-   * use; do not show it to anyone who cannot see it in the app (see `users.search`).
+   * use; do not show it to anyone who cannot see it in the app (see `people.search`).
    */
   readonly get: (userId: string) => Promise<ComponentUser | null>
-  /** Whether the person may do `action` (such as `doc.read`) on an entity. */
-  readonly can: (userId: string, action: string, entityId: string) => Promise<boolean>
+  /** Whether the person may do `action` (such as `doc.read`) on an item. */
+  readonly can: (userId: string, action: string, itemId: string) => Promise<boolean>
   /**
-   * Active members as the app's member directory shows them to `viewerId`: every active member to
-   * any active member, guests included, with emails only where the viewer may see them (admins and
-   * the owner see all, others only their own; elsewhere `email` is `null`). Matches `query`
-   * (ignoring case; empty matches everyone) in names and in the emails the viewer may see, those
-   * starting with it first, then by name; at most `limit` (1 to 50). An unknown or deactivated
-   * viewer gets an empty list.
+   * Whether an active member holds one of the component's own permissions, by its declared name
+   * (`book` for `rooms:book`): from their built-in role's defaults or a role assigned to them or
+   * their team. With `projectId`, a role assigned on that project counts too.
+   */
+  readonly holds: (userId: string, permission: string, projectId?: string) => Promise<boolean>
+  /**
+   * Active members as the app's member directory shows them to `viewerId`, emails only where the
+   * viewer may see them. Matches `query` in names and visible emails; at most `limit` (1 to 50).
    */
   readonly search: (
     viewerId: string,
@@ -83,6 +120,8 @@ export interface ComponentRequest {
 
 export interface ComponentUserRequest extends ComponentRequest {
   readonly user: ComponentUser
+  /** The signed-in person, to act as in core services. */
+  readonly person: Person
 }
 
 export type ComponentMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
@@ -104,8 +143,8 @@ export interface ComponentHttp {
     options?: ComponentRouteOptions,
   ) => void
   /**
-   * Serves `/hooks/<id><path>` to anyone, without a session or an origin check. The handler must
-   * verify the caller, for example by a signature.
+   * Serves `/hooks/<id><path>` to anyone, without a session or an origin check, and a declared
+   * alias at its own path. The handler must verify the caller, for example by a signature.
    */
   readonly hook: (
     method: ComponentMethod,
@@ -117,19 +156,12 @@ export interface ComponentHttp {
 
 /** What a job run gets besides its data. */
 export interface ComponentJobContext {
-  /**
-   * Aborted when the run passes its time limit or the component stops. Stop the work then: until
-   * the handler settles the component's job slot stays taken (up to 4 minutes past the limit),
-   * so no other job of the component, nor a retry of this one, runs beside it.
-   */
+  /** Aborted when the run passes its time limit or the component stops. */
   readonly signal: AbortSignal
 }
 
 export interface ComponentJobHandlerOptions {
-  /**
-   * How long one run may take before it fails and is retried, in milliseconds: 2 minutes by
-   * default, at most 10 minutes. A component runs one job at a time.
-   */
+  /** How long one run may take, in milliseconds: 2 minutes by default, at most 10 minutes. */
   readonly timeLimitMs?: number
 }
 
@@ -140,15 +172,12 @@ export interface ComponentJobOptions {
 }
 
 /**
- * Jobs run at least once, not exactly once: a job whose run fails, takes longer than its time
- * limit, or is cut short by a restart runs again, so handlers must be safe to repeat. A failed job
- * is retried up to 5 times, waiting about 30 seconds and doubling (at most 10 minutes) between
- * tries; after that it is dropped. A component runs one job at a time; other components' jobs are
- * not held up by it. While the component is disabled, enqueued jobs wait for it (and run once it
- * is enabled again) and scheduled runs are skipped.
+ * Jobs run at least once: a run that fails, passes its time limit, or is cut short by a restart
+ * runs again (up to 5 retries, 30 seconds apart and doubling), so handlers must be safe to repeat.
+ * A component runs one job at a time. While it is disabled, enqueued jobs wait and scheduled runs
+ * are skipped. Every job is declared in `contributes.jobs`.
  */
 export interface ComponentJobs {
-  /** Runs jobs called `name`. A rejection marks the job failed and it is retried. */
   readonly handle: (
     name: string,
     handler: (data: unknown, context: ComponentJobContext) => Promise<void>,
@@ -156,25 +185,54 @@ export interface ComponentJobs {
   ) => void
   /** `data` must be JSON. */
   readonly enqueue: (name: string, data: unknown, options?: ComponentJobOptions) => Promise<void>
-  /** Enqueues `name` on a cron schedule (UTC) while the component is enabled. */
+  /**
+   * Enqueues `name` on a cron schedule (UTC) while the component is enabled. A job declared with
+   * a `schedule` in the manifest is scheduled by the host; this sets another one at run time.
+   */
   readonly schedule: (name: string, cron: string, data?: unknown) => Promise<void>
 }
 
-export interface ComponentEvent {
-  /** The app's event name, such as `TaskChanged`. */
+/** The app's domain events a component may subscribe to, by name. */
+export type DomainEvents = {
+  readonly [K in SubscribableEvent]: Extract<DomainEvent, { readonly _tag: K }>
+}
+
+export interface ComponentEvent<Data = Readonly<Record<string, unknown>>> {
+  /** Unique per event; a durable event delivered again carries the same id. */
+  readonly id: string
+  /** `TaskChanged`, or another component's `<id>:<name>`. */
   readonly type: string
   readonly entityId: string | null
   readonly projectId: string | null
   readonly actorId: string | null
-  readonly data: Readonly<Record<string, unknown>>
+  readonly data: Data
+}
+
+type EventData<K extends string> = K extends SubscribableEvent
+  ? Omit<DomainEvents[K], "_tag" | "entityId" | "projectId" | "actorId">
+  : Readonly<Record<string, unknown>>
+
+export interface ComponentEventOptions {
+  /**
+   * Queued in the same transaction as the change and delivered at least once, with the same `id`
+   * each time, also across crashes and while the component is stopped; events about one item in
+   * the order they committed. Without it delivery is best effort, after commit, on this instance
+   * only.
+   */
+  readonly durable?: boolean
 }
 
 export interface ComponentEvents {
+  readonly on: <K extends SubscribableEvent | `${string}:${string}`>(
+    type: K,
+    handler: (event: ComponentEvent<EventData<K>>) => Promise<void>,
+    options?: ComponentEventOptions,
+  ) => void
   /**
-   * Called after a change is committed. Delivery is best effort: an event published while the server
-   * stops is lost, so periodic work must not rely on it alone.
+   * Publishes one of its declared events (`contributes.events.emit`) as `<id>:<name>` to other
+   * components. Inside `host.transaction` it goes out only if that commits.
    */
-  readonly on: (type: string, handler: (event: ComponentEvent) => Promise<void>) => void
+  readonly emit: (name: string, data: Readonly<Record<string, unknown>>) => Promise<void>
 }
 
 export interface ComponentNotification {
@@ -185,6 +243,12 @@ export interface ComponentNotification {
   readonly path: string
   /** Notifications with the same key within five minutes fold into one. */
   readonly groupKey?: string
+  /**
+   * One of its declared notification kinds, by its own name, so each person's switch for it
+   * applies. With `itemId`, the recipient must be able to read that item.
+   */
+  readonly kind?: string
+  readonly itemId?: string
 }
 
 export interface ComponentNotifications {
@@ -192,9 +256,16 @@ export interface ComponentNotifications {
   readonly send: (notification: ComponentNotification) => Promise<void>
 }
 
+/** Whose open tabs a realtime push reaches. */
+export type RealtimeAudience =
+  | { readonly to: "user"; readonly userId: string }
+  /** Everyone who can read the item, checked per subscriber. */
+  | { readonly to: "readers"; readonly itemId: string }
+  | { readonly to: "workspace" }
+
 export interface ComponentRealtime {
-  /** Tells one person's open tabs that `topic` changed. Send ids, never private content. */
-  readonly publish: (userId: string, topic: string, data?: unknown) => Promise<void>
+  /** Tells the audience's open tabs that `topic` changed. Send ids, never private content. */
+  readonly publish: (audience: RealtimeAudience, topic: string, data?: unknown) => Promise<void>
 }
 
 export interface ComponentSearchHit {
@@ -206,8 +277,15 @@ export interface ComponentSearchHit {
   readonly updatedAt: Date
 }
 
+/** A core item ranked by a component, such as by semantic closeness. */
+export interface RankedItem {
+  readonly itemId: string
+  /** Higher is better; only the order counts, since core fuses rankings by rank. */
+  readonly score: number
+}
+
 export interface ComponentSearch {
-  /** Results for one person; return only what they may see. Slow providers are cut off. */
+  /** Results of its own for one person; return only what they may see. Slow providers are cut off. */
   readonly provide: (
     search: (input: {
       readonly userId: string
@@ -215,33 +293,354 @@ export interface ComponentSearch {
       readonly limit: number
     }) => Promise<ReadonlyArray<ComponentSearchHit>>,
   ) => void
+  /**
+   * Ranks core items for a query; core fuses the ranking with its own and keeps only what the
+   * person may read.
+   */
+  readonly rank: (
+    ranker: (input: {
+      readonly userId: string
+      readonly text: string
+      readonly limit: number
+    }) => Promise<ReadonlyArray<RankedItem>>,
+  ) => void
 }
 
 export interface ComponentTrail {
-  /** Writes an audit log entry as `component.<id>.<action>`. `userId` is who did it, if anyone. */
+  /** Writes an audit log entry as `component.<id>.<action>`, as `as`. */
   readonly record: (entry: {
     readonly action: string
-    readonly userId: string | null
+    readonly as: Acting
     readonly details: Readonly<Record<string, unknown>>
   }) => Promise<void>
 }
 
 export interface ComponentNet {
   /**
-   * The public addresses of a host name a person typed, so a member cannot make the server reach
-   * its own network. Connect to a returned address, not to the name again. Rejects with a
-   * `ComponentNetError`:
-   * - `code: "unresolved"`: the name has no address, or the lookup failed (a resolver outage
-   *   among others). Worth retrying later.
-   * - `code: "not_public"`: the name is `localhost`, or any address is private, loopback or
-   *   link-local. Retrying will not help until the name points elsewhere.
+   * The public addresses of a host name a person typed. Rejects with `code: "unresolved"` or
+   * `code: "not_public"`. Connect to a returned address, not to the name again.
    */
   readonly resolvePublic: (hostname: string) => Promise<ReadonlyArray<string>>
 }
 
-/** What `host.net.resolvePublic` rejects with. */
 export interface ComponentNetError extends Error {
   readonly code: "unresolved" | "not_public"
+}
+
+// --- Services between components -------------------------------------------------------------
+
+/** A typed reference to a service one component provides and others require. */
+export interface ServiceRef<T> {
+  /** `<provider id>.<name>`, as in the manifests. */
+  readonly id: string
+  /** The version it is provided at. */
+  readonly version: string
+  readonly __type?: (value: T) => T
+}
+
+export const serviceRef = <T>(id: string, version: string): ServiceRef<T> => ({ id, version })
+
+/**
+ * What a service call rejects with once its provider stopped (disabled, updated, failed). The
+ * consumer stays up; it should treat the service as gone until `optional(...).current` is back.
+ */
+export interface ServiceUnavailable extends Error {
+  readonly code: "service_unavailable"
+  readonly service: string
+}
+
+export interface ComponentServices {
+  /** Offers `impl` under a service the manifest `provides`. Functions only; each call is timed. */
+  readonly provide: <T extends object>(ref: ServiceRef<T>, impl: T) => void
+  /**
+   * A service the manifest `requires`. The host started the provider first; each call is time
+   * limited and rejects with `ServiceUnavailable` once the provider stops.
+   */
+  readonly require: <T extends object>(ref: ServiceRef<T>) => T
+  /** A service the manifest lists as `optional`: `current` is `undefined` while it is missing. */
+  readonly optional: <T extends object>(ref: ServiceRef<T>) => { readonly current: T | undefined }
+}
+
+// --- Hooks -----------------------------------------------------------------------------------
+
+/** Refuses the change; `reject` is shown to the person. */
+export interface Veto {
+  readonly reject: string
+}
+
+/** What each before-hook sees (`input`) and may answer (`result`), besides a `Veto`. */
+export type BeforeHooks = BeforeHookPayloads
+
+export interface HookContext {
+  /** The person making the change, `null` for the server itself. */
+  readonly userId: string | null
+  /** Aborted at the hook's time limit (2 seconds). */
+  readonly signal: AbortSignal
+}
+
+export type Transformers = TransformerValues
+
+/**
+ * Before-hooks run on the outermost change only, after its first permission check and before its
+ * transaction, in order of `priority` (lower first) then component id. A content hook that throws
+ * or takes longer than 2 seconds is skipped; an invite or sign-in hook that does refuses the
+ * change. A replayed request (the same idempotency key) runs no hook.
+ */
+export interface ComponentHooks {
+  readonly before: <K extends BeforeHookName>(
+    name: K,
+    handler: (
+      input: BeforeHooks[K]["input"],
+      context: HookContext,
+    ) => Promise<BeforeHooks[K]["result"] | Veto>,
+    options?: { readonly priority?: number },
+  ) => void
+  /** Changes a value core is about to use; a failing transformer is skipped. */
+  readonly transform: <K extends TransformerName>(
+    name: K,
+    transformer: (value: Transformers[K], context: HookContext) => Promise<Transformers[K]>,
+  ) => void
+}
+
+// --- Items and core services -----------------------------------------------------------------
+
+export type ItemRole = "viewer" | "commenter" | "editor" | "manager"
+
+/** What core asks of one of the component's item types. */
+export interface ItemTypeImpl {
+  /**
+   * Where each item opens and what it is called, for links, search, notifications and backlinks.
+   * Called with ids whose readers were already checked; an id left out has no page.
+   */
+  readonly routes: (
+    ids: ReadonlyArray<string>,
+  ) => Promise<
+    ReadonlyArray<{ readonly id: string; readonly href: string | null; readonly title?: string }>
+  >
+  /**
+   * Title and plain text search indexes for each item. Never put a title of something the item's
+   * readers may not see in its text.
+   */
+  readonly index?: (
+    ids: ReadonlyArray<string>,
+  ) => Promise<
+    ReadonlyArray<{ readonly id: string; readonly title: string; readonly text: string }>
+  >
+}
+
+export interface ItemsService {
+  /** The implementation of a declared item type (`contributes.itemTypes`), by its own name. */
+  readonly define: (type: string, impl: ItemTypeImpl) => void
+  /**
+   * A new item of one of its types, under `parentId` (a project or one of its containers) or in a
+   * project. Returns its id. Runs as `as`, who needs the right to create there. Search indexes
+   * its title at once and its `index` text once `host.transaction` commits; outside one, call
+   * `reindex` after storing what `index` reads.
+   */
+  readonly create: (
+    as: Acting,
+    input: {
+      readonly type: string
+      readonly title: string
+      readonly parentId: string
+      readonly restricted?: boolean
+    },
+  ) => Promise<string>
+  readonly update: (
+    as: Acting,
+    itemId: string,
+    patch: { readonly title?: string; readonly restricted?: boolean },
+  ) => Promise<void>
+  /** Soft-deletes; core's retention purges it later, with what lies under it. */
+  readonly remove: (as: Acting, itemId: string) => Promise<void>
+  readonly grant: (
+    as: Acting,
+    itemId: string,
+    to: { readonly userId: string } | { readonly teamId: string },
+    role: ItemRole,
+  ) => Promise<void>
+  readonly revoke: (
+    as: Acting,
+    itemId: string,
+    from: { readonly userId: string } | { readonly teamId: string },
+  ) => Promise<void>
+  /** Which of `itemIds` the person may read, in one query. */
+  readonly readable: (
+    userId: string,
+    itemIds: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<string>>
+  /**
+   * A SQL condition, true where the person may read the item whose id is in `column` (such as
+   * `t.item_id`), for the component's own list queries: `where ${host.items.readableSql(...)}`.
+   */
+  readonly readableSql: (userId: string, column: string) => string
+  /** An entry in the item's history (the audit log), as `as`. */
+  readonly record: (
+    as: Acting,
+    itemId: string,
+    action: string,
+    details?: Readonly<Record<string, unknown>>,
+  ) => Promise<void>
+  /** Asks search to index these items again (their `index` answers changed). */
+  readonly reindex: (itemIds: ReadonlyArray<string>) => Promise<void>
+}
+
+/** A reference between items as a reader may see it. */
+export interface ItemReference {
+  readonly sourceId: string
+  readonly targetId: string | null
+  /** An outside thing's key, for links to outside things. */
+  readonly targetKey: string | null
+  readonly kind: string
+}
+
+export interface ReferencesService {
+  /** References from `itemIds` to things the person may read, in one query. */
+  readonly from: (
+    userId: string,
+    itemIds: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<ItemReference>>
+  /** References to `itemIds` from things the person may read. */
+  readonly to: (
+    userId: string,
+    itemIds: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<ItemReference>>
+}
+
+export interface TagsService {
+  /** Tags of the items the person may read, by item. */
+  readonly of: (
+    userId: string,
+    itemIds: ReadonlyArray<string>,
+  ) => Promise<Readonly<Record<string, ReadonlyArray<string>>>>
+}
+
+export interface TaskSummary {
+  readonly id: string
+  readonly key: string
+  readonly title: string
+  readonly projectId: string
+  readonly boardId: string
+  readonly columnId: string
+  readonly done: boolean
+  readonly dueAt: Date | null
+  readonly assignees: ReadonlyArray<string>
+}
+
+export interface TasksService {
+  readonly get: (userId: string, taskId: string) => Promise<TaskSummary | null>
+  /** By its key, such as `ENG-142`. */
+  readonly findByKey: (userId: string, key: string) => Promise<TaskSummary | null>
+  readonly create: (
+    as: Acting,
+    input: {
+      readonly boardId: string
+      readonly title: string
+      readonly markdown?: string
+      readonly columnId?: string
+      readonly assignees?: ReadonlyArray<string>
+      readonly dueAt?: Date | null
+    },
+  ) => Promise<TaskSummary>
+  readonly update: (
+    as: Acting,
+    taskId: string,
+    patch: {
+      readonly title?: string
+      readonly markdown?: string
+      readonly assignees?: ReadonlyArray<string>
+      readonly dueAt?: Date | null
+    },
+  ) => Promise<TaskSummary>
+  readonly move: (as: Acting, taskId: string, columnId: string) => Promise<TaskSummary>
+  readonly comment: (
+    as: Acting,
+    taskId: string,
+    markdown: string,
+  ) => Promise<{ readonly id: string }>
+}
+
+export interface DocSummary {
+  readonly id: string
+  readonly title: string
+  /** What it sits under: a project's space, a folder or a doc. */
+  readonly parentId: string
+  readonly projectId: string | null
+}
+
+export interface DocsService {
+  readonly get: (userId: string, docId: string) => Promise<DocSummary | null>
+  /**
+   * A new doc under `parentId`: a project (its docs space), a folder or a doc. The same call keeps
+   * working as the doc tree gains kinds of containers.
+   */
+  readonly create: (
+    as: Acting,
+    input: { readonly parentId: string; readonly title: string; readonly markdown?: string },
+  ) => Promise<DocSummary>
+  readonly rename: (as: Acting, docId: string, title: string) => Promise<DocSummary>
+}
+
+export interface ChatService {
+  readonly post: (
+    as: Acting,
+    channelId: string,
+    markdown: string,
+    options?: { readonly threadRootId?: string },
+  ) => Promise<{ readonly messageId: string }>
+  readonly edit: (as: Acting, messageId: string, markdown: string) => Promise<void>
+}
+
+export interface ProjectSummary {
+  readonly id: string
+  readonly key: string
+  readonly name: string
+  readonly archived: boolean
+  /** Where its tasks go unless another board is named. */
+  readonly defaultBoardId: string | null
+}
+
+export interface ProjectsService {
+  readonly get: (userId: string, projectId: string) => Promise<ProjectSummary | null>
+  readonly list: (userId: string) => Promise<ReadonlyArray<ProjectSummary>>
+}
+
+export interface FileSummary {
+  readonly id: string
+  readonly name: string
+  readonly type: string
+  readonly size: number
+  /** The item it is attached to. */
+  readonly itemId: string | null
+}
+
+export interface FilesService {
+  readonly get: (userId: string, fileId: string) => Promise<FileSummary | null>
+}
+
+/**
+ * Stored consent that the component acts for a person where they are not present (its jobs). The
+ * person sees and can revoke it; each `use` checks again that it stands and that the person is
+ * active and meets the workspace's two-factor policy, and every call made with it is checked
+ * against their rights at that moment.
+ */
+export interface ComponentDelegations {
+  /** Stores a delegation from the signed-in person; returns its id. */
+  readonly grant: (person: Person, purpose: string) => Promise<string>
+  /** The person to act as, or a rejection when it was revoked or no longer holds. */
+  readonly use: (delegationId: string) => Promise<Person>
+  readonly revoke: (delegationId: string) => Promise<void>
+}
+
+/** An operator command: `audit component <id> <name> [args…]`. */
+export interface ComponentCli {
+  readonly command: (
+    name: string,
+    run: (
+      args: ReadonlyArray<string>,
+      io: { readonly print: (line: string) => void },
+    ) => Promise<void>,
+  ) => void
 }
 
 export interface ServerHost {
@@ -251,8 +650,14 @@ export interface ServerHost {
   readonly url: string
   readonly log: ComponentLogger
   readonly db: ComponentDatabase
+  /**
+   * One transaction for its own SQL and core services: `tx.query` runs in its schema, `tx.tasks`
+   * and the others run core's commands (with their authorization, audit entries and events) in
+   * core's schema, so a table of its own named like one of core's is never mixed up.
+   */
+  readonly transaction: <A>(run: (tx: ComponentTransaction) => Promise<A>) => Promise<A>
   readonly secrets: ComponentSecrets
-  readonly users: ComponentUsers
+  readonly people: ComponentPeople
   readonly http: ComponentHttp
   readonly jobs: ComponentJobs
   readonly events: ComponentEvents
@@ -261,15 +666,45 @@ export interface ServerHost {
   readonly search: ComponentSearch
   readonly trail: ComponentTrail
   readonly net: ComponentNet
+  readonly services: ComponentServices
+  readonly hooks: ComponentHooks
+  readonly items: ItemsService
+  readonly references: ReferencesService
+  readonly tags: TagsService
+  readonly tasks: TasksService
+  readonly docs: DocsService
+  readonly chat: ChatService
+  readonly projects: ProjectsService
+  readonly files: FilesService
+  /** The component itself: may only create and change items of its own types. */
+  readonly self: Acting
+  readonly delegations: ComponentDelegations
+  readonly cli: ComponentCli
+  /** Adds demo data when a workspace is seeded with demo content. */
+  readonly seed: (run: (as: Acting) => Promise<void>) => void
+}
+
+/** Core services and its own SQL on one connection: see `ServerHost.transaction`. */
+export interface ComponentTransaction extends ComponentQueries {
+  readonly items: Omit<ItemsService, "define" | "readableSql">
+  readonly tasks: TasksService
+  readonly docs: DocsService
+  readonly chat: ChatService
+  readonly emit: ComponentEvents["emit"]
 }
 
 export interface ComponentServer {
   /**
-   * Registers routes, jobs and handlers, and may start background work. The returned function runs
-   * when the component is disabled, updated or the server stops, and must end that work.
+   * Registers handlers: routes, hooks, jobs, events, item types, services. No I/O: the host's
+   * other calls reject until `activate`. Runs for every enabled component before any activates.
    */
-  readonly activate: (host: ServerHost) => Promise<(() => Promise<void>) | void>
+  readonly register?: (host: ServerHost) => void
+  /**
+   * Starts work; may use required services and still register. The returned function runs when
+   * the component is disabled, updated or the server stops, and must end that work.
+   */
+  readonly activate?: (host: ServerHost) => Promise<(() => Promise<void>) | void>
 }
 
 /** Types a component's server module; returns it unchanged. */
-export const defineServer = (server: ComponentServer): ComponentServer => server
+export const defineComponent = (server: ComponentServer): ComponentServer => server

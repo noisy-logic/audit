@@ -28,11 +28,11 @@ export const peopleRoutes = (ctx: MailContext): void => {
     // Members, with an address only where the app shows it to this person, or where the person's
     // own mail already holds it: Mail never reveals an address the app hides.
     const listed = new Set(contacts.map((contact) => contact.address))
-    const members = await host.users.search(user.id, q, limit)
+    const members = await host.people.search(user.id, q, limit)
     const hidden = new Map<string, string>()
     for (const member of members) {
       if (member.email !== null) continue
-      const known = (await host.users.get(member.id))?.email.toLowerCase()
+      const known = (await host.people.get(member.id))?.email.toLowerCase()
       if (known !== undefined) hidden.set(member.id, known)
     }
     const knownHidden = new Set(

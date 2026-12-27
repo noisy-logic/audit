@@ -13,6 +13,7 @@ import { holds } from "@audit/domain/permissions"
 import { Effect } from "effect"
 import { Authz } from "../authz.ts"
 import { rrf } from "../ai/chunk.ts"
+import { ComponentHooks, ComponentRankers } from "../components/hooks.ts"
 import { itemRoutes } from "../items.ts"
 import { semanticEntityIds } from "../ai/retrieval.ts"
 import {
@@ -204,7 +205,7 @@ export const search = (query: SearchQuery) =>
         const rows = yield* reads.listHits(ids, q)
         const rebuilt = yield* (yield* SearchStore).hasDerivedUpgrade(DERIVED_UPGRADE)
         const byId = new Map(rows.map((row) => [row.id, row]))
-        return yield* openableHits(
+        const hits = yield* openableHits(
           actor,
           ids.flatMap((id) => {
             const hit = byId.get(id)
@@ -212,15 +213,40 @@ export const search = (query: SearchQuery) =>
             return [rebuilt ? hit : { ...hit, snippet: null }]
           }),
         )
+        // Components may reorder or drop hits; they cannot add any.
+        const shaped = yield* (yield* ComponentHooks).transform(
+          "search.results",
+          hits.map((hit) => ({ itemId: hit.entityId, type: hit.type, title: hit.title })),
+          { userId },
+        )
+        const hitById = new Map(hits.map((hit) => [hit.entityId as string, hit]))
+        return shaped.flatMap((item) => {
+          const hit = hitById.get(item.itemId)
+          if (hit === undefined) return []
+          hitById.delete(item.itemId)
+          return [hit]
+        })
       })
 
     let semanticIds: ReadonlyArray<string> = []
     if (q !== "" && cursor.mode !== "trgm") semanticIds = yield* semanticEntityIds(q, {})
+    // Components' rankings of core items (semantic closeness, say), fused like the semantic one.
+    const componentRankings =
+      q !== "" && cursor.mode !== "trgm" && userId !== null
+        ? yield* (yield* ComponentRankers).rank({ userId, text: q, limit: FUSED_POOL })
+        : []
 
-    if (q !== "" && (cursor.mode === "fused" || semanticIds.length > 0)) {
+    if (
+      q !== "" &&
+      (cursor.mode === "fused" || semanticIds.length > 0 || componentRankings.length > 0)
+    ) {
       // Lexical and semantic rankings fused by reciprocal rank; the page is cut from the fused list.
       const lexical = (yield* collect("fts", null, FUSED_POOL)).rows
-      const fused = rrf([lexical.map((row) => row.id), [...semanticIds]]).map((item) => item.key)
+      const fused = rrf([
+        lexical.map((row) => row.id),
+        [...semanticIds],
+        ...componentRankings.map((ranking) => [...ranking]),
+      ]).map((item) => item.key)
       const passing = new Set(yield* reads.listVisibleIds(actor, filter, fused))
       const ordered = fused.filter((id) => passing.has(id))
       const start = cursor.offset

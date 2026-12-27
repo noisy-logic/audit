@@ -20,7 +20,7 @@ import {
 import { Locale } from "@audit/domain/identity/schema"
 import { ComponentNotificationKind } from "@audit/domain/notifications/schema"
 import { EntityId, UserId } from "@audit/domain/ids"
-import { isResourceAction } from "@audit/domain/permissions"
+import { isResourceAction, type Permission } from "@audit/domain/permissions"
 import type { WorkspaceRole } from "@audit/domain/roles"
 import { Effect, Redacted, Schema } from "effect"
 import { Authz } from "../authz.ts"
@@ -50,6 +50,8 @@ export const componentJob = defineJob(
   }),
   // Components talk to other servers: a short outage should not cost a job.
   { retryLimit: 5, retryDelaySeconds: 30, retryDelayMaxSeconds: 600 },
+  // A job whose server died goes on elsewhere within seconds (the runtime reclaims it).
+  10,
 )
 
 /** The schedule key of a component's job: schedules are per component and job. */
@@ -165,6 +167,23 @@ export const memberCan = (userId: string, action: string, entityId: string) =>
       .pipe(Effect.provideService(CurrentActor, { _tag: "user", userId, role }))
   })
 
+/**
+ * Whether an active member holds `permission`: workspace-wide, or with `projectId` also through a
+ * role assigned on that project.
+ */
+export const memberHolds = (userId: string, permission: Permission, projectId: string | null) =>
+  Effect.gen(function* () {
+    if (!Schema.is(UserId)(userId)) return false
+    const authz = yield* Authz
+    const role = yield* authz.workspaceRole(userId)
+    if (role === null) return false
+    return yield* authz.requirePermission(permission, projectId ?? undefined).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+      Effect.provideService(CurrentActor, { _tag: "user", userId, role }),
+    )
+  })
+
 const componentActor = (id: ComponentId): Actor => ({ _tag: "system", reason: `component:${id}` })
 
 export interface ComponentNotification {
@@ -274,24 +293,18 @@ export const publishComponentRealtime = (
     ])
   })
 
-/** An audit entry `component.<id>.<action>`, as the member who did it or as the component. */
+/**
+ * An audit entry `component.<id>.<action>`, as the current actor: the component acting for a
+ * person (the log shows both) or as itself.
+ */
 export const recordComponentTrail = (
   id: ComponentId,
-  entry: {
-    readonly action: string
-    readonly userId: string | null
-    readonly details: Readonly<Record<string, unknown>>
-  },
+  entry: { readonly action: string; readonly details: Readonly<Record<string, unknown>> },
 ) =>
   Effect.gen(function* () {
     yield* check(trailActionProblem(entry.action))
-    const authz = yield* Authz
-    const userId = entry.userId !== null && Schema.is(UserId)(entry.userId) ? entry.userId : null
-    const role = userId === null ? null : yield* authz.workspaceRole(userId)
-    const actor: Actor =
-      userId === null || role === null ? componentActor(id) : { _tag: "user", userId, role }
     yield* writeTrail({
       action: `component.${id}.${entry.action}`,
       details: { ...entry.details, componentId: id },
-    }).pipe(Effect.provideService(CurrentActor, actor))
+    })
   })

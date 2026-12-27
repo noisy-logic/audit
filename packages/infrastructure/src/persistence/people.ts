@@ -414,7 +414,13 @@ export const PeopleReadsLive = Layer.effect(
             entityId: trailEvents.entityId,
           })
           .from(trailEvents)
-          .where(and(eq(trailEvents.actorType, "user"), eq(trailEvents.actorId, userId)))
+          .where(
+            or(
+              and(eq(trailEvents.actorType, "user"), eq(trailEvents.actorId, userId)),
+              // What the AI or a component did in their name is theirs too.
+              eq(trailEvents.onBehalfOf, userId),
+            ),
+          )
           .orderBy(asc(trailEvents.seq))
           .pipe(Effect.orDie),
     })
