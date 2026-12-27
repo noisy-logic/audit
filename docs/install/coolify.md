@@ -1,7 +1,7 @@
 # Install on Coolify
 
 The repository includes `deploy/coolify.yml`, a Docker Compose resource for Coolify. It runs the
-published, signed release image `ghcr.io/dark1zinn/audit` and uses Coolify's generated `SERVICE_*`
+published, signed release image `ghcr.io/noisy-logic/audit` and uses Coolify's generated `SERVICE_*`
 values, so you do not manage secrets by hand. `deploy/coolify.build.yml` is the same resource built
 from source; see [Build from source](#build-from-source).
 
@@ -29,7 +29,7 @@ unless you set `AUDIT_BIND` (for example `0.0.0.0`).
 
 ## 3. Deploy
 
-Deploy the resource. The `app` service pulls `ghcr.io/dark1zinn/audit:2`, waits for the `postgres`
+Deploy the resource. The `app` service pulls `ghcr.io/noisy-logic/audit:3`, waits for the `postgres`
 service to be healthy, and starts `audit serve`. The app health check calls `/readyz`.
 
 Postgres creates the `audit_app` login from `APP_DB_PASSWORD` when its volume is first
@@ -41,18 +41,25 @@ Open the assigned domain and complete setup as described in [Docker Compose inst
 
 ## Choose the image version
 
-By default the resource runs the tag `2`, which always points at the newest 2.x.y release; redeploy
+By default the resource runs the tag `3`, which always points at the newest 3.x.y release; redeploy
 to pull it. To stay on one release, set `AUDIT_IMAGE_TAG` in the resource environment:
 
 | `AUDIT_IMAGE_TAG` | Runs                                |
 | ----------------- | ----------------------------------- |
-| `2` (default)     | the newest 2.x.y release            |
-| `2.0`             | the newest 2.0.x patch release      |
-| `2.0.0`           | exactly 2.0.0; change it to upgrade |
+| `3` (default)     | the newest 3.x.y release            |
+| `3.0`             | the newest 3.0.x patch release      |
+| `3.0.0`           | exactly 3.0.0; change it to upgrade |
 
 Every release is listed on the [GitHub releases page](https://github.com/noisy-logic/audit/releases)
 with its image digest and the command that verifies the image signature. Take a backup before
 moving to a new minor or major version; see [backups and upgrades](/operations/backups-and-upgrades).
+
+::: warning Coming from 2.x
+The template used to run the tag `2` of `ghcr.io/dark1zinn/audit`. A resource that follows this
+repository gets version 3 at its next deploy, and the upgrade cannot be undone without a backup:
+read [Upgrade from 2.x to 3](/operations/upgrade-to-3) first. To stay on 2.x until you are ready,
+set `AUDIT_IMAGE=ghcr.io/dark1zinn/audit` and `AUDIT_IMAGE_TAG=2` in the resource environment.
+:::
 
 ## Build from source
 
@@ -60,7 +67,7 @@ To run your own changes, or a commit that has no release, set the compose file p
 `deploy/coolify.build.yml` instead. It defines the same services, values, ports and volumes, but
 the `app` service builds `deploy/Dockerfile` from the repository on every deploy, which runs the
 web build and `bun build --compile` on the Coolify server: slower and memory-heavy.
-`AUDIT_IMAGE_TAG` has no effect there. Switching between the two files keeps the `pgdata` and
+`AUDIT_IMAGE` and `AUDIT_IMAGE_TAG` have no effect there. Switching between the two files keeps the `pgdata` and
 `files` volumes.
 
 ## Notes

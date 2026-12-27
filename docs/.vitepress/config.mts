@@ -70,6 +70,7 @@ export default defineConfig({
         text: "Operations",
         items: [
           { text: "Backups and upgrades", link: "/operations/backups-and-upgrades" },
+          { text: "Upgrade from 2.x to 3", link: "/operations/upgrade-to-3" },
           { text: "Capacity", link: "/operations/capacity" },
         ],
       },

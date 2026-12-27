@@ -72,7 +72,8 @@ startup if there is no backup newer than 24 hours.
 
 ## Upgrades
 
-1. Read the release notes for the target version.
+1. Read the release notes for the target version. From 2.x to 3, follow
+   [Upgrade from 2.x to 3](/operations/upgrade-to-3).
 2. Take a backup (above) and keep it until the upgrade is verified.
 3. Pull the new code or image and rebuild:
 
