@@ -578,7 +578,10 @@ const LabelsSection = () => {
                 callApi((api) =>
                   api.boards.createLabel({
                     params: { projectId: project().id },
-                    payload: { name: t`New label`, color: (session.data?.workspace.accentColor ?? "") as never },
+                    payload: {
+                      name: t`New label`,
+                      color: (session.data?.workspace.accentColor ?? "") as never,
+                    },
                   }),
                 ).then(refresh),
               t`Label added`,
