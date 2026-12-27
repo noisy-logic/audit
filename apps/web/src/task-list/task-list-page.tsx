@@ -19,7 +19,7 @@ import {
 } from "@audit/web-core/queries"
 import { pinnedProjects, setPinned } from "@audit/web-core/sidebar"
 import { tagTreeQuery } from "@audit/web-core/tags/queries"
-import { type ListSort, projectTaskListQuery, syncProjectListRow } from "@audit/web-core/tasks/mine"
+import { projectTaskListQuery, syncProjectListRow } from "@audit/web-core/tasks/mine"
 import { countActiveFilters } from "@audit/web-core/tasks/search"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
@@ -32,13 +32,18 @@ import { createMemo, createSignal, Show, type Accessor } from "solid-js"
 import { BoardHeader, type HeaderData } from "../board/board-header.tsx"
 import { createViewDialogs } from "../board/board-dialogs.tsx"
 import { createBoardKeyboard } from "../board/board-keyboard.ts"
-import { createBoardPanel } from "../board/board-panel.tsx"
-import { filtersOf, patched, type BoardSearch, type SearchPatch } from "../board/board-search.ts"
+import { createBoardPanel, numberedTasks } from "../board/board-panel.tsx"
+import {
+  filtersOf,
+  listOrderOf,
+  patched,
+  type BoardSearch,
+  type SearchPatch,
+} from "../board/board-search.ts"
 import { createBoardSelection } from "../board/board-selection.ts"
 import { BulkBar } from "../board/bulk-bar.tsx"
 import { boardColumnsQuery } from "../board/columns-query.ts"
 import { NewTaskDialog } from "../board/new-task-dialog.tsx"
-import { numberedTasks } from "../board/panel-tasks.tsx"
 import { fromStore, useOnline } from "../lib/reactive.ts"
 import { projectRights, useProject } from "../projects/project-context.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
@@ -51,12 +56,6 @@ export interface TaskListPageProps {
   readonly search: Accessor<BoardSearch>
   readonly setSearch: (next: BoardSearch, options?: { replace?: boolean }) => void
 }
-
-/** The list's order unless the address names one: the board's. */
-export const listOrderOf = (search: BoardSearch): ListSort => ({
-  sort: search.sort ?? "position",
-  dir: search.sortDir ?? "asc",
-})
 
 /** The project's tasks as a table, or why there are none. */
 export const TaskListPage = (props: TaskListPageProps) => {
@@ -339,7 +338,7 @@ const ListScreen = (
         selection={selection}
         targets={columns.data?.columns ?? []}
         onMove={moveSelected}
-        onDelete={(ids, label) => deleteTasksLater(queryClient, props.boardId, ids, label)}
+        onDelete={(ids, label) => deleteTasksLater(queryClient, ids, label)}
         editable={editable()}
       />
       {panel.element}

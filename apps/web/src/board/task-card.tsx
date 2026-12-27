@@ -1,6 +1,7 @@
 import { shortTaskRef } from "@audit/domain/projects/refs"
 import type { TaskCard } from "@audit/domain/tasks/schema"
 import { BoardCard } from "@audit/kit/board"
+import { iconCopies } from "@audit/kit/icon-copy.ts"
 import { cx, iconButton } from "@audit/kit/recipes.ts"
 import { t } from "@lingui/core/macro"
 import Ellipsis from "lucide-solid/icons/ellipsis"
@@ -8,6 +9,10 @@ import GripVertical from "lucide-solid/icons/grip-vertical"
 import Check from "lucide-solid/icons/check"
 import { Show } from "solid-js"
 import { dueLabel } from "./dates.ts"
+
+// On every card: copied, not built anew for each card.
+const gripIcon = iconCopies(GripVertical, 14)
+const menuIcon = iconCopies(Ellipsis, 14)
 
 export interface TaskCardViewProps {
   readonly task: TaskCard
@@ -137,7 +142,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
               onKeyDown={(event) => props.onGripKey(event)}
               onBlur={() => props.onGripBlur()}
             >
-              <GripVertical size={14} aria-hidden="true" />
+              {gripIcon()}
             </button>
           </Show>
         }
@@ -175,7 +180,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
               props.onMenu(event.currentTarget, event.detail === 0)
             }}
           >
-            <Ellipsis size={14} aria-hidden="true" />
+            {menuIcon()}
           </button>
         }
       />

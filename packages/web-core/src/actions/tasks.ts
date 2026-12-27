@@ -175,7 +175,7 @@ export const taskActions = (
             label: t`Delete`,
             icon: "trash-2",
             variant: "destructive",
-            run: () => deleteTasksLater(queryClient, task.boardId, [task.id], name),
+            run: () => deleteTasksLater(queryClient, [task.id], name),
           },
         ]
       : [],

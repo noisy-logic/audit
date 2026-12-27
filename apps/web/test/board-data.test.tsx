@@ -83,7 +83,7 @@ describe("the board's data", () => {
     setToaster((notice) => void notices.push(notice))
     const queryClient = seeded()
     const { data } = mount(queryClient)
-    deleteTasksLater(queryClient, boardId, [taskId("a")], "#1")
+    deleteTasksLater(queryClient, [taskId("a")], "#1")
     expect(data().tasks().has(taskId("a"))).toBe(false)
     expect(data().lanes()[todo]).toEqual([taskId("b")])
     expect(data().column(todo)?.taskCount).toBe(3)

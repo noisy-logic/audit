@@ -1,5 +1,6 @@
 import { DuePreset, dueWindow, type ListTasksQuery } from "@audit/domain/tasks/schema"
 import { validateBoardSearch } from "@audit/web-core/board/model"
+import type { ListSort } from "@audit/web-core/tasks/mine"
 import { parseCommentId, parseOpenTask } from "@audit/web-core/tasks/search"
 
 /**
@@ -54,6 +55,12 @@ export const filtersOf = ({
   groupBy: _groupBy,
   ...filters
 }: BoardSearch): ListTasksQuery => filters
+
+/** The task list's order unless the address names one: the board's. */
+export const listOrderOf = (search: BoardSearch): ListSort => ({
+  sort: search.sort ?? "position",
+  dir: search.sortDir ?? "asc",
+})
 
 /**
  * The due preset the filters ask for: `due`, or (an address or view from before presets were

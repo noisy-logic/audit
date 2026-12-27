@@ -1,9 +1,9 @@
 import { loadTaskList } from "@audit/web-core/route-data"
 import { createFileRoute } from "@tanstack/solid-router"
-import { filtersOf, validateSearch, type BoardSearch } from "../board/board-search.ts"
+import { filtersOf, listOrderOf, validateSearch, type BoardSearch } from "../board/board-search.ts"
 import { strictSearch } from "../lib/search.ts"
 import { ProjectSkeleton } from "../projects/project-context.tsx"
-import { listOrderOf, TaskListPage } from "../task-list/task-list-page.tsx"
+import { TaskListPage } from "../task-list/task-list-page.tsx"
 
 export const Route = createFileRoute("/_app/p/$slug/list")({
   staticData: { screen: true },

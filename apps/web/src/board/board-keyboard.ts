@@ -134,6 +134,8 @@ export const createBoardKeyboard = (options: {
     // After the redraw, and after a menu or notice that is closing handed focus back to what is
     // gone: while focus is still in one of those, it is not settled yet.
     const settle = () => {
+      // The page that moved the card is placing focus itself (a keyboard drop on its grip).
+      if (selection.focusing()) return
       const active = document.activeElement
       if (active !== null && active !== document.body) {
         if (active.closest("[role=menu], [role=region]") !== null && frames++ < 60)

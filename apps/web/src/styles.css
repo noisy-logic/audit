@@ -27,10 +27,11 @@
 }
 
 /*
- * The task list's columns: the select box, the title, then the ref, status, priority, assignees,
- * due date and tags from 768 px; below that only the select box, the title and the due date.
+ * The task list's columns by the room the table has: the select box, the title and the due date;
+ * from 40rem the ref, priority and assignees as well; from 56rem the status and tags too.
  */
 :root {
   --task-list-cols: 2.5rem minmax(0, 1fr) 6rem;
+  --task-list-cols-mid: 2.5rem minmax(10rem, 1fr) 8rem 7rem 6rem 6rem;
   --task-list-cols-wide: 2.5rem minmax(12rem, 1fr) 8rem 9rem 7rem 6rem 7rem minmax(0, 10rem);
 }

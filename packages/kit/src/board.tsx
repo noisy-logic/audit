@@ -9,9 +9,16 @@ import { createContext, createSignal, For, Show, useContext, type JSX } from "so
 import { AvatarGroup } from "./avatar.tsx"
 import { Badge } from "./badge.tsx"
 import { IconButton } from "./button.tsx"
+import { iconCopies } from "./icon-copy.ts"
 import { Menu, type MenuEntry } from "./menu.tsx"
 import { card, cx, iconButton, type Tone } from "./recipes.ts"
 import { useStrings } from "./strings.tsx"
+
+// Every card draws these: copied, not built anew for each card.
+const calendarIcon = iconCopies(CalendarDays, 12)
+const overdueIcon = iconCopies(CircleAlert, 12)
+const subtasksIcon = iconCopies(ListChecks, 12)
+const commentsIcon = iconCopies(MessageSquare, 12)
 
 export type BoardColumnProps = {
   title: string
@@ -27,6 +34,8 @@ export type BoardColumnProps = {
   onCollapsedChange?: (collapsed: boolean) => void
   /** Shown when the column has no cards. */
   empty?: JSX.Element
+  /** A line under the header saying which cards the column holds, when not all of them. */
+  note?: string
   /** Under the cards, outside their scroll area (a quick add field). */
   footer?: JSX.Element
   /** The cards' scroll area, for a virtual list or autoscroll while dragging. */
@@ -81,6 +90,9 @@ export const BoardColumn = (props: BoardColumnProps) => {
           <p class="mt-2 flex items-center gap-2 text-sm font-medium text-fg-subtle [writing-mode:vertical-rl]">
             <span dir="auto">{props.title}</span>
             {count()}
+            <Show when={props.note}>
+              <span class="text-xs font-normal">{props.note}</span>
+            </Show>
           </p>
         </section>
       }
@@ -155,6 +167,9 @@ export const BoardColumn = (props: BoardColumnProps) => {
             </Show>
           </div>
         </header>
+        <Show when={props.note}>
+          <p class="-mt-1 shrink-0 px-3 pb-1.5 text-xs text-fg-subtle">{props.note}</p>
+        </Show>
         <div
           ref={(element) => props.scrollRef?.(element)}
           class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-y-auto px-2 pt-0.5 pb-2"
@@ -333,7 +348,10 @@ export const BoardCard = (props: BoardCardProps) => {
         <Show when={props.selecting && props.select}>
           <span class="relative z-10 -me-1 flex h-5 items-center">{props.select}</span>
         </Show>
-        <span class="font-mono tabular-nums">{props.taskRef}</span>
+        {/* A long project name in the ref stops at the card's edge. */}
+        <span dir="auto" class="max-w-full min-w-0 truncate font-mono tabular-nums">
+          {props.taskRef}
+        </span>
         <Show when={props.priority}>{(priority) => <PriorityMark priority={priority()} />}</Show>
         <Show when={props.due}>
           {(due) => (
@@ -344,8 +362,8 @@ export const BoardCard = (props: BoardCardProps) => {
               )}
             >
               {/* Overdue is an alert sign as well as red, for those who do not see the red. */}
-              <Show when={due().overdue} fallback={<CalendarDays size={12} aria-hidden="true" />}>
-                <CircleAlert size={12} aria-hidden="true" />
+              <Show when={due().overdue} fallback={calendarIcon()}>
+                {overdueIcon()}
               </Show>
               {due().text}
               <Show when={due().overdue}>
@@ -357,7 +375,7 @@ export const BoardCard = (props: BoardCardProps) => {
         <Show when={props.subtasks}>
           {(subtasks) => (
             <span class="inline-flex items-center gap-1 tabular-nums">
-              <ListChecks size={12} aria-hidden="true" />
+              {subtasksIcon()}
               <span aria-hidden="true">
                 {subtasks().done}/{subtasks().total}
               </span>
@@ -368,7 +386,7 @@ export const BoardCard = (props: BoardCardProps) => {
         <Show when={props.comments}>
           {(comments) => (
             <span class="inline-flex items-center gap-1 tabular-nums">
-              <MessageSquare size={12} aria-hidden="true" />
+              {commentsIcon()}
               <span aria-hidden="true">{comments()}</span>
               <span class="sr-only">{strings.comments(comments())}</span>
             </span>

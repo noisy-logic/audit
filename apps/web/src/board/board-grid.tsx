@@ -61,6 +61,8 @@ export const BoardGrid = (props: {
   columnMenu?: (column: BoardColumn, index: number) => ReadonlyArray<MenuEntry>
   /** "Add column", for who may manage columns. */
   onNewColumn?: () => void
+  /** Which cards a column holds, when not all of them. */
+  columnNote?: (column: BoardColumn) => string | undefined
   /** Each column's quick add; none where cards are not added in a column. */
   onQuickAdd?: (title: string, columnId: string) => Promise<unknown>
   editable: boolean
@@ -267,6 +269,8 @@ export const BoardGrid = (props: {
               <ColumnView
                 column={column()}
                 ids={data().lanes()[columnId] ?? []}
+                withContext={props.projectName !== undefined}
+                note={props.columnNote?.(column())}
                 keep={selection().tabStop()}
                 collapsed={selection().collapsed().has(columnId)}
                 onCollapsedChange={(value) => selection().setCollapsed(columnId, value)}

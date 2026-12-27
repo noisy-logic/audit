@@ -1,6 +1,6 @@
 import type { BoardId, TaskId, UserId } from "@audit/domain/ids"
 import type { ColumnCategory } from "@audit/domain/projects/schema"
-import type { MyTasksFilter } from "@audit/domain/tasks/schema"
+import { type MyTasksFilter, RECENT_SETTLED_DAYS } from "@audit/domain/tasks/schema"
 import { Button, IconButton } from "@audit/kit/button"
 import { SegmentedControl } from "@audit/kit/choice"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
@@ -16,12 +16,11 @@ import { tagTreeQuery } from "@audit/web-core/tags/queries"
 import { categoryNames } from "@audit/web-core/tasks/labels"
 import {
   ANYONE,
-  type ListSort,
+  myListOrder,
   type MyTasksLayout,
   type MyTasksSearch,
   myTasksFilterOf,
   myTasksListQuery,
-  myTasksViewQuery,
   readMyTasksLayout,
   syncMyTask,
   writeMyTasksLayout,
@@ -47,14 +46,13 @@ import {
 } from "solid-js"
 import { BoardGrid } from "../board/board-grid.tsx"
 import { createBoardKeyboard } from "../board/board-keyboard.ts"
-import { createBoardPanel, type PanelTasks } from "../board/board-panel.tsx"
+import { createBoardPanel, type PanelTasks, tasksById } from "../board/board-panel.tsx"
 import { createBoardSelection, scrollMotion } from "../board/board-selection.ts"
 import { BulkBar } from "../board/bulk-bar.tsx"
 import { ColumnStrip } from "../board/column-strip.tsx"
 import { boardColumnsQuery } from "../board/columns-query.ts"
 import { createBoardDrag } from "../board/drag.ts"
 import { NewTaskDialog } from "../board/new-task-dialog.tsx"
-import { tasksById } from "../board/panel-tasks.tsx"
 import {
   activeTaskFilters,
   assigneeOptions,
@@ -69,7 +67,7 @@ import { usePaletteCommands } from "../shell/palette.tsx"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { useTaskRows } from "../task-list/list-data.ts"
 import { TaskTable } from "../task-list/task-table.tsx"
-import { FOLDED_CATEGORIES, moveToCategory, targetsOf, useMyTasksData } from "./my-tasks-data.ts"
+import { boardTargets, FOLDED_CATEGORIES, moveToCategory, useMyTasksData } from "./my-tasks-data.ts"
 
 export interface MyTasksPageProps {
   readonly search: Accessor<MyTasksSearch>
@@ -77,12 +75,6 @@ export interface MyTasksPageProps {
 }
 
 type Patch = { readonly [Key in keyof MyTasksSearch]?: MyTasksSearch[Key] | undefined }
-
-/** The list's order unless the address names one: due date, then priority. */
-export const myListOrder = (search: MyTasksSearch): ListSort => ({
-  sort: search.sort ?? "due",
-  dir: search.sortDir ?? "asc",
-})
 
 /**
  * Tasks across every project the person may see, theirs by default: a board whose columns are
@@ -260,9 +252,22 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
           }
           actions={
             <Show when={writableProjects().length > 0}>
-              <Button variant="primary" icon={Plus} class="max-md:hidden" onClick={newTask}>
+              {/* As on the board: short of room, the button keeps its icon only. */}
+              <Button
+                variant="primary"
+                icon={Plus}
+                class="max-md:hidden @max-header-label:hidden"
+                onClick={newTask}
+              >
                 {t`New task`}
               </Button>
+              <IconButton
+                variant="primary"
+                icon={Plus}
+                label={t`New task`}
+                class="max-md:hidden @header-label:hidden"
+                onClick={newTask}
+              />
             </Show>
           }
           toolbar={
@@ -416,10 +421,12 @@ const MyTasksBoard = (props: LayoutProps) => {
   const data = useMyTasksData(props.filter, props.filtered)
   const selection = createBoardSelection({ key: "my-tasks", folded: FOLDED_CATEGORIES }, data)
   const moving = new Set<string>()
-  // Cards this page moves itself: the keys do not say they moved away under the person.
+  // Cards this page moves itself: the keys do not say they moved away under the person. Marked
+  // before the move, whose cache write redraws the lanes at once.
   const moveTo = (ids: ReadonlyArray<string>, category: string) => {
+    for (const id of ids) moving.add(id)
     const { moved, done } = data.moveTo(ids, category)
-    for (const id of moved) moving.add(id)
+    for (const id of ids) if (!moved.includes(id)) moving.delete(id)
     void done.finally(() => moved.forEach((id) => moving.delete(id)))
     return moved
   }
@@ -514,6 +521,14 @@ const MyTasksBoard = (props: LayoutProps) => {
               keyOf={(task) => task.id}
               onOpen={(task) => props.update({ task: task.id, comment: undefined })}
               projectName={props.projectName}
+              columnNote={(column) =>
+                FOLDED_CATEGORIES.includes(column.category)
+                  ? plural(RECENT_SETTLED_DAYS, {
+                      one: "Changed in the last day",
+                      other: "Changed in the last # days",
+                    })
+                  : undefined
+              }
               dim={data.view.isPlaceholderData}
               selection={selection}
               reorder={reorder}
@@ -534,10 +549,7 @@ const MyTasksBoard = (props: LayoutProps) => {
           selection.clear()
           reorder.moveTo(ids, category)
         }}
-        onDelete={(ids, label) => {
-          const first = data.tasks().get(ids[0] ?? "")
-          if (first !== undefined) deleteTasksLater(queryClient, first.boardId, ids, label)
-        }}
+        onDelete={(ids, label) => deleteTasksLater(queryClient, ids, label)}
         editable={props.editable()}
       />
       {panel.element}
@@ -555,9 +567,6 @@ const MyTasksList = (props: LayoutProps) => {
     () => myTasksListQuery(props.filter(), order()),
     (task) => task.ref ?? `#${task.number}`,
   )
-  // Where "Move to" sends a task in its own project: the board's answer has it, at one card a
-  // category.
-  const targets = useQuery(() => ({ ...myTasksViewQuery({ ...props.filter(), limit: 1 }) }))
   const members = useQuery(() => membersQuery)
   const memberNames = createMemo(
     () =>
@@ -631,19 +640,21 @@ const MyTasksList = (props: LayoutProps) => {
         targets={categories()}
         onMove={(category) => {
           const cards = [...selection.selected()].flatMap((id) => rows.tasks().get(id) ?? [])
+          const filter = props.filter()
           selection.clear()
-          moveToCategory(queryClient, {
-            cards,
-            category: category as ColumnCategory,
-            targets: targetsOf(targets.data),
-            filter: props.filter(),
-          })
+          // Where each task goes in its own project: its board's columns say.
+          void boardTargets(queryClient, cards).then(
+            (targets) =>
+              moveToCategory(queryClient, {
+                cards,
+                category: category as ColumnCategory,
+                targets,
+                filter,
+              }),
+            () => toast({ tone: "error", title: t`Could not move the tasks.` }),
+          )
         }}
-        onDelete={(ids, label) => {
-          const first = rows.tasks().get(ids[0] ?? "")
-          if (first !== undefined)
-            deleteTasksLater(queryClient, first.boardId, ids as TaskId[], label)
-        }}
+        onDelete={(ids, label) => deleteTasksLater(queryClient, ids as TaskId[], label)}
         editable={props.editable()}
       />
       {panel.element}

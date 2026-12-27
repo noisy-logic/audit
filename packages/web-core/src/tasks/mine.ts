@@ -131,6 +131,11 @@ export interface ListSort {
   readonly sort: typeof TaskSortField.Type
   readonly dir: SortDir
 }
+/** My tasks list's order unless the address names one: due date, then priority. */
+export const myListOrder = (search: MyTasksSearch): ListSort => ({
+  sort: search.sort ?? "due",
+  dir: search.sortDir ?? "asc",
+})
 
 /** Rows per page of a list; enough to fill a tall window twice. */
 export const LIST_PAGE = 100

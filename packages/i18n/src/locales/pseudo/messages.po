@@ -790,6 +790,10 @@ msgstr ""
 #~ msgid "{phase}: {done} of {total}"
 #~ msgstr ""
 
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+msgid "{RECENT_SETTLED_DAYS, plural, one {Changed in the last day} other {Changed in the last # days}}"
+msgstr ""
+
 #: ../../apps/web/src/sign-in.tsx
 msgid "{seconds, plural, one {Too many attempts. Try again in # second.} other {Too many attempts. Try again in # seconds.}}"
 msgstr ""
@@ -3037,6 +3041,7 @@ msgstr ""
 msgid "Could not move the task."
 msgstr ""
 
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../web-core/src/board/mutations.ts
 msgid "Could not move the tasks."
 msgstr ""

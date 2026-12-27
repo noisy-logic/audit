@@ -23,6 +23,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { createMemo, createSignal, type Accessor } from "solid-js"
 import type { BoardColumn, Lanes } from "../board/board-data.ts"
 import type { GridData } from "../board/board-grid.tsx"
+import { boardColumnsQuery } from "../board/columns-query.ts"
 import { useQuerySignal, type QuerySignal } from "../lib/query-signal.ts"
 import { fromStore } from "../lib/reactive.ts"
 
@@ -48,6 +49,29 @@ export type CategoryTargets = ReadonlyMap<string, ColumnId>
 export interface CategoryMove {
   readonly moved: ReadonlyArray<string>
   readonly done: Promise<void>
+}
+
+/**
+ * The first column of each category on the boards of `cards`, from each board's columns (cached
+ * once asked for), for a move from where no My tasks board is loaded: the list.
+ */
+export const boardTargets = async (
+  queryClient: QueryClient,
+  cards: ReadonlyArray<TaskCard>,
+): Promise<CategoryTargets> => {
+  const boards = await Promise.all(
+    [...new Set(cards.map((card) => card.boardId))].map((boardId) =>
+      queryClient.ensureQueryData(boardColumnsQuery(boardId)),
+    ),
+  )
+  const targets = new Map<string, ColumnId>()
+  // A board's columns come in their order: the first of a category is the one a card goes to.
+  for (const board of boards)
+    for (const column of board.columns) {
+      const key = `${board.boardId}:${column.category}`
+      if (!targets.has(key)) targets.set(key, column.id)
+    }
+  return targets
 }
 
 export const targetsOf = (view: MyTasksView | undefined): CategoryTargets =>

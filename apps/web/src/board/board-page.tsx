@@ -27,13 +27,12 @@ import { createBoardDialogs } from "./board-dialogs.tsx"
 import { BoardGrid } from "./board-grid.tsx"
 import { BoardHeader } from "./board-header.tsx"
 import { createBoardKeyboard } from "./board-keyboard.ts"
-import { createBoardPanel } from "./board-panel.tsx"
+import { createBoardPanel, numberedTasks } from "./board-panel.tsx"
 import { createBoardReorder } from "./board-reorder.ts"
 import { patched, type BoardSearch, type SearchPatch } from "./board-search.ts"
 import { createBoardSelection, scrollMotion } from "./board-selection.ts"
 import { BulkBar } from "./bulk-bar.tsx"
 import { ColumnStrip } from "./column-strip.tsx"
-import { numberedTasks } from "./panel-tasks.tsx"
 
 export interface BoardPageProps {
   readonly search: Accessor<BoardSearch>
@@ -316,7 +315,7 @@ const BoardScreen = (
         selection={selection}
         targets={data.columns()}
         onMove={reorder.moveSelected}
-        onDelete={(ids, label) => deleteTasksLater(queryClient, props.boardId, ids, label)}
+        onDelete={(ids, label) => deleteTasksLater(queryClient, ids, label)}
         editable={editable()}
       />
       {panel.element}

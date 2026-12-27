@@ -34,8 +34,10 @@ export interface BoardSelection {
   readonly setActive: (id: string) => void
   readonly collapsed: Accessor<ReadonlySet<string>>
   readonly setCollapsed: (columnId: string, collapsed: boolean) => void
-  /** Focuses a card's title or grip once its column has drawn it. */
+  /** Focuses a card's title or grip once its column has drawn it; the latest request wins. */
   readonly focusCard: (id: string | undefined, target?: "title" | "grip", column?: string) => void
+  /** A `focusCard` is waiting for its card to be drawn. */
+  readonly focusing: () => boolean
   /** The board's horizontal scroll area. */
   readonly board: () => HTMLElement | undefined
   readonly setBoard: (element: HTMLElement) => void
@@ -72,6 +74,8 @@ export const createBoardSelection = (store: SelectionStore, data: LaneData): Boa
     if (present.length !== selected().size) setSelected(new Set(present))
   })
 
+  /** The frame of the `focusCard` in flight. */
+  let focusFrame: number | undefined
   const focusCard: BoardSelection["focusCard"] = (
     id,
     target = "title",
@@ -80,17 +84,19 @@ export const createBoardSelection = (store: SelectionStore, data: LaneData): Boa
     if (id === undefined) return
     setActive(id)
     if (column !== undefined) reveals.get(column)?.(id)
+    if (focusFrame !== undefined) cancelAnimationFrame(focusFrame)
     let tries = 0
     const attempt = () => {
+      focusFrame = undefined
       const element =
         target === "title"
           ? document.getElementById(`board-card-${id}`)
           : document.querySelector<HTMLElement>(`[data-grip-for="${id}"]`)
       const inPlace = column === undefined || element?.closest(`[data-column-id="${column}"]`)
       if (element !== null && inPlace) element.focus()
-      else if (tries++ < 20) requestAnimationFrame(attempt)
+      else if (tries++ < 20) focusFrame = requestAnimationFrame(attempt)
     }
-    requestAnimationFrame(attempt)
+    focusFrame = requestAnimationFrame(attempt)
   }
 
   const choose = (next: ReadonlySet<string>) => {
@@ -139,6 +145,7 @@ export const createBoardSelection = (store: SelectionStore, data: LaneData): Boa
     collapsed,
     setCollapsed,
     focusCard,
+    focusing: () => focusFrame !== undefined,
     board: () => board,
     setBoard: (element) => (board = element),
     reveals,

@@ -11,7 +11,7 @@
  */
 import { plural, t } from "@lingui/core/macro"
 import type { QueryClient } from "@tanstack/query-core"
-import type { BoardId, TaskId } from "@audit/domain/ids"
+import type { TaskId } from "@audit/domain/ids"
 import type { BoardView } from "@audit/domain/tasks/schema"
 import { announce } from "../announce.ts"
 import { callApi } from "../api.ts"
@@ -61,12 +61,11 @@ const flushOnLeave = () => {
 }
 
 /**
- * Deletes `tasks` of the board after `UNDO_MS`, offering Undo meanwhile. `label` names a single
- * task in the notice ("Deleted OPS-12").
+ * Deletes `tasks` after `UNDO_MS`, offering Undo meanwhile. `label` names a single task in the
+ * notice ("Deleted OPS-12").
  */
 export const deleteTasksLater = (
   queryClient: QueryClient,
-  boardId: BoardId,
   taskIds: ReadonlyArray<TaskId>,
   label: string,
 ): void => {
@@ -84,7 +83,8 @@ export const deleteTasksLater = (
       () => {
         release(ids)
         toast({ tone: "error", title: t`Could not delete. The tasks are back on the board.` })
-        return queryClient.invalidateQueries({ queryKey: ["board", boardId, "view"] })
+        // The tasks may come from several boards and show on lists and My tasks: all are reloaded.
+        return invalidateTasks(queryClient)
       },
     )
   }

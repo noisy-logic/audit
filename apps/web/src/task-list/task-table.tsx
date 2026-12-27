@@ -106,9 +106,12 @@ export const TaskTable = (props: {
       dir: props.order.sort === SORTS[column] && props.order.dir === "asc" ? "desc" : "asc",
     })
 
-  const grid = "grid grid-cols-(--task-list-cols) items-center md:grid-cols-(--task-list-cols-wide)"
+  const grid =
+    "grid grid-cols-(--task-list-cols) items-center @min-[40rem]:grid-cols-(--task-list-cols-mid) @min-[56rem]:grid-cols-(--task-list-cols-wide)"
   const cell = "min-w-0 truncate px-2"
-  const wide = "max-md:hidden"
+  // What the table has room for, not the window: the side panel and the sidebar take from it too.
+  const mid = "@max-[40rem]:hidden"
+  const full = "@max-[56rem]:hidden"
 
   const SortHeader = (header: { column: SortColumn; label: string; class?: string }) => (
     <div role="columnheader" aria-sort={sortOf(header.column)} class={cx(cell, header.class)}>
@@ -136,7 +139,7 @@ export const TaskTable = (props: {
       aria-label={props.label}
       aria-rowcount={props.rows.total() + 1}
       class={cx(
-        "flex min-h-0 flex-1 flex-col px-4 pb-4 md:px-8 lg:px-10 short:flex-none",
+        "@container flex min-h-0 flex-1 flex-col px-4 pb-4 md:px-8 lg:px-10 short:flex-none",
         !props.rows.ready() && props.rows.rows().length > 0 && "opacity-60",
       )}
     >
@@ -152,16 +155,16 @@ export const TaskTable = (props: {
           <div role="columnheader" class={cx(cell, "font-semibold text-fg-strong")}>
             {t`Title`}
           </div>
-          <SortHeader column="ref" label={t`Ref`} class={wide} />
-          <div role="columnheader" class={cx(cell, wide, "font-semibold text-fg-strong")}>
+          <SortHeader column="ref" label={t`Ref`} class={mid} />
+          <div role="columnheader" class={cx(cell, full, "font-semibold text-fg-strong")}>
             {t`Status`}
           </div>
-          <SortHeader column="priority" label={t`Priority`} class={wide} />
-          <div role="columnheader" class={cx(cell, wide, "font-semibold text-fg-strong")}>
+          <SortHeader column="priority" label={t`Priority`} class={mid} />
+          <div role="columnheader" class={cx(cell, mid, "font-semibold text-fg-strong")}>
             {t`Assignees`}
           </div>
           <SortHeader column="due" label={t`Due`} />
-          <div role="columnheader" class={cx(cell, wide, "font-semibold text-fg-strong")}>
+          <div role="columnheader" class={cx(cell, full, "font-semibold text-fg-strong")}>
             {t`Tags`}
           </div>
         </div>
@@ -264,14 +267,14 @@ export const TaskTable = (props: {
                             </div>
                             <div
                               role="cell"
-                              class={cx(cell, wide, "font-mono text-fg-subtle tabular-nums")}
+                              class={cx(cell, mid, "font-mono text-fg-subtle tabular-nums")}
                             >
                               {nameOf(shown())}
                             </div>
-                            <div role="cell" class={cx(cell, wide)}>
+                            <div role="cell" class={cx(cell, full)}>
                               {props.status(shown())}
                             </div>
-                            <div role="cell" class={cx(cell, wide, "flex items-center gap-1.5")}>
+                            <div role="cell" class={cx(cell, mid, "flex items-center gap-1.5")}>
                               <Show
                                 when={shown().priority === "none" ? undefined : shown().priority}
                               >
@@ -286,7 +289,7 @@ export const TaskTable = (props: {
                                 )}
                               </Show>
                             </div>
-                            <div role="cell" class={cx(cell, wide, "flex items-center -space-x-1")}>
+                            <div role="cell" class={cx(cell, mid, "flex items-center -space-x-1")}>
                               <For each={shown().assignees.slice(0, 3)}>
                                 {(user) => <Avatar size="xs" name={props.memberName(user)} />}
                               </For>
@@ -304,7 +307,7 @@ export const TaskTable = (props: {
                             >
                               {due()?.text ?? ""}
                             </div>
-                            <div role="cell" class={cx(cell, wide, "text-fg-subtle")}>
+                            <div role="cell" class={cx(cell, full, "text-fg-subtle")}>
                               {tags().join(" ")}
                             </div>
                           </div>

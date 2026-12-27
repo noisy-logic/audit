@@ -796,6 +796,10 @@ msgstr "{key} foi solta em {column}."
 #~ msgid "{phase}: {done} of {total}"
 #~ msgstr "{phase}: {done} de {total}"
 
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+msgid "{RECENT_SETTLED_DAYS, plural, one {Changed in the last day} other {Changed in the last # days}}"
+msgstr "{RECENT_SETTLED_DAYS, plural, one {Alteradas no último dia} other {Alteradas nos últimos # dias}}"
+
 #: ../../apps/web/src/sign-in.tsx
 msgid "{seconds, plural, one {Too many attempts. Try again in # second.} other {Too many attempts. Try again in # seconds.}}"
 msgstr "{seconds, plural, one {Tentativas demais. Tente de novo em # segundo.} other {Tentativas demais. Tente de novo em # segundos.}}"
@@ -3097,6 +3101,7 @@ msgstr "Não foi possível mover a coluna."
 msgid "Could not move the task."
 msgstr "Não foi possível mover a tarefa."
 
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../web-core/src/board/mutations.ts
 msgid "Could not move the tasks."
 msgstr "Não foi possível mover as tarefas."

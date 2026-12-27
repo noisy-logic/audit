@@ -1,8 +1,8 @@
 import { loadMyTasks } from "@audit/web-core/route-data"
-import { type MyTasksSearch, validateMyTasksSearch } from "@audit/web-core/tasks/mine"
+import { myListOrder, type MyTasksSearch, validateMyTasksSearch } from "@audit/web-core/tasks/mine"
 import { createFileRoute } from "@tanstack/solid-router"
 import { strictSearch } from "../lib/search.ts"
-import { myListOrder, MyTasksPage } from "../my-tasks/my-tasks-page.tsx"
+import { MyTasksPage } from "../my-tasks/my-tasks-page.tsx"
 import { ProjectSkeleton } from "../projects/project-context.tsx"
 
 export const Route = createFileRoute("/_app/my-tasks")({

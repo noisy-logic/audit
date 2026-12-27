@@ -113,12 +113,25 @@ export const useQuerySignal = <
 ): QuerySignal<TData, TError> => {
   const { result, observer } = follow(options)
   const data = createMemo(() => result().data)
-  // Read while nothing has come yet, so `Suspense` shows its fallback; never resolved, it is let
-  // go once the result is in (its source turns false).
-  const [first] = createResource(
-    () => result().isPending && result().isFetching,
-    () => new Promise<true>(() => {}),
-  )
+  const waiting = () => result().isPending && result().isFetching
+  let stop: (() => void) | undefined
+  onCleanup(() => stop?.())
+  // Read while nothing has come yet, so `Suspense` shows its fallback. The promise settles with
+  // the result: a navigation (a Solid transition) waits for the promises it read to settle, and
+  // one let go some other way (a source turning false) would hold the navigation forever.
+  const [first, { refetch: suspend }] = createResource(() => {
+    stop?.()
+    if (!waiting()) return true
+    const { promise, resolve } = Promise.withResolvers<true>()
+    stop = observer.subscribe((next) => {
+      if (next.isPending && next.isFetching) return
+      stop?.()
+      stop = undefined
+      resolve(true)
+    })
+    return promise
+  })
+  createComputed(on(waiting, (now) => now && void suspend(), { defer: true }))
   return {
     get data() {
       first()
