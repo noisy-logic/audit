@@ -38,8 +38,10 @@ The parts of [`audit-component.json`](manifest.md) worth reading:
   `linkable` (`[[event]]` in a doc), has a `page` (`/event/:id`) and an `embed`, so the palette,
   links and embeds open it without knowing the calendar.
 - Its places: `navigation` and `pages` (`/` and `/event/:id`), a `projectViews` entry (a
-  project's calendar), `sections` beside a task and a doc (their events), `settings.panels` for a
-  person and a project, a `new-event` command and a `schedule` entry in a task's and a doc's menu.
+  project's calendar, listed among the project's views), `sections` beside a task and a doc
+  (their events) and on home (the next events and the invitations waiting), `settings.panels` for
+  a person and a project, a `new-event` command and a `schedule` entry in a task's and a doc's
+  menu.
 - `contributes.notifications`: `event_invited`, `event_changed`, `event_reminder`. Each person
   chooses in their settings how each one reaches them.
 - `contributes.events`: it listens to `ProjectChanged` as a durable event, so every project gets a
@@ -122,9 +124,14 @@ what these allow; the server checks again.
 `src/web.tsx` is the [web half](web-api.md): every place loads its code when first shown, and a
 workspace without the calendar downloads nothing of it. Its parts:
 
-- `page.tsx`, `event-page.tsx`, `project-view.tsx`, `places.tsx`: the slots. The page keeps the
-  view and day in its address (`?view=week&date=2026-12-24`), opens `?event=<id>` and `?new=1`
-  (with `link=task:<id>` from a task's menu) and remembers the view in the browser.
+- `page.tsx`, `event-page.tsx`, `project-view.tsx`, `section.tsx`, `home.tsx`, `embed.tsx`,
+  `settings.tsx`: the slots. The page keeps the view and day in its address
+  (`?view=week&date=2026-12-24`), opens `?event=<id>` and `?new=1` (with `link=task:<id>` from a
+  task's menu) and remembers the view in the browser.
+- `home.tsx`: today's and tomorrow's next five events, each under its first day (no heading for a
+  day without any), and up to three invitations waiting for an answer in the next 30 days, from one
+  request. An answer stays on its row, pressed, so the focus stays where it was; its notice offers
+  **Undo**. With neither, one quiet line: a section cannot hide itself.
 - `screen.tsx`: the toolbar, the list of calendars (colours, visibility, settings, import) and
   the board; `grid.tsx` draws month, week, day and agenda with the kit and handles pointer and
   keys: a press on empty space creates, an event moves, its lower edge resizes, and from the
@@ -166,6 +173,7 @@ the calendar run the same `0001_calendar.sql`, so both end with the same schema,
 - `test/server.test.ts`, `lifecycle.test.ts`, `feed-access.test.ts` start a real server with the
   built package: rights by role, search, the feed over HTTP, disable, enable, uninstall, purge,
   safe mode and two servers starting at once.
-- `test/web` tests the browser modules with a fake `CalendarHost`.
+- `test/web` tests the browser modules with a fake `CalendarHost`, and the home section through
+  `mountSlot` (`home.test.tsx`): `bun test` compiles the Solid sources under `components/`.
 - `apps/web/e2e/calendar.e2e.ts` drives its page in a browser, turned on through the API in its
   setup.

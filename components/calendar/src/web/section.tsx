@@ -6,7 +6,8 @@ import { LinkedEvents } from "./cards.tsx"
 
 const Section = (props: SectionProps) => (
   <CalendarScope>
-    <LinkedEvents on={props.on} id={props.id} />
+    {/* The manifest places this section on tasks and docs only; home has its own. */}
+    <LinkedEvents on={props.on as "task" | "doc"} id={props.id} />
   </CalendarScope>
 )
 

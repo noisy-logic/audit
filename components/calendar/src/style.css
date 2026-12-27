@@ -278,7 +278,8 @@
 /*
  * Title, then time: the time sits on the title's line when both fit and wraps to the next line
  * otherwise; the box shows whole lines only (`--cal-lines` of them), so a line that does not fit
- * is not cut through.
+ * is not cut through. Lines break between words only: a word wider than the box ends in an
+ * ellipsis ("Desi…"), never on the next line ("Desi gn").
  */
 .cal-chip-text {
   display: flex;
@@ -297,7 +298,9 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--cal-lines, 1);
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
+  word-break: normal;
+  text-overflow: ellipsis;
   font-weight: var(--font-weight-medium);
 }
 
@@ -552,6 +555,32 @@
   flex: 1;
   grid-auto-rows: minmax(112px, 1fr);
   overflow-y: auto;
+  container: cal-weeks / inline-size;
+}
+
+/*
+ * Days too narrow for a word (a phone's month, about 50 px): events are marks, their colour as a
+ * dot or a bar; the day's number opens its list.
+ */
+@container cal-weeks (max-width: 504px) {
+  /* The bar is named by its label. */
+  .cal-month .cal-bar .cal-chip-text {
+    display: none;
+  }
+
+  .cal-month .cal-bar {
+    height: 8px;
+    margin-block-start: 6px;
+    padding-inline: 4px;
+  }
+
+  .cal-month .cal-bar:has(.cal-dot) {
+    padding-inline: 2px;
+  }
+
+  .cal-month .cal-bar:not(:has(.cal-dot)) {
+    background: var(--cal-color);
+  }
 }
 
 .cal-week {
@@ -1061,6 +1090,106 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Home: rows as home's own (44 px, a hairline between), the day as a small heading above them. */
+
+.cal-home {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cal-home-heading {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-medium);
+  color: var(--fg-subtle);
+}
+
+.cal-home-row,
+.cal-home-invite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+}
+
+.cal-home-row:last-child,
+.cal-home-invite:last-child {
+  border-bottom: 0;
+}
+
+.cal-home-time {
+  flex: none;
+  min-width: 4.5rem;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cal-home-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+  color: var(--fg-strong);
+  text-underline-offset: 2px;
+}
+
+.cal-home-title:hover {
+  text-decoration: underline;
+}
+
+.cal-home-title:focus-visible,
+.cal-home-more:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.cal-home-invite {
+  flex-wrap: wrap;
+}
+
+.cal-home-invite-text {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cal-home-invite-text .cal-muted {
+  font-size: var(--text-sm);
+}
+
+.cal-home-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cal-home-more {
+  align-self: flex-start;
+  border-radius: var(--radius-sm);
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  text-underline-offset: 2px;
+}
+
+.cal-home-more:hover {
+  color: var(--fg-strong);
+  text-decoration: underline;
+}
+
+.cal-home-quiet {
+  padding-block: 8px;
+  color: var(--fg-subtle);
 }
 
 /* Phones: the list above the board, the agenda's time over its title, larger targets. */

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { CALENDAR_API, api, enableCalendar, newMember, unique } from "./helpers.ts"
+import { CALENDAR_API, anotherMember, api, enableCalendar, newMember, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -405,6 +405,89 @@ test("a project's calendar keeps its view and its day in the address", async ({ 
   expect(page.url()).toBe(address)
 })
 
+test("a project's calendar is one of its views, with the project's breadcrumb and switcher", async ({
+  page,
+}) => {
+  const [first, second] = await Promise.all(
+    ["Calendar view one", "Calendar view two"].map((name) =>
+      api<ProjectDetail & { name: string }>(page.request, "POST", "/api/projects", {
+        name: unique(name),
+      }),
+    ),
+  )
+  await page.goto(`/p/${first!.slug}/board`)
+  const views = page.getByRole("navigation", { name: "Project views" })
+  await views.getByRole("link", { name: "Calendar", exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/p/${first!.slug}/x/calendar/calendar$`))
+  await expect(page.locator("[data-calendar-board]")).toBeVisible()
+  await expect(views.getByRole("link", { name: "Calendar", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  )
+  const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
+  await expect(crumbs.getByRole("link", { name: first!.name })).toBeVisible()
+  await expect(crumbs).toContainText("Calendar")
+  await crumbs.getByRole("button", { name: "Switch project" }).click()
+  await page.getByRole("link", { name: second!.name, exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/p/${second!.slug}/x/calendar/calendar$`))
+  await expect(crumbs.getByRole("link", { name: second!.name })).toBeVisible()
+})
+
+test("home lists the invitations waiting; an answer keeps the focus, says so and can be undone", async ({
+  page,
+  browser,
+}) => {
+  const me = await api<{ userId: string }>(page.request, "GET", "/api/me")
+  const someone = await anotherMember(page, browser)
+  const title = unique("Home invite")
+  try {
+    const calendar = await api<{ id: string }>(
+      someone.page.request,
+      "POST",
+      `${CALENDAR_API}/calendars`,
+      { name: unique("Someone's"), color: "#336699", teamId: null },
+    )
+    // Soon, so it is among the first invitations home shows.
+    const start = new Date(Date.now() + 3_600_000)
+    await api(someone.page.request, "POST", `${CALENDAR_API}/calendars/${calendar.id}/events`, {
+      title,
+      startsAt: start.toISOString(),
+      endsAt: new Date(start.getTime() + 3_600_000).toISOString(),
+      allDay: false,
+      timezone: "UTC",
+      rrule: null,
+      location: "",
+      description: null,
+      attendees: [{ principalType: "user", principalId: me.userId }],
+      reminders: [],
+    })
+  } finally {
+    await someone.context.close()
+  }
+
+  await page.goto("/")
+  const section = page.getByRole("region", { name: "Your events" })
+  await expect(section.getByRole("heading", { name: "Your events", level: 2 })).toBeVisible()
+  await expect(section.getByRole("link", { name: "Calendar" }).first()).toHaveAttribute(
+    "href",
+    "/x/calendar",
+  )
+  await expect(section.getByRole("heading", { name: "Invitations", level: 3 })).toBeVisible()
+  const answers = section.getByRole("group", { name: `Your answer to “${title}”` })
+  const going = answers.getByRole("button", { name: "Going", exact: true })
+  await going.focus()
+  await page.keyboard.press("Enter")
+  await expect(going).toHaveAttribute("aria-pressed", "true")
+  await expect(going).toBeFocused()
+  await expect(page.getByText(`Going: “${title}”`)).toBeVisible()
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(going).toHaveAttribute("aria-pressed", "false")
+  // The answer can also be given on the event.
+  await section.getByRole("link", { name: title }).click()
+  await expect(page).toHaveURL(/\/x\/calendar\/?\?event=/)
+  await expect(page.getByRole("dialog")).toContainText(title)
+})
+
 // From everyday-flows.e2e.ts, whose other parts wait for their screens.
 test("a click on an empty month cell starts an event on that day", async ({ page }) => {
   await page.goto("/x/calendar/?view=month")
@@ -451,6 +534,8 @@ test("an event without access says so, and opens nothing", async ({ page, browse
     await member.page.goto(`/x/calendar/?event=${event.eventId}`)
     await expect(member.page.getByText("Event not found")).toHaveCount(1)
     await expect(member.page.getByRole("dialog")).toHaveCount(0)
+    // Restricted items never show their title to someone without access.
+    await expect(member.page.getByText("Flows hidden event", { exact: false })).toHaveCount(0)
   } finally {
     await member.context.close()
   }

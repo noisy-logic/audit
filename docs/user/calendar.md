@@ -33,6 +33,14 @@ and **Delete**. Deleting a calendar deletes its events with it.
 
 - **Views**: month, week, day and agenda; phones open on the agenda. The view and the day you look
   at are in the address, so a link shows the same, and the calendar remembers your view.
+- **On a phone**, titles in the week are shortened with "…" rather than split in the middle of a
+  word, and the month shows each event as a coloured mark. Tap a day's number to see its events.
+- **A project's calendar** is one of the project's views, with Board and List, in the sidebar and
+  behind **More** on a phone. Switching project from the top bar keeps you on the calendar.
+- **Home** shows your next events of today and tomorrow and the invitations waiting for your
+  answer, with a link to the calendar. When you have neither, it says so in one line.
+- **Offline**, a calendar you already looked at keeps showing its events. A calendar the browser
+  has not stored yet says so, and opens by itself once you are back online.
 - **Making events**: click or drag on empty time (a day in the month view), press **c**, or use
   **New event**. In a task's menu, **Schedule an event** makes one linked to the task.
 - **Moving events**: drag an event to another time or day, or drag its lower edge to change its
@@ -48,9 +56,10 @@ and **Delete**. Deleting a calendar deletes its events with it.
 ## Invitations
 
 Invite people or whole teams to an event. They get an inbox notification, see the event in their
-own calendar even without access to its calendar, and answer **Going**, **Maybe** or **Not going**.
-When the event changes, they are told. When you take someone off the list, they no longer see the
-event.
+own calendar even without access to its calendar, and answer **Going**, **Maybe** or **Not going**,
+on the event or right on their home. An answer given on home can be undone from its notice, or
+changed on the event. When the event changes, they are told. When you take someone off the list,
+they no longer see the event.
 
 ## Reminders
 

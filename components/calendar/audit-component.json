@@ -65,6 +65,11 @@
         "id": "doc_events",
         "on": "doc",
         "title": { "en": "Events", "es": "Eventos", "pt-BR": "Eventos" }
+      },
+      {
+        "id": "home_events",
+        "on": "home",
+        "title": { "en": "Your events", "es": "Tus eventos", "pt-BR": "Seus eventos" }
       }
     ],
     "projectViews": [
