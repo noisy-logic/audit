@@ -3,6 +3,7 @@ import { createSignal, Show } from "solid-js"
 import { Button } from "../src/button.tsx"
 import { ConfirmDialog, Dialog, TypedConfirmDialog } from "../src/dialog.tsx"
 import { Field, Input } from "../src/field.tsx"
+import { Menu } from "../src/menu.tsx"
 import { expectFocus, focused, render, settle } from "./dom.ts"
 
 describe("Dialog", () => {
@@ -64,6 +65,39 @@ describe("Dialog", () => {
     await user.keyboard("{Escape}")
     await settle()
     expectFocus(screen.getByRole("button", { name: "Card" }))
+  })
+
+  test("opened from a menu's item, it keeps focus while open and gives it to the menu's button however it closes", async () => {
+    const [open, setOpen] = createSignal(false)
+    const { screen, user } = render(() => (
+      <>
+        <Menu
+          entries={[{ label: "Save as a view…", onSelect: () => setOpen(true) }]}
+          trigger={(trigger) => <Button {...trigger}>Views</Button>}
+        />
+        <Dialog open={open()} onOpenChange={setOpen} title="Save view">
+          <Field label="Name">
+            <Input value="Sprint" />
+          </Field>
+        </Dialog>
+      </>
+    ))
+    const views = screen.getByRole("button", { name: "Views" })
+    await user.click(views)
+    await user.click(await screen.findByRole("menuitem", { name: "Save as a view…" }))
+    await settle()
+    const field = screen.getByRole("textbox", { name: "Name" })
+    let lost = 0
+    field.addEventListener("focusout", () => lost++)
+    // As long as the kit used to go on giving focus back.
+    for (let turn = 0; turn < 6; turn++) await settle()
+    expect(lost).toBe(0)
+    expectFocus(field)
+    // Closed by the page, as a submit does, not by a key or its own button.
+    setOpen(false)
+    await settle()
+    await settle()
+    expectFocus(views)
   })
 
   test("opens on the field marked data-autofocus when a choice comes before it", async () => {

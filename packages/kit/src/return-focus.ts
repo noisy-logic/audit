@@ -28,6 +28,12 @@ export const createReturnFocus = (open: () => boolean) => {
     }),
   )
   return (event: Event) => {
+    // Kobalte also says so while it sets its focus trap up again under an open overlay. Nothing
+    // closed: focus stays, and the opener is kept for when it does.
+    if (open()) {
+      event.preventDefault()
+      return
+    }
     if (focusMovedOn(event)) {
       opener = null
       event.preventDefault()
@@ -44,9 +50,8 @@ export const createReturnFocus = (open: () => boolean) => {
     if (target()?.isConnected !== true) return
     event.preventDefault()
     target()?.focus({ preventScroll: true })
-    // An overlay that closes by its own submit keeps its focus trap, and the page behind it inert,
-    // until it has animated out: a focus given sooner does not hold. So once it is gone, focus is
-    // given again, unless it already holds or has moved on.
+    // While the overlay animates out, its focus trap and the inert page behind it can undo this:
+    // once it is gone, focus is given again, unless it already holds or has moved on.
     const overlay = event.currentTarget instanceof Node ? event.currentTarget : null
     let left = FRAMES_AFTER
     const settle = () => {
