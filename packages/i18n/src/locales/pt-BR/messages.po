@@ -2086,14 +2086,13 @@ msgstr "Pelo menos 30."
 #~ msgid "At start"
 #~ msgstr "No início"
 
-#: ../../apps/web/src/editor/composer.tsx
 #: ../web-core/src/chat/composer.ts
 msgid "Attach a file"
 msgstr "Anexar um arquivo"
 
-#: ../../apps/web/src/components/chat/composer.tsx
-#~ msgid "Attach file"
-#~ msgstr "Anexar arquivo"
+#: ../../apps/web/src/editor/composer.tsx
+msgid "Attach file"
+msgstr "Anexar arquivo"
 
 #: ../../apps/web/src/editor/blocks.tsx
 msgid "Attachment"
@@ -3439,6 +3438,7 @@ msgstr "Copiar e-mail"
 #~ msgid "Copy key"
 #~ msgstr "Copiar chave"
 
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/entity.ts
@@ -3582,6 +3582,14 @@ msgstr "Não foi possível remover o vínculo."
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 #~ msgid "Could not rename the doc"
 #~ msgstr "Não foi possível renomear o documento"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Could not reopen the comment"
+msgstr "Não foi possível reabrir o comentário"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Could not resolve the comment"
+msgstr "Não foi possível resolver o comentário"
 
 #: ../web-core/src/tasks/update.ts
 msgid "Could not save the change."
@@ -4469,6 +4477,7 @@ msgstr "Vence"
 
 #. placeholder {0}: formatLongDay(data().dueAt as Date)
 #: ../../apps/web/src/editor/blocks.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
 msgid "Due {0}"
 msgstr "Vence em {0}"
 
@@ -6639,12 +6648,17 @@ msgstr "Vincular uma tarefa"
 msgid "Link accounts by verified email"
 msgstr "Vincular contas por e-mail verificado"
 
+#: ../../apps/web/src/editor/link-preview.tsx
+msgid "Link actions"
+msgstr "Ações do link"
+
 #: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/editor/live-preview.ts
 msgid "Link address"
 msgstr "Endereço do link"
 
 #: ../../apps/web/src/admin/people-shared.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/entity.ts
@@ -6707,6 +6721,10 @@ msgstr "Origem do link"
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Linked"
 msgstr "Vinculado"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Linked comment"
+msgstr "Comentário vinculado"
 
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #~ msgid "Linked from"
@@ -6831,6 +6849,7 @@ msgid "Loading the editor…"
 msgstr "Carregando o editor…"
 
 #: ../../apps/web/src/editor/blocks.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../../apps/web/src/store/channel-picker.tsx
 msgid "Loading…"
 msgstr "Carregando…"
@@ -7892,6 +7911,7 @@ msgstr "Ainda não há descrição."
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/board/task-filters.ts
 #: ../../apps/web/src/editor/blocks.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "No due date"
 msgstr "Sem data de vencimento"
@@ -8740,6 +8760,7 @@ msgstr "Só você a vê; mude para ela pelo quadro."
 #~ msgstr "abrir"
 
 #: ../../apps/web/src/board/board-dialogs.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../web-core/src/actions/chat.ts
@@ -8831,6 +8852,7 @@ msgstr "Abrir como página"
 msgid "Open in authenticator app"
 msgstr "Abrir no app autenticador"
 
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../web-core/src/actions/docs.ts
 msgid "Open in new tab"
 msgstr "Abrir em nova aba"
@@ -9385,9 +9407,9 @@ msgstr "Posição"
 msgid "Post comment"
 msgstr "Publicar comentário"
 
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Post reply"
-#~ msgstr "Publicar resposta"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Post reply"
+msgstr "Publicar resposta"
 
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 #~ msgid "Preparing file…"
@@ -10181,10 +10203,9 @@ msgstr "Renomear…"
 msgid "Renamed the view to {name}."
 msgstr "A visualização agora se chama {name}."
 
-#: ../../apps/web/src/components/docs/comments-panel.tsx
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Reopen"
-#~ msgstr "Reabrir"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Reopen"
+msgstr "Reabrir"
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "Reopen the last closed tab ({mod}+Shift+T belongs to the browser)"
@@ -10230,11 +10251,14 @@ msgstr "Substituir por"
 msgid "Replies in threads"
 msgstr "Respostas em threads"
 
-#: ../../apps/web/src/components/chat/message-item.tsx
-#: ../../apps/web/src/components/docs/comments-panel.tsx
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Reply"
-#~ msgstr "Responder"
+#. placeholder {0}: props.author
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Replies to {0}"
+msgstr "Respostas a {0}"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Reply"
+msgstr "Responder"
 
 #. placeholder {0}: first.author.name
 #. placeholder {1}: first.bodyText.slice(0, 140)
@@ -10249,6 +10273,11 @@ msgstr "Respostas em threads"
 #: ../web-core/src/actions/chat.ts
 msgid "Reply in thread"
 msgstr "Responder na thread"
+
+#. placeholder {0}: props.author
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Reply to {0}"
+msgstr "Responder a {0}"
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Report ready"
@@ -10332,18 +10361,17 @@ msgstr "Redimensionar barra lateral"
 #~ msgid "Resize the assistant"
 #~ msgstr "Redimensionar o assistente"
 
-#: ../../apps/web/src/components/docs/comments-panel.tsx
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Resolve"
-#~ msgstr "Resolver"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Resolve"
+msgstr "Resolver"
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Resolve what blocks the switch, shown in the report."
 msgstr "Resolva o que bloqueia a troca, indicado no relatório."
 
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Resolved"
-#~ msgstr "Resolvido"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Resolved"
+msgstr "Resolvido"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "Resolved links"
@@ -10385,6 +10413,7 @@ msgstr "Restrito"
 
 #: ../../apps/web/src/editor/blocks.tsx
 #: ../../apps/web/src/editor/chips.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Restricted item"
 msgstr "Item restrito"
@@ -12942,9 +12971,9 @@ msgstr "Este projeto está arquivado"
 msgid "This section is no longer in the doc."
 msgstr "Esta seção não está mais no documento."
 
-#: ../../apps/web/src/components/mentions/link-preview.tsx
-#~ msgid "This section no longer exists."
-#~ msgstr "Esta seção não existe mais."
+#: ../../apps/web/src/editor/link-preview.tsx
+msgid "This section no longer exists."
+msgstr "Esta seção não existe mais."
 
 #: ../web-core/src/board/mutations.ts
 msgid "This task changed elsewhere. Reload and try again."
@@ -14090,6 +14119,10 @@ msgstr "Escreva um comentário; @ menciona alguém"
 #: ../../apps/web/src/tasks/task-text.tsx
 msgid "Write a comment…"
 msgstr "Escreva um comentário…"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Write a reply; @ mentions someone"
+msgstr "Escreva uma resposta; @ menciona alguém"
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Write your first doc"

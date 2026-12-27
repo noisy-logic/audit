@@ -22,6 +22,7 @@ import {
   TaskEmbedCard,
 } from "./blocks.tsx"
 import { MentionChip, TagChip, WikilinkChip } from "./chips.tsx"
+import { ChipMenu, DocRendererContext } from "./link-preview.tsx"
 import "./rich-text.css"
 
 export type RichTextVariant = "doc" | "compact"
@@ -299,6 +300,9 @@ const Node = (props: {
  * Rich text read-only, in the shared `rich-text` styles. With `linkCards`, outside addresses a
  * link provider recognises get a card under the text.
  */
+/** A doc's text inside a link's preview. */
+const renderPreview = (doc: unknown) => <RichTextView doc={doc} variant="compact" />
+
 export const RichTextView = (props: {
   readonly doc: unknown
   readonly variant?: RichTextVariant
@@ -316,20 +320,24 @@ export const RichTextView = (props: {
   return (
     <Show when={root()}>
       {(doc) => (
-        <div>
-          <div
-            class={cx(
-              "rich-text text-base",
-              props.variant === "compact" && "rich-text-compact",
-              props.class,
-            )}
-          >
-            <Nodes nodes={childrenOf(doc())} variant={props.variant ?? "doc"} />
-          </div>
-          <Show when={addresses().length > 0}>
-            <LinkCards addresses={addresses()} />
-          </Show>
-        </div>
+        <ChipMenu>
+          <DocRendererContext.Provider value={renderPreview}>
+            <div>
+              <div
+                class={cx(
+                  "rich-text text-base",
+                  props.variant === "compact" && "rich-text-compact",
+                  props.class,
+                )}
+              >
+                <Nodes nodes={childrenOf(doc())} variant={props.variant ?? "doc"} />
+              </div>
+              <Show when={addresses().length > 0}>
+                <LinkCards addresses={addresses()} />
+              </Show>
+            </div>
+          </DocRendererContext.Provider>
+        </ChipMenu>
       )}
     </Show>
   )

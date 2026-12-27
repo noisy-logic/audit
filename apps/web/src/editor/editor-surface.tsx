@@ -24,7 +24,8 @@ import {
   currentBlockHost,
   placeholderHost,
 } from "@audit/web-core/editor/component-host"
-import { createEditorExtensions, type CollabUser } from "@audit/web-core/editor/extensions"
+import type { CollabUser } from "@audit/web-core/editor/collab-extensions"
+import { createEditorExtensions } from "@audit/web-core/editor/extensions"
 import { FindReplace } from "@audit/web-core/editor/find-replace"
 import { Folding } from "@audit/web-core/editor/folding"
 import { focusEditor, focusEnd } from "@audit/web-core/editor/focus-editor"
@@ -60,6 +61,7 @@ import { fromStore } from "../lib/reactive.ts"
 import { createEditor } from "./binding.ts"
 import { EmbedScope } from "./blocks.tsx"
 import { RichTextScopeContext, type RichTextScope } from "./chips.tsx"
+import { ChipMenu, DocRendererContext } from "./link-preview.tsx"
 import { editorNodeViews } from "./node-views.tsx"
 import {
   createHashPicker,
@@ -67,6 +69,7 @@ import {
   createWikilinkPicker,
   SlashMenu,
 } from "./pickers.tsx"
+import { RichTextView } from "./rich-text-view.tsx"
 import { BubbleToolbar, FindBar } from "./toolbar.tsx"
 import "./rich-text.css"
 
@@ -101,7 +104,8 @@ export interface EditorSurfaceProps extends EditorContext {
   readonly placeholder?: string
   /** Where the text starts (not for `collab`, whose text is the Yjs document's). */
   readonly content?: RichDoc | null
-  readonly collab?: CollabSource
+  /** The live document's schema around the shared one (`collab-extensions.ts`), for `collab`. */
+  readonly collabSchema?: (base: ReadonlyArray<AnyExtension>) => ReadonlyArray<AnyExtension>
   readonly editable?: boolean
   /** Typing `#tag` makes a tag (descriptions, docs); off, `#` offers only the project's tasks. */
   readonly tags?: boolean
@@ -157,6 +161,9 @@ const blockSlashItems = (): ReadonlyArray<SlashItem> => [
   },
 ]
 
+/** A doc's text inside a link's preview. */
+const renderPreview = (doc: unknown) => <RichTextView doc={doc} variant="compact" />
+
 /** The editor with its menus. See the module comment. */
 export const EditorSurface = (props: EditorSurfaceProps) => {
   const scope: RichTextScope = {
@@ -173,7 +180,9 @@ export const EditorSurface = (props: EditorSurfaceProps) => {
   return (
     <RichTextScopeContext.Provider value={scope}>
       <EmbedScope docId={props.docId ?? null}>
-        <Surface {...props} />
+        <DocRendererContext.Provider value={renderPreview}>
+          <Surface {...props} />
+        </DocRendererContext.Provider>
       </EmbedScope>
     </RichTextScopeContext.Provider>
   )
@@ -296,12 +305,12 @@ const Surface = (props: EditorSurfaceProps) => {
         }
       : {}),
   })
-  const collab = untrack(() => props.collab)
+  const collabSchema = untrack(() => props.collabSchema)
   const schema =
     variant === "compact"
       ? sets.chat
-      : variant === "collab" && collab !== undefined
-        ? sets.collab(collab.ydoc, collab.provider, collab.user)
+      : variant === "collab" && collabSchema !== undefined
+        ? collabSchema(sets.base)
         : sets.base
   const extensions: AnyExtension[] = [
     ...schema.map((extension) =>
@@ -445,7 +454,7 @@ const Surface = (props: EditorSurfaceProps) => {
           <FindBar editor={live} replace={mode() === "replace"} onClose={() => setFind(null)} />
         )}
       </Show>
-      {mountPoint}
+      <ChipMenu>{mountPoint}</ChipMenu>
       <input
         ref={(element) => (filePicker = element)}
         type="file"

@@ -7,6 +7,7 @@ import type { Member } from "@audit/domain/identity/schema"
 import type { CommentId } from "@audit/domain/ids"
 import type { Comment, RichDoc, TaskDetail } from "@audit/domain/tasks/schema"
 import { Avatar } from "@audit/kit/avatar"
+import { Badge } from "@audit/kit/badge"
 import { Button } from "@audit/kit/button"
 import { ConfirmDialog } from "@audit/kit/dialog"
 import { cx } from "@audit/kit/recipes.ts"
@@ -21,6 +22,7 @@ import { uploadFile } from "@audit/web-core/upload"
 import { t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
 import {
+  createMemo,
   createSignal,
   createUniqueId,
   For,
@@ -162,7 +164,10 @@ export const Description = (props: {
   )
 }
 
-/** The comments, as they were written; one named in the address is brought into view. */
+/**
+ * The comments, as they were written, each with its replies under it; one named in the address is
+ * brought into view and marked as the one the link led to.
+ */
 export const Comments = (props: {
   readonly task: TaskDetail
   readonly members: ReadonlyArray<Member>
@@ -177,6 +182,18 @@ export const Comments = (props: {
   const author = (id: string) =>
     props.members.find((member) => member.userId === id)?.displayName ?? t`Someone`
   const canManage = () => props.task.myRole === "manager"
+  // A reply whose comment is gone shows on its own rather than not at all.
+  const threads = createMemo(() => {
+    const ids = new Set(props.task.comments.map((comment) => comment.id))
+    const roots: Comment[] = []
+    const replies = new Map<string, Comment[]>()
+    for (const comment of props.task.comments) {
+      const parent = comment.parentCommentId
+      if (parent === null || !ids.has(parent)) roots.push(comment)
+      else replies.set(parent, [...(replies.get(parent) ?? []), comment])
+    }
+    return { roots, replies }
+  })
   const close = () => {
     setWriting(false)
     queueMicrotask(() => write?.focus())
@@ -189,6 +206,15 @@ export const Comments = (props: {
     close()
   }
   const draftKey = () => `task:${props.task.id}:comment`
+  const item = (comment: Comment) => ({
+    task: props.task,
+    comment,
+    author: author(comment.authorId),
+    own: comment.authorId === props.me,
+    canComment: props.canComment,
+    canDelete: comment.authorId === props.me || canManage(),
+    highlighted: comment.id === props.highlight,
+  })
   return (
     <section aria-labelledby="task-comments" class="flex flex-col gap-2">
       <h3 id="task-comments" class="text-sm font-medium text-fg-subtle">
@@ -197,17 +223,14 @@ export const Comments = (props: {
       <Show when={props.task.comments.length === 0 && !writing()}>
         <p class="text-base text-fg-subtle">{t`No comments yet.`}</p>
       </Show>
-      <Show when={props.task.comments.length > 0}>
+      <Show when={threads().roots.length > 0}>
         <ol class="flex flex-col gap-3">
-          <For each={props.task.comments}>
+          <For each={threads().roots}>
             {(comment) => (
-              <CommentItem
-                task={props.task}
-                comment={comment}
-                author={author(comment.authorId)}
-                own={comment.authorId === props.me}
-                canDelete={comment.authorId === props.me || canManage()}
-                highlighted={comment.id === props.highlight}
+              <CommentThread
+                {...item(comment)}
+                replies={threads().replies.get(comment.id) ?? []}
+                replyProps={item}
               />
             )}
           </For>
@@ -255,20 +278,108 @@ const TaskScope = (props: { readonly task: TaskDetail; readonly children: JSX.El
   </RichTextScopeContext.Provider>
 )
 
-/** One comment: who and when, its text, and Edit and Delete for whoever may. */
-const CommentItem = (props: {
+interface CommentItemProps {
   readonly task: TaskDetail
   readonly comment: Comment
   readonly author: string
   readonly own: boolean
+  /** The reader may write comments: reply, and resolve their own. */
+  readonly canComment: boolean
   readonly canDelete: boolean
   readonly highlighted: boolean
-}) => {
+}
+
+/**
+ * A comment with its replies and, once Reply is chosen, the reply being written. A comment is
+ * resolved or reopened by its author (the server lets nobody else change it); a resolved one takes
+ * no new replies until it is reopened.
+ */
+const CommentThread = (
+  props: CommentItemProps & {
+    readonly replies: ReadonlyArray<Comment>
+    readonly replyProps: (comment: Comment) => CommentItemProps
+  },
+) => {
+  const queryClient = useQueryClient()
+  const [replying, setReplying] = createSignal(false)
+  let replyButton: HTMLButtonElement | undefined
+  const close = () => {
+    setReplying(false)
+    queueMicrotask(() => replyButton?.focus())
+  }
+  const reply = async (body: RichDoc) => {
+    await callApi((api) =>
+      api.tasks.createComment({
+        params: { taskId: props.task.id },
+        payload: { body, parentCommentId: props.comment.id as CommentId },
+      }),
+    )
+    await invalidateTask(queryClient, props.task.id)
+    close()
+  }
+  return (
+    <li class="flex flex-col gap-1">
+      <CommentItem
+        {...props}
+        onReply={
+          props.canComment && props.comment.resolvedAt === null
+            ? () => setReplying(true)
+            : undefined
+        }
+        replyRef={(element) => (replyButton = element)}
+      />
+      <Show when={props.replies.length > 0}>
+        <ol
+          aria-label={t`Replies to ${props.author}`}
+          class="ms-6 flex flex-col gap-1 border-s border-line ps-2"
+        >
+          <For each={props.replies}>
+            {(comment) => (
+              <li>
+                <CommentItem {...props.replyProps(comment)} />
+              </li>
+            )}
+          </For>
+        </ol>
+      </Show>
+      <Show when={replying()}>
+        <div class="ms-6 ps-2">
+          <Suspense fallback={<EditorLoading />}>
+            <RichTextEditor
+              {...taskContext(props.task)}
+              value={null}
+              label={t`Reply to ${props.author}`}
+              saveLabel={t`Post reply`}
+              placeholder={t`Write a reply; @ mentions someone`}
+              draftKey={`comment:${props.comment.id}:reply`}
+              compact
+              onSave={reply}
+              onCancel={close}
+            />
+          </Suspense>
+        </div>
+      </Show>
+    </li>
+  )
+}
+
+/** One comment: who and when, its text, and Reply, Resolve, Edit and Delete for whoever may. */
+const CommentItem = (
+  props: CommentItemProps & {
+    /** Offers Reply (a comment, not a reply, that is still open). */
+    readonly onReply?: (() => void) | undefined
+    readonly replyRef?: (element: HTMLButtonElement) => void
+  },
+) => {
   const queryClient = useQueryClient()
   const [editing, setEditing] = createSignal(false)
   const [deleting, setDeleting] = createSignal(false)
+  const [busy, setBusy] = createSignal(false)
   let edit: HTMLButtonElement | undefined
-  let item: HTMLLIElement | undefined
+  let item: HTMLDivElement | undefined
+  const resolved = () => props.comment.resolvedAt !== null
+  // Replies follow their comment: only a comment itself is resolved.
+  const canResolve = () => props.canComment && props.own && props.comment.parentCommentId === null
   onMount(() => {
     if (!props.highlighted) return
     requestAnimationFrame(() => {
@@ -290,6 +401,25 @@ const CommentItem = (props: {
     await invalidateTask(queryClient, props.task.id)
     close()
   }
+  const setResolved = async (value: boolean) => {
+    setBusy(true)
+    try {
+      await callApi((api) =>
+        api.tasks.updateComment({
+          params: { commentId: props.comment.id as CommentId },
+          payload: { resolved: value, version: props.comment.version },
+        }),
+      )
+      await invalidateTask(queryClient, props.task.id)
+    } catch {
+      toast({
+        tone: "error",
+        title: value ? t`Could not resolve the comment` : t`Could not reopen the comment`,
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
   const remove = async () => {
     try {
       await callApi((api) => api.tasks.deleteComment({ params: { commentId: props.comment.id } }))
@@ -299,9 +429,10 @@ const CommentItem = (props: {
     }
   }
   return (
-    <li
+    <div
       ref={(element) => (item = element)}
       id={`comment-${props.comment.id}`}
+      role="article"
       tabIndex={-1}
       data-highlighted={props.highlighted ? "" : undefined}
       aria-label={t`Comment by ${props.author}`}
@@ -318,6 +449,17 @@ const CommentItem = (props: {
           </time>
           <Show when={props.comment.editedAt !== null}>
             <span class="text-xs text-fg-subtle">{t`(edited)`}</span>
+          </Show>
+          <Show when={resolved()}>
+            <Badge tone="success" class="self-center">
+              {t`Resolved`}
+            </Badge>
+          </Show>
+          <Show when={props.highlighted}>
+            {/* The ring alone is colour: the words say why this comment stands out. */}
+            <Badge tone="info" class="self-center">
+              {t`Linked comment`}
+            </Badge>
           </Show>
         </p>
         <Show
@@ -341,8 +483,36 @@ const CommentItem = (props: {
             />
           </Suspense>
         </Show>
-        <Show when={!editing() && (props.own || props.canDelete)}>
-          <div class="flex gap-1">
+        <Show
+          when={
+            !editing() &&
+            (props.onReply !== undefined || canResolve() || props.own || props.canDelete)
+          }
+        >
+          <div class="flex flex-wrap gap-1">
+            <Show when={props.onReply}>
+              {(onReply) => (
+                <Button
+                  ref={(element) => props.replyRef?.(element)}
+                  size="xs"
+                  variant="ghost"
+                  {...warm}
+                  onClick={() => onReply()()}
+                >
+                  {t`Reply`}
+                </Button>
+              )}
+            </Show>
+            <Show when={canResolve()}>
+              <Button
+                size="xs"
+                variant="ghost"
+                loading={busy()}
+                onClick={() => void setResolved(!resolved())}
+              >
+                {resolved() ? t`Reopen` : t`Resolve`}
+              </Button>
+            </Show>
             <Show when={props.own}>
               <Button
                 ref={(element) => (edit = element)}
@@ -371,6 +541,6 @@ const CommentItem = (props: {
         danger
         onConfirm={remove}
       />
-    </li>
+    </div>
   )
 }

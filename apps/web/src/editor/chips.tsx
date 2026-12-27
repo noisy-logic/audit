@@ -9,6 +9,7 @@ import type { DocId, EntityId } from "@audit/domain/ids"
 import { displayTaskRef } from "@audit/domain/projects/refs"
 import { cx } from "@audit/kit/recipes.ts"
 import { Button } from "@audit/kit/button"
+import type { TriggerRender } from "@audit/kit/polymorphic.ts"
 import { Popover } from "@audit/kit/popover"
 import { callApi } from "@audit/web-core/api"
 import { anchorsQuery, entityRefQuery } from "@audit/web-core/docs/queries"
@@ -31,6 +32,7 @@ import Users from "lucide-solid/icons/users"
 import { createContext, createSignal, Match, Show, Switch, useContext, type JSX } from "solid-js"
 import { Dynamic } from "solid-js/web"
 import { hasScreen } from "../shell/nav.ts"
+import { Previewed, type PreviewTarget } from "./link-preview.tsx"
 
 /** Where rich text is shown: the doc it belongs to, the project around it, what the reader may do. */
 export interface RichTextScope {
@@ -78,16 +80,30 @@ const taskRefOf = (ref: EntityRef, within: string | null) =>
     ? displayTaskRef(ref.projectSlug, ref.number, within)
     : null
 
-/** An in-app link that navigates inside the app on a plain click. */
+/** The preview a link to `target` shows: docs (at `anchor`) and tasks have one. */
+const previewOf = (target: EntityRef, anchor: string | null): PreviewTarget | null =>
+  target.type === "doc"
+    ? { type: "doc", id: target.id, anchor }
+    : target.type === "task"
+      ? { type: "task", id: target.id }
+      : null
+
+/**
+ * An in-app link that navigates inside the app on a plain click; a doc or a task shows its preview
+ * on hover or focus.
+ */
 const AppLink = (props: {
   readonly href: string
   readonly class: string
   readonly children: JSX.Element
   readonly onPlainClick?: (event: MouseEvent) => void
+  readonly preview?: PreviewTarget | null
 }) => {
   const navigate = useNavigate()
-  return (
+  const scope = useContext(RichTextScopeContext)
+  const link: TriggerRender = (trigger) => (
     <a
+      {...trigger}
       href={props.href}
       class={cx(props.class, "underline-offset-2 hover:underline")}
       data-link-chip=""
@@ -101,6 +117,7 @@ const AppLink = (props: {
       {props.children}
     </a>
   )
+  return <Previewed target={props.preview ?? null} within={scope.within} link={link} />
 }
 
 const Restricted = () => (
@@ -145,7 +162,7 @@ const Resolved = (props: {
       }
     >
       {(path) => (
-        <AppLink href={path()} class={CHIP}>
+        <AppLink href={path()} class={CHIP} preview={previewOf(props.target, null)}>
           {content()}
         </AppLink>
       )}
@@ -319,6 +336,7 @@ const ResolvedWikilink = (props: { readonly attrs: WikilinkAttrs }) => {
               <AppLink
                 href={path()}
                 class={CHIP}
+                preview={previewOf(target(), props.attrs.anchor)}
                 onPlainClick={
                   target().id === scope.docId
                     ? (event) =>

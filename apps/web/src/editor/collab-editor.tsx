@@ -6,7 +6,7 @@
  * refuses.
  */
 import { awarenessUsers } from "@audit/web-core/docs/doc-editor"
-import type { CollabUser } from "@audit/web-core/editor/extensions"
+import { collabExtensions, type CollabUser } from "@audit/web-core/editor/collab-extensions"
 import type { AnyExtension, Editor } from "@tiptap/core"
 import { createSignal, onCleanup, untrack, type JSX } from "solid-js"
 import { EditorSurface, type CollabSource, type EditorContext } from "./editor-surface.tsx"
@@ -49,7 +49,7 @@ export const CollabEditor = (props: CollabEditorProps) => {
     <EditorSurface
       {...props}
       variant="collab"
-      collab={source}
+      collabSchema={(base) => collabExtensions(base, source.ydoc, source.provider, source.user)}
       tags
       editable={props.editable && synced()}
     />
