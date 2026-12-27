@@ -160,7 +160,10 @@ export const ProjectsPage = (props: {
                 onActiveChange={setFilters}
                 end={
                   <span class="text-xs text-fg-subtle tabular-nums" aria-live="polite">
-                    {t`Showing ${rows().length} of ${visible().length}`}
+                    {/* Only while the search or a filter narrows the list: the title counts them all. */}
+                    {rows().length < visible().length
+                      ? t`Showing ${rows().length} of ${visible().length}`
+                      : ""}
                   </span>
                 }
               />
