@@ -135,6 +135,23 @@ test("selected rows move together from the bulk bar", async ({ page }) => {
   ).toBeVisible()
 })
 
+test("a key right after an arrow acts on the row it moved to", async ({ page }) => {
+  const where = await project(page.request, "List keys")
+  await task(page.request, where, "Quick first")
+  await task(page.request, where, "Quick second")
+  await page.goto(`/p/${where.slug}/list`)
+
+  await page.getByRole("button", { name: "Quick first", exact: true }).focus()
+  // All three before the next frame, as they queue up on a busy machine.
+  await page.evaluate(() => {
+    for (const key of ["x", "ArrowDown", "x"])
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      )
+  })
+  await expect(page.getByRole("toolbar", { name: "Selected tasks" })).toContainText("2 selected")
+})
+
 test("a row opens the side panel; up and down walk the list; Escape gives focus back", async ({
   page,
 }) => {

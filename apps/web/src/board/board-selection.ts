@@ -36,6 +36,11 @@ export interface BoardSelection {
   readonly setCollapsed: (columnId: string, collapsed: boolean) => void
   /** Focuses a card's title or grip once its column has drawn it; the latest request wins. */
   readonly focusCard: (id: string | undefined, target?: "title" | "grip", column?: string) => void
+  /**
+   * An arrow key moves to a card. Focus is there at once when the card is drawn, so a key pressed
+   * right after acts on this card, not on the one before.
+   */
+  readonly stepTo: (id: string | undefined) => void
   /** A `focusCard` is waiting for its card to be drawn. */
   readonly focusing: () => boolean
   /** The board's horizontal scroll area. */
@@ -99,6 +104,14 @@ export const createBoardSelection = (store: SelectionStore, data: LaneData): Boa
     focusFrame = requestAnimationFrame(attempt)
   }
 
+  const stepTo = (id: string | undefined) => {
+    const drawn = id === undefined ? null : document.getElementById(`board-card-${id}`)
+    if (drawn === null) return focusCard(id)
+    if (focusFrame !== undefined) cancelAnimationFrame(focusFrame)
+    focusFrame = undefined
+    drawn.focus()
+  }
+
   const choose = (next: ReadonlySet<string>) => {
     setSelected(next)
     announce(plural(next.size, { one: "# task selected", other: "# tasks selected" }))
@@ -145,6 +158,7 @@ export const createBoardSelection = (store: SelectionStore, data: LaneData): Boa
     collapsed,
     setCollapsed,
     focusCard,
+    stepTo,
     focusing: () => focusFrame !== undefined,
     board: () => board,
     setBoard: (element) => (board = element),

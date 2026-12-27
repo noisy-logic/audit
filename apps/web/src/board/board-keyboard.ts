@@ -40,7 +40,7 @@ export const createBoardKeyboard = (options: {
     const step = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]
     if (step.includes(event.key)) {
       event.preventDefault()
-      selection.focusCard(cardStep(data.lanes(), selection.collapsed(), id, event.key))
+      selection.stepTo(cardStep(data.lanes(), selection.collapsed(), id, event.key))
     } else if (event.key === "c" && options.editable()) {
       event.preventDefault()
       addedFrom = id
