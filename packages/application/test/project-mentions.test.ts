@@ -278,6 +278,8 @@ describe("folders, files and the project itself", () => {
         ["project", design, "design"],
       ])
     }
+    const linking = await as(owner)(backlinks(design))
+    expect(linking.flatMap((group) => group.items).length).toBeGreaterThan(0)
     // The doc called `engineering` in the space wins; its folder's form names the project.
     const named = await imported(owner, spaceId, "[[engineering]] [[engineering/]]\n")
     expect(named.links.map(([type]) => type)).toEqual(["doc", "project"])
