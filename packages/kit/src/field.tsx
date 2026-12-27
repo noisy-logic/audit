@@ -92,8 +92,14 @@ export const FieldHelp = (props: { id?: string; children: JSX.Element }) => (
   </p>
 )
 
+/**
+ * Every field error and every refusal of a form: an alert, said when it appears. A refusal said
+ * again in the same words must appear again, so whatever refuses clears its message when a new
+ * attempt starts (a submit, an Enter) and sets it once the answer is in: a new alert each time,
+ * never the old one left in place.
+ */
 export const FieldError = (props: { id?: string; children: JSX.Element }) => (
-  <p id={props.id} class={errorText} aria-live="polite">
+  <p id={props.id} class={errorText} role="alert">
     {props.children}
   </p>
 )

@@ -145,7 +145,9 @@ export const createSignInFlow = (
   }
   const busy = () => {
     if (state._tag === "Choose" || state._tag === "SecondStep" || state._tag === "Continue") {
-      set({ ...state, busy: true })
+      // A new attempt: the last refusal goes, so the next one is a new alert, also in the same
+      // words.
+      set({ ...state, busy: true, problem: null })
     }
   }
   /** Where a confirmed "Continue as …" goes once signed in. */

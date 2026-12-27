@@ -3,7 +3,7 @@ import { slugify } from "@audit/domain/projects/slug"
 import { Button } from "@audit/kit/button"
 import { RadioGroup } from "@audit/kit/choice"
 import { Dialog } from "@audit/kit/dialog"
-import { Field, Input } from "@audit/kit/field"
+import { Field, FieldError, Input } from "@audit/kit/field"
 import { callApi } from "@audit/web-core/api"
 import { errorKind, validationField } from "@audit/web-core/errors"
 import { FIELD_LIMITS } from "@audit/web-core/forms"
@@ -108,9 +108,7 @@ export const NewProjectDialog = (props: {
           ]}
         />
         <Show when={errors().form}>
-          <p role="alert" class="text-sm text-danger">
-            {errors().form}
-          </p>
+          <FieldError>{errors().form}</FieldError>
         </Show>
       </form>
     </Dialog>

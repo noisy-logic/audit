@@ -1,7 +1,7 @@
 import { Button } from "@audit/kit/button"
 import { SegmentedControl } from "@audit/kit/choice"
 import { Dialog } from "@audit/kit/dialog"
-import { Field, Input } from "@audit/kit/field"
+import { Field, FieldError, Input } from "@audit/kit/field"
 import {
   setReauthPrompt,
   takeReauthReturn,
@@ -158,8 +158,12 @@ export const ReauthDialog = () => {
     )
   }
 
-  /** The refusal, said at the field the current way asks for first. */
+  /**
+   * The refusal, said at the field the current way asks for first. Gone while an answer is being
+   * checked, so a second refusal in the same words is a new alert.
+   */
   const error = () => {
+    if (checking()) return undefined
     const refused = request()?.refused
     return refused === null || refused === undefined ? undefined : refusalText(refused)
   }
@@ -223,13 +227,7 @@ export const ReauthDialog = () => {
             <p class="text-base text-fg">
               {t`You leave this page for the sign-in provider and come back here to finish.`}
             </p>
-            <Show when={error()}>
-              {(text) => (
-                <p role="alert" class="text-sm text-danger">
-                  {text()}
-                </p>
-              )}
-            </Show>
+            <Show when={error()}>{(text) => <FieldError>{text()}</FieldError>}</Show>
           </Match>
           <Match when={way() === "Password"}>
             <Field label={wayName("Password")} error={error()}>

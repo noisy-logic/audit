@@ -143,6 +143,23 @@ describe("TimeField", () => {
 })
 
 describe("DateField and Calendar", () => {
+  test("each Enter on text that is not a date says so again, as a new alert", async () => {
+    const { screen, user } = render(() => (
+      <DateField label="Due date" value="" onChange={() => {}} />
+    ))
+    const input = screen.getByRole("textbox", { name: "Due date" })
+    await user.click(input)
+    await user.keyboard("blah{Enter}")
+    const first = screen.getByRole("alert")
+    expect(input.getAttribute("aria-describedby")).toBe(first.id)
+    await user.clear(input)
+    await user.keyboard("blub{Enter}")
+    const second = screen.getByRole("alert")
+    expect(second).not.toBe(first)
+    expect(first.isConnected).toBe(false)
+    expect(second.textContent).toBe(first.textContent)
+  })
+
   test("the calendar opens from its button, moves with the arrows and picks with Enter", async () => {
     const [date, setDate] = createSignal("2026-03-14")
     const { screen, user } = render(() => (

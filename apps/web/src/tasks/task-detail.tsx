@@ -16,7 +16,7 @@ import { PriorityMark } from "@audit/kit/board"
 import { Button } from "@audit/kit/button"
 import { SegmentedControl } from "@audit/kit/choice"
 import { DateField } from "@audit/kit/date"
-import { SearchField } from "@audit/kit/field"
+import { FieldError, SearchField } from "@audit/kit/field"
 import { Popover } from "@audit/kit/popover"
 import {
   cx,
@@ -529,9 +529,9 @@ const TitleField = (props: {
       />
       <Show when={failed()}>
         {(reason) => (
-          <p id={`${titleId}-error`} role="alert" class="text-sm text-danger">
+          <FieldError id={`${titleId}-error`}>
             {reason()} {t`What you typed is kept; press Enter to try again.`}
-          </p>
+          </FieldError>
         )}
       </Show>
       <Show

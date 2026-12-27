@@ -305,8 +305,11 @@ export const TimeField = (props: TimeFieldProps) => {
         onInput={(event) => setText(event.currentTarget.value)}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key === "Enter") commit()
-          else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          if (event.key === "Enter") {
+            // Each Enter is a new attempt: a refusal is a new alert, said again in the same words.
+            setInvalid(false)
+            commit()
+          } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             event.preventDefault()
             step((event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? 15 : 1))
           }
@@ -584,7 +587,12 @@ export const DateField = (props: DateFieldProps) => {
           setEditing(false)
           commit()
         }}
-        onKeyDown={(event) => event.key === "Enter" && commit()}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return
+          // Each Enter is a new attempt: a refusal is a new alert, said again in the same words.
+          setInvalid(false)
+          commit()
+        }}
         class={props.size === "row" ? "min-w-0 flex-1 pe-1" : "w-44 pe-1"}
         end={
           <Popover

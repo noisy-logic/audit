@@ -8,7 +8,7 @@ import type { SecondFactorMethod, SignInMethod } from "@audit/domain/auth/schema
 import { Banner } from "@audit/kit/banner"
 import { Button, LinkButton } from "@audit/kit/button"
 import { Checkbox } from "@audit/kit/choice"
-import { Field, Input } from "@audit/kit/field"
+import { Field, FieldError, Input } from "@audit/kit/field"
 import { cx, layer, link } from "@audit/kit/recipes.ts"
 import { Spinner } from "@audit/kit/spinner"
 import { callApi } from "@audit/web-core/api"
@@ -337,11 +337,7 @@ const ContinueAs = (props: {
         {(address) => <p class="text-center text-base text-fg">{address()}</p>}
       </Show>
       <Show when={props.state.problem}>
-        {(problem) => (
-          <p role="alert" class="text-sm text-danger">
-            {problemText(problem())}
-          </p>
-        )}
+        {(problem) => <FieldError>{problemText(problem())}</FieldError>}
       </Show>
       <Button
         variant="primary"
@@ -419,9 +415,7 @@ const Methods = (props: {
             </For>
             {/* About the pair, not one field: an alert, read out as soon as it shows. */}
             <Show when={props.problem}>
-              <p role="alert" class="text-sm text-danger">
-                {props.problem}
-              </p>
+              <FieldError>{props.problem}</FieldError>
             </Show>
             <Button type="submit" variant="primary" size="lg" loading={props.busy} class="w-full">
               {t`Sign in`}
@@ -451,9 +445,7 @@ const Methods = (props: {
         )}
       </Show>
       <Show when={credentials() === undefined && props.problem}>
-        <p role="alert" class="text-sm text-danger">
-          {props.problem}
-        </p>
+        <FieldError>{props.problem}</FieldError>
       </Show>
       <Show when={credentials() !== undefined && others().length > 0}>
         <div class="flex items-center gap-3 text-xs text-fg-subtle" aria-hidden="true">
@@ -882,9 +874,7 @@ export const SetupPage = (props: { token?: string }) => {
         </Field>
         <PasswordField error={errorFor("password")} />
         <Show when={failure()?.field === "form"}>
-          <p class="text-sm text-danger" role="alert">
-            {failure()?.message}
-          </p>
+          <FieldError>{failure()?.message}</FieldError>
         </Show>
         <Button type="submit" variant="primary" size="lg" loading={pending()} class="w-full">
           {t`Create workspace`}
