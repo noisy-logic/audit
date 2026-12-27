@@ -194,10 +194,78 @@ export const PackageHash = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/
 export const InspectBundledInput = Schema.Struct({ file: BundledFileName })
 export type InspectBundledInput = typeof InspectBundledInput.Type
 
+/** One place a component adds to the interface, as the owner reviews it. */
+export const ComponentInterfacePlace = Schema.Struct({
+  place: Schema.Literals([
+    "navigation",
+    "page",
+    "settings",
+    "command",
+    "shortcut",
+    "slash-command",
+    "doc-block",
+    "menu",
+    "section",
+    "side-view",
+    "project-view",
+    "item-page",
+    "embed",
+    "link-card",
+    "sign-in",
+  ]),
+  /** The page path, id, type, keys or scope that names it. */
+  name: Schema.String,
+  /** What it is called, when it has a title of its own. */
+  title: Schema.NullOr(LocalizedText),
+})
+export type ComponentInterfacePlace = typeof ComponentInterfacePlace.Type
+
+/** Everything a manifest adds to the interface, in the order the owner reads it. */
+export const interfacePlaces = (
+  manifest: ComponentManifest,
+): ReadonlyArray<ComponentInterfacePlace> => {
+  const contributes = manifest.contributes ?? {}
+  const place = (
+    kind: ComponentInterfacePlace["place"],
+    name: string,
+    title: LocalizedText | null = null,
+  ): ComponentInterfacePlace => ({ place: kind, name, title })
+  const settings = contributes.settings ?? {}
+  return [
+    ...(contributes.navigation ?? []).map((entry) => place("navigation", entry.page, entry.label)),
+    ...(contributes.pages ?? []).map((page) => place("page", page.path, page.title)),
+    ...(["workspace", "user", "project"] as const)
+      .filter((scope) => settings[scope] !== undefined || settings.panels?.includes(scope))
+      .map((scope) => place("settings", scope)),
+    ...(contributes.commands ?? []).map((command) => place("command", command.id, command.title)),
+    ...(contributes.shortcuts ?? []).map((entry) => place("shortcut", entry.keys)),
+    ...(contributes.slashCommands ?? []).map((command) =>
+      place("slash-command", command.id, command.title),
+    ),
+    ...(contributes.docBlocks ?? []).map((block) => place("doc-block", block.type, block.title)),
+    ...(contributes.menus ?? []).map((menu) => place("menu", menu.id, menu.title)),
+    ...(contributes.sections ?? []).map((section) =>
+      place("section", `${section.on}:${section.id}`, section.title),
+    ),
+    ...(contributes.sideViews ?? []).map((view) => place("side-view", view.id, view.title)),
+    ...(contributes.projectViews ?? []).map((view) => place("project-view", view.id, view.title)),
+    ...(contributes.itemTypes ?? []).flatMap((type) => [
+      ...(type.page === undefined ? [] : [place("item-page", type.name, type.title)]),
+      ...(type.embed === true ? [place("embed", type.name, type.title)] : []),
+    ]),
+    ...(contributes.links ?? [])
+      .filter((link) => link.card === true)
+      .map((link) => place("link-card", link.id, link.title)),
+    ...(contributes.signIn === true && manifest.web !== undefined
+      ? [place("sign-in", manifest.id)]
+      : []),
+  ]
+}
+
 /**
- * What the owner reviews before a package runs (`inspect`): its manifest, its hash and each
- * permission it asks for, explained. Installing or updating it then needs that `sha256` and the
- * permissions the owner accepted.
+ * What the owner reviews before a package runs (`inspect`): its manifest, its hash, each
+ * permission it asks for, explained, and every place it adds to the interface. Installing or
+ * updating it then needs that `sha256` and the permissions the owner accepted.
  */
 export const ComponentConsent = Schema.Struct({
   manifest: ComponentManifest,
@@ -209,6 +277,8 @@ export const ComponentConsent = Schema.Struct({
   ),
   /** What it asks for that the installed version did not: an update waits until these are accepted. */
   added: Schema.Array(ComponentPermission),
+  /** Where it shows in the interface (`interfacePlaces`). */
+  interface: Schema.Array(ComponentInterfacePlace),
   /** How the permissions are enforced: checked by the host API, not a sandbox. */
   enforcement: CatalogText,
 })

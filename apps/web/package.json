@@ -11,6 +11,7 @@
     "e2e": "bunx --bun playwright test"
   },
   "dependencies": {
+    "@audit/component-sdk": "workspace:*",
     "@audit/domain": "workspace:*",
     "@audit/i18n": "workspace:*",
     "@audit/kit": "workspace:*",

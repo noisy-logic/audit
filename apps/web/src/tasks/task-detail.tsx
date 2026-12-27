@@ -68,6 +68,7 @@ import {
   useContext,
   type JSX,
 } from "solid-js"
+import { ComponentSections } from "../components/lazy-places.tsx"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { useOnline } from "../lib/reactive.ts"
 import { RichTextView } from "./rich-text-view.tsx"
@@ -251,6 +252,7 @@ export const TaskDetailView = (props: TaskDetailProps) => {
           online={online()}
         />
         <Links task={props.task} editable={editable() && online()} />
+        <ComponentSections on="task" id={props.task.id} projectId={props.task.projectId} />
         <Comments task={props.task} members={props.members} highlight={props.comment} />
       </div>
     </div>

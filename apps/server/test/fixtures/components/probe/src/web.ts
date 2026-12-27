@@ -1,38 +1,140 @@
 /**
- * The probe's web module, for the server's tests: plain browser code with a part loaded on demand,
- * so its package holds a web bundle and a chunk beside it. Its texts make the bundle large enough
- * (over 1 KB) for the server to keep a compressed copy.
+ * The probe's web module, for the host's tests: plain DOM, no framework, so it shows a slot needs
+ * nothing of the app's. A page (with a part loaded on demand, so the package holds a chunk beside
+ * `web.js`), its settings panels, a doc block, a slash command and a badge kept by realtime.
  */
-const texts = {
-  en: {
-    title: "Probe",
-    notes: "Notes kept by the probe component in its own table",
-    add: "Add a note to the probe's list",
-    added: "The note was added and every open page was told",
-    empty: "No notes yet: add the first one above",
-    settings: "Probe settings for the whole workspace",
-    personal: "Probe settings that only apply to you",
-    block: "A probe note block rendered inside a document",
-    exploded: "The probe failed on purpose so the host shows its failure panel",
-    badge: "Notes waiting for you in the probe",
-  },
-  "pt-BR": {
-    title: "Probe",
-    notes: "Notas guardadas pelo componente probe na sua própria tabela",
-    add: "Adicionar uma nota à lista do probe",
-    added: "A nota foi adicionada e todas as páginas abertas foram avisadas",
-    empty: "Nenhuma nota ainda: adicione a primeira acima",
-    settings: "Configurações do probe para todo o espaço de trabalho",
-    personal: "Configurações do probe que valem só para você",
-    block: "Um bloco de nota do probe mostrado dentro de um documento",
-    exploded: "O probe falhou de propósito para o host mostrar seu painel de falha",
-    badge: "Notas esperando por você no probe",
-  },
-} as const
+import {
+  defineWeb,
+  lazy,
+  type DocBlockProps,
+  type PageProps,
+  type Slot,
+  type WebContext,
+  writable,
+} from "@audit/component-sdk/web"
 
-export default {
-  id: "probe",
-  text: (locale: string, key: keyof (typeof texts)["en"]): string =>
-    (locale === "pt-BR" ? texts["pt-BR"] : texts.en)[key],
-  notePage: () => import("./note-page.ts"),
+interface Note {
+  readonly id: number
+  readonly body: string
 }
+
+const notes = (context: WebContext) => context.api.json<ReadonlyArray<Note>>("GET", "/notes")
+
+const element = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  properties: Partial<HTMLElementTagNameMap[K]> = {},
+  ...children: ReadonlyArray<Node | string>
+): HTMLElementTagNameMap[K] => {
+  const node = Object.assign(document.createElement(tag), properties)
+  node.append(...children)
+  return node
+}
+
+const home: Slot<PageProps> = (root, props, context) => {
+  // Breaks on purpose, for the host's failure panel.
+  if (props.search.get("explode") === "1") throw new Error("The probe exploded on purpose")
+  const list = element("ul", { className: "x:list-disc x:ps-5" })
+  list.setAttribute("aria-label", "Notes")
+  const refresh = async () => {
+    const items = (await notes(context)).map((note) => {
+      const link = element("a", { href: context.href(`/notes/${note.id}?from=list`) }, note.body)
+      link.addEventListener("click", (event) => {
+        event.preventDefault()
+        context.navigate(`/notes/${note.id}?from=list`)
+      })
+      return element("li", {}, link)
+    })
+    list.replaceChildren(...items)
+  }
+  const input = element("input", { className: "x:rounded-md x:border x:px-2" })
+  const add = element("button", { type: "button" }, "Add note")
+  add.addEventListener("click", async () => {
+    await context.api.json("POST", "/notes", { text: input.value })
+    input.value = ""
+    await refresh()
+    context.toast({ title: "Note added", tone: "success" })
+  })
+  const notify = element("button", { type: "button" }, "Notify me")
+  notify.addEventListener("click", async () => {
+    await context.api.fetch("/notify", { method: "POST" })
+    context.toast({ title: "Notification sent", tone: "success" })
+  })
+  const box = element(
+    "div",
+    { className: "x:flex x:flex-col x:gap-3 x:p-4 probe" },
+    element("p", {}, `Locale ${context.locale}, time zone ${context.timeZone}`),
+    element("label", { className: "x:flex x:items-center x:gap-2" }, "New note", input),
+    add,
+    notify,
+    list,
+  )
+  box.dataset.testid = "probe-styled"
+  root.append(box)
+  const stop = context.onRealtime("notes", () => void refresh())
+  void refresh()
+  return {
+    unmount: () => {
+      stop()
+      box.remove()
+    },
+  }
+}
+
+const panel =
+  (text: (context: WebContext) => string): Slot<unknown> =>
+  (root, _props, context) => {
+    const paragraph = element("p", {}, text(context))
+    root.append(paragraph)
+    return { unmount: () => paragraph.remove() }
+  }
+
+const block: Slot<DocBlockProps> = (root, props) => {
+  let current = props
+  const label = element("span")
+  const shout = element("button", { type: "button" }, "Shout")
+  shout.addEventListener("click", () => current.onChange(`${current.source.trim()}!`))
+  const box = element("div", { className: "x:flex x:items-center x:gap-2" }, label, shout)
+  box.dataset.testid = "probe-block"
+  const show = (next: DocBlockProps) => {
+    current = next
+    label.textContent = `Probe block: ${next.source.trim()}`
+    shout.hidden = !next.editable
+  }
+  show(props)
+  root.append(box)
+  return { update: show, unmount: () => box.remove() }
+}
+
+export default defineWeb({
+  pages: { "/": home, "/notes/:id": lazy(() => import("./note-page.ts")) },
+  settings: {
+    workspace: panel(() => "Probe workspace settings work."),
+    user: panel((context) => `Probe settings of ${context.user?.name ?? "nobody"}.`),
+  },
+  docBlocks: { note: block },
+  slashCommands: { "insert-note": () => "```probe.note\nhello from the probe\n```\n" },
+  badges: {
+    // Follows its realtime topic only while the sidebar shows the count.
+    "/": (context) => {
+      const count = writable(0)
+      const refresh = () =>
+        void notes(context).then(
+          (list) => count.set(list.length),
+          () => {},
+        )
+      return {
+        get: count.get,
+        subscribe: (listener) => {
+          const stopCount = count.subscribe(listener)
+          const stopRealtime = context.onRealtime("notes", refresh)
+          refresh()
+          return () => {
+            stopCount()
+            stopRealtime()
+          }
+        },
+      }
+    },
+  },
+  notifications: {},
+})

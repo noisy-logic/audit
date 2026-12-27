@@ -22,7 +22,8 @@
       {
         "page": "/",
         "label": "Probe",
-        "icon": "flask-conical"
+        "icon": "flask-conical",
+        "badge": true
       }
     ],
     "pages": [
@@ -42,7 +43,8 @@
       "workspace": [
         { "key": "greeting", "label": "Greeting", "type": "string", "default": "hello" }
       ],
-      "user": [{ "key": "loud", "label": "Loud", "type": "boolean", "default": false }]
+      "user": [{ "key": "loud", "label": "Loud", "type": "boolean", "default": false }],
+      "panels": ["workspace", "user"]
     },
     "slashCommands": [
       {

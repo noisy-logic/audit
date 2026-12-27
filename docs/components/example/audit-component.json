@@ -6,14 +6,27 @@
   "description": { "en": "Greets each person and counts their visits." },
   "engines": { "audit": ">=2.0.0 <4" },
   "server": "server.js",
+  "web": "web.js",
   "migrations": "migrations",
   "permissions": ["members.read"],
   "contributes": {
+    "navigation": [{ "page": "/", "label": "Hello", "icon": "sparkles" }],
+    "pages": [{ "path": "/", "title": "Hello" }],
     "settings": {
       "workspace": [
         { "key": "greeting", "label": "Greeting", "type": "string", "default": "Hello" }
-      ]
+      ],
+      "panels": ["workspace"]
     },
+    "docBlocks": [{ "type": "greeting", "title": "Greeting" }],
+    "links": [
+      {
+        "id": "greeting",
+        "title": "Greeting",
+        "patterns": ["https://hello.example/greetings/:name"],
+        "card": true
+      }
+    ],
     "personalData": [{ "table": "visits", "column": "user_id" }]
   }
 }

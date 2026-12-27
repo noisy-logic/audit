@@ -13,7 +13,7 @@ const API_ORIGIN = "http://localhost:3000"
 /** The largest module, in bytes before minifying, the shared chunk takes. */
 const SHARED_MODULE_MAX = 4 * 1024
 const SHARED_MODULE =
-  /[\\/](apps[\\/]web[\\/]src|packages[\\/](kit|web-core)[\\/]src|lucide-solid)[\\/]/
+  /[\\/](apps[\\/]web[\\/]src(?![\\/]components[\\/])|packages[\\/](kit|web-core)[\\/]src(?![\\/](?:extensions[\\/]|web-features\.ts|palette[\\/]commands\.ts))|lucide-solid)[\\/]/
 const VIRTUALIZER = /[\\/]packages[\\/]kit[\\/]src[\\/]virtualizer\.ts$/
 const linguiConfigPath = fileURLToPath(
   new URL("../../packages/i18n/lingui.config.ts", import.meta.url),
@@ -118,6 +118,8 @@ export default defineConfig({
               // they go into one file instead. That file loads with the shell and a module it takes
               // brings its imports: a small module pages share must not import a page's code, and
               // the virtualizer, small but bringing its library, stays with the pages that scroll.
+              // The installed components' runtime stays out too: it loads only in a workspace that
+              // has some.
               name: "shared",
               test: (id) => SHARED_MODULE.test(id) && !VIRTUALIZER.test(id),
               minShareCount: 2,

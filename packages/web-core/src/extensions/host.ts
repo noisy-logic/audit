@@ -1,0 +1,472 @@
+/**
+ * The host of installed components' web halves. It follows the list of enabled components
+ * (`sync`): a new one's entry module loads (its pages' code only when a page opens, see
+ * `slots.ts`), one turned off has its places taken away and its stylesheet removed, and an update
+ * (a new package hash, so a new URL) drops the previous version before the new one loads.
+ *
+ * Once loaded, a component's places register through `registerWebFeature` while it says it is
+ * `available` for the person; they go the moment it says otherwise, and come back when it says so
+ * again. A component that fails to load, implements something its manifest does not declare (or
+ * the other way round) or throws while answering is `failed` with a readable message, and only it:
+ * the app goes on. `retry` loads it again.
+ */
+import type { ComponentWeb, Readable, WebContext } from "@audit/component-sdk/web"
+import type { ComponentContributions } from "@audit/domain/components/manifest"
+import type { EnabledComponent } from "@audit/domain/components/schema"
+import { t } from "@lingui/core/macro"
+import type { FeatureMenuEntry } from "../actions/entity.ts"
+import type { ItemRoute } from "../entity-links.ts"
+import type { NotificationRoute } from "../inbox.ts"
+import type { FeatureNavEntry } from "../navigation.ts"
+import type { FeatureCommand } from "../palette/commands.ts"
+import type { Shortcut } from "../shortcuts/keys.ts"
+import { createStore, type Store } from "../store.ts"
+import { toast } from "../toast.ts"
+import { registerWebFeature, type WebFeature } from "../web-features.ts"
+import type { FeatureSlashCommand } from "./slash-commands.ts"
+import { componentHref, localized } from "./text.ts"
+
+export type ComponentState =
+  /** Not enabled (any more): its places are gone; an open page says so. */
+  | { readonly status: "off"; readonly name: string | null }
+  | { readonly status: "loading"; readonly component: EnabledComponent }
+  | {
+      readonly status: "ready"
+      readonly component: EnabledComponent
+      readonly web: ComponentWeb
+      readonly context: WebContext
+      /** Whether it says its places apply to the person now. */
+      readonly available: boolean
+    }
+  | { readonly status: "failed"; readonly component: EnabledComponent; readonly error: string }
+
+export interface HostDeps {
+  /** Publishes the modules a bundle takes from the app; the same promise every time. */
+  readonly publishRuntime: () => Promise<void>
+  /** Imports the entry module at `url`; `attempt` > 0 asks for a fresh copy after a failure. */
+  readonly importModule: (url: string, attempt: number) => Promise<unknown>
+  /** Adds the component's stylesheet (replacing an older version's) and waits for it. */
+  readonly addStyle: (component: EnabledComponent) => Promise<void>
+  readonly removeStyle: (componentId: string) => void
+  readonly context: (component: EnabledComponent, availability: Readable<unknown>) => WebContext
+  readonly locale: () => string
+  /** How long an entry module may take to load. */
+  readonly timeoutMs?: number
+}
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error && error.message !== "" ? error.message : String(error)
+
+/** Calls a component's own code; what it throws is reported and shown, never thrown on. */
+export const guarded = <A>(componentId: string, run: () => A): A | undefined => {
+  try {
+    const result = run()
+    if (result instanceof Promise) {
+      result.catch((error: unknown) => reportFailure(componentId, error))
+    }
+    return result
+  } catch (error) {
+    reportFailure(componentId, error)
+    return undefined
+  }
+}
+
+const reportFailure = (componentId: string, error: unknown) => {
+  console.error(`Component ${componentId} failed`, error)
+  toast({
+    title: t`${componentId} could not do that`,
+    description: messageOf(error),
+    tone: "error",
+  })
+}
+
+/** What a manifest declares, by the key `ComponentWeb` implements it under. */
+const declared = (
+  contributes: ComponentContributions,
+): Readonly<Record<string, ReadonlyArray<string>>> => ({
+  pages: contributes.pages?.map((page) => page.path) ?? [],
+  settings: contributes.settings?.panels ?? [],
+  docBlocks: contributes.docBlocks?.map((block) => block.type) ?? [],
+  embeds:
+    contributes.itemTypes?.filter((type) => type.embed === true).map((type) => type.name) ?? [],
+  sections: contributes.sections?.map((section) => section.id) ?? [],
+  linkCards: contributes.links?.filter((link) => link.card === true).map((link) => link.id) ?? [],
+  sideViews: contributes.sideViews?.map((view) => view.id) ?? [],
+  projectViews: contributes.projectViews?.map((view) => view.id) ?? [],
+  badges: contributes.navigation?.filter((entry) => entry.badge === true).map((e) => e.page) ?? [],
+  commands: contributes.commands?.map((command) => command.id) ?? [],
+  slashCommands: contributes.slashCommands?.map((command) => command.id) ?? [],
+  menus: contributes.menus?.map((menu) => menu.id) ?? [],
+})
+
+/**
+ * Why the host refuses `web` for this manifest: a place it implements and the manifest does not
+ * declare, or one declared and not implemented. `null` when they agree.
+ */
+export const webMismatch = (
+  contributes: ComponentContributions,
+  web: ComponentWeb,
+): string | null => {
+  for (const [key, names] of Object.entries(declared(contributes))) {
+    const implemented = Object.keys(
+      (web as Readonly<Record<string, object | undefined>>)[key] ?? {},
+    )
+    const extra = implemented.find((name) => !names.includes(name))
+    if (extra !== undefined)
+      return t`Its web module has ${key} "${extra}", which its manifest does not declare.`
+    const missing = names.find((name) => !implemented.includes(name))
+    if (missing !== undefined)
+      return t`Its manifest declares ${key} "${missing}", which its web module does not have.`
+  }
+  const kinds = contributes.notifications?.map((kind) => kind.kind) ?? []
+  const foreign = Object.keys(web.notifications ?? {}).find((kind) => !kinds.includes(kind))
+  if (foreign !== undefined)
+    return t`Its web module opens notifications of kind "${foreign}", which its manifest does not declare.`
+  if (web.signIn !== undefined && contributes.signIn !== true)
+    return t`Its web module has a sign-in screen, but its manifest is not a sign-in provider.`
+  return null
+}
+
+/** A shortcut's keys as the manifest writes them: `g m` one after another, `Mod+Shift+M` together. */
+export const parseShortcut = (keys: string, run: () => void): Shortcut => {
+  const handle = (event: KeyboardEvent) => {
+    event.preventDefault()
+    run()
+  }
+  if (keys.includes("+")) {
+    const parts = keys.split("+").map((part) => part.trim().toLowerCase())
+    const key = parts.at(-1) ?? ""
+    return {
+      chord: { key, shift: parts.includes("shift"), alt: parts.includes("alt") },
+      run: handle,
+    }
+  }
+  const sequence = keys.trim().split(/\s+/)
+  return sequence.length > 1 ? { sequence, run: handle } : { keys: sequence, run: handle }
+}
+
+/** The stored type name of a component's item type or notification kind. */
+const ownName = (componentId: string, entry: { readonly bare?: boolean }, name: string) =>
+  entry.bare === true ? name : `${componentId}:${name}`
+
+/** Everything a ready, available component adds, as one feature. */
+export const featureOf = (
+  component: EnabledComponent,
+  web: ComponentWeb,
+  context: WebContext,
+  locale: () => string,
+): WebFeature => {
+  const id = component.id
+  const contributes = component.contributes
+  const text = (value: Parameters<typeof localized>[0]) => () => localized(value, locale())
+  const run = (work: () => unknown) => () => void guarded(id, work)
+  const commands: ReadonlyArray<FeatureCommand> = (contributes.commands ?? []).map((command) => ({
+    id: `${id}:${command.id}`,
+    label: text(command.title),
+    ...(component.contributes.navigation?.[0]?.icon === undefined
+      ? {}
+      : { icon: component.contributes.navigation[0].icon }),
+    ...(command.keywords === undefined ? {} : { keywords: command.keywords }),
+    run: run(() => web.commands?.[command.id]?.(context)),
+  }))
+  const navigation: ReadonlyArray<FeatureNavEntry> = (contributes.navigation ?? []).map((entry) => {
+    const badge =
+      entry.badge === true ? guarded(id, () => web.badges?.[entry.page]?.(context)) : undefined
+    return {
+      id: `component:${id}:${entry.page}`,
+      group: "components",
+      label: text(entry.label),
+      icon: entry.icon,
+      path: componentHref(id, entry.page),
+      places: ["sidebar", "palette"],
+      ...(badge === undefined
+        ? {}
+        : {
+            liveBadge: {
+              subscribe: badge.subscribe,
+              count: badge.get,
+              label: (count: number) => t`${count} new`,
+            },
+          }),
+    }
+  })
+  const items: Record<string, ItemRoute> = {}
+  for (const type of contributes.itemTypes ?? []) {
+    const page = type.page
+    if (page === undefined) continue
+    items[ownName(id, type, type.name)] = {
+      href: (item) => componentHref(id, page.replace(":id", encodeURIComponent(item.id))),
+    }
+  }
+  const notifications: Record<string, NotificationRoute> = {}
+  for (const kind of contributes.notifications ?? []) {
+    const route = web.notifications?.[kind.kind]
+    if (route === undefined) continue
+    notifications[ownName(id, kind, kind.kind)] = (notification, read) =>
+      guarded(id, () =>
+        route({
+          kind: kind.kind,
+          entityId: notification.entityId,
+          text: read,
+        }),
+      ) ?? null
+  }
+  const menuEntries: ReadonlyArray<FeatureMenuEntry> = (contributes.menus ?? []).map((menu) => ({
+    id: `${id}:${menu.id}`,
+    on: menu.on,
+    label: text(menu.title),
+    run: (target) => void guarded(id, () => web.menus?.[menu.id]?.(target, context)),
+  }))
+  const slashCommands: ReadonlyArray<FeatureSlashCommand> = (contributes.slashCommands ?? []).map(
+    (command) => ({
+      key: `${id}:${command.id}`,
+      title: text(command.title),
+      keywords: command.keywords ?? [],
+      markdown: async () => {
+        try {
+          return (await web.slashCommands?.[command.id]?.(context)) ?? null
+        } catch (error) {
+          reportFailure(id, error)
+          return null
+        }
+      },
+    }),
+  )
+  return {
+    id: `component:${id}`,
+    navigation,
+    items,
+    notifications,
+    menuEntries,
+    commands,
+    shortcuts: (contributes.shortcuts ?? []).map((entry) =>
+      parseShortcut(
+        entry.keys,
+        run(() => web.commands?.[entry.command]?.(context)),
+      ),
+    ),
+    slashCommands,
+    docsSideViews: (contributes.sideViews ?? []).map((view) => ({
+      id: `${id}:${view.id}`,
+      label: text(view.title),
+    })),
+    projectViews: (contributes.projectViews ?? []).map((view) => ({
+      id: `x/${id}/${view.id}`,
+      label: text(view.title),
+    })),
+  }
+}
+
+/** A `Readable` of what `available` returned, or of `true` without it. */
+const availabilityOf = (web: ComponentWeb, context: WebContext): Readable<boolean> => {
+  const answer = web.available?.(context) ?? true
+  if (typeof answer === "boolean") return { get: () => answer, subscribe: () => () => {} }
+  return answer
+}
+
+interface Entry {
+  component: EnabledComponent
+  /** The package's web URL (it names the hash), so an update is another key. */
+  readonly key: string
+  readonly availability: Store<unknown>
+  attempts: number
+  /** Ends what this load started: registrations, subscriptions. */
+  stop: () => void
+  /** Set once the entry is dropped: a load still running for it then changes nothing. */
+  dropped: boolean
+}
+
+export interface ComponentHost {
+  /** Follows the list of enabled components. */
+  readonly sync: (components: ReadonlyArray<EnabledComponent>) => void
+  /** A component's state; stays readable after it is turned off, so an open page can say so. */
+  readonly state: (componentId: string) => Readable<ComponentState>
+  /** Every component's state that is not `off`, by id. */
+  readonly states: Readable<ReadonlyMap<string, ComponentState>>
+  /** Whether the list has arrived once: before, `off` means only "not known yet". */
+  readonly listed: Readable<boolean>
+  /** Loads a failed component again. */
+  readonly retry: (componentId: string) => void
+  /** Drops everything (tests, signing out). */
+  readonly dispose: () => void
+}
+
+const keyOf = (component: EnabledComponent) => component.web ?? `${component.id}:none`
+
+export const createComponentHost = (deps: HostDeps): ComponentHost => {
+  const entries = new Map<string, Entry>()
+  const stores = new Map<string, Store<ComponentState>>()
+  const all = createStore<ReadonlyMap<string, ComponentState>>(new Map())
+  const listed = createStore(false)
+  const timeoutMs = deps.timeoutMs ?? 15_000
+
+  const storeOf = (id: string) => {
+    let store = stores.get(id)
+    if (store === undefined) {
+      store = createStore<ComponentState>({ status: "off", name: null })
+      stores.set(id, store)
+    }
+    return store
+  }
+  const publishAll = () => {
+    const next = new Map<string, ComponentState>()
+    for (const [id, store] of stores) if (store.get().status !== "off") next.set(id, store.get())
+    all.set(next)
+  }
+  const setState = (id: string, state: ComponentState) => {
+    storeOf(id).set(state)
+    publishAll()
+  }
+
+  const withTimeout = <A>(work: Promise<A>, message: string): Promise<A> => {
+    const { promise, resolve, reject } = Promise.withResolvers<A>()
+    const timer = setTimeout(() => reject(new Error(message)), timeoutMs)
+    work.then(resolve, reject).finally(() => clearTimeout(timer))
+    return promise
+  }
+
+  const importWeb = async (entry: Entry): Promise<ComponentWeb> => {
+    const url = entry.component.web
+    if (url === null) return {}
+    const seconds = timeoutMs / 1000
+    await withTimeout(
+      deps.publishRuntime(),
+      t`The app's shared modules did not load within ${seconds} seconds.`,
+    )
+    await deps.addStyle(entry.component)
+    const module: unknown = await withTimeout(
+      deps.importModule(url, entry.attempts),
+      t`Its code did not load within ${seconds} seconds.`,
+    )
+    const web =
+      typeof module === "object" && module !== null && "default" in module
+        ? module.default
+        : undefined
+    if (typeof web !== "object" || web === null)
+      throw new Error(t`Its web module does not default-export defineWeb({ … }).`)
+    return web as ComponentWeb
+  }
+
+  const load = (entry: Entry) => {
+    const { component } = entry
+    setState(component.id, { status: "loading", component })
+    const attempt = entry.attempts
+    entry.attempts += 1
+    importWeb(entry).then(
+      (web) => {
+        if (entry.dropped || entry.attempts !== attempt + 1) return
+        start(entry, web)
+      },
+      (error: unknown) => {
+        if (entry.dropped || entry.attempts !== attempt + 1) return
+        console.error(`Component ${component.id} did not load`, error)
+        setState(component.id, { status: "failed", component, error: messageOf(error) })
+      },
+    )
+  }
+
+  /** Checks the module, then registers its places while it is available. */
+  const start = (entry: Entry, web: ComponentWeb) => {
+    const { component } = entry
+    const fail = (error: unknown) => {
+      entry.stop()
+      setState(component.id, { status: "failed", component, error: messageOf(error) })
+    }
+    const mismatch = webMismatch(component.contributes, web)
+    if (mismatch !== null) return fail(new Error(mismatch))
+    let context: WebContext
+    let available: Readable<boolean>
+    try {
+      context = deps.context(component, entry.availability)
+      available = availabilityOf(web, context)
+    } catch (error) {
+      return fail(error)
+    }
+    let release: (() => void) | undefined
+    const apply = () => {
+      let on: boolean
+      try {
+        on = available.get()
+      } catch (error) {
+        return fail(error)
+      }
+      if (on && release === undefined) {
+        try {
+          release = registerWebFeature(featureOf(entry.component, web, context, deps.locale))
+        } catch (error) {
+          return fail(error)
+        }
+      } else if (!on && release !== undefined) {
+        release()
+        release = undefined
+      }
+      setState(component.id, {
+        status: "ready",
+        component: entry.component,
+        web,
+        context,
+        available: on,
+      })
+    }
+    const unsubscribe = available.subscribe(apply)
+    entry.stop = () => {
+      unsubscribe()
+      release?.()
+      release = undefined
+    }
+    apply()
+  }
+
+  const drop = (entry: Entry) => {
+    entry.dropped = true
+    entry.stop()
+    deps.removeStyle(entry.component.id)
+    entries.delete(entry.component.id)
+  }
+
+  return {
+    sync: (components) => {
+      const enabled = new Set(components.map((component) => component.id))
+      for (const entry of entries.values()) {
+        if (enabled.has(entry.component.id)) continue
+        drop(entry)
+        setState(entry.component.id, { status: "off", name: entry.component.name })
+      }
+      for (const component of components) {
+        const existing = entries.get(component.id)
+        if (existing !== undefined && existing.key === keyOf(component)) {
+          existing.component = component
+          existing.availability.set(component.availability)
+          continue
+        }
+        if (existing !== undefined) drop(existing)
+        const entry: Entry = {
+          component,
+          key: keyOf(component),
+          availability: createStore<unknown>(component.availability),
+          attempts: 0,
+          stop: () => {},
+          dropped: false,
+        }
+        entries.set(component.id, entry)
+        load(entry)
+      }
+      listed.set(true)
+    },
+    state: storeOf,
+    states: all,
+    listed,
+    retry: (componentId) => {
+      const entry = entries.get(componentId)
+      if (entry === undefined || storeOf(componentId).get().status !== "failed") return
+      entry.stop()
+      load(entry)
+    },
+    dispose: () => {
+      for (const entry of entries.values()) {
+        drop(entry)
+        setState(entry.component.id, { status: "off", name: entry.component.name })
+      }
+    },
+  }
+}

@@ -1,0 +1,159 @@
+/**
+ * The context a component's web code gets (`WebContext` of `@audit/component-sdk/web`), made from
+ * the app's own parts: the API by plain `fetch` to the component's routes, the realtime
+ * connection's component messages, the query cache, the theme on `<html>`, the toasts, the
+ * reauthentication dialog and the item links. What only the interface can do (navigate, show its
+ * confirm dialog) comes in `ContextDeps`.
+ */
+import type {
+  ComponentApi,
+  ItemReference,
+  Readable,
+  WebContext,
+  WebUser,
+} from "@audit/component-sdk/web"
+import { ComponentApiError } from "@audit/component-sdk/web"
+import { ReauthAction } from "@audit/domain/auth/schema"
+import type { EnabledComponent } from "@audit/domain/components/schema"
+import type { QueryClient } from "@tanstack/query-core"
+import { Schema } from "effect"
+import { withProof } from "../reauth.ts"
+import { toast } from "../toast.ts"
+import { onComponentRealtime } from "./realtime.ts"
+import { componentHref } from "./text.ts"
+
+export interface ContextDeps {
+  readonly queryClient: QueryClient
+  readonly locale: () => string
+  readonly timeZone: () => string
+  readonly user: () => WebUser | null
+  readonly navigate: (path: string, options?: { readonly replace?: boolean }) => void
+  readonly confirm: WebContext["confirm"]
+}
+
+/** Texts from a component's catalogs: the exact locale, its language, any of that language, English. */
+export const pickCatalog = <T>(
+  catalogs: { readonly en: T } & Readonly<Record<string, T>>,
+  locale: string,
+): T => {
+  const language = locale.split("-")[0] ?? locale
+  const sameLanguage = Object.keys(catalogs).find((key) => key.split("-")[0] === language)
+  return (
+    catalogs[locale] ??
+    catalogs[language] ??
+    (sameLanguage === undefined ? undefined : catalogs[sameLanguage]) ??
+    catalogs.en
+  )
+}
+
+/** The theme `<html>` shows, followed as the app changes it. */
+const themeStore: Readable<"light" | "dark"> = {
+  get: () => (document.documentElement.classList.contains("dark") ? "dark" : "light"),
+  subscribe: (listener) => {
+    const observer = new MutationObserver(listener)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+    return () => observer.disconnect()
+  },
+}
+
+/** The message of a failed answer: the server's `message`, else its status. */
+const failureOf = async (response: Response): Promise<ComponentApiError> => {
+  const text = await response.text()
+  let body: unknown = text
+  try {
+    body = JSON.parse(text)
+  } catch {
+    // Plain text: kept as it is.
+  }
+  const message =
+    typeof body === "object" &&
+    body !== null &&
+    "message" in body &&
+    typeof body.message === "string"
+      ? body.message
+      : `${response.status} ${response.statusText}`.trim()
+  return new ComponentApiError(response.status, message, body)
+}
+
+const apiOf = (componentId: string): ComponentApi => {
+  const url = (path: string) =>
+    `/api/components/${componentId}${path.startsWith("/") ? path : `/${path}`}`
+  const send = (path: string, init?: RequestInit) =>
+    fetch(url(path), { credentials: "same-origin", ...init })
+  return {
+    fetch: send,
+    url,
+    json: async <T>(
+      method: string,
+      path: string,
+      body?: unknown,
+      headers: Readonly<Record<string, string>> = {},
+    ) => {
+      const response = await send(path, {
+        method,
+        headers: {
+          accept: "application/json",
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+          ...headers,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      })
+      if (!response.ok) throw await failureOf(response)
+      if (response.status === 204) return undefined as T
+      return (await response.json()) as T
+    },
+  }
+}
+
+/** Where an item opens: the reference's own page, never one the person may not see. */
+export const itemHrefOf = (item: ItemReference): string | undefined =>
+  item.restricted || item.deleted ? undefined : item.href
+
+/** The context of `component`; `availability` is its server's answer, kept current by the host. */
+export const createWebContext = (
+  component: Pick<EnabledComponent, "id">,
+  availability: Readable<unknown>,
+  deps: ContextDeps,
+): WebContext => ({
+  componentId: component.id,
+  get locale() {
+    return deps.locale()
+  },
+  get timeZone() {
+    return deps.timeZone()
+  },
+  get user() {
+    return deps.user()
+  },
+  api: apiOf(component.id),
+  onRealtime: (topic, handler) => onComponentRealtime(component.id, topic, handler),
+  queryClient: deps.queryClient,
+  messages: (catalogs) => (key) => {
+    const texts = pickCatalog(catalogs, deps.locale())
+    return texts[key] ?? catalogs.en[key]
+  },
+  theme: themeStore,
+  token: (name) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim(),
+  toast: (options) =>
+    toast({
+      title: options.title,
+      ...(options.description === undefined ? {} : { description: options.description }),
+      ...(options.tone === undefined ? {} : { tone: options.tone }),
+      ...(options.action === undefined ? {} : { action: options.action }),
+    }),
+  confirm: deps.confirm,
+  href: (path) => componentHref(component.id, path),
+  navigate: (path, options) => deps.navigate(componentHref(component.id, path), options),
+  open: (target) => {
+    const href = typeof target === "string" ? target : itemHrefOf(target)
+    // Only the app's own paths: a component opens outside pages with a link of its own.
+    if (href !== undefined && href.startsWith("/") && !href.startsWith("//")) deps.navigate(href)
+  },
+  itemHref: itemHrefOf,
+  withProof: (action, request) => {
+    if (!Schema.is(ReauthAction)(action))
+      return Promise.reject(new Error(`${action} is not an action the server confirms`))
+    return withProof(action, request)
+  },
+  availability,
+})

@@ -1,19 +1,31 @@
 /**
  * The web half of a feature, registered in one call: where its pages sit in the navigation, what
  * its realtime messages do to the cache, where its item types and notification kinds open, the
- * actions of its own targets, the views of tasks it keeps, its side view of the docs workspace and
- * its views of a project. Core asks these registries and names no feature: a component's
- * interface, loaded at run time, registers and calls the returned function when the component is
- * disabled.
+ * actions of its own targets, the entries it adds to other items' menus, its palette commands,
+ * shortcuts and slash commands, the views of tasks it keeps, its side view of the docs workspace
+ * and its views of a project. Core asks these registries and names no feature: an installed
+ * component's interface registers through here too (`extensions/host.ts`), and the returned
+ * function takes it all away when the component is turned off or not available.
  */
 import type { QueryKey } from "@tanstack/query-core"
-import { type FeatureActions, registerFeatureActions } from "./actions/entity.ts"
+import {
+  type FeatureActions,
+  type FeatureMenuEntry,
+  registerFeatureActions,
+  registerFeatureMenuEntries,
+} from "./actions/entity.ts"
 import { type ProjectView, registerProjectViews } from "./actions/projects.ts"
 import { type DocsSideView, registerDocsSideViews } from "./docs/workspace-layout.ts"
 import { type ItemRoute, registerItemRoutes } from "./entity-links.ts"
 import { type NotificationRoute, registerNotificationRoutes } from "./inbox.ts"
+import {
+  type FeatureSlashCommand,
+  registerFeatureSlashCommands,
+} from "./extensions/slash-commands.ts"
 import { type FeatureNavEntry, registerFeatureEntries } from "./navigation.ts"
+import { type FeatureCommand, registerFeatureCommands } from "./palette/commands.ts"
 import { type RealtimeFeature, registerRealtimeFeature } from "./realtime/cache.ts"
+import { registerShortcut, type Shortcut } from "./shortcuts/keys.ts"
 import { registerTaskViews } from "./tasks/queries.ts"
 
 export interface WebFeature {
@@ -34,6 +46,13 @@ export interface WebFeature {
   readonly docsSideViews?: ReadonlyArray<DocsSideView>
   /** Views it adds to every project, offered in a project's menu. */
   readonly projectViews?: ReadonlyArray<ProjectView>
+  /** Entries in the menus of other targets (a task's, a doc's). */
+  readonly menuEntries?: ReadonlyArray<FeatureMenuEntry>
+  /** Palette commands. */
+  readonly commands?: ReadonlyArray<FeatureCommand>
+  readonly shortcuts?: ReadonlyArray<Shortcut>
+  /** The doc editor's slash commands. */
+  readonly slashCommands?: ReadonlyArray<FeatureSlashCommand>
 }
 
 const registered = new Map<string, () => void>()
@@ -50,6 +69,10 @@ export const registerWebFeature = (feature: WebFeature): (() => void) => {
     registerTaskViews(feature.taskViews ?? []),
     registerDocsSideViews(feature.docsSideViews ?? []),
     registerProjectViews(feature.projectViews ?? []),
+    registerFeatureMenuEntries(feature.menuEntries ?? []),
+    registerFeatureCommands(feature.commands ?? []),
+    ...(feature.shortcuts ?? []).map(registerShortcut),
+    registerFeatureSlashCommands(feature.slashCommands ?? []),
   ]
   let done = false
   const release = () => {

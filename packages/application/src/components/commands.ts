@@ -32,11 +32,12 @@ import {
   isReservedComponentId,
   keepsBareNames,
 } from "@audit/domain/components/manifest"
-import type {
-  ComponentConsent,
-  ComponentSource,
-  EnabledComponent,
-  InstalledComponent,
+import {
+  type ComponentConsent,
+  type ComponentSource,
+  type EnabledComponent,
+  type InstalledComponent,
+  interfacePlaces,
 } from "@audit/domain/components/schema"
 import { missingRequirement } from "@audit/domain/components/requirements"
 import { compareVersions, parseVersion } from "@audit/domain/components/semver"
@@ -354,6 +355,7 @@ const consentFor = (zip: Blob) =>
       added: manifest.permissions.filter(
         (permission) => before !== null && !before.manifest.permissions.includes(permission),
       ),
+      interface: interfacePlaces(manifest),
       enforcement: enforcementText(),
     }
     return consent

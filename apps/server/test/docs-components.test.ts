@@ -76,6 +76,16 @@ test("the manifest page names every field of the manifest", async () => {
   expect(fields.filter((field) => !text.includes(`\`${field}\``))).toEqual([])
 })
 
+test("the web API page names every place and every member of the context", async () => {
+  const text = await page("web-api.md")
+  const names = [
+    ...(await members("packages/component-sdk/src/web.ts", "ComponentWeb")),
+    ...(await members("packages/component-sdk/src/web.ts", "WebContext")),
+  ]
+  expect(names.length).toBeGreaterThan(25)
+  expect(names.filter((name) => !text.includes(`\`${name}\``))).toEqual([])
+})
+
 test("the server API page names every member of ServerHost", async () => {
   const text = await page("server-api.md")
   const host = await members("packages/component-sdk/src/server.ts", "ServerHost")

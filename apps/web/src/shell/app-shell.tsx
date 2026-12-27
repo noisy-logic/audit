@@ -11,6 +11,7 @@ import {
   sidebarViewFor,
   type NavEntry,
 } from "@audit/web-core/navigation"
+import { featureCommands } from "@audit/web-core/palette/commands"
 import { registerPaletteShortcut } from "@audit/web-core/palette/store"
 import { projectsQuery } from "@audit/web-core/queries"
 import { quickFindQuery } from "@audit/web-core/search"
@@ -102,6 +103,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
     manager: roleAtLeast(project()?.myRole ?? "viewer", "manager"),
   })
   const allEntries = useNavigationEntries()
+  const extraCommands = fromStore(featureCommands)
   /** The places this interface has a page for; components' pages come with their own. */
   const hasPage = (entry: NavEntry) =>
     entry.id.startsWith("component:") || hasScreen(router, entryPath(entry, projectSlug() ?? "_"))
@@ -190,6 +192,15 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
       icon: LogOut,
       onSelect: () => void signOut(props.me().userId),
     },
+    // Installed components' commands, while they are available.
+    ...extraCommands().map((command) => ({
+      id: `feature:${command.id}`,
+      label: command.label(),
+      icon: navIcon(command.icon ?? "puzzle"),
+      keywords: command.keywords,
+      shortcut: command.shortcut,
+      onSelect: command.run,
+    })),
   ]
 
   const places = (): ReadonlyArray<CommandItem> =>

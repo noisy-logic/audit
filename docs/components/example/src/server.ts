@@ -13,5 +13,23 @@ export default defineComponent({
       )
       return Response.json({ text: `${greeting}, ${user.name}!`, visits: visit?.count ?? 1 })
     })
+    // Links to https://hello.example/greetings/<name> become cards anyone may see.
+    host.links.provide("greeting", {
+      parse: (url) => url.pathname.split("/")[2] || null,
+      resolve: async (keys) =>
+        Object.fromEntries(
+          keys.map((name) => [
+            name,
+            {
+              state: "visible",
+              card: {
+                kind: "Greeting",
+                title: `Hello, ${name}!`,
+                url: `https://hello.example/greetings/${name}`,
+              },
+            },
+          ]),
+        ),
+    })
   },
 })

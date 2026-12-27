@@ -5,6 +5,8 @@
   "license": "Apache-2.0",
   "type": "module",
   "dependencies": {
-    "@audit/component-sdk": "workspace:*"
+    "@audit/component-sdk": "workspace:*",
+    "@audit/kit": "workspace:*",
+    "solid-js": "1.9.21"
   }
 }
