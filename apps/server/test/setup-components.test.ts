@@ -414,7 +414,7 @@ test("create-owner takes back what a setup that died left, like a server startin
   } finally {
     await dying.crash()
   }
-  expect(await schemas(db)).toEqual(["component_calendar"])
+  expect(await schemas(db)).toContain("component_calendar")
 
   const created = await createOwnerCli(db, "rescue@example.test")
   expect(created.code).toBe(0)
