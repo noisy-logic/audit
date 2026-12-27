@@ -3,6 +3,7 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { CommandErrors } from "../errors.ts"
 import { Authentication } from "../http.ts"
 import { BoardId, ColumnId, CommentId, EntityId, ProjectId, TaskId } from "@audit/domain/ids"
+import { ColumnCategory } from "@audit/domain/projects/schema"
 import {
   BoardCardState,
   BoardColumnPage,
@@ -23,6 +24,12 @@ import {
   LinkInput,
   ListTasksPageQuery,
   MoveTaskInput,
+  MyTasksCategoryQuery,
+  MyTasksFilter,
+  MyTasksListQuery,
+  MyTasksQuery,
+  MyTasksView,
+  MyTaskState,
   SavedFilter,
   TaskCard,
   TaskDetail,
@@ -80,7 +87,31 @@ export const TasksApi = HttpApiGroup.make("tasks")
   )
   .add(
     HttpApiEndpoint.get("mine", "/api/me/tasks", {
-      success: Schema.Array(TaskCard),
+      query: MyTasksQuery,
+      success: MyTasksView,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("mineCategory", "/api/me/tasks/categories/:category", {
+      params: { category: ColumnCategory },
+      query: MyTasksCategoryQuery,
+      success: BoardColumnPage,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("mineList", "/api/me/tasks/list", {
+      query: MyTasksListQuery,
+      success: TaskListResult,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("mineCard", "/api/me/tasks/cards/:taskId", {
+      ...taskParams,
+      query: MyTasksFilter,
+      success: MyTaskState,
       error: CommandErrors,
     }),
   )

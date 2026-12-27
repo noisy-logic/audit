@@ -5,6 +5,11 @@ import {
   type BoardViewQuery,
   ListTasksQuery,
   type ListTasksPageQuery,
+  type MyTasksCategoryQuery,
+  type MyTasksFilter,
+  type MyTasksListQuery,
+  type MyTasksQuery,
+  RECENT_SETTLED_DAYS,
   type Relation,
   type SavedFilter,
   TASK_PAGE_DEFAULT,
@@ -23,6 +28,7 @@ import { projectLabels } from "../projects/queries.ts"
 import { projectSummary } from "../projects/read.ts"
 import { projectAt } from "../projects/slugs.ts"
 import { taskRef } from "@audit/domain/projects/refs"
+import { ColumnCategory } from "@audit/domain/projects/schema"
 import { filterConditions, taskRows, toCards } from "./cards.ts"
 import { type TaskPageKey, TaskReads, type TaskSortField as SortField } from "./ports.ts"
 
@@ -67,6 +73,8 @@ const validSortValue = (sort: SortField, value: string | null) => {
       return value !== null && isTimestampText(value)
     case "dueAt":
       return value === null || isTimestampText(value)
+    case "due":
+      return value !== null && /^.{27}:[0-4]$/.test(value) && isTimestampText(value.slice(0, 27))
   }
 }
 
@@ -249,20 +257,138 @@ export const listTasks = (projectId: ProjectId, query: ListTasksPageQuery) =>
       { sort, dir, after, limit: query.limit ?? TASK_PAGE_DEFAULT },
     )
     const cards = yield* toCards(page.rows)
+    const counts = yield* reads.countByCategory(yield* CurrentActor, { ...conditions, projectId })
     return {
       groups: yield* groupCards(cards, query.groupBy ?? "none"),
       nextCursor: page.next === null ? null : encodeCursor(sort, dir, page.next),
+      total: counts.reduce((sum, row) => sum + row.total, 0),
     }
   })
 
-/** Open tasks assigned to the caller across every project they can see. */
-export const myTasks = () =>
+// --- My tasks ------------------------------------------------------------------
+
+/**
+ * My tasks' filters as row conditions: the list's, in one project when named, and done or
+ * canceled tasks only while they changed recently. Visibility is applied by every read below
+ * (`visibilityCondition`), so a filter never reaches a task the caller may not see.
+ */
+const myTasksConditions = (filter: MyTasksFilter) =>
   Effect.gen(function* () {
-    const userId = yield* currentUser("task.read")
-    const cards = yield* toCards(yield* taskRows({ assigneeId: userId, open: true }))
-    return [...cards].sort(
-      (a, b) => compareDates(a.dueAt, b.dueAt) || b.updatedAt.getTime() - a.updatedAt.getTime(),
+    yield* currentUser("task.read")
+    const conditions = yield* filterConditions(filter)
+    const settledSince = new Date(Date.now() - RECENT_SETTLED_DAYS * 86_400_000)
+    return {
+      ...conditions,
+      ...(filter.projectId === undefined ? {} : { projectId: filter.projectId }),
+      settledSince,
+    }
+  })
+
+/** My tasks by category: each one's first page by due date then priority, counts and targets. */
+export const myTasksView = (query: MyTasksQuery) =>
+  Effect.gen(function* () {
+    const reads = yield* TaskReads
+    const actor = yield* CurrentActor
+    const { category: only, ...conditions } = yield* myTasksConditions(query)
+    const limit = query.limit ?? TASK_PAGE_DEFAULT
+    const shown = only === undefined ? ColumnCategory.literals : [only]
+    const [pages, counts, targets] = yield* Effect.all(
+      [
+        Effect.forEach(shown, (category) =>
+          reads.listTaskPage(
+            actor,
+            { ...conditions, category },
+            { sort: "due", dir: "asc", after: undefined, limit },
+          ),
+        ),
+        reads.countByCategory(actor, { ...conditions, ...(only === undefined ? {} : { category: only }) }),
+        reads.listCategoryTargets(actor, conditions),
+      ],
+      { concurrency: "unbounded" },
     )
+    const totals = new Map(counts.map((row) => [row.category, row.total]))
+    const cards = yield* toCards(pages.flatMap((page) => page.rows))
+    const byId = new Map(cards.map((card) => [card.id as string, card]))
+    return {
+      categories: shown.map((category, index) => {
+        const page = pages[index]!
+        return {
+          category,
+          taskCount: totals.get(category) ?? 0,
+          tasks: page.rows.flatMap((row) => byId.get(row.id) ?? []),
+          nextCursor: page.next === null ? null : encodeCursor("due", "asc", page.next),
+        }
+      }),
+      targets,
+    }
+  })
+
+/** A further page of one category of My tasks. */
+export const myTasksCategory = (category: ColumnCategory, query: MyTasksCategoryQuery) =>
+  Effect.gen(function* () {
+    const reads = yield* TaskReads
+    const conditions = yield* myTasksConditions(query)
+    const after =
+      query.cursor === undefined ? undefined : yield* decodeCursor(query.cursor, "due", "asc")
+    const page = yield* reads.listTaskPage(
+      yield* CurrentActor,
+      { ...conditions, category },
+      { sort: "due", dir: "asc", after, limit: query.limit ?? TASK_PAGE_DEFAULT },
+    )
+    return {
+      tasks: yield* toCards(page.rows),
+      nextCursor: page.next === null ? null : encodeCursor("due", "asc", page.next),
+    }
+  })
+
+/** My tasks as one sorted list, a page at a time, with the total under the filters. */
+export const myTasksList = (query: MyTasksListQuery) =>
+  Effect.gen(function* () {
+    const reads = yield* TaskReads
+    const actor = yield* CurrentActor
+    const conditions = yield* myTasksConditions(query)
+    const sort = query.sort ?? "due"
+    const dir = query.sortDir ?? "asc"
+    const after =
+      query.cursor === undefined ? undefined : yield* decodeCursor(query.cursor, sort, dir)
+    const [page, counts] = yield* Effect.all(
+      [
+        reads.listTaskPage(actor, conditions, {
+          sort,
+          dir,
+          after,
+          limit: query.limit ?? TASK_PAGE_DEFAULT,
+        }),
+        reads.countByCategory(actor, conditions),
+      ],
+      { concurrency: "unbounded" },
+    )
+    return {
+      groups: [{ key: "all", label: "All tasks", tasks: yield* toCards(page.rows) }],
+      nextCursor: page.next === null ? null : encodeCursor(sort, dir, page.next),
+      total: counts.reduce((sum, row) => sum + row.total, 0),
+    }
+  })
+
+/**
+ * One task as My tasks under `filter` shows it, and every category's count: what a client needs
+ * to patch its My tasks after the task changed elsewhere. `null` when the caller cannot see it
+ * or it does not match.
+ */
+export const myTaskState = (taskId: TaskId, filter: MyTasksFilter) =>
+  Effect.gen(function* () {
+    const reads = yield* TaskReads
+    const actor = yield* CurrentActor
+    const conditions = yield* myTasksConditions(filter)
+    const [rows, counts] = yield* Effect.all(
+      [reads.listTasks(actor, { ...conditions, id: taskId }), reads.countByCategory(actor, conditions)],
+      { concurrency: "unbounded" },
+    )
+    const [card] = yield* toCards(rows)
+    return {
+      card: card ?? null,
+      counts: counts.map((row) => ({ category: row.category, taskCount: row.total })),
+    }
   })
 
 /**

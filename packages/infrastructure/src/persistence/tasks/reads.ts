@@ -52,6 +52,7 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 import { Effect, Layer } from "effect"
 import { Db } from "../../database.ts"
 import { rolesOnEntities } from "../access.ts"
@@ -96,6 +97,12 @@ const filterConditions = (filter: TaskRowFilter) => {
   }
   if (filter.priority !== undefined) conditions.push(eq(tasks.priority, filter.priority))
   if (filter.category !== undefined) conditions.push(eq(boardColumns.category, filter.category))
+  if (filter.noDue === true) conditions.push(isNull(tasks.dueAt))
+  if (filter.settledSince !== undefined) {
+    conditions.push(
+      sql`(${boardColumns.category} not in ('done', 'canceled') or ${entities.updatedAt} >= ${filter.settledSince})`,
+    )
+  }
   if (filter.dueAfter !== undefined) conditions.push(gte(tasks.dueAt, filter.dueAfter))
   if (filter.dueBefore !== undefined) conditions.push(lt(tasks.dueAt, filter.dueBefore))
   for (const word of filter.words ?? []) {
@@ -205,6 +212,12 @@ const PRIORITY_RANK = sql`case ${tasks.priority} when 'none' then 0 when 'low' t
 const isoText = (column: SQL | typeof tasks.dueAt | typeof entities.updatedAt) =>
   sql<string | null>`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
 
+/**
+ * Due date, missing ones last, then priority, most urgent first, as one text that sorts byte by
+ * byte: My tasks' order within a category, kept in a cursor as one value.
+ */
+const DUE_THEN_PRIORITY = sql<string>`(coalesce(${isoText(tasks.dueAt)}, '9999-12-31T23:59:59.999999Z') || ':' || (4 - ${PRIORITY_RANK})::text) collate "C"`
+
 interface SortSpec {
   /** The sort expression. */
   readonly expr: SQL
@@ -240,6 +253,12 @@ const sortSpecs: Record<Exclude<TaskSortField, "position">, SortSpec> = {
     text: isoText(tasks.dueAt),
     value: (text) => sql`${text}::timestamptz`,
     nullable: true,
+  },
+  due: {
+    expr: DUE_THEN_PRIORITY,
+    text: DUE_THEN_PRIORITY,
+    value: (text) => sql`${text}::text collate "C"`,
+    nullable: false,
   },
 }
 
@@ -359,6 +378,52 @@ export const TaskReadsLive = Layer.effect(
             totals: [...totals].map(([columnId, total]) => ({ columnId, total })),
           }
         }).pipe(Effect.orDie),
+
+      countByCategory: (viewer, filter) =>
+        db
+          .select({ category: boardColumns.category, total: sql<number>`count(*)::int` })
+          .from(tasks)
+          .innerJoin(entities, eq(entities.id, tasks.id))
+          .innerJoin(boardColumns, eq(boardColumns.id, tasks.columnId))
+          .innerJoin(projects, eq(projects.id, tasks.projectId))
+          .where(visibleTasks(viewer, filter))
+          .groupBy(boardColumns.category)
+          .pipe(
+            Effect.map((rows) =>
+              rows.map((row) => ({ category: row.category as ColumnCategory, total: row.total })),
+            ),
+            Effect.orDie,
+          ),
+
+      listCategoryTargets: (viewer, filter) => {
+        const boards = db
+          .selectDistinct({ boardId: tasks.boardId })
+          .from(tasks)
+          .innerJoin(entities, eq(entities.id, tasks.id))
+          .innerJoin(boardColumns, eq(boardColumns.id, tasks.columnId))
+          .innerJoin(projects, eq(projects.id, tasks.projectId))
+          .where(visibleTasks(viewer, filter))
+        const first = alias(boardColumns, "target")
+        return db
+          .selectDistinctOn([first.boardId, first.category], {
+            boardId: first.boardId,
+            category: first.category,
+            columnId: first.id,
+          })
+          .from(first)
+          .where(inArray(first.boardId, boards))
+          .orderBy(first.boardId, first.category, sql`${first.position} collate "C"`)
+          .pipe(
+            Effect.map((rows) =>
+              rows.map((row) => ({
+                boardId: row.boardId as BoardId,
+                category: row.category as ColumnCategory,
+                columnId: row.columnId as ColumnId,
+              })),
+            ),
+            Effect.orDie,
+          )
+      },
 
       findDescription: (taskId) =>
         db

@@ -78,13 +78,17 @@ export interface TaskRowFilter {
   readonly tags?: ReadonlyArray<string>
   readonly priority?: Priority
   readonly category?: ColumnCategory
+  /** Without a due date. */
+  readonly noDue?: true
+  /** In a done or canceled column only when changed since then: settled long ago is left out. */
+  readonly settledSince?: Date
   /** Each word a case-insensitive substring of the title, matched literally, or the number. */
   readonly words?: ReadonlyArray<SearchWord>
   /** Assigned to this user, or a comment on the task mentions them. */
   readonly mentioning?: UserId
 }
 
-export type TaskSortField = "position" | "priority" | "dueAt" | "updatedAt" | "number"
+export type TaskSortField = "position" | "priority" | "dueAt" | "updatedAt" | "number" | "due"
 
 /**
  * Where a page ends in the sort order: the sort field's value as text (`null` for a missing due
@@ -113,6 +117,18 @@ export interface TaskPage {
 export interface ColumnTaskCount {
   readonly columnId: ColumnId
   readonly total: number
+}
+
+export interface CategoryTaskCount {
+  readonly category: ColumnCategory
+  readonly total: number
+}
+
+/** The first column of a category on a board, where a task moved to that category goes. */
+export interface CategoryTarget {
+  readonly boardId: BoardId
+  readonly category: ColumnCategory
+  readonly columnId: ColumnId
 }
 
 export interface BoardHeads {
@@ -190,6 +206,19 @@ export interface TaskReadsShape {
     filter: TaskRowFilter,
     limit: number,
   ) => Effect.Effect<BoardHeads>
+  /** Visible matching tasks per column category; categories without one are left out. */
+  readonly countByCategory: (
+    viewer: Actor,
+    filter: TaskRowFilter,
+  ) => Effect.Effect<ReadonlyArray<CategoryTaskCount>>
+  /**
+   * The first column (by position) of each category on every board holding a visible task that
+   * matches `filter`.
+   */
+  readonly listCategoryTargets: (
+    viewer: Actor,
+    filter: TaskRowFilter,
+  ) => Effect.Effect<ReadonlyArray<CategoryTarget>>
   /** The task's description; the caller has already checked the task is visible. */
   readonly findDescription: (taskId: TaskId) => Effect.Effect<RichDoc | null>
   readonly listAssigneesOf: (

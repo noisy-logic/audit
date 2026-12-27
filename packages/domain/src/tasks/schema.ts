@@ -102,8 +102,11 @@ export const BoardView = Schema.Struct({
 })
 export type BoardView = typeof BoardView.Type
 
-/** A due-date window relative to today: past due, due today, due in the next seven days. */
-export const DuePreset = Schema.Literals(["overdue", "today", "week"])
+/**
+ * A due-date window relative to today: past due, due today, due in the next seven days; or no
+ * due date at all (`none`).
+ */
+export const DuePreset = Schema.Literals(["overdue", "today", "week", "none"])
 export type DuePreset = typeof DuePreset.Type
 
 /** `YYYY-MM-DD` of `date` in UTC, the calendar day due dates are stored on. */
@@ -111,12 +114,12 @@ const utcDay = (date: Date) => date.toISOString().slice(0, 10)
 
 /**
  * The due-date bounds of a preset on the UTC day of `now`, as `dueAfter` (inclusive) and
- * `dueBefore` (exclusive) days.
+ * `dueBefore` (exclusive) days. `none` has no bounds: it asks for tasks without a due date.
  */
 export const dueWindow = (
   preset: DuePreset,
   now: Date = new Date(),
-): { readonly dueAfter?: string; readonly dueBefore: string } => {
+): { readonly dueAfter?: string; readonly dueBefore?: string } => {
   const today = Date.parse(`${utcDay(now)}T00:00:00Z`)
   const day = (offset: number) => utcDay(new Date(today + offset * 86_400_000))
   switch (preset) {
@@ -126,6 +129,8 @@ export const dueWindow = (
       return { dueAfter: day(0), dueBefore: day(1) }
     case "week":
       return { dueAfter: day(0), dueBefore: day(7) }
+    case "none":
+      return {}
   }
 }
 
@@ -185,12 +190,14 @@ export const TaskFilter = Schema.Struct({
 })
 export type TaskFilter = typeof TaskFilter.Type
 
+/** `due`: by due date (none last), then the most urgent first: how My tasks orders a column. */
 export const TaskSortField = Schema.Literals([
   "position",
   "priority",
   "dueAt",
   "updatedAt",
   "number",
+  "due",
 ])
 export const TaskGroupField = Schema.Literals(["none", "column", "assignee", "priority", "label"])
 
@@ -257,6 +264,8 @@ export type TaskGroup = typeof TaskGroup.Type
 export const TaskListResult = Schema.Struct({
   groups: Schema.Array(TaskGroup),
   nextCursor: Schema.NullOr(Schema.String),
+  /** Every task matching the list's filters, on this page or not. */
+  total: Schema.Int,
 })
 export type TaskListResult = typeof TaskListResult.Type
 
@@ -453,3 +462,80 @@ export type CreateSavedFilterInput = typeof CreateSavedFilterInput.Type
 /** A saved view under a new name; its filter stays. */
 export const RenameSavedFilterInput = Schema.Struct({ name: SavedFilterName })
 export type RenameSavedFilterInput = typeof RenameSavedFilterInput.Type
+
+// --- My tasks ------------------------------------------------------------------
+
+/**
+ * My tasks' filters: the list's, across every project the caller may see, or in one. Without
+ * `assigneeId` it holds everyone's tasks. Tasks in done and canceled columns count only while
+ * they changed recently (`RECENT_SETTLED_DAYS`).
+ */
+export const MyTasksFilter = Schema.Struct({
+  ...TaskFilter.fields,
+  projectId: Schema.optionalKey(ProjectId),
+})
+export type MyTasksFilter = typeof MyTasksFilter.Type
+
+/** How long a done or canceled task stays in My tasks after its last change. */
+export const RECENT_SETTLED_DAYS = 14
+
+/** My tasks as a board: the filters and the size of each category's first page. */
+export const MyTasksQuery = Schema.Struct({
+  ...MyTasksFilter.fields,
+  limit: Schema.optionalKey(TaskPageLimit),
+})
+export type MyTasksQuery = typeof MyTasksQuery.Type
+
+/** A further page of one category of My tasks. */
+export const MyTasksCategoryQuery = Schema.Struct({
+  ...MyTasksFilter.fields,
+  cursor: Schema.optionalKey(Schema.String),
+  limit: Schema.optionalKey(TaskPageLimit),
+})
+export type MyTasksCategoryQuery = typeof MyTasksCategoryQuery.Type
+
+/** My tasks as a list: the filters, the sort and the page. */
+export const MyTasksListQuery = Schema.Struct({
+  ...MyTasksFilter.fields,
+  sort: Schema.optionalKey(TaskSortField),
+  sortDir: Schema.optionalKey(Schema.Literals(["asc", "desc"])),
+  cursor: Schema.optionalKey(Schema.String),
+  limit: Schema.optionalKey(TaskPageLimit),
+})
+export type MyTasksListQuery = typeof MyTasksListQuery.Type
+
+/** Matching tasks per column category; a category left out has none. */
+export const CategoryCounts = Schema.Array(
+  Schema.Struct({ category: ColumnCategory, taskCount: Schema.Int }),
+)
+export type CategoryCounts = typeof CategoryCounts.Type
+
+/**
+ * My tasks by column category, each category's first page by due date then priority (`due`),
+ * and where a card dropped on a category goes: the first column of that category on each board
+ * the matching tasks are on. A board without such a column has no target for that category.
+ */
+export const MyTasksView = Schema.Struct({
+  categories: Schema.Array(
+    Schema.Struct({
+      category: ColumnCategory,
+      taskCount: Schema.Int,
+      tasks: Schema.Array(TaskCard),
+      nextCursor: Schema.NullOr(Schema.String),
+    }),
+  ),
+  targets: Schema.Array(
+    Schema.Struct({ boardId: BoardId, category: ColumnCategory, columnId: ColumnId }),
+  ),
+})
+export type MyTasksView = typeof MyTasksView.Type
+
+/**
+ * One task as My tasks under filters shows it, after it changed elsewhere: its card, `null` when
+ * the caller cannot see it or it does not match, and every category's count under the filters.
+ */
+export const MyTaskState = Schema.Struct({
+  card: Schema.NullOr(TaskCard),
+  counts: CategoryCounts,
+})
+export type MyTaskState = typeof MyTaskState.Type

@@ -39,7 +39,7 @@ import {
   boardCard,
   boardPage,
   boardView,
-  myTasks,
+  myTasksView,
   subtasksOf,
   taskDetail,
 } from "@audit/application/tasks/queries"
@@ -385,8 +385,9 @@ describe("a board, a task or a doc shared alone", () => {
       ref: null,
     })
     expect(json(view)).not.toMatch(SECRET)
-    const mine = await as(bea)(myTasks())
-    expect(mine.find((card) => card.id === payrollId)).toMatchObject(nameless)
+    const mine = await as(bea)(myTasksView({ assigneeId: bea.userId as UserId }))
+    const mineCards = mine.categories.flatMap((category) => category.tasks)
+    expect(mineCards.find((card) => card.id === payrollId)).toMatchObject(nameless)
     expect(json(mine)).not.toMatch(SECRET)
     expect(json(await as(bea)(subtasksOf(taskId)))).not.toMatch(SECRET)
     const due = await as(bea)(dueTasksFor({ from: DUE, to: new Date("2027-03-02T00:00:00Z") }))
@@ -418,9 +419,10 @@ describe("a board, a task or a doc shared alone", () => {
   })
 
   test("task shared alone, list: My tasks and the calendar name no project", async () => {
-    const mine = await as(tia)(myTasks())
-    expect(mine.map((card) => card.id)).toEqual([payrollId])
-    expect(mine[0]).toMatchObject(nameless)
+    const mine = await as(tia)(myTasksView({ assigneeId: tia.userId as UserId }))
+    const mineCards = mine.categories.flatMap((category) => category.tasks)
+    expect(mineCards.map((card) => card.id)).toEqual([payrollId])
+    expect(mineCards[0]).toMatchObject(nameless)
     expect(json(mine)).not.toMatch(SECRET)
     const due = await as(tia)(dueTasksFor({ from: DUE, to: new Date("2027-03-02T00:00:00Z") }))
     expect(due.map((task) => task.ref)).toEqual([null])
