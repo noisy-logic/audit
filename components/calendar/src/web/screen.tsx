@@ -1,15 +1,16 @@
 /**
- * The calendar: its toolbar (today, before and after, the range in view, the view, the list of
- * calendars, New event), the list of calendars with their colours and visibility, and the board.
- * The page keeps the view and the day in its address (`?view=week&date=2026-12-24`) and
- * remembers the view; a project's view shows that project's calendars and tasks.
+ * The calendar: its header in one row as a board's (the title; today, before and after, the range
+ * in view; the view, the list of calendars, New event), the list of calendars with their colours
+ * and visibility, and the board. The page and a project's view keep the view and the day in their
+ * address (`?view=week&date=2026-12-24`) and remember the view; a project's view shows that
+ * project's calendars and tasks.
  */
 import { Scoped } from "@audit/component-sdk/web/solid"
 import { Button, IconButton } from "@audit/kit/button"
 import { Switch as Toggle, SegmentedControl } from "@audit/kit/choice"
 import { Dialog } from "@audit/kit/dialog"
-import { Field, Input } from "@audit/kit/field"
 import { Menu, type MenuEntry } from "@audit/kit/menu"
+import { PageHeader } from "@audit/kit/page"
 import { Select } from "@audit/kit/select"
 import { Skeleton } from "@audit/kit/skeleton"
 import {
@@ -29,7 +30,6 @@ import {
   Trash2,
 } from "lucide-solid"
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js"
-import { createStore } from "solid-js/store"
 import type { CalendarListing, EventLinkKind, EventOccurrence } from "../types.ts"
 import {
   type CalendarAction,
@@ -41,10 +41,12 @@ import {
 } from "./actions.ts"
 import { calendarApi, fetchDueTasks, fetchEvents, keys } from "./api.ts"
 import { createQuery, useCalendar } from "./app.tsx"
-import { addDays, allDayDate, allDayInstant } from "./dates.ts"
-import { EventMissing, EventSheet, useEvent } from "./event-details.tsx"
+import { addDays, allDayDate, allDayInstant, todayIn } from "./dates.ts"
+import { CalendarForm } from "./calendar-form.tsx"
+import { EventMissing, useEvent } from "./cards.tsx"
+import { EventSheet } from "./event-details.tsx"
 import { type EventDraft, EventDialog, ScopeDialog } from "./event-form.tsx"
-import { formatRange, todayIn } from "./format.ts"
+import { formatRange } from "./format.ts"
 import { Board, type EntryShift } from "./grid.tsx"
 import {
   type CalendarEntry,
@@ -131,142 +133,6 @@ export const menuOf = (
     .map((group) => group.flatMap((action) => entry(action) ?? []))
     .filter((group) => group.length > 0)
     .flatMap((group, index) => (index === 0 ? group : [{ type: "separator" as const }, ...group]))
-}
-
-/** A CSS colour as `#rrggbb`, the form calendars keep. */
-const hexOf = (css: string): string => {
-  const canvas = document.createElement("canvas")
-  canvas.width = canvas.height = 1
-  const paint = canvas.getContext("2d")
-  if (paint === null) return ""
-  paint.fillStyle = css
-  paint.fillRect(0, 0, 1, 1)
-  const [r = 0, g = 0, b = 0] = paint.getImageData(0, 0, 1, 1).data
-  return `#${[r, g, b].map((value) => value.toString(16).padStart(2, "0")).join("")}`
-}
-
-const PRESETS = ["blue", "violet", "green", "teal", "red", "amber"] as const
-
-/** A calendar's name and colour: a new one, or one the person manages. */
-export const CalendarForm = (props: {
-  readonly calendar: CalendarListing | null
-  readonly projectId?: string | undefined
-  readonly onDone: () => void
-}) => {
-  const { context, host, t } = useCalendar()
-  const swatches = PRESETS.map((name) => hexOf(context.token(`accent-preset-${name}`))).filter(
-    (hex) => hex !== "",
-  )
-  const [state, setState] = createStore({
-    name: props.calendar?.name ?? "",
-    color: props.calendar?.color ?? swatches[0] ?? hexOf(context.token("accent")),
-    teamId: "",
-    error: "",
-    busy: false,
-  })
-  const teams = createQuery(context, () => ({
-    queryKey: [...keys.all, "invitable"] as const,
-    queryFn: () =>
-      host.fetch("/invitable").then((response) => response.json()) as Promise<
-        ReadonlyArray<{ type: string; id: string; name: string; projectId: string | null }>
-      >,
-    enabled: props.calendar === null && props.projectId === undefined,
-    staleTime: 60_000,
-  }))
-  // Team calendars need `teams.manage`, which owners and admins hold.
-  const mayTeam = () =>
-    props.calendar === null &&
-    props.projectId === undefined &&
-    (context.user?.role === "owner" || context.user?.role === "admin")
-  const save = async () => {
-    if (state.name.trim() === "") return setState("error", t("fillIn", { field: t("name") }))
-    setState({ busy: true, error: "" })
-    const api = calendarApi(host)
-    try {
-      if (props.calendar === null) {
-        await api.createCalendar({
-          name: state.name.trim(),
-          color: state.color,
-          ...(state.teamId === "" ? {} : { teamId: state.teamId }),
-          ...(props.projectId === undefined ? {} : { projectId: props.projectId }),
-        })
-      } else {
-        await api.updateCalendar(props.calendar.id, {
-          name: state.name.trim(),
-          color: state.color,
-          version: props.calendar.version,
-        })
-      }
-      await context.queryClient.invalidateQueries({ queryKey: keys.calendars })
-      props.onDone()
-    } catch (error) {
-      setState("error", refusal(t, error))
-    } finally {
-      setState("busy", false)
-    }
-  }
-  return (
-    <form
-      class="cal-form"
-      id="calendar-form"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault()
-        void save()
-      }}
-    >
-      <Field label={t("name")} error={state.error === "" ? undefined : state.error}>
-        <Input
-          value={state.name}
-          onInput={(event) => setState("name", event.currentTarget.value)}
-        />
-      </Field>
-      <fieldset class="cal-form-group">
-        <legend class="cal-form-label">{t("color")}</legend>
-        <div class="cal-swatches">
-          <For each={swatches}>
-            {(hex, index) => (
-              <button
-                type="button"
-                class="cal-swatch-button"
-                style={{ "--cal-color": hex }}
-                aria-label={t("colorNumber", { number: index() + 1 })}
-                aria-pressed={state.color === hex}
-                onClick={() => setState("color", hex)}
-              />
-            )}
-          </For>
-          <label class="cal-swatch-custom">
-            <span class="cal-sr">{t("customColor")}</span>
-            <input
-              type="color"
-              value={state.color}
-              onInput={(event) => setState("color", event.currentTarget.value)}
-            />
-          </label>
-        </div>
-      </fieldset>
-      <Show when={mayTeam()}>
-        <Select
-          label={t("team")}
-          value={state.teamId}
-          options={[
-            { value: "", label: t("justMe") },
-            ...(teams().data ?? [])
-              .filter((entry) => entry.type === "team" && entry.projectId === null)
-              .map((team) => ({ value: team.id, label: team.name })),
-          ]}
-          onChange={(teamId) => setState("teamId", teamId)}
-        />
-      </Show>
-      <div class="cal-form-actions">
-        <Button onClick={() => props.onDone()}>{t("cancel")}</Button>
-        <Button variant="primary" type="submit" loading={state.busy}>
-          {props.calendar === null ? t("create") : t("save")}
-        </Button>
-      </div>
-    </form>
-  )
 }
 
 /** Reads a chosen `.ics` file into a calendar. */
@@ -394,7 +260,13 @@ const CalendarList = (props: {
         <Toggle label={t("showTasks")} checked={tasks()} onChange={setShowTasks} />
       </div>
       <Show when={props.mayCreate}>
-        <Button size="sm" variant="ghost" icon={Plus} onClick={() => props.onSettings(null)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Plus}
+          class="cal-list-new"
+          onClick={() => props.onSettings(null)}
+        >
           {t("newCalendar")}
         </Button>
       </Show>
@@ -409,19 +281,18 @@ export interface ScreenLocation {
 }
 
 export interface CalendarScreenProps {
-  /** The page's address query, or `undefined` in a project's view (which keeps its own). */
-  readonly search?: URLSearchParams
+  /** The address query of the page or of the project's view. */
+  readonly search: URLSearchParams
   /** A project's view: its calendars and its tasks only. */
   readonly project?: { readonly id: string; readonly slug: string }
-  /** Sets the page's address (the page) or follows it in memory (a project's view). */
+  /** Sets the address query, in place of the current one. */
   readonly go: (query: URLSearchParams) => void
 }
 
 export const CalendarScreen = (props: CalendarScreenProps) => {
   const app = useCalendar()
   const { context, host, t } = app
-  const [local, setLocal] = createSignal(new URLSearchParams())
-  const query = () => props.search ?? local()
+  const query = () => props.search
   const search = createMemo(() => parseCalendarSearch(Object.fromEntries(query())))
   const today = () => todayIn(context.timeZone)
   const view = (): CalendarView => {
@@ -451,7 +322,6 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
       if (value === undefined) next.delete(name)
       else next.set(name, value)
     }
-    if (props.search === undefined) setLocal(next)
     props.go(next)
   }
   const setView = (next: CalendarView) => {
@@ -625,7 +495,10 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
   }
 
   const [listOpen, setListOpen] = createSignal(
-    remembered(LIST_KEY) === null ? !isPhone() : remembered(LIST_KEY) === "open",
+    // Open by default where the board keeps room for seven days beside it.
+    remembered(LIST_KEY) === null
+      ? matchMedia("(min-width: 1280px)").matches
+      : remembered(LIST_KEY) === "open",
   )
   const toggleList = () => {
     const next = !listOpen()
@@ -676,50 +549,71 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
   }
   const mayCreateCalendar = () => props.project === undefined
 
+  const views = () => [
+    { value: "month", label: t("month") },
+    { value: "week", label: t("week") },
+    { value: "day", label: t("day") },
+    { value: "agenda", label: t("agenda") },
+  ]
+
   return (
     <div class="cal-screen" data-list={listOpen() ? "open" : "closed"}>
-      <div class="cal-toolbar">
-        <div class="cal-toolbar-nav">
-          <Button onClick={() => go({ date: undefined })}>{t("today")}</Button>
-          <IconButton
-            icon={ChevronLeft}
-            label={t("previous")}
-            onClick={() => go({ date: stepAnchor(view(), anchor(), -1) })}
-          />
-          <IconButton
-            icon={ChevronRight}
-            label={t("next")}
-            onClick={() => go({ date: stepAnchor(view(), anchor(), 1) })}
-          />
-          <h2 class="cal-range" aria-live="polite">
-            {title()}
-          </h2>
-        </div>
-        <div class="cal-toolbar-actions">
-          <SegmentedControl
-            label={t("view")}
-            value={view()}
-            options={[
-              { value: "month", label: t("month") },
-              { value: "week", label: t("week") },
-              { value: "day", label: t("day") },
-              { value: "agenda", label: t("agenda") },
-            ]}
-            onChange={(next) => setView(next as CalendarView)}
-          />
-          <IconButton
-            icon={listOpen() ? PanelLeftClose : PanelLeftOpen}
-            label={listOpen() ? t("hideCalendars") : t("showCalendars")}
-            aria-expanded={listOpen()}
-            onClick={toggleList}
-          />
-          <Show when={writable().length > 0}>
-            <Button variant="primary" icon={Plus} collapse onClick={() => startNew()}>
-              {t("newEvent")}
-            </Button>
-          </Show>
-        </div>
-      </div>
+      <PageHeader
+        size="compact"
+        phoneTitle={false}
+        title={t("calendar")}
+        toolbar={
+          <div class="cal-nav">
+            <Button onClick={() => go({ date: undefined })}>{t("today")}</Button>
+            <IconButton
+              icon={ChevronLeft}
+              label={t("previous")}
+              onClick={() => go({ date: stepAnchor(view(), anchor(), -1) })}
+            />
+            <IconButton
+              icon={ChevronRight}
+              label={t("next")}
+              onClick={() => go({ date: stepAnchor(view(), anchor(), 1) })}
+            />
+            <h2 class="cal-range" aria-live="polite">
+              {title()}
+            </h2>
+          </div>
+        }
+        actions={
+          <>
+            {/* Short of room, the four views fold into one picker. */}
+            <span class="cal-views-wide">
+              <SegmentedControl
+                label={t("view")}
+                value={view()}
+                options={views()}
+                onChange={(next) => setView(next as CalendarView)}
+              />
+            </span>
+            <span class="cal-views-narrow">
+              <Select
+                label={t("view")}
+                hideLabel
+                value={view()}
+                options={views()}
+                onChange={(next) => setView(next as CalendarView)}
+              />
+            </span>
+            <IconButton
+              icon={listOpen() ? PanelLeftClose : PanelLeftOpen}
+              label={listOpen() ? t("hideCalendars") : t("showCalendars")}
+              aria-expanded={listOpen()}
+              onClick={toggleList}
+            />
+            <Show when={writable().length > 0}>
+              <Button variant="primary" icon={Plus} collapse onClick={() => startNew()}>
+                {t("newEvent")}
+              </Button>
+            </Show>
+          </>
+        }
+      />
       <Show when={missing()}>
         <EventMissing />
       </Show>

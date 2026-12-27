@@ -95,6 +95,20 @@ describe("layoutDay", () => {
     expect(by["c"]?.column).toBe(1)
     expect(by["c"]?.columns).toBe(2)
   })
+
+  test("an event widens over the columns to its right that are free while it lasts", () => {
+    // c, the longest, takes the first column; d comes after a and b and has their side to itself.
+    const placed = layoutDay([
+      timed("a", 540, 600),
+      timed("b", 540, 600),
+      timed("c", 540, 720),
+      timed("d", 600, 660),
+    ])
+    const by = Object.fromEntries(placed.map((item) => [item.entry.id, item]))
+    expect([by["a"]?.column, by["a"]?.span]).toEqual([1, 1])
+    expect([by["c"]?.column, by["c"]?.span]).toEqual([0, 1])
+    expect([by["d"]?.column, by["d"]?.span, by["d"]?.columns]).toEqual([1, 2, 3])
+  })
 })
 
 describe("layoutSpans", () => {
@@ -141,8 +155,12 @@ describe("layoutSpans", () => {
 })
 
 describe("views", () => {
-  test("the month grid starts on the Monday before the 1st and shows six weeks", () => {
-    expect(viewDays("month", "2026-07-20")).toEqual({ first: "2026-06-29", count: 42 })
+  test("the month grid starts on the Monday before the 1st and shows only the weeks holding its days", () => {
+    expect(viewDays("month", "2026-07-20")).toEqual({ first: "2026-06-29", count: 35 })
+    // February 2027 starts on a Monday and ends on a Sunday: four weeks.
+    expect(viewDays("month", "2027-02-10")).toEqual({ first: "2027-02-01", count: 28 })
+    // August 2026 starts on a Saturday and ends on a Monday: six weeks.
+    expect(viewDays("month", "2026-08-31")).toEqual({ first: "2026-07-27", count: 42 })
   })
 
   test("stepping a month from the 31st lands in the next month", () => {

@@ -5,7 +5,8 @@ import { Skeleton } from "@audit/kit/skeleton"
 import { createEffect, createSignal, Show } from "solid-js"
 import type { EventOccurrence } from "../types.ts"
 import { CalendarScope, useCalendar } from "./app.tsx"
-import { EventActions, EventFacts, EventMissing, useEvent } from "./event-details.tsx"
+import { EventMissing, useEvent } from "./cards.tsx"
+import { EventActions, EventFacts } from "./event-details.tsx"
 import { EventDialog } from "./event-form.tsx"
 
 const EventView = (props: PageProps) => {

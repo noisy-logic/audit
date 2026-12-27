@@ -19,8 +19,9 @@ import {
   Show,
   Switch,
 } from "solid-js"
+import { wallAt } from "./dates.ts"
 import { createCalendarDrag, type DragState } from "./drag.ts"
-import { formatDay, formatTime } from "./format.ts"
+import { formatDay, formatHour, formatTime } from "./format.ts"
 import type { Translate } from "./i18n.ts"
 import {
   type CalendarEntry,
@@ -29,6 +30,7 @@ import {
   MINUTES_PER_DAY,
   newEventStart,
   instantAt,
+  isWeekend,
   onDay,
   SNAP_MINUTES,
   snapMinute,
@@ -37,6 +39,9 @@ import type { CalendarView } from "./search.ts"
 
 /** Height of an hour in the time grid, in pixels. */
 const HOUR = 48
+/** A line of an event's text (`--text-xs--line-height`), and a block's padding above and below. */
+const LINE = 16
+const BLOCK_PAD = 2
 /** Bars a month cell shows before "+N more". */
 const MONTH_LANES = 3
 const LANE = 22
@@ -167,6 +172,27 @@ const useDrag = (
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
+/**
+ * An event's title, then its time where the room allows: on the title's line when both fit, else on
+ * the line after it; a line that would show only in part is not shown. `lines` is how many whole
+ * lines the place has.
+ */
+const EntryText = (props: {
+  readonly title: string
+  readonly time?: string | undefined
+  readonly lines: number
+}) => (
+  <span
+    class="cal-chip-text"
+    style={{ "--cal-lines": props.lines, "max-height": `${props.lines * LINE}px` }}
+  >
+    <span class="cal-chip-title" dir="auto">
+      {props.title}
+    </span>
+    <Show when={props.time}>{(time) => <span class="cal-chip-time">{time()}</span>}</Show>
+  </span>
+)
+
 const TimeGrid = (props: BoardProps) => {
   let scroller: HTMLDivElement | undefined
   let columns: HTMLDivElement | undefined
@@ -239,12 +265,12 @@ const TimeGrid = (props: BoardProps) => {
   const timer = setInterval(() => setNow(Date.now()), 60_000)
   onCleanup(() => clearInterval(timer))
   const nowMinute = () => {
-    const time = formatTime(new Date(now()), "en-GB", props.timeZone).split(":").map(Number)
-    return (time[0] ?? 0) * 60 + (time[1] ?? 0)
+    const wall = wallAt(now(), props.timeZone)
+    return wall.hour * 60 + wall.minute
   }
   onMount(() => {
-    // Mornings in view: the hours before 7 are rarely used.
-    if (scroller !== undefined) scroller.scrollTop = 7 * HOUR
+    // Mornings in view: the hours before 7 are rarely used. Its label shows whole above its line.
+    if (scroller !== undefined) scroller.scrollTop = 7 * HOUR - LINE / 2
   })
   const hours = Array.from({ length: 24 }, (_, hour) => hour)
   const columnsStyle = () => ({ "grid-template-columns": `repeat(${count()}, minmax(0, 1fr))` })
@@ -259,6 +285,7 @@ const TimeGrid = (props: BoardProps) => {
                 type="button"
                 class="cal-dayhead"
                 data-today={day === props.today ? "" : undefined}
+                data-weekend={isWeekend(day) ? "" : undefined}
                 aria-current={day === props.today ? "date" : undefined}
                 aria-label={formatDay(day, props.locale)}
                 onClick={() => props.onDay(day)}
@@ -281,6 +308,7 @@ const TimeGrid = (props: BoardProps) => {
               // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a pointer shortcut; New event and the c key do the same
               <div
                 class="cal-allday-cell"
+                data-weekend={isWeekend(day) ? "" : undefined}
                 onClick={(event) => {
                   if (!props.canCreate || event.target !== event.currentTarget) return
                   const start = new Date(`${day}T00:00:00Z`)
@@ -302,7 +330,7 @@ const TimeGrid = (props: BoardProps) => {
                   width: `${(placed.span / count()) * 100}%`,
                 }}
               >
-                <span class="cal-chip-title">{placed.entry.title}</span>
+                <EntryText title={placed.entry.title} lines={1} />
               </Chip>
             )}
           </For>
@@ -314,9 +342,7 @@ const TimeGrid = (props: BoardProps) => {
             {(hour) => (
               <div class="cal-hour">
                 <Show when={hour > 0}>
-                  <span>
-                    {formatTime(new Date(Date.UTC(2000, 0, 1, hour)), props.locale, "UTC")}
-                  </span>
+                  <span>{formatHour(hour, props.locale)}</span>
                 </Show>
               </div>
             )}
@@ -330,28 +356,42 @@ const TimeGrid = (props: BoardProps) => {
         >
           <For each={props.days}>
             {(day, index) => (
-              <div class="cal-column" data-today={day === props.today ? "" : undefined}>
+              <div
+                class="cal-column"
+                data-today={day === props.today ? "" : undefined}
+                data-weekend={isWeekend(day) ? "" : undefined}
+              >
                 <For each={perDay()[index()]}>
-                  {(placed) => (
-                    <Chip
-                      board={props}
-                      entry={placed.entry}
-                      resizable
-                      dragged={state()?.moved === true && state()?.entryId === placed.entry.id}
-                      class="cal-chip cal-block"
-                      style={{
-                        top: `${(placed.entry.startMinute / 60) * HOUR}px`,
-                        height: `${Math.max(20, ((placed.entry.endMinute - placed.entry.startMinute) / 60) * HOUR - 2)}px`,
-                        "inset-inline-start": `${(placed.column / placed.columns) * 100}%`,
-                        width: `${100 / placed.columns}%`,
-                      }}
-                    >
-                      <span class="cal-chip-title">{placed.entry.title}</span>
-                      <span class="cal-chip-time">
-                        {formatTime(placed.entry.start, props.locale, props.timeZone)}
-                      </span>
-                    </Chip>
-                  )}
+                  {(placed) => {
+                    const height = () =>
+                      Math.max(
+                        LINE + 2 * BLOCK_PAD,
+                        ((placed.entry.endMinute - placed.entry.startMinute) / 60) * HOUR - 2,
+                      )
+                    return (
+                      <Chip
+                        board={props}
+                        entry={placed.entry}
+                        resizable
+                        dragged={state()?.moved === true && state()?.entryId === placed.entry.id}
+                        class="cal-chip cal-block"
+                        style={{
+                          top: `${(placed.entry.startMinute / 60) * HOUR}px`,
+                          height: `${height()}px`,
+                          "inset-inline-start": `${(placed.column / placed.columns) * 100}%`,
+                          width: `${(placed.span / placed.columns) * 100}%`,
+                          // Later columns lie over the earlier ones they overlap.
+                          "z-index": placed.column + 1,
+                        }}
+                      >
+                        <EntryText
+                          title={placed.entry.title}
+                          time={formatTime(placed.entry.start, props.locale, props.timeZone)}
+                          lines={Math.max(1, Math.floor((height() - 2 * BLOCK_PAD) / LINE))}
+                        />
+                      </Chip>
+                    )
+                  }}
                 </For>
                 <Show when={day === props.today}>
                   <div class="cal-now" style={{ top: `${(nowMinute() / 60) * HOUR}px` }} />
@@ -434,7 +474,11 @@ const MonthGrid = (props: BoardProps) => {
     <div class="cal-month">
       <div class="cal-month-head" aria-hidden="true">
         <For each={weeks()[0] ?? []}>
-          {(day) => <div class="cal-weekday">{formatDay(day, props.locale, "weekday")}</div>}
+          {(day) => (
+            <div class="cal-weekday" data-weekend={isWeekend(day) ? "" : undefined}>
+              {formatDay(day, props.locale, "weekday")}
+            </div>
+          )}
         </For>
       </div>
       <div class="cal-weeks" ref={(element) => (grid = element)} {...handlers}>
@@ -450,6 +494,7 @@ const MonthGrid = (props: BoardProps) => {
                     class="cal-cell"
                     data-outside={day.slice(0, 7) === month() ? undefined : ""}
                     data-today={day === props.today ? "" : undefined}
+                    data-weekend={isWeekend(day) ? "" : undefined}
                   >
                     <button
                       type="button"
@@ -462,8 +507,16 @@ const MonthGrid = (props: BoardProps) => {
                     </button>
                     <Show when={hidden().get(day)}>
                       {(count) => (
-                        <button type="button" class="cal-more" onClick={() => props.onDay(day)}>
-                          {props.t("moreCount", { count: count() })}
+                        <button
+                          type="button"
+                          class="cal-more"
+                          aria-label={props.t("moreCount", { count: count() })}
+                          onClick={() => props.onDay(day)}
+                        >
+                          <span class="cal-more-long">
+                            {props.t("moreCount", { count: count() })}
+                          </span>
+                          <span class="cal-more-short">+{count()}</span>
                         </button>
                       )}
                     </Show>
@@ -484,11 +537,16 @@ const MonthGrid = (props: BoardProps) => {
                   >
                     <Show when={!bar.entry.allDay && !bar.entry.spansDays}>
                       <span class="cal-dot" aria-hidden="true" />
-                      <span class="cal-chip-time">
-                        {formatTime(bar.entry.start, props.locale, props.timeZone)}
-                      </span>
                     </Show>
-                    <span class="cal-chip-title">{bar.entry.title}</span>
+                    <EntryText
+                      title={bar.entry.title}
+                      time={
+                        bar.entry.allDay || bar.entry.spansDays
+                          ? undefined
+                          : formatTime(bar.entry.start, props.locale, props.timeZone)
+                      }
+                      lines={1}
+                    />
                   </Chip>
                 )}
               </For>

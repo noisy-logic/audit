@@ -23,11 +23,17 @@
       {
         "page": "/",
         "label": { "en": "Calendar", "es": "Calendario", "pt-BR": "Calendário" },
-        "icon": "calendar"
+        "icon": "calendar",
+        "group": "workspace",
+        "after": "docs"
       }
     ],
     "pages": [
-      { "path": "/", "title": { "en": "Calendar", "es": "Calendario", "pt-BR": "Calendário" } },
+      {
+        "path": "/",
+        "title": { "en": "Calendar", "es": "Calendario", "pt-BR": "Calendário" },
+        "layout": "full"
+      },
       { "path": "/event/:id", "title": { "en": "Event", "es": "Evento", "pt-BR": "Evento" } }
     ],
     "settings": { "panels": ["user", "project"] },

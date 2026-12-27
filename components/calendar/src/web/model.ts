@@ -1,7 +1,15 @@
 import { shortTaskRef } from "@audit/component-sdk/refs"
-import { Temporal } from "temporal-polyfill"
 import type { DueTask, EventOccurrence } from "../types.ts"
-import { addDays, allDayDate, allDayInstant, fromWall, occurrenceKey } from "./dates.ts"
+import {
+  addDays,
+  addMonths,
+  allDayDate,
+  allDayInstant,
+  fromWall,
+  isoWeekday,
+  occurrenceKey,
+  wallAt,
+} from "./dates.ts"
 import type { CalendarView } from "./search.ts"
 
 export const MINUTES_PER_DAY = 24 * 60
@@ -9,7 +17,7 @@ export const MINUTES_PER_DAY = 24 * 60
 export const SNAP_MINUTES = 15
 
 /** Colour of task due dates: the muted text colour, so tasks read apart from events. */
-export const TASK_COLOR = "var(--fg-muted)"
+export const TASK_COLOR = "var(--fg-subtle)"
 
 /** One thing on the calendar: an event occurrence or a task's due date. */
 export interface CalendarEntry {
@@ -37,9 +45,6 @@ export interface CalendarEntry {
     readonly number: string
   }
 }
-
-const zoned = (instant: Date, timeZone: string) =>
-  Temporal.Instant.fromEpochMilliseconds(instant.getTime()).toZonedDateTimeISO(timeZone)
 
 /** Places an occurrence on the reader's calendar. */
 export const eventEntry = (
@@ -70,14 +75,14 @@ export const eventEntry = (
       endMinute: MINUTES_PER_DAY,
     }
   }
-  const start = zoned(occurrence.startsAt, timeZone)
+  const start = wallAt(occurrence.startsAt.getTime(), timeZone)
   const endInstant =
     occurrence.endsAt.getTime() < occurrence.startsAt.getTime()
       ? occurrence.startsAt
       : occurrence.endsAt
-  const end = zoned(endInstant, timeZone)
-  const startDate = start.toPlainDate().toString()
-  let endDate = end.toPlainDate().toString()
+  const end = wallAt(endInstant.getTime(), timeZone)
+  const startDate = start.date
+  let endDate = end.date
   let endMinute = end.hour * 60 + end.minute
   // Ending exactly at midnight ends the day before, at 24:00.
   if (endMinute === 0 && endDate > startDate) {
@@ -119,17 +124,26 @@ export const taskEntry = (item: DueTask, projectSlug: string): CalendarEntry => 
   }
 }
 
-const mondayOf = (date: string) => addDays(date, 1 - Temporal.PlainDate.from(date).dayOfWeek)
+const mondayOf = (date: string) => addDays(date, 1 - isoWeekday(date))
 
-/** The days a view shows around `anchor`: the first one and how many. */
+/** Saturday and Sunday, drawn quieter. */
+export const isWeekend = (date: string) => isoWeekday(date) >= 6
+
+/**
+ * The days a view shows around `anchor`: the first one and how many. A month shows the weeks that
+ * hold its days, four to six of them, and no week wholly in the next month.
+ */
 export const viewDays = (
   view: CalendarView,
   anchor: string,
 ): { readonly first: string; readonly count: number } => {
   switch (view) {
     case "month": {
-      const first = Temporal.PlainDate.from(anchor).with({ day: 1 }).toString()
-      return { first: mondayOf(first), count: 42 }
+      const firstOfMonth = addMonths(anchor, 0)
+      const first = mondayOf(firstOfMonth)
+      const last = addDays(addMonths(anchor, 1), -1)
+      const sunday = addDays(last, 7 - isoWeekday(last))
+      return { first, count: (Date.parse(sunday) - Date.parse(first)) / 86_400_000 + 1 }
     }
     case "week":
       return { first: mondayOf(anchor), count: 7 }
@@ -142,16 +156,15 @@ export const viewDays = (
 
 /** The anchor one step before (-1) or after (+1) in a view. */
 export const stepAnchor = (view: CalendarView, anchor: string, direction: 1 | -1): string => {
-  const date = Temporal.PlainDate.from(anchor)
   switch (view) {
     case "month":
-      return date.with({ day: 1 }).add({ months: direction }).toString()
+      return addMonths(anchor, direction)
     case "week":
-      return date.add({ days: 7 * direction }).toString()
+      return addDays(anchor, 7 * direction)
     case "day":
-      return date.add({ days: direction }).toString()
+      return addDays(anchor, direction)
     case "agenda":
-      return date.add({ days: 30 * direction }).toString()
+      return addDays(anchor, 30 * direction)
   }
 }
 
@@ -194,12 +207,15 @@ export interface PlacedTimed {
   /** Column inside its cluster of overlapping entries, and how many columns the cluster has. */
   readonly column: number
   readonly columns: number
+  /** Columns it covers from its own: the ones to its right that are free while it lasts. */
+  readonly span: number
 }
 
 /**
  * Lays out one day's timed entries: overlapping entries share the width in columns, each taking the
- * first column free at its start. Entries shorter than `minMinutes` count as that long, so short
- * events that are drawn taller do not overlap.
+ * first column free at its start, and widening over the columns to its right that nothing uses
+ * while it lasts (a crowded morning keeps its titles readable). Entries shorter than `minMinutes`
+ * count as that long, so short events that are drawn taller do not overlap.
  */
 export const layoutDay = (
   entries: ReadonlyArray<CalendarEntry>,
@@ -208,7 +224,7 @@ export const layoutDay = (
   const sorted = entries.toSorted(
     (a, b) => a.startMinute - b.startMinute || b.endMinute - a.endMinute,
   )
-  const placed: Array<{ entry: CalendarEntry; column: number; cluster: number }> = []
+  const placed: Array<{ entry: CalendarEntry; column: number; cluster: number; end: number }> = []
   const clusterColumns: number[] = []
   let columnEnds: number[] = []
   let clusterEnd = -1
@@ -229,13 +245,24 @@ export const layoutDay = (
     }
     clusterEnd = Math.max(clusterEnd, end)
     clusterColumns[cluster] = Math.max(clusterColumns[cluster] ?? 0, column + 1)
-    placed.push({ entry, column, cluster })
+    placed.push({ entry, column, cluster, end })
   }
-  return placed.map(({ entry, column, cluster: index }) => ({
-    entry,
-    column,
-    columns: clusterColumns[index] ?? 1,
-  }))
+  return placed.map((item) => {
+    const columns = clusterColumns[item.cluster] ?? 1
+    let span = 1
+    while (
+      item.column + span < columns &&
+      !placed.some(
+        (other) =>
+          other.cluster === item.cluster &&
+          other.column === item.column + span &&
+          other.entry.startMinute < item.end &&
+          item.entry.startMinute < other.end,
+      )
+    )
+      span += 1
+    return { entry: item.entry, column: item.column, columns, span }
+  })
 }
 
 export interface PlacedSpan {
@@ -319,14 +346,9 @@ const NEW_EVENT_STEP = 30
  * else at 9:00, in `timezone`.
  */
 export const newEventStart = (day: string, now: number, timezone: string): Date => {
-  const zoned = Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(timezone)
-  const start =
-    zoned.toPlainDate().toString() === day
-      ? zoned.round({
-          smallestUnit: "minute",
-          roundingIncrement: NEW_EVENT_STEP,
-          roundingMode: "ceil",
-        })
-      : Temporal.PlainDate.from(day).toZonedDateTime({ timeZone: timezone, plainTime: "09:00" })
-  return new Date(start.epochMilliseconds)
+  const wall = wallAt(now, timezone)
+  if (wall.date !== day) return fromWall(day, "09:00", timezone) ?? new Date(now)
+  const past = wall.second > 0 || now % 1000 !== 0 ? 1 : 0
+  const minute = Math.ceil((wall.hour * 60 + wall.minute + past) / NEW_EVENT_STEP) * NEW_EVENT_STEP
+  return instantAt(day, minute, timezone) ?? new Date(now)
 }

@@ -1,8 +1,8 @@
 /**
- * The calendar's smaller places: the events of a task or a doc, an event inside a doc, and its
- * settings for a person (the feed, task due dates) and for a project (its calendars).
+ * The calendar's settings: for a person (the feed, task due dates) and for a project (its
+ * calendars).
  */
-import type { EmbedProps, SectionProps, SettingsPanelProps } from "@audit/component-sdk/web"
+import type { SettingsPanelProps } from "@audit/component-sdk/web"
 import { solid } from "@audit/component-sdk/web/solid"
 import { Button } from "@audit/kit/button"
 import { Switch as Toggle } from "@audit/kit/choice"
@@ -12,21 +12,8 @@ import { createSignal, For, onCleanup, Show } from "solid-js"
 import { calendarWrites } from "./actions.ts"
 import { fetchFeed, keys } from "./api.ts"
 import { CalendarScope, createQuery, useCalendar } from "./app.tsx"
-import { EventEmbed, LinkedEvents } from "./event-details.tsx"
 import { calendarPrefs, setShowTasks } from "./prefs.ts"
-import { CalendarForm } from "./screen.tsx"
-
-const Section = (props: SectionProps) => (
-  <CalendarScope>
-    <LinkedEvents on={props.on} id={props.id} />
-  </CalendarScope>
-)
-
-const Embed = (props: EmbedProps) => (
-  <CalendarScope>
-    <EventEmbed id={props.id} />
-  </CalendarScope>
-)
+import { CalendarForm } from "./calendar-form.tsx"
 
 /** The person's feed address: made, shown once, made again or turned off. */
 const Feed = () => {
@@ -162,6 +149,4 @@ const Settings = (props: SettingsPanelProps) => (
   </CalendarScope>
 )
 
-export const section = solid(Section)
-export const embed = solid(Embed)
-export const settings = solid(Settings)
+export default solid(Settings)

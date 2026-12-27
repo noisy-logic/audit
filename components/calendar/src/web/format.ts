@@ -2,7 +2,7 @@
  * Dates and times as the reader reads them: in their language and their time zone. Formatters are
  * kept per locale and zone, so a crowded week formats hundreds of times without making new ones.
  */
-import { Temporal } from "temporal-polyfill"
+import { addDays, addMonths } from "./dates.ts"
 
 const formatters = new Map<string, Intl.DateTimeFormat>()
 
@@ -15,6 +15,10 @@ const formatter = (locale: string, options: Intl.DateTimeFormatOptions) => {
   }
   return found
 }
+
+/** An hour of the time grid's gutter: `9 AM` in English, `09` in Portuguese. */
+export const formatHour = (hour: number, locale: string): string =>
+  formatter(locale, { hour: "numeric", timeZone: "UTC" }).format(Date.UTC(2000, 0, 1, hour))
 
 /** `9:00 AM` in English, `09:00` in Portuguese. */
 export const formatTime = (instant: Date, locale: string, timeZone: string): string =>
@@ -50,9 +54,7 @@ export const formatDay = (
 /** The title of what a view shows: a month, a week's range, a day. */
 export const formatRange = (first: string, last: string, locale: string): string => {
   if (first === last) return formatDay(first, locale, "full")
-  const start = Temporal.PlainDate.from(first)
-  const end = Temporal.PlainDate.from(last)
-  if (start.day === 1 && end.equals(start.add({ months: 1 }).subtract({ days: 1 }))) {
+  if (first.endsWith("-01") && last === addDays(addMonths(first, 1), -1)) {
     return formatter(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(
       dateOf(first),
     )
@@ -64,9 +66,6 @@ export const formatRange = (first: string, last: string, locale: string): string
     timeZone: "UTC",
   }).formatRange(dateOf(first), dateOf(last))
 }
-
-/** Today in a time zone. */
-export const todayIn = (timeZone: string): string => Temporal.Now.plainDateISO(timeZone).toString()
 
 /** `30 min`, `2 h`, `1 d`: how long before an event a reminder rings. */
 export const formatLead = (minutes: number, locale: string): string => {

@@ -1,11 +1,13 @@
 /**
- * The calendar's web half. Every place loads its code when it is first shown: the calendar's
- * page, an event's page, a project's calendar, the events beside a task or a doc, an event in a
- * doc and its settings. Its words come with each place, in the reader's language.
+ * The calendar's web half. Every place loads its own code when it is first shown, and only that:
+ * the calendar's page, an event's page, a project's calendar, the events beside a task or a doc,
+ * an event in a doc and its settings. A card (a section, an embed) needs none of the calendar's
+ * page or forms. Its words come with each place, in the reader's language.
  */
 import { defineWeb, lazy } from "@audit/component-sdk/web"
 
-const places = () => import("./web/places.tsx")
+const section = lazy(() => import("./web/section.tsx"))
+const settings = lazy(() => import("./web/settings.tsx"))
 
 const event = (target: { readonly entityId: string }) => `/x/calendar/?event=${target.entityId}`
 
@@ -15,15 +17,9 @@ export default defineWeb({
     "/event/:id": lazy(() => import("./web/event-page.tsx")),
   },
   projectViews: { calendar: lazy(() => import("./web/project-view.tsx")) },
-  sections: {
-    task_events: lazy(() => places().then((module) => module.section)),
-    doc_events: lazy(() => places().then((module) => module.section)),
-  },
-  embeds: { event: lazy(() => places().then((module) => module.embed)) },
-  settings: {
-    user: lazy(() => places().then((module) => module.settings)),
-    project: lazy(() => places().then((module) => module.settings)),
-  },
+  sections: { task_events: section, doc_events: section },
+  embeds: { event: lazy(() => import("./web/embed.tsx")) },
+  settings: { user: settings, project: settings },
   commands: { "new-event": (context) => context.navigate("/?new=1") },
   menus: {
     schedule: (target, context) =>

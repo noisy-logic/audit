@@ -365,7 +365,7 @@ test("a new event from ?new=1 starts in Title; the attendee list keeps the activ
   await expect(active).toBeInViewport({ ratio: 1 })
 })
 
-test("the agenda's toolbar fits on one row at 1440 px, with the calendar list open", async ({
+test("the title and the agenda's toolbar fit on one row at 1440 px, with the calendar list open", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -377,8 +377,32 @@ test("the agenda's toolbar fits on one row at 1440 px, with the calendar list op
     await page.getByRole("button", { name: "Show calendars" }).click()
   }
   await expect(page.getByRole("button", { name: "Hide calendars" })).toBeVisible()
-  const top = async (button: typeof today) => (await button.boundingBox())?.y ?? -1
-  expect(Math.abs((await top(today)) - (await top(create)))).toBeLessThan(4)
+  const middle = async (element: typeof today) => {
+    const box = await element.boundingBox()
+    return box === null ? -1 : box.y + box.height / 2
+  }
+  const title = page.getByRole("heading", { level: 1, name: "Calendar", exact: true })
+  expect(Math.abs((await middle(today)) - (await middle(create)))).toBeLessThan(4)
+  expect(Math.abs((await middle(title)) - (await middle(today)))).toBeLessThan(4)
+})
+
+test("a project's calendar keeps its view and its day in the address", async ({ page }) => {
+  const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    name: unique("Calendar address"),
+  })
+  await page.goto(`/p/${project.slug}/x/calendar/calendar`)
+  const board = page.locator("[data-calendar-board]")
+  await expect(board).toBeVisible()
+  await page.locator("body").press("m")
+  await expect(page).toHaveURL(/[?&]view=month(&|$)/)
+  await page.getByRole("button", { name: "Next", exact: true }).click()
+  await expect(page).toHaveURL(/[?&]date=\d{4}-\d{2}-\d{2}(&|$)/)
+  const range = await page.locator(".cal-range").textContent()
+  const address = page.url()
+  await page.reload()
+  await expect(board).toHaveAttribute("data-view", "month")
+  await expect(page.locator(".cal-range")).toHaveText(range ?? "")
+  expect(page.url()).toBe(address)
 })
 
 // From everyday-flows.e2e.ts, whose other parts wait for their screens.
