@@ -191,6 +191,28 @@ export const closeLiveDoc = (doc: LiveDoc, handlers: LiveDocHandlers): void => {
   refresh(entry)
 }
 
+/**
+ * Resolves once the server has every edit this tab made to `docId`, or after `timeoutMs` (offline,
+ * a slow link): a version saved right after typing then holds the last keystrokes.
+ */
+export const liveDocSent = (docId: string, timeoutMs = 5_000): Promise<void> => {
+  const entry = entries.get(docId)
+  if (entry === undefined || !entry.provider.hasUnsyncedChanges) return Promise.resolve()
+  const { provider } = entry
+  const { promise, resolve } = Promise.withResolvers<void>()
+  const done = () => {
+    clearTimeout(timer)
+    provider.off("unsyncedChanges", check)
+    resolve()
+  }
+  const check = () => {
+    if (!provider.hasUnsyncedChanges) done()
+  }
+  const timer = setTimeout(done, timeoutMs)
+  provider.on("unsyncedChanges", check)
+  return promise
+}
+
 /** Names the doc in the message shown if its kept edits cannot be saved. */
 export const setLiveDocTitle = (docId: string, title: string): void => {
   const entry = entries.get(docId)

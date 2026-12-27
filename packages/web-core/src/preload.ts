@@ -46,6 +46,15 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
   // My tasks and the task list ask for their tasks by ids the boot script does not know.
   "_app.my-tasks": { urls: ["/api/members", "/api/tags"] },
   "_app.p.$slug.list": { urls: ["/api/members", "/api/tags"] },
+  "_app.docs.index": { urls: ["/api/docs/space"], search: ["folder"] },
+  "_app.docs.$docId": {
+    urls: ["/api/docs/$docId", "/api/docs/space"],
+    search: ["split", "heading", "anchor", "comment", "template"],
+  },
+  "_app.p.$slug.docs.$docId": {
+    urls: ["/api/docs/$docId"],
+    search: ["split", "heading", "anchor", "comment", "template"],
+  },
 }
 
 declare global {

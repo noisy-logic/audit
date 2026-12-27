@@ -1,31 +1,23 @@
 /** Line diff for version comparison. Pure, so it can be tested without a DOM. */
+import { jsonToMarkdown } from "@audit/editor/markdown"
+import { isJsonNode } from "@audit/editor/json"
 
 export type DiffLine =
   | { readonly kind: "same"; readonly text: string }
   | { readonly kind: "removed"; readonly text: string }
   | { readonly kind: "added"; readonly text: string }
 
-interface JsonNode {
-  readonly type?: unknown
-  readonly text?: unknown
-  readonly content?: unknown
-}
-
-const textOf = (node: unknown): string => {
-  if (typeof node !== "object" || node === null) return ""
-  const json = node as JsonNode
-  if (typeof json.text === "string") return json.text
-  if (!Array.isArray(json.content)) return ""
-  return json.content.map(textOf).join("")
-}
-
-/** One line per top-level block of a Tiptap document. */
-export const contentLines = (content: unknown): ReadonlyArray<string> => {
-  if (typeof content !== "object" || content === null) return []
-  const blocks = (content as JsonNode).content
-  if (!Array.isArray(blocks)) return []
-  return blocks.map(textOf)
-}
+/**
+ * A version's text as the lines of its Markdown: each list item, quote line and code line on its
+ * own, links with their text. Blank lines and empty paragraphs (which the Markdown keeps as
+ * `<p></p>`) are left out: they are spacing, never a change to show.
+ */
+export const contentLines = (content: unknown): ReadonlyArray<string> =>
+  isJsonNode(content)
+    ? jsonToMarkdown(content)
+        .split("\n")
+        .filter((line) => line.trim() !== "" && line !== "<p></p>")
+    : []
 
 /** Longest-common-subsequence diff of two line lists. */
 export const diffLines = (

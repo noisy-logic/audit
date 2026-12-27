@@ -71,7 +71,7 @@ const resolveHighlights = (
         from,
         to,
         {
-          class: "bg-amber-200/60 dark:bg-amber-500/25 rounded-sm",
+          class: "rounded-sm bg-warning-tint",
           "data-comment-id": anchor.id,
         },
         // Text typed at the start joins the range and text typed at the end does not, as for the
