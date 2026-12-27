@@ -42,6 +42,8 @@ const BREAK_TAG = /<br\s*\/?>/y
 const BARE_URL = /https?:\/\//y
 /** A file name with an extension other than `.md`: a wikilink or embed to a file. */
 export const FILE_NAME = /\.(?!md$)[A-Za-z0-9]{1,8}$/i
+/** Types written with a `/` after their name, as folders: `[[engineering/Guides/]]`. */
+const FOLDER_FORM: Readonly<Record<string, true>> = { folder: true, project: true }
 /** The empty comment that separates constructs without showing anything. */
 export const BOUNDARY = "<!---->"
 
@@ -279,7 +281,16 @@ export const parseTarget = (
     // see, which makes it a task, is the server's to answer when the link is stored.
     title = ""
     visibleAnchor(target)
-    targetType = type ?? (FILE_NAME.test(title) ? "file" : "doc")
+    // `[[Guides/]]` names a folder (or `[[engineering/]]` a project, which the server tells).
+    const [name] = splitRaw(target, "#")
+    const slashed =
+      (type === undefined || FOLDER_FORM[type] === true) &&
+      anchor === null &&
+      name.length > 1 &&
+      name.endsWith("/") &&
+      !isEscaped(name, name.length - 1)
+    if (slashed) title = title.slice(0, -1)
+    targetType = type ?? (slashed ? "folder" : FILE_NAME.test(title) ? "file" : "doc")
   }
   if (exact !== null) anchor = exact.anchor
   if (title.length === 0 && anchor === null) return null
@@ -899,6 +910,9 @@ export const writeTarget = (node: JsonNode, writer: InlineWriter, withAlias: boo
   } else {
     // A leading `@` or `~` would read as a person or a channel.
     visible = `${/^[@~]/.test(title) ? "\\" : ""}${escapeRaw(title)}`
+    // A folder or a project ends in `/`; any other title ending so escapes it.
+    if (FOLDER_FORM[targetType] === true) visible += "/"
+    else if (visible.endsWith("/")) visible = `${visible.slice(0, -1)}\\/`
     if (anchor !== null) {
       const shown = anchor.startsWith("^")
         ? anchor

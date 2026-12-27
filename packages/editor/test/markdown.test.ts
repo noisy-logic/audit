@@ -438,6 +438,49 @@ describe("wikilinks and embeds", () => {
     )
   })
 
+  test("a name ending in / is a folder or a project; a title ending so is escaped", () => {
+    expect(inline("[[engineering/Guides/]] [[engineering/]] [[Guides\\/]]")).toEqual([
+      {
+        type: "wikilink",
+        attrs: {
+          targetType: "folder",
+          targetId: null,
+          anchor: null,
+          title: "engineering/Guides",
+          alias: null,
+        },
+      },
+      text(" "),
+      {
+        type: "wikilink",
+        attrs: {
+          targetType: "folder",
+          targetId: null,
+          anchor: null,
+          title: "engineering",
+          alias: null,
+        },
+      },
+      text(" "),
+      {
+        type: "wikilink",
+        attrs: { targetType: "doc", targetId: null, anchor: null, title: "Guides/", alias: null },
+      },
+    ])
+    const linked = (targetType: string, title: string): JsonNode => ({
+      type: "wikilink",
+      attrs: { targetType, targetId: ID, anchor: null, title, alias: null },
+    })
+    expect(roundTrips(doc(para(linked("folder", "Guides"))))).toStartWith("[[Guides/]]<!--")
+    expect(roundTrips(doc(para(linked("project", "engineering"))))).toStartWith(
+      "[[engineering/]]<!--audit:project:",
+    )
+    expect(jsonToMarkdown(doc(para(linked("folder", "Guides"))), { mode: "portable" })).toBe(
+      "[[Guides/]]\n",
+    )
+    expect(roundTrips(doc(para(linked("doc", "Either/")))).startsWith("[[Either\\/]]")).toBe(true)
+  })
+
   test("old mention-based links stay valid", () => {
     const old = doc(para({ type: "mention", attrs: { id: ID, type: "doc", label: "Plan" } }))
     expect(sanitizeRichDoc(old, "doc")).toEqual(old as never)

@@ -53,7 +53,8 @@ const snippetOf = (block: JsonNode, own?: string): string =>
 
 /**
  * Every distinct wikilink and embed in a document, in document order. A link is identified by its
- * kind, its target (the id, or the title while unresolved) and its anchor. Links to the doc itself
+ * kind, its target (the id, or the type and title while unresolved: `[[Guides]]` and `[[Guides/]]`
+ * are two) and its anchor. Links to the doc itself
  * (`[[#^id]]`, no id and no title) are left out: they name no other entity.
  */
 export const extractLinks = (json: unknown): DocLink[] => {
@@ -63,7 +64,7 @@ export const extractLinks = (json: unknown): DocLink[] => {
     if (isLinkType(node.type)) {
       const target = linkTargetOf(node)
       if (target.targetId === null && target.title.length === 0) return
-      const key = `${node.type}\u0000${target.targetId ?? `\u0000${target.title}`}\u0000${target.anchor ?? ""}`
+      const key = `${node.type}\u0000${target.targetId ?? `\u0000${target.targetType}\u0000${target.title}`}\u0000${target.anchor ?? ""}`
       if (!found.has(key)) {
         found.set(key, {
           kind: node.type,
