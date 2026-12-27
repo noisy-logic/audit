@@ -13,17 +13,23 @@
   "dependencies": {
     "@audit/component-sdk": "workspace:*",
     "@audit/domain": "workspace:*",
+    "@audit/editor": "workspace:*",
     "@audit/i18n": "workspace:*",
     "@audit/kit": "workspace:*",
     "@audit/web-core": "workspace:*",
+    "@hocuspocus/provider": "4.8.0",
     "@lingui/core": "6.13.0",
     "@tanstack/query-core": "5.108.10",
     "@tanstack/solid-query": "5.108.10",
     "@tanstack/solid-router": "1.171.1",
     "@tanstack/solid-virtual": "3.14.4",
+    "@tiptap/core": "3.34.0",
+    "@tiptap/extensions": "3.34.0",
+    "@tiptap/pm": "3.34.0",
     "lean-qr": "2.7.4",
     "lucide-solid": "1.96.0",
-    "solid-js": "1.9.21"
+    "solid-js": "1.9.21",
+    "yjs": "13.6.33"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
@@ -38,6 +44,7 @@
     "workbox-expiration": "7.4.1",
     "workbox-precaching": "7.4.1",
     "workbox-routing": "7.4.1",
-    "workbox-strategies": "7.4.1"
+    "workbox-strategies": "7.4.1",
+    "y-protocols": "1.0.7"
   }
 }

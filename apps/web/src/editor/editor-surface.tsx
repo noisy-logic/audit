@@ -1,0 +1,489 @@
+/**
+ * The one editor implementation behind the three ways to use it (`RichTextEditor`, `Composer`,
+ * `CollabEditor`). A variant picks the extension set:
+ * - `rich`: a saved value (task description, comment): every block, pickers, live preview, find;
+ * - `compact`: the chat composer's subset, Enter left to the caller (it sends);
+ * - `collab`: a live doc on a Yjs document, with shared history, carets and component blocks.
+ * Around the text it draws the `/` menu, the `@`, `[[`, `![[` and `#` pickers, the bubble toolbar
+ * and the find bar, and takes files pasted, dropped or picked when it is given an upload.
+ */
+import type { FileRef } from "@audit/domain/files/schema"
+import type { RichDoc } from "@audit/domain/tasks/schema"
+import type { DocId, EntityId } from "@audit/domain/ids"
+import { cx } from "@audit/kit/recipes.ts"
+import { CHAT_INPUT_RULES } from "@audit/web-core/editor/extensions"
+import { ChatNewline, chatSlashItems, insertUploadedFile } from "@audit/web-core/chat/composer"
+import { anchorsQuery, entityRefQuery } from "@audit/web-core/docs/queries"
+import { WikilinkInput } from "@audit/web-core/docs/wikilink-query"
+import { AttachmentCaret } from "@audit/web-core/editor/attachment-caret"
+import { CodeHighlight } from "@audit/web-core/editor/code-highlight-plugin"
+import { createComponentBlocks } from "@audit/web-core/editor/component-blocks"
+import {
+  componentCommands,
+  componentEditorHost,
+  currentBlockHost,
+  placeholderHost,
+} from "@audit/web-core/editor/component-host"
+import { createEditorExtensions, type CollabUser } from "@audit/web-core/editor/extensions"
+import { FindReplace } from "@audit/web-core/editor/find-replace"
+import { Folding } from "@audit/web-core/editor/folding"
+import { focusEditor, focusEnd } from "@audit/web-core/editor/focus-editor"
+import { insertBlock } from "@audit/web-core/editor/insert-block"
+import { LinkNavigation } from "@audit/web-core/editor/link-navigation"
+import { LivePreview } from "@audit/web-core/editor/live-preview"
+import { ObsidianKeys } from "@audit/web-core/editor/obsidian-keys"
+import { refLabel } from "@audit/web-core/editor/picker-rows"
+import { RestrictedClipboard } from "@audit/web-core/editor/restricted-clipboard"
+import { SlashCommand, type SlashItem, type SlashState } from "@audit/web-core/editor/slash"
+import { docSlashItems } from "@audit/web-core/editor/slash-items"
+import { TagInput } from "@audit/web-core/editor/tag-input"
+import { knownComponents, onKnownComponentsChange } from "@audit/web-core/extensions/known"
+import { i18n } from "@audit/web-core/i18n"
+import { emptyDoc } from "@audit/web-core/tasks/rich-text"
+import { toast } from "@audit/web-core/toast"
+import type { HocuspocusProvider } from "@hocuspocus/provider"
+import { t } from "@lingui/core/macro"
+import { useQueryClient } from "@tanstack/solid-query"
+import { useNavigate } from "@tanstack/solid-router"
+import {
+  Extension,
+  Node,
+  type AnyExtension,
+  type Editor,
+  type JSONContent,
+  type Range,
+} from "@tiptap/core"
+import { Placeholder, UndoRedo } from "@tiptap/extensions"
+import { createEffect, createSignal, getOwner, onMount, Show, untrack, type JSX } from "solid-js"
+import type * as Y from "yjs"
+import { fromStore } from "../lib/reactive.ts"
+import { createEditor } from "./binding.ts"
+import { EmbedScope } from "./blocks.tsx"
+import { RichTextScopeContext, type RichTextScope } from "./chips.tsx"
+import { editorNodeViews } from "./node-views.tsx"
+import {
+  createHashPicker,
+  createMentionPicker,
+  createWikilinkPicker,
+  SlashMenu,
+} from "./pickers.tsx"
+import { BubbleToolbar, FindBar } from "./toolbar.tsx"
+import "./rich-text.css"
+
+/** A live document and its connection, for the collaborative variant. */
+export interface CollabSource {
+  readonly ydoc: Y.Doc
+  readonly provider: HocuspocusProvider
+  readonly user: CollabUser
+}
+
+/** What the editor needs from the place it is used; every variant takes these. */
+export interface EditorContext {
+  /** The doc whose text this is (`[[#` lists its headings), or `null`. */
+  readonly docId?: string | null
+  readonly docTitle?: string
+  /** The project around the text: its tasks read `#34` and `#` offers them by number. */
+  readonly project?: { readonly id: string; readonly slug: string } | null
+  /** The reader may write the doc: unresolved links offer to create theirs. */
+  readonly canResolve?: boolean
+  /** Uploads a pasted, dropped or picked file; without it the editor takes no files. */
+  readonly upload?: (file: File) => Promise<FileRef>
+  /** Creates a doc for the `[[` picker's "Create doc" row; without it the row is not offered. */
+  readonly createDoc?: (title: string) => Promise<{ readonly id: string; readonly title: string }>
+}
+
+export type EditorVariant = "rich" | "compact" | "collab"
+
+export interface EditorSurfaceProps extends EditorContext {
+  readonly variant: EditorVariant
+  /** The accessible name of the text. */
+  readonly label: string
+  readonly placeholder?: string
+  /** Where the text starts (not for `collab`, whose text is the Yjs document's). */
+  readonly content?: RichDoc | null
+  readonly collab?: CollabSource
+  readonly editable?: boolean
+  /** Typing `#tag` makes a tag (descriptions, docs); off, `#` offers only the project's tasks. */
+  readonly tags?: boolean
+  /** Where this reader's folds of this text are kept (localStorage); `null`: for the session. */
+  readonly foldKey?: string | null
+  /** More extensions (comment highlights, a template's behaviour…). */
+  readonly extensions?: ReadonlyArray<AnyExtension>
+  /**
+   * Keys the place handles (`Mod-Enter`, `Enter`, `Escape`), before the editor's own; they are
+   * not called while a menu or picker is open, which owns the keys then. Return `true` when used.
+   */
+  readonly keys?: Readonly<Record<string, (editor: Editor) => boolean>>
+  readonly autofocus?: boolean | "end"
+  /** After every change of the text. */
+  readonly onChange?: (editor: Editor) => void
+  /** Once the editor exists; it is destroyed with the component. */
+  readonly onReady?: (editor: Editor) => void
+  /** Classes of the text element, after `rich-text`. */
+  readonly class?: string
+  /** Shown above the text, inside the frame (a fixed toolbar, a notice). */
+  readonly header?: JSX.Element
+}
+
+/** Blocks moved by their grip; the shared schema does not make them draggable itself. */
+const DRAGGABLE: Readonly<Record<string, true>> = {
+  taskEmbed: true,
+  fileAttachment: true,
+  embed: true,
+}
+
+/** Slash commands of the formula and diagram blocks, which v2.1.0 reached only by typing. */
+const blockSlashItems = (): ReadonlyArray<SlashItem> => [
+  {
+    key: "math",
+    title: t`Formula`,
+    keywords: ["math", "tex", "latex", "$$"],
+    run: (editor, range) =>
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertContent({ type: "mathBlock", attrs: { latex: "" } })
+        .run(),
+  },
+  {
+    key: "mermaid",
+    title: t`Diagram`,
+    keywords: ["mermaid", "chart", "flow"],
+    run: (editor, range) =>
+      editor.chain().focus().deleteRange(range).setNode("codeBlock", { language: "mermaid" }).run(),
+  },
+]
+
+/** The editor with its menus. See the module comment. */
+export const EditorSurface = (props: EditorSurfaceProps) => {
+  const scope: RichTextScope = {
+    get docId() {
+      return props.docId ?? null
+    },
+    get within() {
+      return props.project?.slug ?? null
+    },
+    get canResolve() {
+      return props.canResolve === true
+    },
+  }
+  return (
+    <RichTextScopeContext.Provider value={scope}>
+      <EmbedScope docId={props.docId ?? null}>
+        <Surface {...props} />
+      </EmbedScope>
+    </RichTextScopeContext.Provider>
+  )
+}
+
+const Surface = (props: EditorSurfaceProps) => {
+  // Node views render under this owner, inside the scopes above.
+  const owner = getOwner()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const variant = untrack(() => props.variant)
+  const full = variant !== "compact"
+  const [slash, setSlash] = createSignal<SlashState | null>(null)
+  const [find, setFind] = createSignal<"find" | "replace" | null>(null)
+  const [toolbarFocus, setToolbarFocus] = createSignal(0)
+  const [uploading, setUploading] = createSignal(0)
+  let editor: Editor | undefined
+  let filePicker: HTMLInputElement | undefined
+  let pendingFile: { range: Range | null; accept: "image" | "file" } | null = null
+
+  const within = () => props.project?.slug ?? null
+  const mention = createMentionPicker(within)
+  const wikilink = createWikilinkPicker({
+    kind: "link",
+    editor: () => editor,
+    docId: () => props.docId ?? null,
+    docTitle: () => props.docTitle ?? "",
+    within,
+    ...(props.createDoc === undefined
+      ? {}
+      : { createDoc: (title: string) => props.createDoc!(title) }),
+  })
+  const embed = createWikilinkPicker({
+    kind: "embed",
+    editor: () => editor,
+    docId: () => props.docId ?? null,
+    docTitle: () => props.docTitle ?? "",
+    within,
+  })
+  const hash = createHashPicker({
+    tags: untrack(() => props.tags === true),
+    projectId: () => props.project?.id ?? null,
+  })
+
+  /** Uploads `files` and puts them at `range` (the caret when `null`). */
+  const insertFiles = async (
+    files: ReadonlyArray<File>,
+    range: Range | null,
+    accept: "image" | "file",
+  ) => {
+    const upload = props.upload
+    if (upload === undefined || editor === undefined) return
+    setUploading((count) => count + files.length)
+    for (const file of files) {
+      try {
+        const ref = await upload(file)
+        if (editor.isDestroyed) return
+        if (!full) {
+          insertUploadedFile(editor, ref)
+          continue
+        }
+        const at = range ?? { from: editor.state.selection.from, to: editor.state.selection.to }
+        insertBlock(
+          editor,
+          at,
+          accept === "image" || ref.mime.startsWith("image/")
+            ? { type: "image", attrs: { src: ref.url, alt: ref.name } }
+            : { type: "fileAttachment", attrs: { fileId: ref.id, name: ref.name, size: ref.size } },
+        )
+        range = null
+      } catch {
+        toast({ tone: "error", title: t`The file could not be uploaded.`, description: file.name })
+      } finally {
+        setUploading((count) => count - 1)
+      }
+    }
+  }
+  const pickFile = (range: Range | null, accept: "image" | "file") => {
+    pendingFile = { range, accept }
+    if (filePicker === undefined) return
+    filePicker.accept = accept === "image" ? "image/*" : ""
+    filePicker.click()
+  }
+
+  const keys = Extension.create({
+    name: "placeKeys",
+    priority: 1000,
+    addKeyboardShortcuts() {
+      const own: Record<string, () => boolean> = {
+        "Alt-F10": () => {
+          setToolbarFocus((count) => count + 1)
+          return true
+        },
+      }
+      if (full) {
+        own["Mod-f"] = () => {
+          setFind("find")
+          return true
+        }
+        own["Mod-h"] = () => {
+          setFind("replace")
+          return true
+        }
+      }
+      for (const [key, run] of Object.entries(props.keys ?? {})) {
+        own[key] = () => !pickerOpen(this.editor) && run(this.editor)
+      }
+      return own
+    },
+  })
+
+  const views = editorNodeViews(owner)
+  const sets = createEditorExtensions({
+    views,
+    ...(variant === "collab"
+      ? {
+          componentBlocks: createComponentBlocks(
+            currentBlockHost(placeholderHost((name) => t`${name} block`)),
+          ),
+        }
+      : {}),
+  })
+  const collab = untrack(() => props.collab)
+  const schema =
+    variant === "compact"
+      ? sets.chat
+      : variant === "collab" && collab !== undefined
+        ? sets.collab(collab.ydoc, collab.provider, collab.user)
+        : sets.base
+  const extensions: AnyExtension[] = [
+    ...schema.map((extension) =>
+      DRAGGABLE[extension.name] === true && extension instanceof Node
+        ? extension.extend({ draggable: true })
+        : extension,
+    ),
+    keys,
+    ...(variant === "collab" ? [] : [UndoRedo]),
+    Placeholder.configure({ placeholder: () => props.placeholder ?? "" }),
+    CodeHighlight,
+    SlashCommand.configure({ onState: setSlash }),
+    mention.extension,
+    wikilink.extension,
+    WikilinkInput,
+    hash.extension,
+    ...(props.tags === true ? [TagInput] : []),
+    LinkNavigation.configure({ navigate: (path: string) => void navigate({ to: path }) }),
+    ObsidianKeys,
+    RestrictedClipboard.configure({ queryClient }),
+    ...(full
+      ? [
+          embed.extension,
+          FindReplace,
+          Folding.configure({ storageKey: props.foldKey ?? null }),
+          LivePreview.configure({
+            docId: props.docId ?? null,
+            loadAnchors: (target: string) => queryClient.fetchQuery(anchorsQuery(target as DocId)),
+            loadTitle: async (target: string) => {
+              const ref = await queryClient.fetchQuery(entityRefQuery(target as EntityId))
+              return ref === null ? null : refLabel(ref, within())
+            },
+          }),
+        ]
+      : [ChatNewline, AttachmentCaret]),
+    ...(props.extensions ?? []),
+  ]
+  const mountPoint = document.createElement("div")
+  mountPoint.className = "min-w-0"
+  editor = createEditor({
+    element: mountPoint,
+    extensions,
+    ...(variant === "collab" ? {} : { content: (props.content ?? emptyDoc) as JSONContent }),
+    editable: props.editable !== false,
+    // The chat composer keeps only the input rules of quick messages.
+    ...(variant === "compact" ? { enableInputRules: CHAT_INPUT_RULES } : {}),
+    editorProps: {
+      attributes: {
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": props.label,
+        class: cx("rich-text", variant === "compact" && "rich-text-compact", props.class),
+      },
+      handlePaste: (_view, event) => {
+        const files = [...(event.clipboardData?.files ?? [])]
+        if (files.length === 0 || props.upload === undefined) return false
+        event.preventDefault()
+        void insertFiles(files, null, "file")
+        return true
+      },
+      handleDrop: (view, event) => {
+        const files = [...(event.dataTransfer?.files ?? [])]
+        if (files.length === 0 || props.upload === undefined) return false
+        event.preventDefault()
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
+        void insertFiles(files, at === null ? null : { from: at.pos, to: at.pos }, "file")
+        return true
+      },
+    },
+    onUpdate: ({ editor: changed }) => props.onChange?.(changed),
+  })
+  const live = editor
+
+  // Slash commands follow the language, the enabled components and what the place allows.
+  const components = fromStore({ get: knownComponents, subscribe: onKnownComponentsChange })
+  const componentHost = fromStore(componentEditorHost)
+  createEffect(() => {
+    void componentHost()
+    const files = props.upload !== undefined
+    const items: ReadonlyArray<SlashItem> = full
+      ? docSlashItems(
+          {
+            pickImage: (range) => pickFile(range, "image"),
+            pickFile: (range) => pickFile(range, "file"),
+            embedTask: (range) =>
+              live.chain().focus().deleteRange(range).insertContent("![[").run(),
+          },
+          [
+            ...blockSlashItems(),
+            ...(variant === "collab"
+              ? componentCommands(components(), i18n.locale).map((command): SlashItem => ({
+                  key: command.key,
+                  title: command.title,
+                  keywords: command.keywords,
+                  run: (target, range) => {
+                    target.chain().focus().deleteRange(range).run()
+                    void command.run().then((insert) => {
+                      if (insert === null || target.isDestroyed) return
+                      if (insert.kind === "text")
+                        target.chain().focus().insertContent(insert.text).run()
+                      else
+                        target
+                          .chain()
+                          .focus()
+                          .insertContent({
+                            type: "codeBlock",
+                            attrs: { language: insert.language },
+                            content:
+                              insert.source === "" ? [] : [{ type: "text", text: insert.source }],
+                          })
+                          .run()
+                    })
+                  },
+                }))
+              : []),
+          ],
+        ).filter((entry) => files || (entry.key !== "image" && entry.key !== "file"))
+      : chatSlashItems(() => pickFile(null, "file")).filter(
+          (entry) => files || entry.key !== "file",
+        )
+    live.storage.slashCommand.items = items
+  })
+  // Not an edit: no update event, so the text does not count as changed.
+  createEffect(() => {
+    const editable = props.editable !== false
+    if (live.isEditable !== editable) live.setEditable(editable, false)
+  })
+
+  onMount(() => {
+    props.onReady?.(live)
+    if (props.autofocus === "end") focusEnd(live)
+    else if (props.autofocus === true) focusEditor(live)
+  })
+
+  return (
+    <div class="relative flex min-w-0 flex-col">
+      {props.header}
+      <Show when={find()}>
+        {(mode) => (
+          <FindBar editor={live} replace={mode() === "replace"} onClose={() => setFind(null)} />
+        )}
+      </Show>
+      {mountPoint}
+      <input
+        ref={(element) => (filePicker = element)}
+        type="file"
+        class="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          const files = [...(event.currentTarget.files ?? [])]
+          const pending = pendingFile
+          event.currentTarget.value = ""
+          pendingFile = null
+          if (files.length > 0)
+            void insertFiles(files, pending?.range ?? null, pending?.accept ?? "file")
+        }}
+      />
+      <Show when={uploading() > 0}>
+        <p role="status" class="px-3 py-1 text-sm text-fg-subtle">
+          {t`Uploading…`}
+        </p>
+      </Show>
+      <SlashMenu state={slash()} />
+      <mention.Menu />
+      <wikilink.Menu />
+      <hash.Menu />
+      <Show when={full}>
+        <embed.Menu />
+      </Show>
+      <BubbleToolbar editor={live} focusRequest={toolbarFocus()} />
+    </div>
+  )
+}
+
+/** A picker (`@`, `[[`, `#`…) has its trigger open: its keys come first. */
+const pickerOpen = (editor: Editor): boolean =>
+  editor.state.plugins.some((plugin) => {
+    const state: unknown = plugin.getState(editor.state)
+    return (
+      typeof state === "object" &&
+      state !== null &&
+      "active" in state &&
+      state.active === true &&
+      "range" in state
+    )
+  })
