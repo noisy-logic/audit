@@ -1232,6 +1232,8 @@ test("at 200 and 400 % zoom the page scrolls, the header scrolls away and a colu
   for (const [width, height] of [
     [720, 450],
     [320, 256],
+    // 1440 × 900 at 400 %.
+    [360, 225],
   ] as const) {
     await page.setViewportSize({ width, height })
     await page.goto(`/p/${board.slug}/board`)
@@ -1253,6 +1255,27 @@ test("at 200 and 400 % zoom the page scrolls, the header scrolls away and a colu
     expect(layout.scrolls, `${width}×${height}`).toBe(true)
     expect(layout.headingGone, `${width}×${height}`).toBe(true)
     expect(layout.columnShare, `${width}×${height}`).toBeGreaterThan(0.9)
+
+    // A card taken by the keyboard is whole in view, with nothing drawn over any part of it.
+    const card = column.locator("li[data-row-for]").first()
+    await card.locator("[data-card-title]").focus()
+    const shown = await card.evaluate((row) => {
+      const box = row.firstElementChild!.getBoundingClientRect()
+      const view = document.querySelector("main")!.getBoundingClientRect()
+      const inside = (x: number, y: number) => row.contains(document.elementFromPoint(x, y))
+      return {
+        height: box.height,
+        within: box.top >= view.top - 0.5 && box.bottom <= view.bottom + 0.5,
+        uncovered:
+          inside(box.left + 4, box.top + 4) &&
+          inside(box.right - 4, box.top + 4) &&
+          inside(box.left + 4, box.bottom - 4) &&
+          inside(box.right - 4, box.bottom - 4),
+      }
+    })
+    expect(shown.height, `${width}×${height}`).toBeGreaterThan(40)
+    expect(shown.within, `${width}×${height}`).toBe(true)
+    expect(shown.uncovered, `${width}×${height}`).toBe(true)
   }
 })
 

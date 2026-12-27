@@ -178,6 +178,9 @@ export const BoardColumn = (props: BoardColumnProps) => {
               "shrink-0 px-2 pb-2",
               props.count > 0 &&
                 "pointer-fine:not-group-hover/column:not-group-focus-within/column:sr-only",
+              // A short window (400 % zoom) has room for about one card: the line would cover the
+              // card that has the focus, so it shows only once it has the focus itself.
+              props.count > 0 && "short:pointer-fine:not-focus-within:sr-only",
             )}
           >
             {props.footer}
