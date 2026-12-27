@@ -198,6 +198,8 @@ export const invalidationsFor = (event: DomainEvent): ReadonlyArray<QueryKey> =>
       return [keys.invites]
     case "TeamsChanged":
       return [keys.teams]
+    case "RolesChanged":
+      return [keys.session]
     case "WorkspaceUpdated":
       return [keys.workspace, keys.session]
     case "ProfileUpdated":

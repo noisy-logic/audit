@@ -40,6 +40,14 @@ export const TeamsChanged = Schema.TaggedStruct("TeamsChanged", {
   ...base,
   kind: Schema.Literals(["created", "updated", "membership_changed"]),
 })
+/**
+ * Roles, their permissions or their assignments changed. `userIds`: the people whose rights may
+ * have changed, whose sockets close so they re-authorise with their new rights.
+ */
+export const RolesChanged = Schema.TaggedStruct("RolesChanged", {
+  ...base,
+  userIds: Schema.Array(UserId),
+})
 export const WorkspaceUpdated = Schema.TaggedStruct("WorkspaceUpdated", base)
 export const ProfileUpdated = Schema.TaggedStruct("ProfileUpdated", { ...base, userId: UserId })
 /**
@@ -249,6 +257,7 @@ export const DomainEvent = Schema.Union([
   MembersChanged,
   InvitesChanged,
   TeamsChanged,
+  RolesChanged,
   WorkspaceUpdated,
   ProfileUpdated,
   BacklinksChanged,

@@ -2,6 +2,7 @@ import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { Mailer } from "../notifications/mail.ts"
 import { Forbidden, NotFound, Unauthorized } from "@audit/domain/errors"
 import type { TeamId } from "@audit/domain/ids"
+import { isPrivileged } from "@audit/domain/permissions"
 import {
   type Invite,
   type InvitePreview,
@@ -16,6 +17,32 @@ import { sha256Hex } from "../shared/tokens.ts"
 import { Effect } from "effect"
 import { Authz } from "../authz.ts"
 import { IdentityReads, type InviteRecord } from "./ports.ts"
+import { builtInDefaults, requireHoldsAll, teamNeeds } from "../roles/guard.ts"
+import { ownPermissions } from "../roles/queries.ts"
+
+/**
+ * What creating an invite takes, checked again when it is accepted (`inviterStillAllowed`):
+ * `invites.create`, `invites.manage` when it carries team or project grants, `roles.manage` when
+ * its teams hold roles (as for adding someone to such a team), and holding everything accepting it
+ * gives: its built-in role's defaults and what its teams' roles give someone of that role.
+ */
+export const requireMayInvite = (invite: {
+  readonly role: "member" | "guest"
+  readonly teamIds: ReadonlyArray<TeamId>
+  readonly hasGrants: boolean
+}) =>
+  Effect.gen(function* () {
+    const authz = yield* Authz
+    yield* authz.requireCapability("invites.create")
+    if (invite.hasGrants) yield* authz.requireCapability("invites.manage")
+    const fromTeams = yield* teamNeeds(invite.teamIds, invite.role)
+    if (fromTeams.length > 0) yield* authz.requireCapability("roles.manage")
+    yield* requireHoldsAll(
+      "invite.create",
+      [...(yield* builtInDefaults(invite.role)), ...fromTeams],
+      "An invite gives only what you hold",
+    )
+  })
 
 export const inviteStatus = (row: InviteRecord, now: Date): InviteStatus => {
   if (row.revokedAt !== null) return "revoked"
@@ -76,7 +103,8 @@ export const getMe = Effect.gen(function* () {
   if (userId === null) return yield* new Unauthorized({ message: "No user session" })
   const row = yield* reads.findAccount(userId)
   const ws = yield* reads.findWorkspace()
-  if (row === undefined || ws === undefined) {
+  const rights = yield* (yield* Authz).rights(userId)
+  if (row === undefined || ws === undefined || rights === null) {
     return yield* new Unauthorized({ message: "Not a member of this workspace" })
   }
   const settings = ws.settings
@@ -90,7 +118,8 @@ export const getMe = Effect.gen(function* () {
     locale: row.locale as Locale | null,
     twoFactorEnabled: row.twoFactorEnabled === true,
     twoFactorRequired:
-      policyRequiresTwoFactor(settings.twoFactorPolicy, row.role) && row.twoFactorEnabled !== true,
+      policyRequiresTwoFactor(settings.twoFactorPolicy, isPrivileged(rights)) &&
+      row.twoFactorEnabled !== true,
     workspace: {
       name: ws.name,
       defaultLocale: settings.defaultLocale,
@@ -100,6 +129,7 @@ export const getMe = Effect.gen(function* () {
       editorSourceMode: settings.editor?.sourceMode === true,
     },
     editor: { sourceMode: row.editorSourceMode, vimKeys: row.editorVimKeys },
+    permissions: ownPermissions(rights),
   } satisfies Me
 })
 
@@ -135,9 +165,9 @@ export const listInvites = Effect.gen(function* () {
 })
 
 /**
- * Whether the person who created an invite could still create it: an invite stops working when its
- * creator is deactivated or deleted, or loses the capability (`invites.manage` when it carries
- * team or project grants). Invites without a creator come from operators and stay valid.
+ * Whether the person who created an invite could still create it (`requireMayInvite`): an invite
+ * stops working when its creator is deactivated or deleted or loses a right it took. Invites
+ * without a creator come from operators and stay valid.
  */
 export const inviterStillAllowed = (invite: InviteRecord) =>
   Effect.gen(function* () {
@@ -146,9 +176,10 @@ export const inviterStillAllowed = (invite: InviteRecord) =>
     const role = yield* authz.workspaceRole(invite.createdBy)
     if (role === null) return false
     const hasGrants = invite.teamIds.length > 0 || invite.projectGrants.length > 0
-    return yield* Effect.gen(function* () {
-      yield* authz.requireCapability("invites.create")
-      if (hasGrants) yield* authz.requireCapability("invites.manage")
+    return yield* requireMayInvite({
+      role: invite.role,
+      teamIds: invite.teamIds as ReadonlyArray<TeamId>,
+      hasGrants,
     }).pipe(
       Effect.provideService(CurrentActor, { _tag: "user", userId: invite.createdBy, role }),
       Effect.as(true),

@@ -23,6 +23,7 @@ import { TagsApi } from "./tags/api.ts"
 import { AiAdminApi, AiApi } from "./ai/api.ts"
 import { GraphApi } from "./graph/api.ts"
 import { ComponentsAdminApi, ComponentsApi } from "./components/api.ts"
+import { RolesApi } from "./roles/api.ts"
 
 /** The REST API served under `/api`, shared by the server and the typed web client. */
 export const AuditApi = HttpApi.make("audit")
@@ -33,6 +34,7 @@ export const AuditApi = HttpApi.make("audit")
   .add(MembersApi)
   .add(InvitesApi)
   .add(TeamsApi)
+  .add(RolesApi)
   .add(TrailApi)
   .add(ProjectsApi)
   .add(BoardsApi)

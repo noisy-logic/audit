@@ -19,8 +19,10 @@ Lists every project with its status. Actions:
 
 ## Members
 
-Lists workspace members. Admins manage members and guests; only the owner manages admins. For each
-member:
+Lists workspace members. Admins manage members and guests; only the owner manages admins. Acting on
+a member (changing their role, a reset link, resetting 2FA, revoking sessions, deactivating) also
+needs every permission they hold: a member a custom role gave a component permission only the owner
+holds is managed by the owner. For each member:
 
 - Change the workspace role (`owner`, `admin`, `member`, `guest`). Ownership moves through **Transfer
   ownership**, which only the owner can use.
@@ -48,7 +50,37 @@ Open invites without an email, created by earlier versions, no longer work and a
 
 ## Teams
 
-Create teams, add members, set a member as `lead`, or remove members.
+Create teams, add members, set a member as `lead`, or remove members. A team that holds roles gives
+them to everyone in it, so only someone with `roles.manage` who holds those roles adds people to it
+(or invites into it); its lead alone cannot.
+
+## Roles
+
+Workspace rights are permissions; roles are sets of them. See
+[Permissions and roles](../security.md#permissions-and-roles) for the full model. Requires
+`roles.manage`, which owners and admins have.
+
+- **Permissions** (`GET /api/permissions`): core's and components' (with whether the component is enabled), each with its title,
+  whether it applies workspace-wide or on projects, whether a role may hold it, and which built-in
+  roles hold it by default.
+- **Roles** (`GET /api/roles`): the built-in roles (read-only), components' roles and custom roles.
+  Create, edit and delete custom roles (`POST /api/roles`, `PATCH` and `DELETE /api/roles/<id>`).
+  You can put in a role only permissions you hold; member management, private reads, access
+  overrides, workspace settings, AI configuration, role management and components never go in a
+  role.
+- **Assignments** (`GET`, `POST /api/role-assignments`, `DELETE /api/role-assignments/<id>`): give
+  a role to a person or a team, workspace-wide or on one project. You can give only what you hold.
+  A role on a project gives only its project permissions there. Guests get roles only on projects.
+- **Effective permissions** (`GET /api/members/<id>/permissions`): what a member may do, each
+  permission with where it comes from (their built-in role, a role given to them, or one given to a
+  team they are in), and the roles that reach them but give nothing, with why (component not
+  enabled, guest, workspace permission on a project). Members see their own.
+- **Component updates**: when an update adds permissions to a component's role that is assigned, the
+  role keeps what it had and lists the rest as pending; the owner confirms it
+  (`POST /api/roles/<id>/confirm`).
+
+Every change is in the audit trail with what was before and after. The people it affects are
+reconnected with their new rights.
 
 ## Audit
 
@@ -62,7 +94,7 @@ Settings for the whole workspace:
 | Setting                                             | Values and limits                                                                                                  |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Name, accent color, default language, default theme | Default language `en`; theme `system` by default                                                                   |
-| Two-factor policy                                   | `off`, `admins`, or `everyone`                                                                                     |
+| Two-factor policy                                   | `off`, `admins` (owner, admins and anyone a role gives an admin permission), or `everyone`                         |
 | Members can invite                                  | Off by default                                                                                                     |
 | Session days                                        | 1–365 (default 30)                                                                                                 |
 | Idle days                                           | 1–90 (default 7)                                                                                                   |

@@ -30,11 +30,13 @@ import { Mailer } from "../notifications/mail.ts"
 import * as Command from "../command.ts"
 import { diff, emit, nothingChanged, record } from "../trail.ts"
 import { checkTimezone, createAccount, normalizeEmail } from "./accounts.ts"
-import { inviterStillAllowed, inviteStatus, toInvite } from "./queries.ts"
+import { inviterStillAllowed, inviteStatus, requireMayInvite, toInvite } from "./queries.ts"
+import { builtInDefaults, requireCoversPerson, requireHoldsAll, teamNeeds } from "../roles/guard.ts"
 import { resetIdentifier } from "./reset-token.ts"
 import { newId } from "../shared/ids.ts"
 import { assertPasswordAllowed } from "../admin/passwords.ts"
 import { IdentityStore } from "./ports.ts"
+import { RoleStore } from "../roles/ports.ts"
 
 const requireCapability = (capability: WorkspaceCapability) =>
   Effect.gen(function* () {
@@ -81,7 +83,7 @@ const guardOutranks = (target: { readonly role: string }, action: string) =>
 
 /**
  * Owners are only changed by ownership transfer; nobody manages themselves here; the actor must
- * outrank the target.
+ * outrank the target and hold every permission the target holds.
  */
 const guardManageable = (target: { readonly role: string }, targetId: UserId, action: string) =>
   Effect.gen(function* () {
@@ -93,6 +95,7 @@ const guardManageable = (target: { readonly role: string }, targetId: UserId, ac
       return yield* new Forbidden({ action, message: "The owner cannot be changed this way" })
     }
     yield* guardOutranks(target, action)
+    yield* requireCoversPerson(action, targetId)
   })
 
 // --- Setup and invites ------------------------------------------------------
@@ -139,10 +142,10 @@ export const createInvite = Command.make("invite.create", {
   // acceptance takes the address.
   idempotent: false,
   authorize: (input) =>
-    Effect.gen(function* () {
-      yield* requireCapability("invites.create")
-      const hasGrants = (input.teamIds?.length ?? 0) > 0 || (input.projectGrants?.length ?? 0) > 0
-      if (hasGrants) yield* requireCapability("invites.manage")
+    requireMayInvite({
+      role: input.role,
+      teamIds: input.teamIds ?? [],
+      hasGrants: (input.teamIds?.length ?? 0) > 0 || (input.projectGrants?.length ?? 0) > 0,
     }),
   run: (input) =>
     Effect.gen(function* () {
@@ -318,6 +321,12 @@ export const changeRole = Command.make("member.role_changed", {
       yield* guardManageable(member, input.userId, "member.role_changed")
       const actor = yield* CurrentActor
       if (member.role === input.role) return
+      // A built-in role is a role too: nobody gives one holding more than they hold.
+      yield* requireHoldsAll(
+        "member.role_changed",
+        yield* builtInDefaults(input.role),
+        `The ${input.role} role holds more than you do`,
+      )
       yield* store.updateMemberRole(input.userId, input.role)
       yield* authz.rebuild({ userId: input.userId })
       yield* record({
@@ -366,6 +375,7 @@ export const reactivateMember = Command.make("member.reactivated", {
       const member = yield* loadMember(userId)
       yield* guardOutranks(member, "member.reactivated")
       if (member.deactivatedAt === null) return
+      yield* requireCoversPerson("member.reactivated", userId)
       yield* store.reactivateProfile(userId)
       yield* record({ action: "member.reactivated", entityId: userId, entityType: "user" })
       yield* memberEvent(userId, actorUserId(yield* CurrentActor))
@@ -383,7 +393,10 @@ export const revokeSessions = Command.make("member.sessions_revoked", {
       if (member.role === "owner" && !self) {
         yield* requireCapability("workspace.transfer")
       }
-      if (!self) yield* guardOutranks(member, "member.sessions_revoked")
+      if (!self) {
+        yield* guardOutranks(member, "member.sessions_revoked")
+        yield* requireCoversPerson("member.sessions_revoked", userId)
+      }
       yield* revokeAllSessions(userId)
       yield* memberEvent(userId, actorUserId(yield* CurrentActor))
       yield* record({ action: "member.sessions_revoked", entityId: userId, entityType: "user" })
@@ -577,6 +590,24 @@ const teamsEvent = (kind: "created" | "updated" | "membership_changed") =>
     })
   })
 
+/**
+ * A team holding roles changes the rights of whoever joins or leaves it, so their connections
+ * re-authorise.
+ */
+const teamRolesChanged = (teamId: TeamId, userId: UserId) =>
+  Effect.gen(function* () {
+    const assignments = yield* (yield* RoleStore).listAssignments({ teamId })
+    if (assignments.length === 0) return
+    yield* emit({
+      _tag: "RolesChanged",
+      userIds: [userId],
+      entityId: null,
+      projectId: null,
+      actorId: actorUserId(yield* CurrentActor),
+      version: null,
+    })
+  })
+
 const slugClash = () =>
   Effect.fail(new Conflict({ message: "Another team already uses this slug" }))
 
@@ -666,6 +697,13 @@ export const setTeamMember = Command.make("team.member_set", {
       }
       const before = yield* store.findTeamRole(input.teamId, input.userId)
       if (before === input.role) return
+      // Joining a team gives its roles, so adding someone is giving them: only someone who could
+      // assign those roles may (a lead holds them through the team itself, so holding is not enough).
+      const needs = before === undefined ? yield* teamNeeds([input.teamId], memberRole) : []
+      if (needs.length > 0) {
+        yield* authz.requireCapability("roles.manage")
+        yield* requireHoldsAll("team.members", needs, "This team's roles hold more than you do")
+      }
       const holdsGrants = yield* store.teamHoldsGrants(input.teamId)
       const addsGuest = before === undefined && memberRole === "guest"
       const promotes = input.role === "lead" && before !== "lead"
@@ -684,6 +722,7 @@ export const setTeamMember = Command.make("team.member_set", {
         diff: { [input.userId]: [before ?? null, input.role] },
       })
       yield* teamsEvent("membership_changed")
+      yield* teamRolesChanged(input.teamId, input.userId)
     }),
 })
 
@@ -707,5 +746,6 @@ export const removeTeamMember = Command.make("team.member_removed", {
         diff: { [input.userId]: [removed, null] },
       })
       yield* teamsEvent("membership_changed")
+      yield* teamRolesChanged(input.teamId, input.userId)
     }),
 })

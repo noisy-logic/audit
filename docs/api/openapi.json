@@ -436,6 +436,92 @@
                       },
                       "required": ["sourceMode", "vimKeys"],
                       "additionalProperties": false
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "workspace": {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "workspace.settings",
+                                  "members.manage",
+                                  "invites.create",
+                                  "invites.manage",
+                                  "teams.manage",
+                                  "ai.configure",
+                                  "trail.read",
+                                  "projects.create",
+                                  "channels.create_public",
+                                  "private.read",
+                                  "access.override",
+                                  "roles.manage",
+                                  "workspace.transfer",
+                                  "workspace.delete",
+                                  "members.delete",
+                                  "components.manage"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                              }
+                            ]
+                          }
+                        },
+                        "projects": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "projectId": {
+                                "type": "string",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                                "format": "uuid"
+                              },
+                              "permissions": {
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "workspace.settings",
+                                        "members.manage",
+                                        "invites.create",
+                                        "invites.manage",
+                                        "teams.manage",
+                                        "ai.configure",
+                                        "trail.read",
+                                        "projects.create",
+                                        "channels.create_public",
+                                        "private.read",
+                                        "access.override",
+                                        "roles.manage",
+                                        "workspace.transfer",
+                                        "workspace.delete",
+                                        "members.delete",
+                                        "components.manage"
+                                      ]
+                                    },
+                                    {
+                                      "type": "string",
+                                      "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "required": ["projectId", "permissions"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["workspace", "projects"],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -449,7 +535,8 @@
                     "twoFactorEnabled",
                     "twoFactorRequired",
                     "workspace",
-                    "editor"
+                    "editor",
+                    "permissions"
                   ],
                   "additionalProperties": false
                 }
@@ -587,6 +674,92 @@
                       },
                       "required": ["sourceMode", "vimKeys"],
                       "additionalProperties": false
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "workspace": {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "workspace.settings",
+                                  "members.manage",
+                                  "invites.create",
+                                  "invites.manage",
+                                  "teams.manage",
+                                  "ai.configure",
+                                  "trail.read",
+                                  "projects.create",
+                                  "channels.create_public",
+                                  "private.read",
+                                  "access.override",
+                                  "roles.manage",
+                                  "workspace.transfer",
+                                  "workspace.delete",
+                                  "members.delete",
+                                  "components.manage"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                              }
+                            ]
+                          }
+                        },
+                        "projects": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "projectId": {
+                                "type": "string",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                                "format": "uuid"
+                              },
+                              "permissions": {
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "workspace.settings",
+                                        "members.manage",
+                                        "invites.create",
+                                        "invites.manage",
+                                        "teams.manage",
+                                        "ai.configure",
+                                        "trail.read",
+                                        "projects.create",
+                                        "channels.create_public",
+                                        "private.read",
+                                        "access.override",
+                                        "roles.manage",
+                                        "workspace.transfer",
+                                        "workspace.delete",
+                                        "members.delete",
+                                        "components.manage"
+                                      ]
+                                    },
+                                    {
+                                      "type": "string",
+                                      "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "required": ["projectId", "permissions"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["workspace", "projects"],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -600,7 +773,8 @@
                     "twoFactorEnabled",
                     "twoFactorRequired",
                     "workspace",
-                    "editor"
+                    "editor",
+                    "permissions"
                   ],
                   "additionalProperties": false
                 }
@@ -802,6 +976,92 @@
                       },
                       "required": ["sourceMode", "vimKeys"],
                       "additionalProperties": false
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "workspace": {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "workspace.settings",
+                                  "members.manage",
+                                  "invites.create",
+                                  "invites.manage",
+                                  "teams.manage",
+                                  "ai.configure",
+                                  "trail.read",
+                                  "projects.create",
+                                  "channels.create_public",
+                                  "private.read",
+                                  "access.override",
+                                  "roles.manage",
+                                  "workspace.transfer",
+                                  "workspace.delete",
+                                  "members.delete",
+                                  "components.manage"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                              }
+                            ]
+                          }
+                        },
+                        "projects": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "projectId": {
+                                "type": "string",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                                "format": "uuid"
+                              },
+                              "permissions": {
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "workspace.settings",
+                                        "members.manage",
+                                        "invites.create",
+                                        "invites.manage",
+                                        "teams.manage",
+                                        "ai.configure",
+                                        "trail.read",
+                                        "projects.create",
+                                        "channels.create_public",
+                                        "private.read",
+                                        "access.override",
+                                        "roles.manage",
+                                        "workspace.transfer",
+                                        "workspace.delete",
+                                        "members.delete",
+                                        "components.manage"
+                                      ]
+                                    },
+                                    {
+                                      "type": "string",
+                                      "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "required": ["projectId", "permissions"],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["workspace", "projects"],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -815,7 +1075,8 @@
                     "twoFactorEnabled",
                     "twoFactorRequired",
                     "workspace",
-                    "editor"
+                    "editor",
+                    "permissions"
                   ],
                   "additionalProperties": false
                 }
@@ -3162,6 +3423,2092 @@
             }
           },
           "required": true
+        }
+      }
+    },
+    "/api/permissions": {
+      "get": {
+        "tags": ["roles"],
+        "operationId": "roles.permissions",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "workspace.settings",
+                              "members.manage",
+                              "invites.create",
+                              "invites.manage",
+                              "teams.manage",
+                              "ai.configure",
+                              "trail.read",
+                              "projects.create",
+                              "channels.create_public",
+                              "private.read",
+                              "access.override",
+                              "roles.manage",
+                              "workspace.transfer",
+                              "workspace.delete",
+                              "members.delete",
+                              "components.manage"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                          }
+                        ]
+                      },
+                      "componentId": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "scope": {
+                        "type": "string",
+                        "enum": ["workspace", "project"]
+                      },
+                      "grantable": {
+                        "type": "boolean"
+                      },
+                      "defaultRoles": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": ["owner", "admin", "member", "guest"]
+                        }
+                      },
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "title": {
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["en"],
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      },
+                      "description": {
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["en"],
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "componentId",
+                      "scope",
+                      "grantable",
+                      "defaultRoles",
+                      "active",
+                      "title",
+                      "description"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/roles": {
+      "get": {
+        "tags": ["roles"],
+        "operationId": "roles.list",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": ["owner", "admin", "member", "guest"]
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                            "format": "uuid"
+                          }
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": ["builtin", "component", "custom"]
+                      },
+                      "componentId": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "name": {
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["en"],
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      },
+                      "description": {
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["en"],
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      },
+                      "permissions": {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "workspace.settings",
+                                "members.manage",
+                                "invites.create",
+                                "invites.manage",
+                                "teams.manage",
+                                "ai.configure",
+                                "trail.read",
+                                "projects.create",
+                                "channels.create_public",
+                                "private.read",
+                                "access.override",
+                                "roles.manage",
+                                "workspace.transfer",
+                                "workspace.delete",
+                                "members.delete",
+                                "components.manage"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                            }
+                          ]
+                        }
+                      },
+                      "pendingPermissions": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "workspace.settings",
+                                    "members.manage",
+                                    "invites.create",
+                                    "invites.manage",
+                                    "teams.manage",
+                                    "ai.configure",
+                                    "trail.read",
+                                    "projects.create",
+                                    "channels.create_public",
+                                    "private.read",
+                                    "access.override",
+                                    "roles.manage",
+                                    "workspace.transfer",
+                                    "workspace.delete",
+                                    "members.delete",
+                                    "components.manage"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "assignmentCount": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "componentId",
+                      "name",
+                      "description",
+                      "permissions",
+                      "pendingPermissions",
+                      "assignmentCount"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["roles"],
+        "operationId": "roles.create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Makes a signed-in retry safe: for 24 h the same key returns the first result instead of running again. Reusing it for a different request answers 422.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["owner", "admin", "member", "guest"]
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                          "format": "uuid"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["builtin", "component", "custom"]
+                    },
+                    "componentId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "name": {
+                      "type": "object",
+                      "properties": {
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["en"],
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    },
+                    "description": {
+                      "type": "object",
+                      "properties": {
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["en"],
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "workspace.settings",
+                              "members.manage",
+                              "invites.create",
+                              "invites.manage",
+                              "teams.manage",
+                              "ai.configure",
+                              "trail.read",
+                              "projects.create",
+                              "channels.create_public",
+                              "private.read",
+                              "access.override",
+                              "roles.manage",
+                              "workspace.transfer",
+                              "workspace.delete",
+                              "members.delete",
+                              "components.manage"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                          }
+                        ]
+                      }
+                    },
+                    "pendingPermissions": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "workspace.settings",
+                                  "members.manage",
+                                  "invites.create",
+                                  "invites.manage",
+                                  "teams.manage",
+                                  "ai.configure",
+                                  "trail.read",
+                                  "projects.create",
+                                  "channels.create_public",
+                                  "private.read",
+                                  "access.override",
+                                  "roles.manage",
+                                  "workspace.transfer",
+                                  "workspace.delete",
+                                  "members.delete",
+                                  "components.manage"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignmentCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "componentId",
+                    "name",
+                    "description",
+                    "permissions",
+                    "pendingPermissions",
+                    "assignmentCount"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictEncoded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ValidationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorEncoded"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RateLimited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "workspace.settings",
+                            "members.manage",
+                            "invites.create",
+                            "invites.manage",
+                            "teams.manage",
+                            "ai.configure",
+                            "trail.read",
+                            "projects.create",
+                            "channels.create_public",
+                            "private.read",
+                            "access.override",
+                            "roles.manage",
+                            "workspace.transfer",
+                            "workspace.delete",
+                            "members.delete",
+                            "components.manage"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                        }
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "uniqueItems": true
+                  }
+                },
+                "required": ["name", "permissions"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/roles/{roleId}": {
+      "patch": {
+        "tags": ["roles"],
+        "operationId": "roles.update",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Makes a signed-in retry safe: for 24 h the same key returns the first result instead of running again. Reusing it for a different request answers 422.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["owner", "admin", "member", "guest"]
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                          "format": "uuid"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["builtin", "component", "custom"]
+                    },
+                    "componentId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "name": {
+                      "type": "object",
+                      "properties": {
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["en"],
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    },
+                    "description": {
+                      "type": "object",
+                      "properties": {
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["en"],
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "workspace.settings",
+                              "members.manage",
+                              "invites.create",
+                              "invites.manage",
+                              "teams.manage",
+                              "ai.configure",
+                              "trail.read",
+                              "projects.create",
+                              "channels.create_public",
+                              "private.read",
+                              "access.override",
+                              "roles.manage",
+                              "workspace.transfer",
+                              "workspace.delete",
+                              "members.delete",
+                              "components.manage"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                          }
+                        ]
+                      }
+                    },
+                    "pendingPermissions": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "workspace.settings",
+                                  "members.manage",
+                                  "invites.create",
+                                  "invites.manage",
+                                  "teams.manage",
+                                  "ai.configure",
+                                  "trail.read",
+                                  "projects.create",
+                                  "channels.create_public",
+                                  "private.read",
+                                  "access.override",
+                                  "roles.manage",
+                                  "workspace.transfer",
+                                  "workspace.delete",
+                                  "members.delete",
+                                  "components.manage"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignmentCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "componentId",
+                    "name",
+                    "description",
+                    "permissions",
+                    "pendingPermissions",
+                    "assignmentCount"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictEncoded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ValidationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorEncoded"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RateLimited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "workspace.settings",
+                            "members.manage",
+                            "invites.create",
+                            "invites.manage",
+                            "teams.manage",
+                            "ai.configure",
+                            "trail.read",
+                            "projects.create",
+                            "channels.create_public",
+                            "private.read",
+                            "access.override",
+                            "roles.manage",
+                            "workspace.transfer",
+                            "workspace.delete",
+                            "members.delete",
+                            "components.manage"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                        }
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "uniqueItems": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      },
+      "delete": {
+        "tags": ["roles"],
+        "operationId": "roles.delete",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Makes a signed-in retry safe: for 24 h the same key returns the first result instead of running again. Reusing it for a different request answers 422.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictEncoded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ValidationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorEncoded"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RateLimited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/roles/{roleId}/confirm": {
+      "post": {
+        "tags": ["roles"],
+        "operationId": "roles.confirm",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["owner", "admin", "member", "guest"]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                  "format": "uuid"
+                }
+              ]
+            },
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Makes a signed-in retry safe: for 24 h the same key returns the first result instead of running again. Reusing it for a different request answers 422.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["owner", "admin", "member", "guest"]
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                          "format": "uuid"
+                        }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["builtin", "component", "custom"]
+                    },
+                    "componentId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "name": {
+                      "type": "object",
+                      "properties": {
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["en"],
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    },
+                    "description": {
+                      "type": "object",
+                      "properties": {
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["en"],
+                      "allOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      ]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "workspace.settings",
+                              "members.manage",
+                              "invites.create",
+                              "invites.manage",
+                              "teams.manage",
+                              "ai.configure",
+                              "trail.read",
+                              "projects.create",
+                              "channels.create_public",
+                              "private.read",
+                              "access.override",
+                              "roles.manage",
+                              "workspace.transfer",
+                              "workspace.delete",
+                              "members.delete",
+                              "components.manage"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                          }
+                        ]
+                      }
+                    },
+                    "pendingPermissions": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "workspace.settings",
+                                  "members.manage",
+                                  "invites.create",
+                                  "invites.manage",
+                                  "teams.manage",
+                                  "ai.configure",
+                                  "trail.read",
+                                  "projects.create",
+                                  "channels.create_public",
+                                  "private.read",
+                                  "access.override",
+                                  "roles.manage",
+                                  "workspace.transfer",
+                                  "workspace.delete",
+                                  "members.delete",
+                                  "components.manage"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignmentCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "componentId",
+                    "name",
+                    "description",
+                    "permissions",
+                    "pendingPermissions",
+                    "assignmentCount"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictEncoded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ValidationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorEncoded"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RateLimited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/role-assignments": {
+      "get": {
+        "tags": ["roles"],
+        "operationId": "roles.assignments",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "query",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["owner", "admin", "member", "guest"]
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                  "format": "uuid"
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+              "format": "uuid"
+            },
+            "required": false
+          },
+          {
+            "name": "teamId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+              "format": "uuid"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                        "format": "uuid"
+                      },
+                      "roleId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": ["owner", "admin", "member", "guest"]
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                            "format": "uuid"
+                          }
+                        ]
+                      },
+                      "userId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "teamId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "projectId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "assignedBy": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "roleId",
+                      "userId",
+                      "teamId",
+                      "projectId",
+                      "assignedBy",
+                      "createdAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["roles"],
+        "operationId": "roles.assign",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Makes a signed-in retry safe: for 24 h the same key returns the first result instead of running again. Reusing it for a different request answers 422.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                      "format": "uuid"
+                    },
+                    "roleId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["owner", "admin", "member", "guest"]
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                          "format": "uuid"
+                        }
+                      ]
+                    },
+                    "userId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "teamId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "projectId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "assignedBy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "roleId",
+                    "userId",
+                    "teamId",
+                    "projectId",
+                    "assignedBy",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictEncoded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ValidationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorEncoded"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RateLimited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "roleId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                        "format": "uuid"
+                      }
+                    ]
+                  },
+                  "userId": {
+                    "type": "string",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                    "format": "uuid"
+                  },
+                  "teamId": {
+                    "type": "string",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                    "format": "uuid"
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                    "format": "uuid"
+                  }
+                },
+                "required": ["roleId"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/role-assignments/{assignmentId}": {
+      "delete": {
+        "tags": ["roles"],
+        "operationId": "roles.unassign",
+        "parameters": [
+          {
+            "name": "assignmentId",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Makes a signed-in retry safe: for 24 h the same key returns the first result instead of running again. Reusing it for a different request answers 422.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictEncoded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ValidationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorEncoded"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RateLimited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/members/{userId}/permissions": {
+      "get": {
+        "tags": ["roles"],
+        "operationId": "roles.effective",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                      "format": "uuid"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": ["owner", "admin", "member", "guest"]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "permission": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "workspace.settings",
+                                  "members.manage",
+                                  "invites.create",
+                                  "invites.manage",
+                                  "teams.manage",
+                                  "ai.configure",
+                                  "trail.read",
+                                  "projects.create",
+                                  "channels.create_public",
+                                  "private.read",
+                                  "access.override",
+                                  "roles.manage",
+                                  "workspace.transfer",
+                                  "workspace.delete",
+                                  "members.delete",
+                                  "components.manage"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                              }
+                            ]
+                          },
+                          "projectId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "_tag": {
+                                      "type": "string",
+                                      "enum": ["BuiltIn"]
+                                    },
+                                    "role": {
+                                      "type": "string",
+                                      "enum": ["owner", "admin", "member", "guest"]
+                                    }
+                                  },
+                                  "required": ["_tag", "role"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "_tag": {
+                                      "type": "string",
+                                      "enum": ["Assigned"]
+                                    },
+                                    "assignmentId": {
+                                      "type": "string",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                                      "format": "uuid"
+                                    },
+                                    "roleId": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "enum": ["owner", "admin", "member", "guest"]
+                                        },
+                                        {
+                                          "type": "string",
+                                          "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                                        },
+                                        {
+                                          "type": "string",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                                          "format": "uuid"
+                                        }
+                                      ]
+                                    },
+                                    "teamId": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                                          "format": "uuid"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": ["_tag", "assignmentId", "roleId", "teamId"],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "required": ["permission", "projectId", "sources"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ignored": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "assignmentId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "roleId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["owner", "admin", "member", "guest"]
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                                "format": "uuid"
+                              }
+                            ]
+                          },
+                          "permission": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "workspace.settings",
+                                  "members.manage",
+                                  "invites.create",
+                                  "invites.manage",
+                                  "teams.manage",
+                                  "ai.configure",
+                                  "trail.read",
+                                  "projects.create",
+                                  "channels.create_public",
+                                  "private.read",
+                                  "access.override",
+                                  "roles.manage",
+                                  "workspace.transfer",
+                                  "workspace.delete",
+                                  "members.delete",
+                                  "components.manage"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[\\s\\S]*?:[\\s\\S]*?$"
+                              }
+                            ]
+                          },
+                          "projectId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": ["inactive", "guest", "project_scope"]
+                          }
+                        },
+                        "required": ["assignmentId", "roleId", "permission", "projectId", "reason"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["userId", "role", "permissions", "ignored"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -46782,6 +49129,9 @@
     },
     {
       "name": "teams"
+    },
+    {
+      "name": "roles"
     },
     {
       "name": "trail"

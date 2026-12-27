@@ -109,6 +109,10 @@ export const componentSchemasLayer = Layer.effect(
               await tx`
                 delete from public.notification_prefs
                 where kind in (select kind from public.notification_kinds where component_id = ${id})`
+              // Its roles (with their assignments) and its permissions (with their place in custom
+              // roles) go too: the foreign keys cascade.
+              await tx`delete from public.roles where component_id = ${id}`
+              await tx`delete from public.permissions where component_id = ${id}`
               await tx`delete from public.entity_types where component_id = ${id}`
               await tx`delete from public.notification_kinds where component_id = ${id}`
               // Its migrations and secrets go with the row.

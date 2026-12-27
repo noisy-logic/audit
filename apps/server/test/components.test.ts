@@ -811,7 +811,7 @@ describe("disabling, uninstalling and purging", () => {
     expect((await jobRuns()).length).toBeGreaterThan(0)
   })
 
-  test("purging is confirmed by typing the id, and drops the schema, secrets, items and kinds", async () => {
+  test("purging is confirmed by typing the id, and drops the schema, secrets, items, kinds and roles", async () => {
     // What the component registered and wrote into core before it was uninstalled.
     await probeSql(`insert into entity_types (type, component_id, container)
       values ('probe:box', 'probe', true), ('probe:note', 'probe', false)`)
@@ -828,6 +828,17 @@ describe("disabling, uninstalling and purging", () => {
       values ('${owner.userId}', 'probe:ping', 'probe:ping')`)
     await probeSql(`insert into notification_prefs (user_id, kind, channel, enabled)
       values ('${owner.userId}', 'probe:ping', 'email', false)`)
+    // Its permission, its role given to a member, and the permission inside a custom role.
+    await probeSql(`insert into permissions (id, component_id, scope, grantable, default_roles, title, description)
+      values ('probe:use', 'probe', 'workspace', true, '{owner,member}', '{"en":"Use"}', '{"en":""}')`)
+    await probeSql(`insert into roles (id, kind, component_id, name, description)
+      values ('probe:user', 'component', 'probe', '{"en":"User"}', '{"en":""}'),
+        ('00000000-0000-7000-8000-0000000000aa', 'custom', null, '{"en":"Mixed"}', '{"en":""}')`)
+    await probeSql(`insert into role_permissions (role_id, permission) values ('probe:user', 'probe:use'),
+      ('00000000-0000-7000-8000-0000000000aa', 'probe:use'), ('00000000-0000-7000-8000-0000000000aa', 'trail.read')`)
+    await probeSql(
+      `insert into role_assignments (role_id, user_id) values ('probe:user', '${member.userId}')`,
+    )
     const unconfirmed = await api.post("/api/admin/components/probe/purge", ownerCookie, {
       confirm: "yes",
     })
@@ -861,6 +872,17 @@ describe("disabling, uninstalling and purging", () => {
     expect(await probeSql("select 1 from notification_kinds where component_id = 'probe'")).toEqual(
       [],
     )
+    expect(await probeSql("select id from permissions where component_id = 'probe'")).toEqual([])
+    expect(await probeSql("select id from roles where component_id = 'probe'")).toEqual([])
+    expect(await probeSql("select 1 from role_assignments where role_id = 'probe:user'")).toEqual(
+      [],
+    )
+    // The custom role stays, without the purged permission.
+    expect(
+      await probeSql(
+        "select permission from role_permissions where role_id = '00000000-0000-7000-8000-0000000000aa'",
+      ),
+    ).toEqual([{ permission: "trail.read" }])
     expect(await installedOf("probe")).toBeUndefined()
     const trail = await json<{ events: ReadonlyArray<unknown> }>(
       await api.get("/api/trail?action=component.purged", ownerCookie),

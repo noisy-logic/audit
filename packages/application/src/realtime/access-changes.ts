@@ -29,13 +29,14 @@ const channelAccessKinds: Partial<Record<string, true>> = {
 }
 
 /**
- * True for workspace changes, project lifecycle and access changes, team membership changes, board
+ * True for workspace changes, role changes, project lifecycle and access changes, team membership changes, board
  * and doc access changes and channel membership or access changes. `MembersChanged` is left to the
  * caller: it names the one user it affects.
  */
 export const isAccessChange = (event: DomainEvent): boolean => {
   switch (event._tag) {
     case "WorkspaceUpdated":
+    case "RolesChanged":
       return true
     case "ProjectChanged":
       return projectAccessKinds[event.kind] === true

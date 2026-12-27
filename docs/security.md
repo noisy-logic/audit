@@ -4,9 +4,10 @@ This page describes what audit enforces today. Items marked **not implemented** 
 
 ## Authorization
 
-Every request is checked against a workspace role and, for resources, a resource role.
+Every request is checked against the person's workspace permissions and, for resources, a resource
+role.
 
-**Workspace roles:** `owner`, `admin`, `member`, `guest`.
+**Workspace roles** (built-in roles): `owner`, `admin`, `member`, `guest`.
 
 **Resource roles** (ordered): `viewer` < `commenter` < `editor` < `manager`. Team roles are `member`
 or `lead`.
@@ -20,14 +21,74 @@ Actions map to the minimum resource role:
 | create, update, move, delete own         | editor       |
 | delete, archive, settings, manage access | manager      |
 
-Workspace capabilities:
+### Permissions and roles
 
-| Capability                                                                                                                             | owner | admin | member                           | guest |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ----- | ----- | -------------------------------- | ----- |
-| Workspace settings, members management, AI configuration, invites management, teams, trail read, private channel read, access override | yes   | yes   | no                               | no    |
-| Create invites                                                                                                                         | yes   | yes   | only if `membersCanInvite` is on | no    |
-| Create projects, create public channels                                                                                                | yes   | yes   | yes                              | no    |
-| Transfer workspace, delete workspace, delete members                                                                                   | yes   | no    | no                               | no    |
+Workspace rights are **permissions**: core's (below) and those a component brings, named
+`<component>:<name>`. Each permission applies either to the whole workspace (`workspace`) or also to
+single projects (`project`), and says whether a role may hold it (`grantable`).
+
+A person holds the permissions their built-in role holds by default, plus those of every **role**
+assigned to them or to one of their teams. Roles only add rights; nothing removes one. A role is a
+set of permissions:
+
+- **Built-in roles** are the workspace roles. They are read-only; their permissions are the defaults
+  below.
+- **Component roles** come with a component and hold only that component's permissions.
+- **Custom roles** are made by the owner or an admin (`roles.manage`).
+
+A role is assigned to a person or a team, workspace-wide or on one project. A role on one project
+gives only its `project` permissions, and only on that project; a role holding a `workspace`
+permission cannot be assigned on a project. Workspace checks (`requireCapability`) read workspace-wide
+rights only.
+
+Default permissions of the built-in roles (an upgraded workspace keeps exactly what it had):
+
+| Permission                                                                                                | owner | admin | member                           | guest | In a role |
+| --------------------------------------------------------------------------------------------------------- | ----- | ----- | -------------------------------- | ----- | --------- |
+| `workspace.settings`, `members.manage`, `ai.configure`, `private.read`, `access.override`, `roles.manage` | yes   | yes   | no                               | no    | never     |
+| `invites.manage`, `teams.manage`, `trail.read`                                                            | yes   | yes   | no                               | no    | yes       |
+| `invites.create`                                                                                          | yes   | yes   | only if `membersCanInvite` is on | no    | yes       |
+| `projects.create`, `channels.create_public`                                                               | yes   | yes   | yes                              | no    | yes       |
+| `workspace.transfer`, `workspace.delete`, `members.delete`, `components.manage`                           | yes   | no    | no                               | no    | never     |
+
+The owner holds every permission, a component's too. Whoever holds `invites.manage` invites whatever
+`membersCanInvite` says.
+
+**Never in a role:** member management, private reads, access overrides, workspace settings, AI
+configuration, role management, components, every `workspace.*` and `auth.*` permission. Only the
+built-in roles hold them, so no custom or component role can make someone an admin in all but name.
+
+**Nobody gives what they do not hold:**
+
+- Making or editing a role (assigned or not): you hold every permission you put in.
+- Assigning a role: you hold every permission it gives, where it gives it (workspace-wide, or on
+  that project).
+- Changing someone's built-in role: you hold every permission the new role holds by default.
+- Inviting: you hold every permission the invite's role and its teams' roles would give.
+- Teams that hold roles: only someone with `roles.manage` who holds those roles adds people to the
+  team or invites into it. A team lead alone cannot, though the lead holds them through the team.
+- Acting on a person (changing their role, a password reset link, resetting their second factor,
+  signing them out everywhere, deactivating or reactivating them): you hold every permission they
+  hold. Only the owner manages admins, as before.
+
+**Guests** never hold workspace-wide rights through a role: such an assignment is refused, and one
+that reaches a guest through a team is ignored when rights are resolved. Roles on a project work for
+guests.
+
+**Components:** a component's permissions and roles are inert while it is not enabled and are
+deleted when it is purged, along with their assignments and their place in custom roles. A
+component update that would add permissions to one of its roles that is assigned keeps the role as
+it was until the owner confirms the change (`POST /api/roles/<id>/confirm`); removing permissions
+applies at once. The AI never uses a component's permission.
+
+Rights resolve once per request, in one query. Every change to a role, its permissions or its
+assignments is in the audit trail with what was before and after (`role.created`, `role.updated`,
+`role.deleted`, `role.assigned`, `role.unassigned`, `role.registered`, `role.update_pending`,
+`role.update_confirmed`, `role.removed`, `permission.registered`, `permission.removed`), and closes
+the live connections of the people it affects, who reconnect with their new rights.
+
+The workspace 2FA policy `admins` covers the owner, admins and anyone a role gives a core permission
+members do not hold by default.
 
 Private channels are visible to their members. Owners and admins can open a private channel
 read-only; every such view is recorded in the audit trail (`admin.read_private`) and the page says

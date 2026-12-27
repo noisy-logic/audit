@@ -9,6 +9,7 @@ import type { DocId, EntityId, ProjectId } from "@audit/domain/ids"
 import type { DocSwitchHit, DocSwitchQuery } from "@audit/domain/docs/schema"
 import type { QuickQuery, SearchHit, SearchQuery, SearchResults } from "@audit/domain/search/schema"
 import { parseTagQuery } from "@audit/domain/tags/schema"
+import { holds } from "@audit/domain/permissions"
 import { Effect } from "effect"
 import { Authz } from "../authz.ts"
 import { rrf } from "../ai/chunk.ts"
@@ -58,7 +59,9 @@ const openableHits = (actor: Actor, rows: ReadonlyArray<SearchHitRow>) =>
     const authz = yield* Authz
     const routes = yield* itemRoutes(rows)
     const self = actorUserId(actor)
-    const admin = actor._tag === "system" || actor.role === "owner" || actor.role === "admin"
+    // Workspace teams open on the admin console, which needs `teams.manage`.
+    const rights = self === null ? null : yield* authz.rights(self)
+    const admin = actor._tag === "system" || (rights !== null && holds(rights, "teams.manage"))
     const manages = new Map<string, boolean>()
     const hits: SearchHit[] = []
     for (const row of rows) {

@@ -31,6 +31,7 @@ const me = (locale: Me["locale"], defaultLocale: Me["workspace"]["defaultLocale"
     editorSourceMode: false,
   },
   editor: { sourceMode: false, vimKeys: false },
+  permissions: { workspace: [], projects: [] },
 })
 
 /** Shows the locale the Lingui provider hands to the app. */

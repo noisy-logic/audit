@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { FileId, InviteId, ProjectId, TeamId, UserId } from "../ids.ts"
 import { ResourceRole, TeamRole, WorkspaceRole } from "../roles.ts"
+import { OwnPermissions } from "../roles/schema.ts"
 
 export const Locale = Schema.Literals(["en", "pt-BR", "es"])
 export type Locale = typeof Locale.Type
@@ -107,9 +108,12 @@ export const defaultWorkspaceSettings: WorkspaceSettings = {
   editor: { sourceMode: false },
 }
 
-/** Whether the workspace 2FA policy applies to someone with this role. */
-export const policyRequiresTwoFactor = (policy: TwoFactorPolicy, role: WorkspaceRole): boolean =>
-  policy === "everyone" || (policy === "admins" && (role === "owner" || role === "admin"))
+/**
+ * Whether the workspace 2FA policy applies to someone. `privileged` (`isPrivileged`): the "admins"
+ * policy covers owners, admins and anyone a role gives an admin capability.
+ */
+export const policyRequiresTwoFactor = (policy: TwoFactorPolicy, privileged: boolean): boolean =>
+  policy === "everyone" || (policy === "admins" && privileged)
 
 export const Workspace = Schema.Struct({
   name: Schema.String,
@@ -152,6 +156,8 @@ export const Me = Schema.Struct({
   }),
   /** Personal editor preferences, visible only to their owner. */
   editor: Schema.Struct({ sourceMode: Schema.Boolean, vimKeys: Schema.Boolean }),
+  /** What this person may do: their built-in role's defaults plus their roles. */
+  permissions: OwnPermissions,
 })
 export type Me = typeof Me.Type
 

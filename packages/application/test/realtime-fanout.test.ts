@@ -33,6 +33,7 @@ const harness = () => {
   const lookups = { roleOn: 0, entityExists: 0 }
   const store = Layer.succeed(AccessStore, {
     workspaceRole: () => Effect.succeed("member"),
+    grants: () => Effect.succeed({ role: "member", grants: [] }),
     roleOn: (userId, entityId) =>
       Effect.sync(() => {
         lookups.roleOn += 1

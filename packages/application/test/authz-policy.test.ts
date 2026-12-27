@@ -2,11 +2,24 @@
  * The authorization policy over an in-memory `AccessStore`: no database involved.
  */
 import { describe, expect, test } from "bun:test"
-import { AccessStore, Authz, type AuthzShape, authzLayer } from "@audit/application/authz"
+import {
+  AccessStore,
+  Authz,
+  type AuthzShape,
+  authzLayer,
+  makeRightsCache,
+  RightsCache,
+} from "@audit/application/authz"
 import { type Actor, CurrentActor } from "@audit/domain/actor"
 import type { EntityId, UserId } from "@audit/domain/ids"
 import { defaultWorkspaceSettings } from "@audit/domain/identity/schema"
-import type { ResourceAction, WorkspaceCapability } from "@audit/domain/permissions"
+import {
+  CORE_PERMISSIONS,
+  type Grant,
+  type Permission,
+  type ResourceAction,
+  type WorkspaceCapability,
+} from "@audit/domain/permissions"
 import type { ResourceRole, WorkspaceRole } from "@audit/domain/roles"
 import { Cause, Effect, Exit, Layer, Option } from "effect"
 
@@ -20,6 +33,10 @@ interface World {
   /** Ana's effective role on `live` and `deleted`. */
   readonly role: ResourceRole | null
   readonly membersCanInvite?: boolean
+  /** Grants from roles assigned to Ana, besides her built-in role's defaults. */
+  readonly assigned?: ReadonlyArray<Grant>
+  /** Counts the store's rights queries. */
+  readonly queries?: { grants: number }
 }
 
 const storeFor = (world: World) =>
@@ -27,6 +44,22 @@ const storeFor = (world: World) =>
     AccessStore,
     AccessStore.of({
       workspaceRole: (userId) => Effect.succeed(userId === ana ? world.workspaceRole : null),
+      grants: (userId) =>
+        Effect.sync(() => {
+          if (world.queries !== undefined) world.queries.grants += 1
+          const role = world.workspaceRole
+          if (userId !== ana || role === null) return null
+          const defaults = CORE_PERMISSIONS.filter((permission) =>
+            permission.defaultRoles.includes(role),
+          ).map((permission): Grant => ({
+            permission: permission.id,
+            scope: permission.scope,
+            active: true,
+            projectId: null,
+            assignment: null,
+          }))
+          return { role, grants: [...defaults, ...(world.assigned ?? [])] }
+        }),
       roleOn: (userId, entityId) =>
         Effect.succeed(userId === ana && entityId !== missing ? world.role : null),
       entityExists: (entityId, { includeDeleted }) =>
@@ -73,6 +106,28 @@ const requireOn = (world: World, actor: Actor, action: ResourceAction, entityId 
 
 const requireCapability = (world: World, actor: Actor, capability: WorkspaceCapability) =>
   outcome(run(world, actor, (authz) => authz.requireCapability(capability)))
+
+const requirePermission = (
+  world: World,
+  actor: Actor,
+  permission: Permission,
+  projectId?: string,
+) => outcome(run(world, actor, (authz) => authz.requirePermission(permission, projectId)))
+
+const projectA = "00000000-0000-7000-8000-0000000000a1"
+const projectB = "00000000-0000-7000-8000-0000000000b1"
+
+const assigned = (
+  permission: Permission,
+  projectId: string | null,
+  options: { readonly scope?: "workspace" | "project"; readonly active?: boolean } = {},
+): Grant => ({
+  permission,
+  scope: options.scope ?? (permission.includes(":") ? "project" : "workspace"),
+  active: options.active ?? true,
+  projectId,
+  assignment: { id: "a", roleId: "r", teamId: null },
+})
 
 describe("requireOn", () => {
   test("each verb needs its minimum resource role", () => {
@@ -194,5 +249,98 @@ describe("requireCapability", () => {
       const result = requireCapability(world, user(role), "invites.create")
       expect([role, membersCanInvite, result]).toEqual([role, membersCanInvite, expected])
     }
+  })
+})
+
+/** Three checks, as one request makes them. */
+const checks = (authz: AuthzShape) =>
+  Effect.all([
+    authz.requireCapability("projects.create"),
+    authz.requireCapability("channels.create_public"),
+    Effect.exit(authz.requireCapability("trail.read")),
+  ])
+
+describe("roles", () => {
+  test("a workspace-wide role adds its permissions to the built-in role's", () => {
+    const world = {
+      workspaceRole: "member",
+      role: null,
+      assigned: [assigned("trail.read", null)],
+    } as const
+    expect(requireCapability(world, user("member"), "trail.read")).toBe("ok")
+    expect(requireCapability(world, user("member"), "teams.manage")).toBe("Forbidden")
+  })
+
+  test("requireCapability reads workspace-wide rights only, never a role on one project", () => {
+    const world = {
+      workspaceRole: "member",
+      role: null,
+      assigned: [assigned("trail.read", projectA)],
+    } as const
+    expect(requireCapability(world, user("member"), "trail.read")).toBe("Forbidden")
+    expect(requirePermission(world, user("member"), "trail.read", projectA)).toBe("Forbidden")
+  })
+
+  test("a project-scoped permission holds on its project only", () => {
+    const world = {
+      workspaceRole: "member",
+      role: null,
+      assigned: [assigned("test:publish", projectA)],
+    } as const
+    expect(requirePermission(world, user("member"), "test:publish", projectA)).toBe("ok")
+    expect(requirePermission(world, user("member"), "test:publish", projectB)).toBe("Forbidden")
+    expect(requirePermission(world, user("member"), "test:publish")).toBe("Forbidden")
+  })
+
+  test("a guest's workspace-wide roles give nothing; roles on a project still do", () => {
+    const world = {
+      workspaceRole: "guest",
+      role: null,
+      assigned: [assigned("projects.create", null), assigned("test:publish", projectA)],
+    } as const
+    expect(requireCapability(world, user("guest"), "projects.create")).toBe("Forbidden")
+    expect(requirePermission(world, user("guest"), "test:publish", projectA)).toBe("ok")
+  })
+
+  test("a disabled component's permissions are inert", () => {
+    const world = {
+      workspaceRole: "member",
+      role: null,
+      assigned: [assigned("test:publish", null, { active: false })],
+    } as const
+    expect(requirePermission(world, user("member"), "test:publish")).toBe("Forbidden")
+  })
+
+  test("the AI never uses a component's permission", () => {
+    const world = {
+      workspaceRole: "owner",
+      role: null,
+      assigned: [assigned("test:publish", null)],
+    } as const
+    expect(requirePermission(world, ai("owner"), "test:publish")).toBe("Forbidden")
+    expect(requirePermission(world, user("owner"), "test:publish")).toBe("ok")
+  })
+
+  test("invites.manage from a role lifts the membersCanInvite limit, as for admins", () => {
+    const world = {
+      workspaceRole: "member",
+      role: null,
+      membersCanInvite: false,
+      assigned: [assigned("invites.manage", null)],
+    } as const
+    expect(requireCapability(world, user("member"), "invites.create")).toBe("ok")
+  })
+
+  test("rights resolve once per request, and afresh in the next", () => {
+    const queries = { grants: 0 }
+    const world = { workspaceRole: "member", role: null, queries } as const
+    run(world, user("member"), (authz) =>
+      checks(authz).pipe(Effect.provideService(RightsCache, makeRightsCache())),
+    )
+    expect(queries.grants).toBe(1)
+    run(world, user("member"), (authz) =>
+      checks(authz).pipe(Effect.provideService(RightsCache, makeRightsCache())),
+    )
+    expect(queries.grants).toBe(2)
   })
 })

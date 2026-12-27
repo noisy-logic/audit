@@ -2,6 +2,7 @@
  * The one place that decides who may do what. Every command and query calls it.
  *
  * `Authz` holds the policy; `AccessStore` is the narrow data port it reads roles and settings from.
+ * A person's workspace rights resolve in one query, cached for the request (`RightsCache`).
  */
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { Forbidden, NotFound } from "@audit/domain/errors"
@@ -9,13 +10,41 @@ import type { EntityId, UserId } from "@audit/domain/ids"
 import type { WorkspaceSettings } from "@audit/domain/identity/schema"
 import {
   aiCapabilities,
-  hasCapability,
+  type Grant,
+  holds,
+  isWorkspaceCapability,
   minimumRole,
+  type Permission,
   type ResourceAction,
+  resolveRights,
+  type Rights,
   type WorkspaceCapability,
 } from "@audit/domain/permissions"
 import { type ResourceRole, roleAtLeast, type WorkspaceRole } from "@audit/domain/roles"
 import { Context, Effect, Layer } from "effect"
+
+export interface RightsCacheShape {
+  /** `load`'s answer for `userId`, loaded at most once while this cache lives. */
+  readonly get: (userId: UserId, load: Effect.Effect<Rights | null>) => Effect.Effect<Rights | null>
+}
+
+/**
+ * Resolved rights for the current request. Requests provide a fresh one (`makeRightsCache`), so
+ * every check in a request reads one resolution; jobs and anything else load afresh each time.
+ */
+export const RightsCache = Context.Reference<RightsCacheShape>("@audit/application/RightsCache", {
+  defaultValue: () => ({ get: (_userId, load) => load }),
+})
+
+export const makeRightsCache = (): RightsCacheShape => {
+  const loaded = new Map<UserId, Rights | null>()
+  return {
+    get: (userId, load) =>
+      loaded.has(userId)
+        ? Effect.succeed(loaded.get(userId) ?? null)
+        : Effect.tap(load, (rights) => Effect.sync(() => loaded.set(userId, rights))),
+  }
+}
 
 export interface RebuildScope {
   readonly userId?: UserId
@@ -35,9 +64,23 @@ export interface AuthzShape {
     action: ResourceAction,
     entityId: EntityId,
   ) => Effect.Effect<void, Forbidden | NotFound, CurrentActor>
+  /** A workspace-wide right: built-in role defaults and workspace-wide role assignments only. */
   readonly requireCapability: (
     capability: WorkspaceCapability,
   ) => Effect.Effect<void, Forbidden, CurrentActor>
+  /**
+   * Any permission, core's or a component's. With `projectId`, a role assigned on that project
+   * counts too (for project-scoped permissions). The AI never uses a component's permission.
+   */
+  readonly requirePermission: (
+    permission: Permission,
+    projectId?: string,
+  ) => Effect.Effect<void, Forbidden, CurrentActor>
+  /**
+   * What a person may do, `null` for strangers and deactivated people. Cached for the request, so
+   * check it again in a later request after changing it.
+   */
+  readonly rights: (userId: UserId) => Effect.Effect<Rights | null>
   readonly can: (
     action: ResourceAction,
     entityId: EntityId,
@@ -67,6 +110,13 @@ export class Authz extends Context.Service<Authz, AuthzShape>()("@audit/applicat
 export interface AccessStoreShape {
   /** Workspace role of an active member, `null` for strangers and deactivated people. */
   readonly workspaceRole: (userId: UserId) => Effect.Effect<WorkspaceRole | null>
+  /**
+   * An active member's built-in role and every grant reaching them (defaults and assignments,
+   * ignored ones too, which `resolveRights` drops), in one query; `null` otherwise.
+   */
+  readonly grants: (
+    userId: UserId,
+  ) => Effect.Effect<{ readonly role: WorkspaceRole; readonly grants: ReadonlyArray<Grant> } | null>
   /** Effective resource role on the entity, ignoring whether it is soft-deleted. */
   readonly roleOn: (userId: UserId, entityId: EntityId) => Effect.Effect<ResourceRole | null>
   /** `includeDeleted`: soft-deleted entities count as existing. */
@@ -109,25 +159,41 @@ export const authzLayer: Layer.Layer<Authz, never, AccessStore> = Layer.effect(
         }
       })
 
-    const requireCapability = (capability: WorkspaceCapability) =>
+    const rights = (userId: UserId) =>
+      Effect.gen(function* () {
+        const cache = yield* RightsCache
+        return yield* cache.get(
+          userId,
+          Effect.map(store.grants(userId), (found) =>
+            found === null ? null : resolveRights(found.role, found.grants),
+          ),
+        )
+      })
+
+    const requirePermission = (permission: Permission, projectId?: string) =>
       Effect.gen(function* () {
         const actor = yield* CurrentActor
         if (actor._tag === "system") return
-        if (actor._tag === "ai" && aiCapabilities[capability] !== true) {
-          return yield* new Forbidden({ action: capability, message: "Not available to the AI" })
+        if (
+          actor._tag === "ai" &&
+          !(isWorkspaceCapability(permission) && aiCapabilities[permission] === true)
+        ) {
+          return yield* new Forbidden({ action: permission, message: "Not available to the AI" })
         }
-        const role = yield* store.workspaceRole(actorUserId(actor) as UserId)
-        if (role === null || !hasCapability(role, capability)) {
+        const held = yield* rights(actorUserId(actor) as UserId)
+        if (held === null || !holds(held, permission, projectId ?? null)) {
           return yield* new Forbidden({
-            action: capability,
-            message: `${capability} is not allowed`,
+            action: permission,
+            message: `${permission} is not allowed`,
           })
         }
-        if (capability === "invites.create" && role === "member") {
+        // Inviting with `invites.create` alone follows the workspace setting; whoever manages
+        // invites (the owner and admins by default) always may.
+        if (permission === "invites.create" && !holds(held, "invites.manage")) {
           const settings = yield* store.workspaceSettings()
           if (!settings.membersCanInvite) {
             return yield* new Forbidden({
-              action: capability,
+              action: permission,
               message: "Members may not invite people in this workspace",
             })
           }
@@ -138,7 +204,9 @@ export const authzLayer: Layer.Layer<Authz, never, AccessStore> = Layer.effect(
       workspaceRole: store.workspaceRole,
       roleOn: store.roleOn,
       requireOn,
-      requireCapability,
+      requireCapability: (capability) => requirePermission(capability),
+      requirePermission,
+      rights,
       can: (action, entityId) =>
         requireOn(action, entityId).pipe(
           Effect.as(true),

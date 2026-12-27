@@ -435,14 +435,14 @@ export const IdentityStoreLive = Layer.effect(
           ),
       teamHoldsGrants: (teamId) =>
         db
-          .select({ id: accessEntries.id })
-          .from(accessEntries)
-          .where(
-            and(eq(accessEntries.principalType, "team"), eq(accessEntries.principalId, teamId)),
+          .execute<{ holds: boolean }>(
+            sql`select exists (
+                select 1 from access_entries ae
+                where ae.principal_type = 'team' and ae.principal_id = ${teamId})
+              or exists (select 1 from role_assignments ra where ra.team_id = ${teamId}) as holds`,
           )
-          .limit(1)
           .pipe(
-            Effect.map((rows) => rows.length > 0),
+            Effect.map((result) => result.rows[0]?.holds === true),
             Effect.orDie,
           ),
       upsertTeamMember: (member) =>
