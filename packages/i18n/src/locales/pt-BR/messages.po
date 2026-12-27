@@ -1314,7 +1314,7 @@ msgstr "Adicionar coluna"
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Added {0}"
-msgstr "Adicionada em {0}"
+msgstr "{0} adicionada"
 
 #. placeholder {0}: shortTaskRef(task.number)
 #. placeholder {1}: task.title
