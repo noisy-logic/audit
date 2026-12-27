@@ -151,10 +151,19 @@ export const projectRows = (
 
 /**
  * Tab or `/` on a project's row completes the query to `engineering/`, which then asks only that
- * project; `null` for other keys.
+ * project; `null` for other keys (Enter links the project, `projectLink`).
  */
 export const projectCompletion = (key: string, row: ProjectRow): string | null =>
   key === "Tab" || key === "/" ? itemRef(row.slug, "") : null
+
+/** The link Enter on a project's row inserts: the project itself, written `[[engineering/]]`. */
+export const projectLink = (row: ProjectRow, alias: string | null): WikilinkItem => ({
+  targetType: "project",
+  targetId: row.projectId,
+  title: row.slug,
+  anchor: null,
+  alias,
+})
 
 /**
  * A linked item's name where it is shown, from what the server sends (`EntityRef`): inside its own
@@ -211,8 +220,8 @@ export type WikilinkRowKind = WikilinkTarget | "heading" | "block"
 
 /**
  * One row of the menu: a link target, a project (the one the query names, or one whose name it
- * starts; choosing it completes the query to `engineering/`), or the offer to create a doc named
- * after the query.
+ * starts; Enter links it, Tab or `/` completes the query to `engineering/`), or the offer to create
+ * a doc named after the query.
  */
 export type WikilinkRow =
   | {
@@ -225,8 +234,11 @@ export type WikilinkRow =
   | { readonly kind: "create"; readonly title: string }
 
 /** Search result types a wikilink can point at. */
-const LINKABLE: ReadonlyArray<string> = ["doc", "task", "user", "channel", "event"]
-/** Files are linkable only where the picker lists them (`![[` embeds stored files). */
+const LINKABLE: ReadonlyArray<string> = ["doc", "task", "user", "channel", "event", "folder"]
+/**
+ * Files are linkable where the picker lists them (`![[` embeds stored files) and once the query
+ * names a project (`[[engineering/budget.xlsx`).
+ */
 const isLinkable = (type: string, files: boolean): type is WikilinkTarget =>
   LINKABLE.includes(type) || (files && type === "file")
 
@@ -300,7 +312,7 @@ export const wikilinkRows = (input: {
     return [
       { kind: "project", project: scope },
       ...input.hits.flatMap((hit): ReadonlyArray<WikilinkRow> =>
-        isLinkable(hit.type, input.files)
+        isLinkable(hit.type, true)
           ? [
               {
                 kind: "target",

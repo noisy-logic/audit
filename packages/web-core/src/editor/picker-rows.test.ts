@@ -8,6 +8,7 @@ import {
   mentionTabStep,
   pickerKey,
   projectCompletion,
+  projectLink,
   projectRows,
   refLabel,
   scopedFilter,
@@ -159,6 +160,32 @@ describe("naming a project first", () => {
     expect(projectCompletion("Tab", engineering)).toBe("engineering/")
     expect(projectCompletion("/", engineering)).toBe("engineering/")
     expect(projectCompletion("a", engineering)).toBeNull()
+    expect(projectCompletion("Enter", engineering)).toBeNull()
+  })
+
+  test("after engineering/ folders and files are offered; Enter on the project's row links it", () => {
+    const scoped = wikilinkRows({
+      ...base,
+      parsed: parseWikilinkQuery("engineering/"),
+      scope: engineering,
+      hits: [hit("f1", "folder", "Guides"), hit("f2", "file", "budget.xlsx")],
+    })
+    expect(scoped.map((row) => (row.kind === "target" ? [row.type, row.label] : row.kind))).toEqual(
+      ["project", ["folder", "Guides"], ["file", "budget.xlsx"]],
+    )
+    expect(projectLink(engineering, null)).toEqual({
+      targetType: "project",
+      targetId: engineering.projectId,
+      title: "engineering",
+      anchor: null,
+      alias: null,
+    })
+    const plain = wikilinkRows({
+      ...base,
+      parsed: parseWikilinkQuery("Gui"),
+      hits: [hit("f1", "folder", "Guides"), hit("f2", "file", "budget.xlsx")],
+    })
+    expect(plain.flatMap((row) => (row.kind === "target" ? [row.type] : []))).toEqual(["folder"])
   })
 
   test("# and digits inside a project ask for its tasks; tags and other places do not", () => {

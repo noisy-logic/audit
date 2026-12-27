@@ -185,9 +185,11 @@ const LINKABLE: Record<string, true> = {
   user: true,
   channel: true,
   event: true,
+  folder: true,
 }
-const isLinkable = (type: string): type is Exclude<WikilinkTarget, "file"> =>
-  LINKABLE[type] === true
+/** Files too once the query names a project (`[[engineering/budget.xlsx`). */
+const isLinkable = (type: string, files = false): type is WikilinkTarget =>
+  LINKABLE[type] === true || (files && type === "file")
 
 export interface WikilinkCompletionOptions {
   readonly queryClient: QueryClient
@@ -242,19 +244,29 @@ export const wikilinkCompletion =
       return {
         from: typed.from + open,
         filter: false,
-        options: hits.flatMap((hit) =>
-          isLinkable(hit.type)
-            ? [
-                option(hit.title, hit.type, {
-                  targetType: hit.type,
-                  targetId: hit.entityId,
-                  anchor: null,
-                  alias: parsed.alias,
-                  title: hit.title,
-                }),
-              ]
-            : [],
-        ),
+        options: [
+          // The project itself, `[[engineering/]]`.
+          option(project!.slug, "project", {
+            targetType: "project",
+            targetId: project!.projectId,
+            anchor: null,
+            alias: parsed.alias,
+            title: project!.slug,
+          }),
+          ...hits.flatMap((hit) =>
+            isLinkable(hit.type, true)
+              ? [
+                  option(hit.title, hit.type, {
+                    targetType: hit.type,
+                    targetId: hit.entityId,
+                    anchor: null,
+                    alias: parsed.alias,
+                    title: hit.title,
+                  }),
+                ]
+              : [],
+          ),
+        ],
       }
     }
     if (parsed.kind !== "anchor") {
