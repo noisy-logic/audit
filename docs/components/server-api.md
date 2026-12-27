@@ -361,7 +361,9 @@ await host.tasks.move(person, taskId, doneColumnId, {
 - `host.notifications.send({ userId, title, path, kind?, itemId?, link? })` notifies a person in
   the app, by push and by email, as their own settings say.
 - `host.trail.record({ action, as, details })` writes the audit log.
-- `host.search.provide(fn)` gives its own search results; `host.search.rank(fn)` ranks core's.
+- `host.search.provide(fn)` gives its own search results, for the person searching only; the app's
+  palette lists them under the manifest's `search.title`, each opening its `path`.
+  `host.search.rank(fn)` ranks core's.
 - `host.cli.command(name, fn)` adds `audit component <id> <name>`; `host.seed(fn)` adds demo
   data: `fn(owner)` acts as the workspace's owner, and runs only while the component is enabled.
 
