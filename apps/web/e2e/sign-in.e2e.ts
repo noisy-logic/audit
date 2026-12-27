@@ -45,7 +45,10 @@ test.beforeAll(async () => {
         process.env.E2E_DATABASE_URL ?? "postgres://audit:audit@127.0.0.1:5432/audit",
     },
   })
-  await expect.poll(() => existsSync(INFO_FILE), { timeout: 150_000 }).toBe(true)
+  let ended = false
+  servers.once("exit", () => (ended = true))
+  await expect.poll(() => ended || existsSync(INFO_FILE), { timeout: 150_000 }).toBe(true)
+  if (ended) throw new Error("the lab did not start: its output says why")
   lab = JSON.parse(readFileSync(INFO_FILE, "utf8")) as Lab
 })
 

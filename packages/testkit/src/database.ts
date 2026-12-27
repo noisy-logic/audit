@@ -213,7 +213,9 @@ export interface TestDatabase {
  */
 export const makeTestDatabase = async (): Promise<TestDatabase> => {
   const name = `audit_test_${Bun.randomUUIDv7().replaceAll("-", "")}`
-  const admin = new SQL(adminUrl)
+  // Two statements in its life, creating the database and dropping it. Bun's default pool would
+  // hold ten connections meanwhile, and a file with several databases ran Postgres out of them.
+  const admin = new SQL(adminUrl, { max: 1 })
   await admin.unsafe(`create database ${name}`)
   const url = new URL(adminUrl)
   url.pathname = `/${name}`

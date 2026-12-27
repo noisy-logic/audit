@@ -58,6 +58,17 @@ const TOTP_SECRET = "JBSWY3DPEHPK3PXP"
 const OIDC_CLIENT = "audit-e2e"
 const OIDC_SECRET = "audit-e2e-client-secret"
 
+// The servers log an unhandled error and go on, as they should. A lab that cannot start would so
+// wait for ever: until it is ready, the first one ends it.
+let ready = false
+const giveUp = (error: unknown) => {
+  if (ready) return
+  console.error("[auth-lab] could not start", error)
+  process.exit(1)
+}
+process.on("uncaughtException", giveUp)
+process.on("unhandledRejection", giveUp)
+
 const databases: Array<TestDatabase> = []
 const servers: Array<RunningServer> = []
 const stops: Array<() => unknown> = []
@@ -356,6 +367,7 @@ const control = Bun.serve({
 })
 stops.push(() => control.stop(true))
 
+ready = true
 writeFileSync(
   infoFile,
   JSON.stringify({
