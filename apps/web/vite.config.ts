@@ -14,7 +14,6 @@ const API_ORIGIN = "http://localhost:3000"
 const SHARED_MODULE_MAX = 4 * 1024
 const SHARED_MODULE =
   /[\\/](apps[\\/]web[\\/]src(?![\\/]components[\\/])|packages[\\/](kit|web-core)[\\/]src(?![\\/](?:extensions[\\/]|web-features\.ts|palette[\\/]commands\.ts))|lucide-solid)[\\/]/
-const VIRTUALIZER = /[\\/]packages[\\/]kit[\\/]src[\\/]virtualizer\.ts$/
 const linguiConfigPath = fileURLToPath(
   new URL("../../packages/i18n/lingui.config.ts", import.meta.url),
 )
@@ -30,11 +29,15 @@ const findLazyFiles: Plugin = {
   },
 }
 
+/** The most code, in bytes before minifying, a shared module may bring along with its imports. */
+const SHARED_CLOSURE_MAX = 128 * 1024
+
 /**
- * Modules two or more of the app's own entries reach, the imports the installed components' runtime
- * makes for them aside (`src/components/shared-modules.ts` names every kit module): those make a
- * module used by one page look shared, and the `shared` chunk would take it, with its
- * dependencies, into the shell.
+ * Modules two or more of the app's own entries reach. What the installed components' runtime
+ * imports for them does not count (`src/components/shared-modules.ts` names every kit module): it
+ * would make a module that one page uses look shared. A module that brings more than
+ * `SHARED_CLOSURE_MAX` the shell has not loaded stays out: a group takes a module with all its
+ * imports, so one small file reading the editor would hand the editor to every page of the group.
  */
 let sharedByApp = new Set<string>()
 const countAppSharing: Plugin = {
@@ -42,26 +45,42 @@ const countAppSharing: Plugin = {
   apply: "build",
   buildEnd() {
     const forComponents = /[\\/]src[\\/]components[\\/]shared-modules\.ts$/
-    const entries = new Set<string>()
-    for (const id of this.getModuleIds()) {
-      const info = this.getModuleInfo(id)
-      if (info === null) continue
-      if (info.isEntry) entries.add(id)
-      if (!forComponents.test(id))
-        for (const target of info.dynamicallyImportedIds) entries.add(target)
-    }
-    const reached = new Map<string, number>()
-    for (const entry of entries) {
+    const closure = (from: string) => {
       const seen = new Set<string>()
-      const stack = [entry]
+      const stack = [from]
       for (let id = stack.pop(); id !== undefined; id = stack.pop()) {
         if (seen.has(id)) continue
         seen.add(id)
         stack.push(...(this.getModuleInfo(id)?.importedIds ?? []))
       }
-      for (const id of seen) reached.set(id, (reached.get(id) ?? 0) + 1)
+      return seen
     }
-    sharedByApp = new Set([...reached].flatMap(([id, count]) => (count >= 2 ? [id] : [])))
+    const entries = new Set<string>()
+    const shell = new Set<string>()
+    for (const id of this.getModuleIds()) {
+      const info = this.getModuleInfo(id)
+      if (info === null) continue
+      if (info.isEntry) {
+        entries.add(id)
+        for (const loaded of closure(id)) shell.add(loaded)
+      }
+      if (!forComponents.test(id))
+        for (const target of info.dynamicallyImportedIds) entries.add(target)
+    }
+    const reached = new Map<string, number>()
+    for (const entry of entries)
+      for (const id of closure(entry)) reached.set(id, (reached.get(id) ?? 0) + 1)
+    const brings = (from: string) => {
+      let bytes = 0
+      for (const id of closure(from))
+        if (!shell.has(id)) bytes += this.getModuleInfo(id)?.code?.length ?? 0
+      return bytes
+    }
+    sharedByApp = new Set(
+      [...reached].flatMap(([id, count]) =>
+        count >= 2 && SHARED_MODULE.test(id) && brings(id) <= SHARED_CLOSURE_MAX ? [id] : [],
+      ),
+    )
   },
 }
 
@@ -140,26 +159,34 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         // Catalogs keep their locale in the name: `check:bundle` budgets them on their own.
-        chunkFileNames: ({ facadeModuleId }) => {
+        chunkFileNames: ({ facadeModuleId, name }) => {
+          // A group shared by pages is named after all of them.
+          if (name.startsWith("pages~")) return "assets/pages-[hash].js"
           const locale = facadeModuleId?.match(/\/locales\/([^/]+)\/messages\.ts$/)?.[1]
           return locale === undefined
             ? "assets/[name]-[hash].js"
             : `assets/locale-${locale}-[hash].js`
         },
         codeSplitting: {
+          // Small modules several pages share (an icon, a link helper, a store) would each be a file
+          // of a few hundred bytes, and over HTTP/1.1 every file costs a round trip, so they are
+          // gathered, in two ways: what the shell itself needs in one file that loads with it, and
+          // what only pages share by the pages that use it, so no page's code reaches the others.
           groups: [
             {
-              // Small modules several pages share (an icon, a link helper, a store) would each be
-              // a file of a few hundred bytes, and over HTTP/1.1 every file costs a round trip:
-              // they go into one file instead. That file loads with the shell and a module it takes
-              // brings its imports: a small module pages share must not import a page's code, and
-              // the virtualizer, small but bringing its library, stays with the pages that scroll.
-              // The installed components' runtime stays out too: it loads only in a workspace that
-              // has some.
               name: "shared",
-              test: (id) => SHARED_MODULE.test(id) && !VIRTUALIZER.test(id) && sharedByApp.has(id),
+              tags: ["$initial"],
+              test: SHARED_MODULE,
+              maxModuleSize: SHARED_MODULE_MAX,
+            },
+            {
+              name: "pages",
+              test: (id) => sharedByApp.has(id),
               minShareCount: 2,
               maxModuleSize: SHARED_MODULE_MAX,
+              entriesAware: true,
+              // Below this, a group joins the one whose pages are closest to its own.
+              entriesAwareMergeThreshold: 32 * 1024,
             },
           ],
         },
