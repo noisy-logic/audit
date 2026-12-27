@@ -1,6 +1,6 @@
 /** Live updates from the server, view preferences and the narrow-screen switch. */
 import type { QueryClient } from "@tanstack/query-core"
-import { keys } from "./api.ts"
+import { fetchList, keys, type ListData, type ListSource } from "./api.ts"
 import type { MailHost } from "./host.ts"
 import type { Translate } from "./i18n.ts"
 import type { MessageAction } from "./types.ts"
@@ -17,19 +17,56 @@ interface DraftsEvent {
   readonly draftId: string
 }
 
+/**
+ * Brings every cached list up to date from its newest page alone: that page is replaced, and the
+ * rows it now holds leave the older pages. A list scrolled through thousands of rows is not
+ * fetched again page by page for each new message. A list of one page is simply fetched again.
+ */
+export const refreshLists = async (host: MailHost, client: QueryClient): Promise<void> => {
+  await Promise.all(
+    client
+      .getQueryCache()
+      .findAll({ queryKey: keys.lists })
+      .map(async (query) => {
+        const data = query.state.data as ListData | undefined
+        if (data === undefined || data.pages.length <= 1) {
+          await client.invalidateQueries({ queryKey: query.queryKey, exact: true })
+          return
+        }
+        const source = query.queryKey[2] as ListSource
+        const first = await fetchList(host, source, null).catch(() => null)
+        if (first === null) return
+        const fresh = new Set(first.items.map((row) => row.key))
+        client.setQueryData<ListData>(query.queryKey, (current) =>
+          current === undefined
+            ? current
+            : {
+                pageParams: current.pageParams,
+                pages: current.pages.map((page, index) =>
+                  // The next page still starts where the old first page ended.
+                  index === 0
+                    ? { items: first.items, nextCursor: page.nextCursor }
+                    : { ...page, items: page.items.filter((row) => !fresh.has(row.key)) },
+                ),
+              },
+        )
+      }),
+  )
+}
+
 /** Refetches what the server says changed; returns the unsubscribe. The events carry ids only. */
 export const watchMail = (host: MailHost, client: QueryClient, t: Translate): (() => void) => {
   const stops = [
     host.onRealtime("mail.accounts", () => {
       void client.invalidateQueries({ queryKey: keys.accounts })
       void client.invalidateQueries({ queryKey: ["mail", "folders"] })
-      void client.invalidateQueries({ queryKey: keys.lists })
+      void refreshLists(host, client)
       void client.invalidateQueries({ queryKey: keys.unread })
     }),
     host.onRealtime("mail.folders", (data) => {
       const event = data as FoldersEvent
       void client.invalidateQueries({ queryKey: keys.folders(event.accountId) })
-      void client.invalidateQueries({ queryKey: keys.lists })
+      void refreshLists(host, client)
       void client.invalidateQueries({ queryKey: keys.threads })
       void client.invalidateQueries({ queryKey: keys.messages })
       void client.invalidateQueries({ queryKey: keys.unread })

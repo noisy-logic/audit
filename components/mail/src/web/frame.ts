@@ -35,15 +35,18 @@ const darkCss = (surface: string) =>
 const invertedSurface = (element: Element | null): string => {
   // Painted on a pixel, so any colour syntax (oklch tokens) reads as sRGB.
   const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true })
+  // Without an opaque background behind it, the surface is taken as black, as dark mode is.
+  let surface: ReadonlyArray<number> = [0, 0, 0]
   for (let node = element; node !== null && pixel !== null; node = node.parentElement) {
     pixel.clearRect(0, 0, 1, 1)
     pixel.fillStyle = getComputedStyle(node).backgroundColor
     pixel.fillRect(0, 0, 1, 1)
     const [r = 0, g = 0, b = 0, alpha = 0] = pixel.getImageData(0, 0, 1, 1).data
     if (alpha === 0) continue
-    return `rgb(${255 - r} ${255 - g} ${255 - b})`
+    surface = [r, g, b]
+    break
   }
-  return "#fff"
+  return `#${surface.map((value) => (255 - value).toString(16).padStart(2, "0")).join("")}`
 }
 
 /**

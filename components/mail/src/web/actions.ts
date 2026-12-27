@@ -157,8 +157,12 @@ export const mailActions = (host: MailHost, client: QueryClient, t: Translate) =
       ...client.getQueriesData({ queryKey: keys.messages }),
       ...client.getQueriesData({ queryKey: keys.threads }),
     ]
-    // Before anything is awaited, so the page changes on the same frame.
-    void client.cancelQueries({ queryKey: keys.lists })
+    // Before anything is awaited, so the page changes on the same frame. A list still on its first
+    // load is left to finish: cancelled, it would stay empty.
+    void client.cancelQueries({
+      queryKey: keys.lists,
+      predicate: (query) => query.state.data !== undefined,
+    })
     applyLocally(input)
     const restore = () => {
       for (const [key, data] of snapshot) client.setQueryData(key, data)

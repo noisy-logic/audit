@@ -1,13 +1,29 @@
 /** Dates, sizes and names in the reader's language and time zone. */
 import type { Mailbox } from "./types.ts"
 
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+/**
+ * One formatter per language, zone and shape: making one costs far more than using it, and a list
+ * scrolling through thousands of rows formats several dates for each.
+ */
+const formatter = (locale: string, options: Intl.DateTimeFormatOptions) => {
+  const key = `${locale}|${JSON.stringify(options)}`
+  let found = formatters.get(key)
+  if (found === undefined) {
+    found = new Intl.DateTimeFormat(locale, options)
+    formatters.set(key, found)
+  }
+  return found
+}
+
 const sameDay = (a: Date, b: Date, timeZone: string) => {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" })
+  const day = formatter("en-CA", { timeZone, dateStyle: "short" })
   return day.format(a) === day.format(b)
 }
 
 const sameYear = (a: Date, b: Date, timeZone: string) => {
-  const year = new Intl.DateTimeFormat("en", { timeZone, year: "numeric" })
+  const year = formatter("en", { timeZone, year: "numeric" })
   return year.format(a) === year.format(b)
 }
 
@@ -15,12 +31,10 @@ const sameYear = (a: Date, b: Date, timeZone: string) => {
 export const listDate = (iso: string, locale: string, timeZone: string, now = new Date()) => {
   const date = new Date(iso)
   if (sameDay(date, now, timeZone))
-    return new Intl.DateTimeFormat(locale, { timeZone, timeStyle: "short" }).format(date)
+    return formatter(locale, { timeZone, timeStyle: "short" }).format(date)
   if (sameYear(date, now, timeZone))
-    return new Intl.DateTimeFormat(locale, { timeZone, day: "numeric", month: "short" }).format(
-      date,
-    )
-  return new Intl.DateTimeFormat(locale, { timeZone, dateStyle: "short" }).format(date)
+    return formatter(locale, { timeZone, day: "numeric", month: "short" }).format(date)
+  return formatter(locale, { timeZone, dateStyle: "short" }).format(date)
 }
 
 export const fullDate = (iso: string, locale: string, timeZone: string) =>

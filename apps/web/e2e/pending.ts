@@ -27,7 +27,6 @@ export const PENDING_SPECS: ReadonlyArray<string> = [
   "graph.e2e.ts",
   "links.e2e.ts",
   "live-preview.e2e.ts",
-  "mail.e2e.ts",
   "markdown.e2e.ts",
   "mentions.e2e.ts",
   "offline.e2e.ts",

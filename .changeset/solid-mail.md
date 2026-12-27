@@ -1,0 +1,7 @@
+---
+"@audit/web": minor
+---
+
+Mail is back in the new interface, as a component: your folders with unread counts, every inbox at once when you have several accounts, a list of conversations that stays fast with thousands of them, and the conversation beside the list on wide screens or on its own page on a phone. Read, star, archive, move, delete with undo, mark as read or unread, select several, search with operators, all from the keyboard too; new mail and changes made in another tab show at once. The address keeps the account, the folder, the open conversation and the search. Messages show in the same locked-down frame as before, with pictures from the internet held back until you allow them (always, for a sender whose domain signed the message). Writing has recipients with suggestions, attachments with progress, saving as you type and ten seconds to undo a send; a message that failed or whose fate is unknown says why in Drafts and outbox. Accounts are connected with a connection test and plain errors, changed and removed under Mail accounts, and Settings → Mail sets how the list reads. The palette has "New mail message", "Go to Mail" (`g m`) and finds your own mail when you search.
+
+Component pages declared with `layout: "full"` now take the height under a compact header, as the board does, and the palette lists what running components find for the words typed, each under its component's title.

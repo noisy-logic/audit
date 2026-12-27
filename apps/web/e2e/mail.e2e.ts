@@ -1,5 +1,5 @@
 /**
- * Mail end to end: the owner installs the Mail component, connects an account on loopback IMAP and
+ * Mail end to end: the owner installs the Mail component through the API, connects an account on loopback IMAP and
  * SMTP servers this spec starts (`support/mail-servers.ts`, in a Bun process), reads, replies with an attachment (checked as the SMTP server got
  * it), stars, moves, searches, sees a send whose fate is unknown explained, and removes the
  * account. Axe checks each page in light and dark and at phone width.
@@ -16,7 +16,7 @@ import { expect, test, type Page } from "@playwright/test"
 import { type ChildProcess, spawn } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { OWNER } from "./helpers.ts"
+import { enableMail } from "./helpers.ts"
 
 const SHOTS = process.env.E2E_SHOTS_DIR ?? ""
 const PORTS_FILE = process.env.E2E_MAIL_PORTS_FILE ?? ""
@@ -103,21 +103,13 @@ test.afterAll(() => {
 })
 
 test("the owner installs Mail", async ({ page }) => {
-  await page.goto("/admin/components")
-  const bundle = page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: "Mail", exact: true }) })
-  await bundle.getByRole("button", { name: "Install" }).click()
-  const dialog = page.getByRole("dialog", { name: "Install Mail 0.1.0" })
-  await dialog.getByLabel("Your password").fill(OWNER.password)
-  await dialog.getByRole("button", { name: "Install" }).click()
-  await expect(dialog).toBeHidden()
+  await enableMail(page.request)
+  await page.goto("/x/mail")
+  // Its navigation entry comes with it.
   await expect(
     page
-      .getByRole("table", { name: "Installed components" })
-      .getByRole("row")
-      .filter({ has: page.getByRole("cell", { name: "Mail", exact: true }) })
-      .getByText("Running"),
+      .getByRole("navigation", { name: "Primary", exact: true })
+      .getByRole("link", { name: /^Mail/ }),
   ).toBeVisible()
 })
 

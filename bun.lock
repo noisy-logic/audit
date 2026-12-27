@@ -204,14 +204,17 @@
       "version": "0.2.0",
       "dependencies": {
         "@audit/component-sdk": "workspace:*",
+        "@audit/kit": "workspace:*",
         "@tanstack/query-core": "5.108.10",
         "htmlparser2": "12.0.0",
         "imapflow": "2.15.2",
+        "lucide-solid": "1.96.0",
         "nodemailer": "11.1.0",
         "parse5": "8.1.1",
         "postal-mime": "4.3.0",
         "postcss": "8.5.33",
         "sanitize-html": "2.19.0",
+        "solid-js": "1.9.21",
       },
       "devDependencies": {
         "@audit/domain": "workspace:*",
