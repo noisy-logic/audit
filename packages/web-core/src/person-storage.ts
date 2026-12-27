@@ -9,6 +9,7 @@
 /** Keys holding one value per person. */
 const SINGLE_KEYS = [
   "audit.docTabs",
+  "audit.docExplorer",
   "audit.unsavedSource",
   "audit.lastChannel",
   "audit.sidebar.pins",

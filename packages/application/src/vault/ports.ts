@@ -9,7 +9,7 @@ import type {
   VaultImportReport,
   VaultImportStatus,
 } from "@audit/domain/docs/vault"
-import type { DocId, EntityId, UserId } from "@audit/domain/ids"
+import type { EntityId, FolderId, UserId } from "@audit/domain/ids"
 import { Context, type Effect } from "effect"
 
 /** A vault import as stored. */
@@ -24,7 +24,7 @@ export interface VaultImportRow {
   readonly phase: VaultImportPhase
   readonly done: number
   readonly total: number
-  readonly rootDocId: DocId | null
+  readonly rootFolderId: FolderId | null
   readonly report: VaultImportReport | null
   readonly failure: VaultImportFailure | null
   readonly createdAt: Date
@@ -45,7 +45,7 @@ export interface VaultImportPatch {
   readonly phase?: VaultImportPhase
   readonly done?: number
   readonly total?: number
-  readonly rootDocId?: DocId | null
+  readonly rootFolderId?: FolderId | null
   readonly report?: VaultImportReport | null
   readonly failure?: VaultImportFailure | null
   readonly zipKey?: string | null

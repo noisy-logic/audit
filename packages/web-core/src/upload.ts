@@ -32,7 +32,7 @@ export const uploadBrandingLogo = async (file: File): Promise<FileRef> => {
 }
 
 /**
- * Starts importing an Obsidian vault `.zip` under `parentId` (a project, the space or a doc). The
+ * Starts importing an Obsidian vault `.zip` under `parentId` (a folder, a project or the space). The
  * server answers at once with the queued import; its progress is polled through the typed client.
  */
 export const uploadVault = async (file: File, parentId: EntityId): Promise<VaultImport> => {

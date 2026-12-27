@@ -14,7 +14,7 @@ const projectAccessKinds: Partial<Record<string, true>> = {
   access_changed: true,
 }
 
-/** Board and doc event kinds that can change who may see or edit the entity. */
+/** Board, doc and folder event kinds that can change who may see or edit the entity. */
 const boardOrDocAccessKinds: Partial<Record<string, true>> = {
   restricted: true,
   access_changed: true,
@@ -44,6 +44,7 @@ export const isAccessChange = (event: DomainEvent): boolean => {
       return event.kind === "membership_changed"
     case "BoardChanged":
     case "DocChanged":
+    case "FolderChanged":
       return boardOrDocAccessKinds[event.kind] === true
     case "ChannelChanged":
       return channelAccessKinds[event.kind] === true

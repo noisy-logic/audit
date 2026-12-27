@@ -77,7 +77,7 @@ describe("vault routes", () => {
     expect(started.status).toBe(202)
     const { id } = (await started.json()) as { id: string }
 
-    let status: { status: string; rootDocId: string | null; report: { unresolvedLinks: number } }
+    let status: { status: string; rootFolderId: string | null; report: { unresolvedLinks: number } }
     const deadline = Date.now() + 30_000
     do {
       // The import runs in the real pg-boss worker; its row is the only signal to wait on.
@@ -90,12 +90,12 @@ describe("vault routes", () => {
     expect(status.report.unresolvedLinks).toBe(0)
 
     // A GET navigation cannot start an export.
-    const get = await fetch(`${origin}/api/vault/export?rootId=${status.rootDocId}`, {
+    const get = await fetch(`${origin}/api/vault/export?rootId=${status.rootFolderId}`, {
       headers: { cookie, origin },
     })
     expect(get.status).not.toBe(200)
     const exported = await fetch(
-      `${origin}/api/vault/export?rootId=${status.rootDocId}&mode=portable`,
+      `${origin}/api/vault/export?rootId=${status.rootFolderId}&mode=portable`,
       { method: "POST", headers: { cookie, origin } },
     )
     expect(exported.status).toBe(200)
@@ -108,8 +108,8 @@ describe("vault routes", () => {
         return entries.map((entry) => entry.name)
       }),
     )
-    // The exported folder's own note sits inside it, as the import reads it back.
-    expect(names.toSorted()).toEqual(["Team/Guide.md", "Team/Home.md", "Team/Team.md"])
+    // The vault came in as a folder holding its notes, and goes out as the same folder.
+    expect(names.toSorted()).toEqual(["Team/Guide.md", "Team/Home.md"])
   }, 60_000)
 
   test("refuses an import without access before reading the body", async () => {

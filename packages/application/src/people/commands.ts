@@ -143,10 +143,15 @@ export const deleteMember = Command.make("people.deleteMember", {
       for (const id of [...ownedCalendars, ...ownedEvents]) {
         yield* softDeleteEntity(id)
       }
-      // Private docs go with whatever sits under them; retention purges them like any deletion.
-      const personalDocs = yield* (yield* DocsReads).listPersonalDocs(userId)
+      // Private docs and folders go with whatever sits under them; retention purges them like any
+      // deletion.
+      const reads = yield* DocsReads
+      const personalDocs = yield* reads.listPersonalDocs(userId)
+      const personalFolders = yield* reads.listPersonalFolders(userId)
       const deletedAt = new Date()
-      for (const doc of personalDocs) yield* softDeleteTree(doc.id, deletedAt)
+      for (const item of [...personalFolders, ...personalDocs]) {
+        yield* softDeleteTree(item.id, deletedAt)
+      }
 
       yield* store.deletePersonalState(userId, openTaskIds)
 
@@ -162,6 +167,7 @@ export const deleteMember = Command.make("people.deleteMember", {
         details: {
           reassignedTaskCount: openTaskIds.length,
           deletedPersonalDocCount: personalDocs.length,
+          deletedPersonalFolderCount: personalFolders.length,
         },
       })
       yield* memberEvent(userId, actorId)

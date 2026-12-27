@@ -17,7 +17,7 @@ import {
   syncContentReferences,
 } from "../references.ts"
 import { syncDocTags } from "../tags/tags.ts"
-import { DocsReads, DocsStore, type DocRow } from "./ports.ts"
+import { DocsReads, DocsStore, type TitledDocRow } from "./ports.ts"
 
 /** Makes the doc's `doc_anchors` exactly the anchors in its content. */
 const syncAnchors = (docId: DocId, anchors: ReadonlyArray<DocAnchor>) =>
@@ -117,11 +117,60 @@ export const vetLinkTargets = (docId: DocId | null, json: JsonNode) =>
     return unlinkMentions(links, (mention) => kept(mention.id))
   })
 
-/** How close a candidate doc sits to the doc a link is in: same parent, same project, anywhere. */
-export const closeness = (candidate: DocRow, placement: Placement) => {
-  if (candidate.parentId === placement.parentId) return 0
-  if (candidate.projectId === placement.projectId) return 1
-  return 2
+/** `[[Folder/Note]]`: the note's name and the folders written before it; `null` for a plain name. */
+const linkPath = (text: string) => {
+  const parts = text.split("/").map((part) => part.trim().toLowerCase())
+  if (parts.length < 2 || parts.some((part) => part.length === 0)) return null
+  return { name: parts.at(-1)!, folders: parts.slice(0, -1) }
+}
+
+/**
+ * Whether `doc` answers to the link text `text`, ignoring case: by its title or an alias, or, for
+ * a path (`[[Folder/Note]]`, as Obsidian writes a link a name alone would not decide), by its
+ * title after the folders it is in, matched from the end.
+ */
+export const answersTo = (doc: TitledDocRow, text: string) => {
+  const lower = text.toLowerCase()
+  if (doc.title.toLowerCase() === lower) return true
+  if (doc.aliases.some((alias) => alias.toLowerCase() === lower)) return true
+  const path = linkPath(text)
+  if (path === null || doc.title.toLowerCase() !== path.name) return false
+  const offset = doc.folders.length - path.folders.length
+  return (
+    offset >= 0 &&
+    path.folders.every((folder, at) => doc.folders[offset + at]?.toLowerCase() === folder)
+  )
+}
+
+/** The titles a lookup needs for link texts: each text and, for a path, the note's name. */
+export const lookupTitles = (texts: ReadonlyArray<string>): ReadonlyArray<string> => [
+  ...new Set(
+    texts.flatMap((text) => {
+      const path = linkPath(text)
+      return path === null ? [text.toLowerCase()] : [text.toLowerCase(), path.name]
+    }),
+  ),
+]
+
+/**
+ * How close a candidate doc sits to where a link is, compared in order, smaller first, as
+ * Obsidian resolves a name several notes share: in the same folder, then in the same project (or
+ * the space), then the shortest path from its top.
+ */
+const closeness = (candidate: TitledDocRow, placement: Placement) => [
+  candidate.parentId === placement.parentId ? 0 : 1,
+  candidate.projectId === placement.projectId ? 0 : 1,
+  candidate.folders.length,
+]
+
+/** Negative when `a` is closer to `placement` than `b`, positive when farther, 0 when as close. */
+export const compareCloseness = (a: TitledDocRow, b: TitledDocRow, placement: Placement) => {
+  const left = closeness(a, placement)
+  const right = closeness(b, placement)
+  for (const [at, value] of left.entries()) {
+    if (value !== right[at]) return value - right[at]!
+  }
+  return 0
 }
 
 export interface Placement {
@@ -130,23 +179,20 @@ export interface Placement {
 }
 
 /**
- * The doc among `candidates` titled `title` (or with it as an alias, ignoring case) closest to
- * `placement`; `undefined` when none is, or several are equally close.
+ * The doc among `candidates` answering to `title` (`answersTo`) closest to `placement`;
+ * `undefined` when none does, or several are equally close.
  */
 export const closestTitled = (
-  candidates: ReadonlyArray<DocRow>,
+  candidates: ReadonlyArray<TitledDocRow>,
   title: string,
   placement: Placement,
-): DocRow | undefined => {
-  const lower = title.toLowerCase()
-  const named = candidates.filter(
-    (doc) =>
-      doc.title.toLowerCase() === lower ||
-      doc.aliases.some((alias) => alias.toLowerCase() === lower),
-  )
-  const best = Math.min(...named.map((doc) => closeness(doc, placement)))
-  const closest = named.filter((doc) => closeness(doc, placement) === best)
-  return closest.length === 1 ? closest[0] : undefined
+): TitledDocRow | undefined => {
+  const named = candidates.filter((doc) => answersTo(doc, title))
+  const best = named.toSorted((a, b) => compareCloseness(a, b, placement))
+  return best.length === 1 ||
+    (best.length > 1 && compareCloseness(best[0]!, best[1]!, placement) < 0)
+    ? best[0]
+    : undefined
 }
 
 /** The visible doc a link titled `title` resolves to from `placement` (`closestTitled`). */
@@ -154,9 +200,10 @@ export const visibleDocTitled = (title: string, placement: Placement) =>
   Effect.gen(function* () {
     if (title.length === 0) return undefined
     const reads = yield* DocsReads
-    const candidates = yield* reads.listVisibleDocsTitled(yield* CurrentActor, [
-      title.toLowerCase(),
-    ])
+    const candidates = yield* reads.listVisibleDocsTitled(
+      yield* CurrentActor,
+      lookupTitles([title]),
+    )
     return closestTitled(candidates, title, placement)
   })
 
@@ -229,23 +276,14 @@ export const resolveLinksIn = (sources: ReadonlyArray<LinkSource>) =>
           (link.targetType !== "doc" || (source.titles?.has(link.title) ?? true)),
       ),
     )
-    const docTitles = [
-      ...new Set(
-        open.flatMap((links) =>
-          links.filter((link) => link.targetType === "doc").map((link) => link.title.toLowerCase()),
-        ),
+    const docTitles = lookupTitles(
+      open.flatMap((links) =>
+        links.filter((link) => link.targetType === "doc").map((link) => link.title),
       ),
-    ]
+    )
     const candidates =
       docTitles.length === 0 ? [] : yield* reads.listVisibleDocsTitled(actor, docTitles)
-    const titledDocs = (title: string) => {
-      const lower = title.toLowerCase()
-      return candidates.filter(
-        (doc) =>
-          doc.title.toLowerCase() === lower ||
-          doc.aliases.some((alias) => alias.toLowerCase() === lower),
-      )
-    }
+    const titledDocs = (title: string) => candidates.filter((doc) => answersTo(doc, title))
     // Doc titles no visible doc has may name an event.
     const names = open.flatMap((links) =>
       links.flatMap((link) =>
@@ -267,7 +305,7 @@ export const resolveLinksIn = (sources: ReadonlyArray<LinkSource>) =>
       Effect.gen(function* () {
         const ambiguous = new Set<string>()
         let resolved = 0
-        const chosen = new Map<string, DocRow>()
+        const chosen = new Map<string, TitledDocRow>()
         for (const link of open[at]!) {
           if (link.targetType !== "doc" || chosen.has(link.title)) continue
           const docs = titledDocs(link.title)

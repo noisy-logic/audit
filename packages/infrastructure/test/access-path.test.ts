@@ -47,8 +47,8 @@ const chainStep = sql`select p.id, p.parent_id, p.restricted, p.type from chain 
   where not c.restricted and c.type not in (${containers})`
 
 /**
- * Owners and admins manage all project content and every doc, with what sits under it (comments,
- * files): the same rule as `adminManaged`.
+ * Owners and admins manage all project content and every doc and folder, with what sits under it
+ * (what a folder holds, a doc's comments and files): the same rule as `adminManaged`.
  */
 const adminOn = (userId: string, entityId: string) => sql`(exists (
   select 1 from workspace_members om where om.user_id = ${userId} and om.role in ('owner', 'admin'))
@@ -59,7 +59,7 @@ const adminOn = (userId: string, entityId: string) => sql`(exists (
       select e.id, e.parent_id, e.restricted, e.type from entities e where e.id = ${entityId}
       union all ${chainStep}
     )
-    select 1 from chain c where c.type = 'doc')))`
+    select 1 from chain c where c.type in ('doc', 'folder'))))`
 
 /** Recursive reference: the original `visibleTo`, kept only as the oracle. */
 const oldVisible = (userId: string, entityId: string) => sql`(${active(userId)} and (exists (

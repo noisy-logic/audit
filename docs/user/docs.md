@@ -22,7 +22,7 @@ Viewers and commenters see a read-only editor.
 
 Start from a blank document, a template (**meeting-notes**, **rfc**, **decision-record**,
 **runbook**, **project-brief**), or a Markdown file import. Use the slash menu inside the editor to
-insert blocks.
+insert blocks. New documents go in the folder of the document you have open; see [Folders](#folders).
 
 ## Writing with Markdown
 
@@ -146,6 +146,11 @@ see; one somebody else left unresolved stays as they wrote it when you edit thei
 answers to: `[[Alias]]` finds it in the `[[` menu, the quick switcher and on import, and the link
 keeps the document's real title.
 
+A link may name the folders above a note, as in Obsidian: `[[Plans/Roadmap]]` links the note
+"Roadmap" in a folder "Plans" when several notes share that name. A link without a path picks the
+note in the same folder first, then in the same project, then the one with the shortest path.
+Folders you cannot see never match.
+
 ## Tags
 
 Docs and tasks share one tag space. Type `#` and a name (`#release`, nested as `#area/sub-tag`)
@@ -181,11 +186,71 @@ they may open: a document they cannot see, and one that does not exist or was de
 document that embeds itself, directly or through another document, shows a notice rather than
 repeating. Embeds and their targets appear in the backlinks panel. Chat shows an embed as a link.
 
-## Organizing
+## Folders
 
-The document tree shows nested documents. Reorder with move up and move down, nest or un-nest, or
-drag and drop. The backlinks panel lists documents and tasks that link to the current document,
-each once, with how it refers to it (for example "links, embeds") and the count per section.
+The docs explorer works like Obsidian's file explorer. Each project, and the workspace space, has
+its own tree of **folders** and **notes**. A folder holds notes and other folders; a note never
+holds anything. Folders and notes share one order inside their folder.
+
+- **New note** and **New folder** go in the folder of the note you have open (or the folder you
+  selected), named "Untitled" until you rename them. A new note can start from a template or from a
+  Markdown file.
+- **Sort** by your own order (drag to arrange it), by name (A to Z or Z to A, numbers in natural
+  order: "Note 2" before "Note 10"), by modified time or by created time, newest or oldest first.
+  Every sort except your own order lists folders first, as Obsidian does; time sorts keep folders
+  by name.
+- Which folders are open is remembered per person and per project in this browser, across reloads.
+  **Reveal active note** opens the folders above the note you are reading and selects it;
+  **Collapse all** closes every folder.
+- A folder's menu: **New note**, **New folder**, **Rename**, **Make a copy** (the folder and what
+  you can see inside it, named "Title 1"), **Move to…**, **Who can see it**, **Import vault here…**,
+  **Export** as a vault, **Copy link** and **Delete**. A folder link opens the explorer on that
+  folder (`/docs?folder=<id>`, or `/p/<key>/docs?folder=<id>` in a project).
+- **Delete** moves the note, or the folder with everything inside it, to the trash, and the notice
+  offers **Undo**, which brings it all back where it was. Deleting a folder takes only what you can
+  see; anything inside it you cannot see moves up to the nearest folder that stays, so a delete
+  never destroys or reveals other people's documents.
+- The quick switcher (`Ctrl/⌘ O`) shows the folder path of each note and searches by path, as
+  Obsidian does: `work/no` finds notes starting with "no" in a folder whose name contains "work".
+  Breadcrumbs above a note show its folders. When two open tabs hold notes of the same name, each
+  tab adds the folders that tell them apart.
+- Daily notes live in a **Daily notes** folder: your own (private to you) for your daily notes, and
+  one per project for its shared daily note. audit creates it with the first daily note.
+
+### Keyboard and dragging
+
+In the explorer, `↑` and `↓` move between rows, `Home` and `End` jump to the first and last, `→`
+opens a folder (again: steps into it) and `←` closes it (again: steps out to its folder). Typing
+letters jumps to the next row starting with them. `Enter` opens a note (`Ctrl/⌘ Enter` beside the
+open one) or opens and closes a folder, `F2` renames, `Delete` deletes the selection.
+`Shift ↑`/`Shift ↓` and `Shift`-click select a range, `Ctrl/⌘`-click and `Ctrl/⌘ Space` add or remove
+one row, `Ctrl/⌘ A` selects every row shown. `Alt ↑`/`Alt ↓` move the selection up and down in
+your own order, `Alt ←` moves it out of its folder and `Alt →` into the folder just above it.
+
+Drag one row or a selection onto a folder to move it in, or between rows to place it (in a sorted
+view, between rows means into that folder). A folder cannot go into itself or into a folder inside
+it. Holding a drag over a closed folder opens it; dragging near the top or bottom edge scrolls the
+list.
+
+### Moving and who can see it
+
+A folder's restriction and grants apply to everything inside it, as a project's do. Moving a note
+or a folder into another folder can therefore change who can see it. When it would, audit asks
+first, saying how many people would start and how many would stop seeing it and how many items
+move; the move happens only once you confirm. Moving into another project works the same way.
+
+### Documents that had sub-documents
+
+Before folders, a document could hold other documents. Upgrading turned each such document into a
+folder of the same name, in the same place, with the same restriction and grants, holding the
+document itself as its first note and its former sub-documents after it, so everyone sees exactly
+what they saw before. A document that held sub-documents but had no text, versions, comments,
+links to it, aliases, properties, icon or review became a plain folder with the same id, and its
+links keep working. The daily notes folder and the root of each imported vault became real
+folders the same way.
+
+The backlinks panel lists documents and tasks that link to the current document, each once, with
+how it refers to it (for example "links, embeds") and the count per section.
 
 ## Comments
 
@@ -221,26 +286,34 @@ value, a link to something you cannot see) is listed after the import. See
 
 ## Obsidian vaults
 
-**Import vault** (in the docs tree, or a folder's menu) takes an Obsidian vault `.zip` and imports
-it in the background under that folder as one doc named after the vault: folders become docs,
-notes become docs (a note named like its folder, `Folder/Folder.md` or `Folder.md` beside it, is
-that folder's text), front matter becomes aliases, tags and typed properties, `#tags` tag the
-docs, and attachments become files (each under the workspace upload limit, all under its storage
-quota). Links (`[[Note]]`, `[[Note#Heading]]`, `[[Note#^block]]`, `![[embeds]]`, images and
-relative Markdown links) resolve inside the vault first, as Obsidian does (a path, then a note's
-name or title, then an alias; in a tie the note in the same folder, then the shortest path), then
-against the docs you can see. A dialog shows progress and, at the end, a report: the counts, and
-every link left unresolved or ambiguous and everything skipped (hidden `.obsidian/` files,
+**Import vault** (in the docs explorer, or a folder's menu) takes an Obsidian vault `.zip` and
+imports it in the background into a new folder named after the vault, inside the folder you chose:
+every folder of the vault becomes a folder (empty ones too; a folder holding only attachments does
+not), notes become notes in their folder (a note named like its folder, `Folder/Folder.md`, is an
+ordinary note inside it), front matter becomes aliases, tags and typed properties, `#tags` tag the
+notes, and attachments become files (each under the workspace upload limit, all under its storage
+quota). Links (`[[Note]]`, `[[Folder/Note]]`, `[[Note#Heading]]`, `[[Note#^block]]`, `![[embeds]]`,
+images and relative Markdown links) resolve inside the vault first, as Obsidian does (a path, then a
+note's name or title, then an alias; in a tie the note in the same folder, then the shortest path),
+then against the docs you can see. A dialog shows progress and, at the end, a report: the counts,
+and every link left unresolved or ambiguous and everything skipped (hidden `.obsidian/` files,
 invalid front matter values). Limits: 5,000 notes, 20,000 entries, 1 GiB zipped and 2 GiB
 unzipped, 32 folder levels. A zip with a path leaving the vault, or an entry that inflates past
 its declared size, is refused whole and nothing is imported. The trail records the import as one
-entry on the new doc with the counts.
+entry on the new folder with the counts.
 
-**Export as vault** (a doc's menu, a project's docs, or the whole workspace) downloads a `.zip`
-holding only the docs and files you can read: each doc a note, a doc with children a folder with
-its own note inside, attachments under `attachments/`, front matter with its aliases and
-properties, and links rewritten to the vault's notes. _Portable_ is for Obsidian; _lossless_ adds
-`audit.id` (and `audit.title` when the file name differs) so importing it back gives the same docs.
+**Export as vault** (a note's or a folder's menu, a project's docs, or the whole workspace)
+downloads a `.zip` holding only the folders, notes and files you can read: each folder a
+directory, empty ones included, each note a Markdown file in its folder, attachments under
+`attachments/`, front matter with its aliases and properties, and links rewritten to the vault's
+notes. _Portable_ is for Obsidian; _lossless_ adds `audit.id` (and `audit.title` when the file
+name differs) so importing it back gives the same docs.
+
+The round trip is exact: a lossless export imported back gives the same folders, notes, order,
+links and content, and a vault imported then exported gives back its own folders and notes. The
+one exception is a folder or note name a file system refuses: a `/` in a name is written as `-`
+(and the other characters file systems refuse are replaced the same way), so that name comes back
+changed.
 
 ## AI
 

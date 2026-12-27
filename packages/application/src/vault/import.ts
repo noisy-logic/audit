@@ -1,10 +1,11 @@
 /**
  * Obsidian vault import. Uploading a vault `.zip` (`startVaultImport`) stores it and queues a job;
- * the job (`runVaultImport`) imports it as its uploader: folders become docs, notes docs with their
- * front matter as aliases, tags and typed properties, attachments files (under the workspace's
- * upload limit and quota), and links resolve inside the vault first, then against the docs the
- * importer can see. Everything is written in one transaction with one trail row naming the new
- * root doc; progress, the report and a failure are kept on the import's row for its uploader.
+ * the job (`runVaultImport`) imports it as its uploader: the vault becomes a folder, its folders
+ * folders (empty ones too), every note a doc in its folder with its front matter as aliases, tags
+ * and typed properties, attachments files (under the workspace's upload limit and quota), and
+ * links resolve inside the vault first, then against the docs the importer can see. Everything is
+ * written in one transaction with one trail row naming the new root folder; progress, the report
+ * and a failure are kept on the import's row for its uploader.
  */
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import {
@@ -23,7 +24,7 @@ import {
 } from "@audit/domain/docs/vault"
 import { ValidationError } from "@audit/domain/errors"
 import { NotFound } from "@audit/domain/errors"
-import { DocId, EntityId, type FileId } from "@audit/domain/ids"
+import { type DocId, EntityId, type FileId, FolderId } from "@audit/domain/ids"
 import { initialKeys } from "@audit/domain/ordering"
 import { type FrontMatterValue, parseFrontMatter } from "@audit/editor/frontmatter"
 import { childrenOf, type JsonNode, stringAttr } from "@audit/editor/json"
@@ -92,7 +93,7 @@ const toVaultImport = (row: VaultImportRow): VaultImport => ({
   phase: row.phase,
   done: row.done,
   total: row.total,
-  rootDocId: row.rootDocId,
+  rootFolderId: row.rootFolderId,
   report: row.report,
   failure: row.failure,
   createdAt: row.createdAt,
@@ -107,12 +108,13 @@ const docTitle = (raw: string): string => {
 }
 
 /**
- * Whether the actor may import a vault under `parentId` (a project, the space or a doc): they
- * create docs there, and it is writable. Needs no upload, so the route checks it first.
+ * Whether the actor may import a vault under `parentId` (a folder, a project or the space): they
+ * create folders and docs there, and it is writable. Needs no upload, so the route checks it first.
  */
 export const authorizeVaultImport = (parentId: EntityId) =>
   Effect.gen(function* () {
     const authz = yield* Authz
+    yield* authz.requireOn("folder.create", parentId)
     yield* authz.requireOn("doc.create", parentId)
     return yield* scopeUnder(parentId)
   })
@@ -233,14 +235,21 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 interface ReadNote extends VaultNote {
   readonly json: JsonNode
   readonly data: Readonly<Record<string, FrontMatterValue>>
-  /** The folder doc this note is the text of, when it is a folder note. */
-  readonly folder: string | null
+}
+
+/** A folder the import creates, ready to store. */
+interface PreparedFolder {
+  readonly id: FolderId
+  /** The new folder it sits in; the import's target for the root. */
+  readonly parentId: EntityId
+  readonly title: string
+  readonly position: string
 }
 
 /** A doc the import creates, ready to store. */
 interface PreparedDoc {
   readonly id: DocId
-  /** The new doc it sits under; the import's target for the root. */
+  /** The new folder it sits in. */
   readonly parentId: EntityId
   readonly title: string
   readonly json: JsonNode
@@ -257,7 +266,9 @@ interface StoredAttachment extends VaultAttachment {
 }
 
 interface PreparedVault {
-  readonly rootId: DocId
+  readonly rootId: FolderId
+  /** The root first, then every folder after the folder holding it. */
+  readonly folders: ReadonlyArray<PreparedFolder>
   readonly docs: ReadonlyArray<PreparedDoc>
   readonly attachments: ReadonlyArray<StoredAttachment & { readonly parentId: EntityId }>
   readonly report: VaultImportReport
@@ -296,10 +307,9 @@ const readVault = (importId: VaultImportId) =>
     const issues: ImportIssue[] = [...plan.issues]
 
     // Ids first: links point at docs that do not exist yet.
-    const rootId = yield* newId<DocId>()
-    const folderIds = new Map<string, DocId>([["", rootId]])
-    for (const folder of plan.folders) folderIds.set(folder, yield* newId<DocId>())
-    const folderOfNote = new Map([...plan.folderNotes].map(([folder, note]) => [note, folder]))
+    const rootId = yield* newId<FolderId>()
+    const folderIds = new Map<string, FolderId>([["", rootId]])
+    for (const folder of plan.folders) folderIds.set(folder, yield* newId<FolderId>())
 
     yield* progress({ total: plan.notes.length })
     const decoder = new TextDecoder()
@@ -311,13 +321,7 @@ const readVault = (importId: VaultImportId) =>
         .replace(/^\uFEFF/, "")
         .replaceAll("\r\n", "\n")
       const data = parseFrontMatter(text).data
-      const folder = folderOfNote.get(file.path) ?? null
-      const named =
-        folder === null
-          ? baseName(file.path).replace(/\.md$/i, "")
-          : folder === ""
-            ? plan.name
-            : baseName(folder)
+      const named = baseName(file.path).replace(/\.md$/i, "")
       const auditTitle = data[AUDIT_TITLE_KEY]
       const title = docTitle(typeof auditTitle === "string" ? auditTitle : named)
       let json: JsonNode = EMPTY_DOC
@@ -327,14 +331,13 @@ const readVault = (importId: VaultImportId) =>
       const oldId = data[AUDIT_ID_KEY]
       notes.push({
         path: file.path,
-        docId: folder === null ? yield* newId<DocId>() : folderIds.get(folder)!,
+        docId: yield* newId<DocId>(),
         title,
         aliases: [...listOf(data.aliases), ...listOf(data.alias)],
         oldId: typeof oldId === "string" && UUID.test(oldId) ? oldId : null,
         ...anchorsOf(json),
         json,
         data,
-        folder,
       })
       if ((at + 1) % 25 === 0) yield* progress({ done: at + 1 })
     }
@@ -385,16 +388,16 @@ const readVault = (importId: VaultImportId) =>
 
 /** Where the notes of a vault go: the ids made for it and what links outside it resolve against. */
 interface VaultTarget {
-  readonly rootId: DocId
-  readonly folderIds: ReadonlyMap<string, DocId>
+  readonly rootId: FolderId
+  readonly folderIds: ReadonlyMap<string, FolderId>
   readonly targetId: EntityId
   readonly projectId: string | null
   readonly issues: ImportIssue[]
 }
 
 /**
- * Resolves every note's links and front matter, lays the docs out as the tree (parents first,
- * children in zip order) and builds the report.
+ * Resolves every note's links and front matter, lays the folders and docs out as the tree
+ * (parents first, children in zip order) and builds the report.
  */
 const resolveVault = (
   name: string,
@@ -410,11 +413,8 @@ const resolveVault = (
     const index = new VaultIndex(notes, attachments)
     const issues = target.issues
     let resolvedLinks = 0
-    const parentOf = (note: ReadNote): DocId =>
-      target.folderIds.get(note.folder === null ? folderOf(note.path) : folderOf(note.folder)) ??
-      target.rootId
     const placementOf = (note: ReadNote) => ({
-      parentId: note.folder === "" ? target.targetId : (parentOf(note) as EntityId),
+      parentId: (target.folderIds.get(folderOf(note.path)) ?? target.rootId) as EntityId,
       projectId: target.projectId,
     })
 
@@ -539,41 +539,45 @@ const resolveVault = (
       })
     }
 
-    // The tree: the root, then each folder's folders and notes in zip order.
+    // The tree: the root folder, then each folder's folders and notes in zip order.
     const noteByPath = new Map(notes.map((note) => [note.path, note]))
+    const folderSet = new Set(folders)
+    const preparedFolders: PreparedFolder[] = [
+      { id: target.rootId, parentId: target.targetId, title: docTitle(name), position: "" },
+    ]
     const docs: PreparedDoc[] = []
-    const add = (id: DocId, parentId: EntityId, title: string, position: string) => {
-      const content = contents.get(id)
-      docs.push({
-        id,
-        parentId,
-        title,
-        position,
-        json: content?.json ?? EMPTY_DOC,
-        properties: content?.properties ?? {},
-        aliases: content?.aliases ?? [],
-      })
-    }
-    const titleOf = (id: DocId, fallback: string) =>
-      notes.find((note) => note.docId === id)?.title ?? docTitle(fallback)
-    add(target.rootId, target.targetId, titleOf(target.rootId, name), "")
-    const layout = (folder: string, parentId: DocId): void => {
+    const layout = (folder: string, parentId: FolderId): void => {
       const paths = children.get(folder) ?? []
       const keys = initialKeys(paths.length)
       for (const [at, path] of paths.entries()) {
         const folderId = target.folderIds.get(path)
-        if (folderId !== undefined && folders.includes(path)) {
-          add(folderId, parentId, titleOf(folderId, baseName(path)), keys[at]!)
+        if (folderId !== undefined && folderSet.has(path)) {
+          preparedFolders.push({
+            id: folderId,
+            parentId,
+            title: docTitle(baseName(path)),
+            position: keys[at]!,
+          })
           layout(path, folderId)
           continue
         }
         const note = noteByPath.get(path)
-        if (note !== undefined) add(note.docId, parentId, note.title, keys[at]!)
+        if (note === undefined) continue
+        const content = contents.get(note.docId)
+        docs.push({
+          id: note.docId,
+          parentId,
+          title: note.title,
+          position: keys[at]!,
+          json: content?.json ?? EMPTY_DOC,
+          properties: content?.properties ?? {},
+          aliases: content?.aliases ?? [],
+        })
       }
     }
     layout("", target.rootId)
 
-    // Each attachment hangs off the first note showing it, else the root.
+    // Each attachment hangs off the first note showing it, else the root folder.
     const firstUse = new Map<FileId, DocId>()
     for (const [at, note] of notes.entries()) {
       for (const fileId of inVault[at]!.attachments) {
@@ -597,6 +601,7 @@ const resolveVault = (
     }
     return {
       rootId: target.rootId,
+      folders: preparedFolders,
       docs,
       attachments: attachments.map((file) => ({
         ...file,
@@ -607,8 +612,8 @@ const resolveVault = (
   })
 
 /**
- * Writes a resolved vault in the transaction: the docs and files, their links, one
- * `doc.vault_import` trail row on the root with the counts, and the finished import row.
+ * Writes a resolved vault in the transaction: the folders, docs and files, their links, one
+ * `doc.vault_import` trail row on the root folder with the counts, and the finished import row.
  */
 const writeVault = (importId: VaultImportId, vault: PreparedVault) =>
   Effect.gen(function* () {
@@ -620,6 +625,19 @@ const writeVault = (importId: VaultImportId, vault: PreparedVault) =>
     const scope = yield* scopeUnder(row.parentId)
     yield* reserveStorage(vault.attachments.reduce((sum, file) => sum + file.size, 0))
     const rootPosition = yield* positionAmong(row.parentId, undefined)
+    for (const folder of vault.folders) {
+      yield* createEntity({
+        id: folder.id,
+        type: "folder",
+        title: folder.title,
+        parentId: folder.parentId,
+        projectId: scope.projectId,
+      })
+      yield* docsStore.insertFolder({
+        id: folder.id,
+        position: folder.id === vault.rootId ? rootPosition : folder.position,
+      })
+    }
     const texts = new Map(vault.docs.map((doc) => [doc.id, jsonToSharedText(doc.json)]))
     for (const doc of vault.docs) {
       yield* createEntity({
@@ -647,12 +665,10 @@ const writeVault = (importId: VaultImportId, vault: PreparedVault) =>
     for (const doc of vault.docs) {
       const json = yield* vetLinkTargets(null, doc.json)
       stored.set(doc.id, json)
-      const root = doc.id === vault.rootId
       yield* docsStore.insertDoc({
         id: doc.id,
-        parentDocId: root ? scope.parentDocId : (doc.parentId as DocId),
         projectId: scope.projectId,
-        position: root ? rootPosition : doc.position,
+        position: doc.position,
         ydoc: jsonToState(json),
         content: json as Record<string, unknown>,
         contentText: texts.get(doc.id)!,
@@ -681,7 +697,7 @@ const writeVault = (importId: VaultImportId, vault: PreparedVault) =>
     yield* record({
       action: "doc.vault_import",
       entityId: vault.rootId,
-      entityType: "doc",
+      entityType: "folder",
       projectId: scope.projectId,
       details: {
         importId,
@@ -695,6 +711,17 @@ const writeVault = (importId: VaultImportId, vault: PreparedVault) =>
         issues: report.issues.length + report.moreIssues,
       },
     })
+    for (const folder of vault.folders) {
+      yield* emit({
+        _tag: "FolderChanged",
+        kind: "created",
+        folderId: folder.id,
+        entityId: folder.id,
+        projectId: scope.projectId,
+        actorId: userId,
+        version: 1,
+      })
+    }
     for (const doc of vault.docs) {
       yield* emit({
         _tag: "DocChanged",
@@ -711,18 +738,18 @@ const writeVault = (importId: VaultImportId, vault: PreparedVault) =>
       phase: "done",
       done: vault.docs.length,
       total: vault.docs.length,
-      rootDocId: vault.rootId,
+      rootFolderId: vault.rootId,
       report,
       failure: null,
       finishedAt: now,
     })
-    return { rootDocId: vault.rootId }
+    return { rootFolderId: vault.rootId }
   })
 
 /** The import itself, as its uploader: read and resolve outside the transaction, then write. */
 export const importVault = Command.make("doc.vault_import", {
   input: Schema.Struct({ importId: VaultImportId }),
-  output: Schema.Struct({ rootDocId: DocId }),
+  output: Schema.Struct({ rootFolderId: FolderId }),
   authorize: (input) =>
     Effect.gen(function* () {
       const row = yield* ownImport(input.importId)

@@ -13,7 +13,6 @@ import {
   ImportedDoc,
   ImportMarkdownInput,
   MoveDocInput,
-  MoveDocsInput,
   RenameDocInput,
   SetDocIconInput,
   SetDocRestrictedInput,
@@ -24,7 +23,16 @@ import {
 } from "@audit/domain/docs/schema"
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { Conflict, Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
-import { DocId, DocVersionId, EntityId, ProjectId, type UserId } from "@audit/domain/ids"
+import { minimumRole } from "@audit/domain/permissions"
+import { roleAtLeast } from "@audit/domain/roles"
+import {
+  DocId,
+  DocVersionId,
+  type EntityId,
+  type FolderId,
+  type ProjectId,
+  type UserId,
+} from "@audit/domain/ids"
 import type { ResourceAction } from "@audit/domain/permissions"
 import { Effect, Schema } from "effect"
 import { normalizeTag } from "@audit/domain/tags/schema"
@@ -34,50 +42,75 @@ import { syncDocTags, TAGS_PROPERTY } from "../tags/tags.ts"
 import * as Command from "../command.ts"
 import { Authz } from "../authz.ts"
 import { currentUser } from "../current-user.ts"
-import { checkVersion, createEntity, lockEntity, softDeleteTree, touchEntity } from "../entities.ts"
+import {
+  checkVersion,
+  createEntity,
+  lockEntity,
+  restoreTree,
+  softDeleteTree,
+  touchEntity,
+} from "../entities.ts"
 import type { EntityChanges } from "../entities.ts"
 import { resolveGrantee, resolvePrincipal } from "../projects/commands.ts"
 import { assertWritable } from "../projects/read.ts"
-import { diff, emit, nothingChanged, record } from "../trail.ts"
+import { diff, emit, record } from "../trail.ts"
 import { contentFingerprint, importMarkdown, replaceDocState, restoreVersion } from "./content.ts"
 import { markdownDoc } from "../rich-text.ts"
-import { loadDoc, positionAmong, toNode } from "./read.ts"
-import { type DocPatch, type DocRow, DocsReads, DocsStore } from "./ports.ts"
+import { loadDoc, loadFolder, positionAmong, toNode } from "./read.ts"
+import { type DocPatch, DocsReads, DocsStore } from "./ports.ts"
 import { snapshotDoc, toVersion } from "./versions.ts"
 import type { DocChanged } from "@audit/domain/events"
 import { newId } from "../shared/ids.ts"
 
 type DocChangeKind = (typeof DocChanged.Type)["kind"]
 
-/** Where a doc placed under `parentId` lives: its project (null in the space), and parent doc. */
+/** Where a doc or folder placed under `parentId` lives: its project, null in the space. */
 interface Scope {
   readonly projectId: ProjectId | null
-  readonly parentDocId: DocId | null
 }
 
 /**
- * Resolves a doc's parent (a project, the space or a doc) and checks the new placement is
- * writable: its project, and parent doc, of a doc placed under `parentId`.
+ * Resolves the parent of a doc or folder (a folder, a project or the space) and checks the new
+ * placement is writable: the project of a doc or folder placed under `parentId`.
  */
 export const scopeUnder = (parentId: EntityId) =>
   Effect.gen(function* () {
     const store = yield* DocsStore
     const entity = yield* store.findEntity(parentId)
     const parent = entity?.deletedAt === null ? entity : undefined
-    if (parent?.type === "space") return { projectId: null, parentDocId: null } satisfies Scope
+    if (parent?.type === "space") return { projectId: null } satisfies Scope
     if (parent?.type === "project") {
       const projectId = parentId as ProjectId
       yield* assertWritable(projectId)
-      return { projectId, parentDocId: null } satisfies Scope
+      return { projectId } satisfies Scope
     }
-    if (parent?.type === "doc") {
-      const parentDoc = yield* loadDoc(parentId as DocId)
-      if (parentDoc.projectId !== null) yield* assertWritable(parentDoc.projectId)
-      return { projectId: parentDoc.projectId, parentDocId: parentDoc.id } satisfies Scope
+    if (parent?.type === "folder") {
+      const folder = yield* loadFolder(parentId as FolderId)
+      if (folder.projectId !== null) yield* assertWritable(folder.projectId)
+      return { projectId: folder.projectId } satisfies Scope
     }
     return yield* new ValidationError({
-      message: "Docs live in a project, the space, or another doc",
+      message: "Docs and folders live in a folder, a project or the space",
       field: "parentId",
+    })
+  })
+
+/**
+ * Refuses, unless `accepted`, a move of the doc or folder `id` under `parentId` that changes who
+ * can see it (and so what is inside it): a `Conflict` whose `current` is `{ accessChange }`.
+ */
+export const requireAccessKept = (
+  id: EntityId,
+  parentId: EntityId,
+  accepted: boolean | undefined,
+) =>
+  Effect.gen(function* () {
+    if (accepted === true) return
+    const change = yield* (yield* DocsReads).accessChange(id, parentId)
+    if (change.gain === 0 && change.lose === 0) return
+    return yield* new Conflict({
+      message: "This move changes who can see it",
+      current: { accessChange: change },
     })
   })
 
@@ -184,7 +217,6 @@ export const insertNewDoc = (input: typeof CreateDocInput.Type) =>
     })
     yield* store.insertDoc({
       id,
-      parentDocId: scope.parentDocId,
       projectId: scope.projectId,
       position,
       icon: input.icon ?? null,
@@ -301,25 +333,16 @@ export const moveDoc = Command.make("doc.move", {
       yield* checkVersion(lock, input.version, { doc: input.docId })
       const before = yield* loadDoc(input.docId)
       if (before.projectId !== null) yield* assertWritable(before.projectId)
-      const reads = yield* DocsReads
-      const below = yield* reads.listSubtreeIds(input.docId)
-      if (below.some((id) => id === input.parentId)) {
-        return yield* new ValidationError({
-          message: "A doc cannot move into itself",
-          field: "parentId",
-        })
-      }
       const scope = yield* scopeUnder(input.parentId)
+      if (before.parentId !== input.parentId) {
+        yield* requireAccessKept(input.docId, input.parentId, input.acceptAccessChange)
+      }
       const position = yield* positionAmong(input.parentId, input.afterId)
       const version = yield* touchEntity(input.docId, {
         parentId: input.parentId,
         projectId: scope.projectId,
       })
-      yield* store.updateDoc(input.docId, {
-        parentDocId: scope.parentDocId,
-        projectId: scope.projectId,
-        position,
-      })
+      yield* store.updateDoc(input.docId, { projectId: scope.projectId, position })
       yield* store.updateSubtreeProject(input.docId, scope.projectId)
       yield* record({
         action: "doc.move",
@@ -341,42 +364,6 @@ export const moveDoc = Command.make("doc.move", {
     }),
 })
 
-/**
- * Moves several docs under one parent, in the given order after `afterId`, as one change: either
- * every doc moves or none does. Each move is a `doc.move` with its own checks, trail row and event.
- */
-export const moveDocs = Command.make("doc.move_many", {
-  input: MoveDocsInput,
-  output: Schema.Array(DocNode),
-  authorize: () => Effect.void,
-  run: (input) =>
-    Effect.gen(function* () {
-      const store = yield* DocsStore
-      yield* store.lockChildren([input.parentId])
-      // Every row before the first move, in id order: two bulk moves of the same docs in
-      // different orders then wait for each other instead of deadlocking.
-      for (const docId of input.docs.map((doc) => doc.docId).toSorted()) {
-        yield* lockEntity(docId, "doc")
-      }
-      const moved: Array<DocNode> = []
-      let afterId = input.afterId
-      for (const doc of input.docs) {
-        moved.push(
-          yield* moveDoc.execute({
-            docId: doc.docId,
-            parentId: input.parentId,
-            ...(afterId === undefined ? {} : { afterId }),
-            ...(doc.version === undefined ? {} : { version: doc.version }),
-          }),
-        )
-        afterId = doc.docId
-      }
-      // Each move above recorded its own `doc.move` row; this command writes nothing else.
-      yield* nothingChanged
-      return moved
-    }),
-})
-
 export const deleteDoc = Command.make("doc.delete", {
   input: Schema.Struct({ docId: DocId, ...DeleteDocInput.fields }),
   output: Schema.Void,
@@ -384,87 +371,17 @@ export const deleteDoc = Command.make("doc.delete", {
   run: (input) =>
     Effect.gen(function* () {
       const userId = yield* currentUser("doc.delete")
-      // Subpages the actor cannot see move up to the doc's parent: its list is locked before the
-      // doc's row, as in every placement.
-      const placed = yield* (yield* DocsReads).findDoc(input.docId)
-      if (placed !== undefined) yield* (yield* DocsStore).lockChildren([placed.parentId])
       const lock = yield* lockEntity(input.docId, "doc")
       yield* checkVersion(lock, input.version, { doc: input.docId })
       const doc = yield* loadDoc(input.docId)
       if (doc.projectId !== null) yield* assertWritable(doc.projectId)
-      const store = yield* DocsStore
-      const reads = yield* DocsReads
-      const authz = yield* Authz
-      // The live docs below the root, parents before children.
-      const children = new Map<DocId, Array<DocRow>>()
-      for (const id of yield* reads.listSubtreeIds(input.docId)) {
-        if (id === input.docId) continue
-        const row = yield* reads.findDoc(id)
-        if (row === undefined || row.parentDocId === null) continue
-        children.set(row.parentDocId, [...(children.get(row.parentDocId) ?? []), row])
-      }
-      const below: Array<DocRow> = []
-      const queue: Array<DocId> = [input.docId]
-      for (let parent = queue.shift(); parent !== undefined; parent = queue.shift()) {
-        for (const row of children.get(parent) ?? []) {
-          below.push(row)
-          queue.push(row.id)
-        }
-      }
-      // Every visible subpage goes too, so the actor must be allowed to delete each one. Subpages
-      // the actor cannot see are kept, moved up to the nearest surviving ancestor, so the delete
-      // neither destroys nor reveals them.
-      const removed = new Map<DocId, DocRow>([[input.docId, doc]])
-      const kept: Array<DocRow> = []
-      for (const row of below) {
-        if (!(yield* authz.can("entity.read", row.id))) {
-          kept.push(row)
-          continue
-        }
-        if (!(yield* canDeleteDoc(row.id, row.createdBy))) {
-          return yield* new Forbidden({
-            action: "doc.delete",
-            message: "This doc has subpages you cannot delete",
-          })
-        }
-        removed.set(row.id, row)
-      }
-      for (const row of kept) {
-        if (!removed.has(row.parentId as DocId)) continue
-        let ancestor = removed.get(row.parentId as DocId)!
-        while (ancestor.id !== input.docId && removed.has(ancestor.parentId as DocId)) {
-          ancestor = removed.get(ancestor.parentId as DocId)!
-        }
-        const parentId = ancestor.id === input.docId ? doc.parentId : ancestor.parentId
-        const parentDocId = ancestor.id === input.docId ? doc.parentDocId : (parentId as DocId)
-        const position = yield* positionAmong(parentId, undefined)
-        const version = yield* touchEntity(row.id, { parentId })
-        yield* store.updateDoc(row.id, { parentDocId, position })
-        yield* record({
-          action: "doc.move",
-          entityId: row.id,
-          entityType: "doc",
-          projectId: row.projectId,
-          details: { from: row.parentId, to: parentId, reason: "parent_deleted" },
-        })
-        yield* emit({
-          _tag: "DocChanged",
-          kind: "moved",
-          docId: row.id,
-          entityId: row.id,
-          projectId: row.projectId,
-          actorId: userId,
-          version,
-        })
-      }
-      const at = new Date()
-      for (const id of removed.keys()) yield* softDeleteTree(id, at)
+      // Its comments and attachments go with it.
+      yield* softDeleteTree(input.docId, new Date())
       yield* record({
         action: "doc.delete",
         entityId: input.docId,
         entityType: "doc",
         projectId: doc.projectId,
-        details: { removed: removed.size },
       })
       yield* emit({
         _tag: "DocChanged",
@@ -475,6 +392,62 @@ export const deleteDoc = Command.make("doc.delete", {
         actorId: userId,
         version: lock.version + 1,
       })
+    }),
+})
+
+/**
+ * Brings a deleted doc back where it was, with the comments and attachments deleted with it: the
+ * undo of `deleteDoc`. Its folder must still exist; the actor must have been allowed to delete it.
+ */
+export const restoreDoc = Command.make("doc.restore", {
+  input: Schema.Struct({ docId: DocId }),
+  output: DocNode,
+  authorize: (input) =>
+    Effect.gen(function* () {
+      const authz = yield* Authz
+      const store = yield* DocsStore
+      const userId = actorUserId(yield* CurrentActor)
+      const entity = yield* store.findEntity(input.docId)
+      const role = userId === null ? null : yield* authz.roleOn(userId, input.docId)
+      if (entity?.type !== "doc" || entity.deletedAt === null || role === null) {
+        return yield* new NotFound({ entity: "doc", id: input.docId })
+      }
+      const own = entity.createdBy !== null && entity.createdBy === userId
+      if (!roleAtLeast(role, minimumRole(own ? "doc.delete_own" : "doc.delete"))) {
+        return yield* new Forbidden({
+          action: "doc.restore",
+          message: "Only the creator or a manager can restore this doc",
+        })
+      }
+    }),
+  run: (input) =>
+    Effect.gen(function* () {
+      const store = yield* DocsStore
+      const userId = yield* currentUser("doc.restore")
+      const entity = yield* store.findEntity(input.docId)
+      if (entity === undefined || entity.deletedAt === null || entity.parentId === null) {
+        return yield* new NotFound({ entity: "doc", id: input.docId })
+      }
+      yield* store.lockChildren([entity.parentId])
+      const scope = yield* scopeUnder(entity.parentId)
+      yield* restoreTree(input.docId, entity.deletedAt)
+      const doc = yield* loadDoc(input.docId)
+      yield* record({
+        action: "doc.restore",
+        entityId: input.docId,
+        entityType: "doc",
+        projectId: scope.projectId,
+      })
+      yield* emit({
+        _tag: "DocChanged",
+        kind: "restored",
+        docId: input.docId,
+        entityId: input.docId,
+        projectId: scope.projectId,
+        actorId: userId,
+        version: doc.version,
+      })
+      return toNode(doc)
     }),
 })
 
@@ -643,7 +616,7 @@ export const grantDocAccess = Command.make("doc.access.grant", {
       const principal = yield* resolveGrantee(input, doc.projectId)
       yield* store.deleteAccess(input.docId, principal)
       yield* store.insertAccess({
-        docId: input.docId,
+        resourceId: input.docId,
         principal,
         role: input.role,
         grantedBy: userId,

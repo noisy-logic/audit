@@ -16,6 +16,7 @@
     "rrule-temporal": "2.3.0"
   },
   "devDependencies": {
-    "@audit/testkit": "workspace:*"
+    "@audit/testkit": "workspace:*",
+    "@audit/web-core": "workspace:*"
   }
 }

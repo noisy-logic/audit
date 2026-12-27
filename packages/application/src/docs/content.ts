@@ -341,19 +341,14 @@ export const exportDoc = (docId: DocId, format: ExportFormat, mode: MarkdownMode
     } satisfies ExportedDoc
   })
 
-/** Where a doc created under `parentId` lives: its project (null in the space) and parent doc. */
+/** The project a doc created under `parentId` (a folder, a project or the space) lives in. */
 const placementUnder = (parentId: EntityId) =>
   Effect.gen(function* () {
     const store = yield* DocsStore
     const parent = yield* store.findEntity(parentId)
-    if (parent?.type === "project") {
-      return { projectId: parentId as ProjectId, parentDocId: null }
+    return {
+      projectId: parent?.type === "project" ? (parentId as ProjectId) : (parent?.projectId ?? null),
     }
-    if (parent?.type === "doc") {
-      const parentDoc = yield* loadDoc(parentId as DocId)
-      return { projectId: parentDoc.projectId, parentDocId: parentDoc.id as DocId }
-    }
-    return { projectId: parent?.projectId ?? null, parentDocId: null }
   })
 
 /**
@@ -421,7 +416,6 @@ export const importMarkdown = (input: ImportMarkdownInput, parsed: JsonNode, cre
     const stored = resolveSameNoteLinks(id, json)
     yield* store.insertDoc({
       id,
-      parentDocId: placement.parentDocId,
       projectId: placement.projectId,
       position: yield* positionAmong(input.parentId as EntityId, undefined),
       ydoc: jsonToState(stored),

@@ -34,6 +34,7 @@ import {
 import {
   checkSealedKey,
   checkTrail,
+  checkVaultRoundTrip,
   compareSnapshots,
   type Expected,
   PASSWORD,
@@ -147,6 +148,7 @@ try {
   const owner = new Session(origin, ownerEmail)
   if ((await owner.signIn(PASSWORD)) !== 200) throw new Error("the owner cannot sign in")
   await checkSealedKey(owner, expected.providerId, mock)
+  await checkVaultRoundTrip(owner, releasedUrl)
   await checkTrail(owner)
   console.log("Upgrade test passed.")
 } catch (error) {

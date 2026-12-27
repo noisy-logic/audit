@@ -1,5 +1,6 @@
 /**
- * Docs persistence: doc rows with their entity fields, versions, access grants and doc comments.
+ * Docs persistence: doc and folder rows with their entity fields, versions, access grants and doc
+ * comments.
  */
 import {
   type DailyScope,
@@ -7,6 +8,9 @@ import {
   DocsReads,
   DocsStore,
   type DocPrincipal,
+  type FolderRow,
+  type TitledDocRow,
+  type TreeItemRow,
 } from "@audit/application/docs/ports"
 import {
   accessEntries,
@@ -15,14 +19,17 @@ import {
   docs,
   docVersions,
   entities,
+  folders,
   projects,
   userProfiles,
 } from "@audit/db/schema"
-import type { DocComment, DocProperties } from "@audit/domain/docs/schema"
-import type { CommentId, DocId, EntityId, ProjectId, UserId } from "@audit/domain/ids"
+import type { Actor } from "@audit/domain/actor"
+import type { DocComment, DocProperties, FolderCrumb } from "@audit/domain/docs/schema"
+import type { CommentId, DocId, EntityId, FolderId, ProjectId, UserId } from "@audit/domain/ids"
 import { and, asc, desc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
+import { accessChange } from "./access.ts"
 import { visibilityCondition } from "./authz.ts"
 
 /** Docs of a daily-notes scope: a person's private docs, or a project's shared ones. */
@@ -31,19 +38,61 @@ const dailyScope = (scope: DailyScope) =>
     ? and(eq(docs.projectId, scope.projectId), isNull(docs.personalOwnerId))
     : and(eq(docs.personalOwnerId, scope.ownerId), isNull(docs.projectId))
 
-/** Matches the access row for one principal on one doc. */
-const principalMatch = (docId: DocId, principal: DocPrincipal) =>
+/** The "Daily notes" folder of a daily-notes scope. */
+const dailyFolderScope = (scope: DailyScope) =>
+  scope.ownerId === undefined
+    ? and(eq(entities.projectId, scope.projectId), isNull(folders.personalOwnerId))
+    : and(eq(folders.personalOwnerId, scope.ownerId), isNull(entities.projectId))
+
+/** Matches the access row for one principal on one doc or folder. */
+const principalMatch = (resourceId: EntityId, principal: DocPrincipal) =>
   principal.principalType === "role"
     ? and(
-        eq(accessEntries.resourceId, docId),
+        eq(accessEntries.resourceId, resourceId),
         eq(accessEntries.principalType, "role"),
         eq(accessEntries.principalRole, principal.principalRole),
       )
     : and(
-        eq(accessEntries.resourceId, docId),
+        eq(accessEntries.resourceId, resourceId),
         eq(accessEntries.principalType, principal.principalType),
         eq(accessEntries.principalId, principal.principalId),
       )
+
+/**
+ * The live docs and folders inside `folderId` at any depth (`id`, `type`, `parent_id`, `title`,
+ * `created_by`, `depth`), each after the folder holding it.
+ */
+const folderContents = (folderId: FolderId) => sql`
+  with recursive tree(id, type, parent_id, title, created_by, depth) as (
+    select e.id, e.type, e.parent_id, e.title, e.created_by, 1 from entities e
+    where e.parent_id = ${folderId} and e.deleted_at is null and e.type in ('doc', 'folder')
+    union all
+    select e.id, e.type, e.parent_id, e.title, e.created_by, t.depth + 1
+    from entities e join tree t on e.parent_id = t.id
+    where t.type = 'folder' and e.deleted_at is null and e.type in ('doc', 'folder')
+  ) cycle id set is_cycle using visited
+  select id, type, parent_id, title, created_by, depth from tree where not is_cycle`
+
+/**
+ * The titles of the folders above the entity in `idColumn`, outermost first, as a `text[]`; a
+ * folder `viewer` cannot see is `hidden` (`''` for link paths, which no path names; `null` to
+ * show). Its aliases start with `ft_` so they never shadow the caller's inside `idColumn`.
+ */
+export const folderTitles = (viewer: Actor, idColumn: SQL, hidden: SQL) => sql<
+  Array<string | null>
+>`(
+  with recursive ft_up(id, parent_id, type, title, depth) as (
+    select ft_p.id, ft_p.parent_id, ft_p.type, ft_p.title, 1 from entities ft_p
+    where ft_p.id = (select ft_c.parent_id from entities ft_c where ft_c.id = ${idColumn})
+    union all
+    select ft_p.id, ft_p.parent_id, ft_p.type, ft_p.title, ft_up.depth + 1
+    from ft_up join entities ft_p on ft_p.id = ft_up.parent_id where ft_up.type = 'folder'
+  ) cycle id set is_cycle using visited
+  select coalesce(array_agg(
+    case when ${visibilityCondition(viewer, sql`ft_up.id`)} then ft_up.title else ${hidden} end
+    order by ft_up.depth desc), '{}')
+  from ft_up where ft_up.type = 'folder' and not ft_up.is_cycle
+)`
 
 export const DocsStoreLive = Layer.effect(
   DocsStore,
@@ -55,6 +104,7 @@ export const DocsStoreLive = Layer.effect(
         db
           .select({
             type: entities.type,
+            parentId: entities.parentId,
             projectId: entities.projectId,
             createdBy: entities.createdBy,
             deletedAt: entities.deletedAt,
@@ -67,6 +117,7 @@ export const DocsStoreLive = Layer.effect(
                 ? undefined
                 : {
                     type: row.type,
+                    parentId: row.parentId as EntityId | null,
                     projectId: row.projectId as ProjectId | null,
                     createdBy: row.createdBy as UserId | null,
                     deletedAt: row.deletedAt,
@@ -97,12 +148,12 @@ export const DocsStoreLive = Layer.effect(
           .where(eq(entities.id, docId))
           .pipe(Effect.asVoid, Effect.orDie),
 
-      updateSubtreeProject: (docId, projectId) =>
+      updateSubtreeProject: (id, projectId) =>
         db
           .execute(
             sql`
               with recursive subtree(id) as (
-                select id from entities where parent_id = ${docId}
+                select id from entities where parent_id = ${id}
                 union all
                 select e.id from entities e join subtree s on e.parent_id = s.id
               ) cycle id set is_cycle using visited,
@@ -115,23 +166,54 @@ export const DocsStoreLive = Layer.effect(
           )
           .pipe(Effect.asVoid, Effect.orDie),
 
-      deleteAccess: (docId, principal) =>
+      deleteAccess: (resourceId, principal) =>
         db
           .delete(accessEntries)
-          .where(principalMatch(docId, principal))
+          .where(principalMatch(resourceId, principal))
           .pipe(Effect.asVoid, Effect.orDie),
 
       insertAccess: (grant) =>
         db
           .insert(accessEntries)
           .values({
-            resourceId: grant.docId,
+            resourceId: grant.resourceId,
             principalType: grant.principal.principalType,
             principalId: grant.principal.principalId,
             principalRole: grant.principal.principalRole,
             role: grant.role,
             grantedBy: grant.grantedBy,
           })
+          .pipe(Effect.asVoid, Effect.orDie),
+
+      copyAccess: (fromId, toId, grantedBy) =>
+        db
+          .execute(
+            sql`insert into access_entries
+                (resource_id, principal_type, principal_id, principal_role, role, granted_by)
+              select ${toId}, principal_type, principal_id, principal_role, role, ${grantedBy}
+              from access_entries where resource_id = ${fromId}`,
+          )
+          .pipe(Effect.asVoid, Effect.orDie),
+
+      insertFolder: (folder) => db.insert(folders).values(folder).pipe(Effect.asVoid, Effect.orDie),
+
+      setFolderPosition: (folderId, position) =>
+        db
+          .update(folders)
+          .set({ position })
+          .where(eq(folders.id, folderId))
+          .pipe(Effect.asVoid, Effect.orDie),
+
+      copyDoc: (fromId, toId, position, editedBy) =>
+        db
+          .execute(
+            sql`insert into docs (id, project_id, position, icon, ydoc, content, content_text,
+                last_edited_by, last_edited_at, owner_user_id, aliases, personal_owner_id,
+                properties)
+              select ${toId}, project_id, ${position}, icon, ydoc, content, content_text,
+                ${editedBy}, now(), ${editedBy}, aliases, personal_owner_id, properties
+              from docs where id = ${fromId}`,
+          )
           .pipe(Effect.asVoid, Effect.orDie),
 
       insertVersion: (docId, state, kind, label, createdBy) =>
@@ -311,7 +393,6 @@ export const DocsReadsLive = Layer.effect(
         .select({
           id: docs.id,
           parentId: entities.parentId,
-          parentDocId: docs.parentDocId,
           projectId: docs.projectId,
           title: entities.title,
           icon: docs.icon,
@@ -327,7 +408,6 @@ export const DocsReadsLive = Layer.effect(
           createdBy: entities.createdBy,
           personalOwnerId: docs.personalOwnerId,
           dailyDate: docs.dailyDate,
-          dailyFolder: docs.dailyFolder,
           properties: docs.properties,
           aliases: docs.aliases,
         })
@@ -340,7 +420,6 @@ export const DocsReadsLive = Layer.effect(
             rows.map((row): DocRow => ({
               id: row.id as DocId,
               parentId: row.parentId as EntityId,
-              parentDocId: row.parentDocId as DocId | null,
               projectId: row.projectId as ProjectId | null,
               title: row.title,
               icon: row.icon,
@@ -356,13 +435,62 @@ export const DocsReadsLive = Layer.effect(
               createdBy: row.createdBy as UserId | null,
               personalOwnerId: row.personalOwnerId as UserId | null,
               dailyDate: row.dailyDate,
-              dailyFolder: row.dailyFolder,
               properties: row.properties as DocProperties,
               aliases: row.aliases,
             })),
           ),
           Effect.orDie,
         )
+
+    /** Folder rows matching `where`, live or not, by position (byte order). */
+    const selectFoldersAny = (where: SQL | undefined) =>
+      db
+        .select({
+          id: folders.id,
+          parentId: entities.parentId,
+          projectId: entities.projectId,
+          title: entities.title,
+          position: folders.position,
+          restricted: entities.restricted,
+          personalOwnerId: folders.personalOwnerId,
+          dailyFolder: folders.dailyFolder,
+          createdBy: entities.createdBy,
+          createdAt: entities.createdAt,
+          updatedAt: entities.updatedAt,
+          version: entities.version,
+          deletedAt: entities.deletedAt,
+        })
+        .from(folders)
+        .innerJoin(entities, eq(entities.id, folders.id))
+        .where(where)
+        .orderBy(asc(sql`${folders.position} collate "C"`), asc(folders.id))
+        .pipe(
+          Effect.map((rows) =>
+            rows.map((row) => ({
+              id: row.id as FolderId,
+              parentId: row.parentId as EntityId,
+              projectId: row.projectId as ProjectId | null,
+              title: row.title,
+              position: row.position,
+              restricted: row.restricted,
+              personalOwnerId: row.personalOwnerId as UserId | null,
+              dailyFolder: row.dailyFolder,
+              createdBy: row.createdBy as UserId | null,
+              createdAt: row.createdAt,
+              updatedAt: row.updatedAt,
+              version: row.version,
+              deletedAt: row.deletedAt,
+            })),
+          ),
+          Effect.orDie,
+        )
+
+    /** Live folder rows matching `where`, by position (byte order). */
+    const selectFolders = (where: SQL | undefined) =>
+      selectFoldersAny(and(isNull(entities.deletedAt), where)).pipe(
+        // Every row is live: the `deletedAt` they carry is null and goes unread.
+        Effect.map((rows): ReadonlyArray<FolderRow> => rows),
+      )
 
     /** Version rows matching `where`, newest first, with their JSON content. */
     const selectVersions = (where: SQL | undefined) =>
@@ -385,7 +513,32 @@ export const DocsReadsLive = Layer.effect(
     return DocsReads.of({
       findDoc: (docId) => selectDocs(eq(docs.id, docId)).pipe(Effect.map(([row]) => row)),
 
-      listDocsUnder: (parentId) => selectDocs(eq(entities.parentId, parentId)),
+      findFolder: (folderId) =>
+        selectFolders(eq(folders.id, folderId)).pipe(Effect.map(([row]) => row)),
+
+      findDeletedFolder: (folderId) =>
+        selectFoldersAny(and(eq(folders.id, folderId), isNotNull(entities.deletedAt))).pipe(
+          Effect.map(([row]) =>
+            row?.deletedAt === null || row === undefined
+              ? undefined
+              : { ...row, deletedAt: row.deletedAt },
+          ),
+        ),
+
+      listSiblings: (parentId) =>
+        db
+          .execute<{ id: string; title: string; position: string }>(
+            sql`select e.id, e.title, coalesce(d.position, f.position) as position
+              from entities e
+              left join docs d on d.id = e.id
+              left join folders f on f.id = e.id
+              where e.parent_id = ${parentId} and e.type in ('doc', 'folder')
+              order by coalesce(d.position, f.position) collate "C", e.id`,
+          )
+          .pipe(
+            Effect.map((result) => result.rows.map((row) => ({ ...row, id: row.id as EntityId }))),
+            Effect.orDie,
+          ),
 
       listProjectDocs: (viewer, projectId) =>
         selectDocs(
@@ -395,24 +548,99 @@ export const DocsReadsLive = Layer.effect(
       listSpaceDocs: (viewer) =>
         selectDocs(and(isNull(docs.projectId), visibilityCondition(viewer, sql`${entities.id}`))),
 
-      listSubtreeIds: (docId) =>
+      listProjectFolders: (viewer, projectId) =>
+        selectFolders(
+          and(eq(entities.projectId, projectId), visibilityCondition(viewer, sql`${entities.id}`)),
+        ),
+
+      listSpaceFolders: (viewer) =>
+        selectFolders(
+          and(isNull(entities.projectId), visibilityCondition(viewer, sql`${entities.id}`)),
+        ),
+
+      listFolderContents: (folderId) =>
         db
-          .select({ id: docs.id })
-          .from(docs)
-          .where(
-            sql`${docs.id} in (
-              with recursive subtree as (
-                select id from docs where id = ${docId}
-                union all
-                select d.id from docs d join subtree s on d.parent_doc_id = s.id
-              ) cycle id set is_cycle using visited
-              select id from subtree
-            )`,
-          )
+          .execute<{
+            id: string
+            type: "doc" | "folder"
+            parent_id: string
+            title: string
+            created_by: string | null
+          }>(sql`select * from (${folderContents(folderId)}) c order by c.depth, c.id`)
           .pipe(
-            Effect.map((rows) => rows.map((row) => row.id as DocId)),
+            Effect.map((result) =>
+              result.rows.map((row): TreeItemRow => ({
+                id: row.id as EntityId,
+                type: row.type,
+                parentId: row.parent_id as EntityId,
+                title: row.title,
+                createdBy: row.created_by as UserId | null,
+              })),
+            ),
             Effect.orDie,
           ),
+
+      listFolderDocs: (viewer, folderId) =>
+        selectDocs(
+          and(
+            sql`${docs.id} in (select c.id from (${folderContents(folderId)}) c)`,
+            visibilityCondition(viewer, sql`${entities.id}`),
+          ),
+        ),
+
+      listFolderFolders: (viewer, folderId) =>
+        selectFolders(
+          and(
+            sql`${folders.id} in (select c.id from (${folderContents(folderId)}) c)`,
+            visibilityCondition(viewer, sql`${entities.id}`),
+          ),
+        ),
+
+      isInFolder: (id, folderId) =>
+        db
+          .execute<{ inside: boolean }>(
+            sql`with recursive up(id, parent_id) as (
+                select e.id, e.parent_id from entities e where e.id = ${id}
+                union all
+                select e.id, e.parent_id from entities e join up on e.id = up.parent_id
+              ) cycle id set is_cycle using visited
+              select exists (select 1 from up where up.id = ${folderId}) as inside`,
+          )
+          .pipe(
+            Effect.map((result) => result.rows[0]?.inside === true),
+            Effect.orDie,
+          ),
+
+      folderPath: (viewer, id) =>
+        db
+          .execute<{ id: string; title: string | null }>(
+            sql`with recursive up(id, parent_id, type, title, depth) as (
+                select p.id, p.parent_id, p.type, p.title, 1 from entities p
+                where p.id = (select c.parent_id from entities c where c.id = ${id})
+                union all
+                select p.id, p.parent_id, p.type, p.title, up.depth + 1
+                from up join entities p on p.id = up.parent_id where up.type = 'folder'
+              ) cycle id set is_cycle using visited
+              select up.id,
+                case when ${visibilityCondition(viewer, sql`up.id`)} then up.title end as title
+              from up where up.type = 'folder' and not up.is_cycle
+              order by up.depth desc`,
+          )
+          .pipe(
+            Effect.map((result) =>
+              result.rows.map((row): FolderCrumb => ({ id: row.id as FolderId, title: row.title })),
+            ),
+            Effect.orDie,
+          ),
+
+      accessChange: (id, parentId) =>
+        db.execute<{ gain: number; lose: number }>(accessChange(id, parentId)).pipe(
+          Effect.map((result) => ({
+            gain: result.rows[0]?.gain ?? 0,
+            lose: result.rows[0]?.lose ?? 0,
+          })),
+          Effect.orDie,
+        ),
 
       findDocState: (docId) =>
         db
@@ -538,7 +766,7 @@ export const DocsReadsLive = Layer.effect(
           ),
 
       findDailyFolder: (scope) =>
-        selectDocs(and(dailyScope(scope), eq(docs.dailyFolder, true))).pipe(
+        selectFolders(and(dailyFolderScope(scope), eq(folders.dailyFolder, true))).pipe(
           Effect.map(([row]) => row),
         ),
 
@@ -548,6 +776,8 @@ export const DocsReadsLive = Layer.effect(
         ),
 
       listPersonalDocs: (ownerId) => selectDocs(eq(docs.personalOwnerId, ownerId)),
+
+      listPersonalFolders: (ownerId) => selectFolders(eq(folders.personalOwnerId, ownerId)),
 
       projectDailyNotes: (projectId) =>
         db
@@ -582,20 +812,28 @@ export const DocsReadsLive = Layer.effect(
           .pipe(Effect.orDie),
 
       listVisibleDocsTitled: (viewer, titles) =>
-        titles.length === 0
-          ? Effect.succeed([])
-          : selectDocs(
-              and(
-                or(
-                  inArray(
-                    sql`lower(${entities.title})`,
-                    titles.map((title) => title.toLowerCase()),
-                  ),
-                  sql`exists (select 1 from unnest(${docs.aliases}) as a(alias) where lower(a.alias) in ${titles.map((title) => title.toLowerCase())})`,
-                ),
-                visibilityCondition(viewer, sql`${entities.id}`),
+        Effect.gen(function* () {
+          if (titles.length === 0) return []
+          const lower = titles.map((title) => title.toLowerCase())
+          const rows = yield* selectDocs(
+            and(
+              or(
+                inArray(sql`lower(${entities.title})`, lower),
+                sql`exists (select 1 from unnest(${docs.aliases}) as a(alias) where lower(a.alias) in ${lower})`,
               ),
+              visibilityCondition(viewer, sql`${entities.id}`),
             ),
+          )
+          if (rows.length === 0) return []
+          const paths = yield* db
+            .execute<{ id: string; folders: string[] }>(
+              sql`select e.id, ${folderTitles(viewer, sql`e.id`, sql`''`)} as folders
+                from entities e where e.id in ${rows.map((row) => row.id)}`,
+            )
+            .pipe(Effect.orDie)
+          const byId = new Map(paths.rows.map((row) => [row.id, row.folders]))
+          return rows.map((row): TitledDocRow => ({ ...row, folders: byId.get(row.id) ?? [] }))
+        }),
     })
   }),
 )

@@ -5,7 +5,7 @@ import { VaultImportStore, type VaultImportRow } from "@audit/application/vault/
 import { vaultImports } from "@audit/db/schema"
 import type { VaultImportFailure, VaultImportReport } from "@audit/domain/docs/vault"
 import type { VaultImportId } from "@audit/domain/docs/vault"
-import type { DocId, EntityId, UserId } from "@audit/domain/ids"
+import type { EntityId, FolderId, UserId } from "@audit/domain/ids"
 import { eq } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
@@ -35,7 +35,7 @@ export const VaultImportStoreLive = Layer.effect(
                     id: row.id as VaultImportId,
                     createdBy: row.createdBy as UserId,
                     parentId: row.parentId as EntityId,
-                    rootDocId: row.rootDocId as DocId | null,
+                    rootFolderId: row.rootFolderId as FolderId | null,
                     report: row.report as VaultImportReport | null,
                     failure: row.failure as VaultImportFailure | null,
                   },

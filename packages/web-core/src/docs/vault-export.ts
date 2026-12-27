@@ -6,7 +6,7 @@ import { toast } from "../toast.ts"
 import { responseError } from "../upload.ts"
 
 /**
- * Downloads a vault `.zip`: a doc's subtree or a project's docs (`rootId`), or without one the
+ * Downloads a vault `.zip`: a folder with what is inside it, one doc, or a project's docs (`rootId`), or without one the
  * whole workspace. POST keeps the export (and its trail row) out of cross-site navigations; the zip
  * is saved from an object URL under the name the server gives it.
  */

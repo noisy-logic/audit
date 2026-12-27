@@ -42,8 +42,8 @@ interface CoreRouteRow {
  * The paths the web's entity links use: a task by key and number, a doc under its project (space
  * docs under `/docs`), a project's page, a board on its project, a channel, a message in its
  * channel, a person the conversation with them, a team its page (the project settings for a
- * project's own team) and a file its preview (`/files/<id>`, served outside the app). Comments,
- * spaces and folders have no page of their own.
+ * project's own team), a folder its project's or the space's docs revealing it, and a file its
+ * preview (`/files/<id>`, served outside the app). Comments and spaces have no page of their own.
  */
 const coreHref = (row: CoreRouteRow): string | null => {
   const key = row.project_key
@@ -52,6 +52,8 @@ const coreHref = (row: CoreRouteRow): string | null => {
       return key === null || row.number === null ? null : `/p/${key}/t/${row.number}`
     case "doc":
       return key === null ? `/docs/${row.id}` : `/p/${key}/docs/${row.id}`
+    case "folder":
+      return key === null ? `/docs?folder=${row.id}` : `/p/${key}/docs?folder=${row.id}`
     case "project":
       return row.own_key === null ? null : `/p/${row.own_key}`
     case "board":

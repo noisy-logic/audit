@@ -40,6 +40,7 @@ interface Live extends Sequenced {
 const workspaceEvents: Partial<Record<DomainEvent["_tag"], true>> = {
   MembersChanged: true,
   DocChanged: true,
+  FolderChanged: true,
   InvitesChanged: true,
   TeamsChanged: true,
   RolesChanged: true,

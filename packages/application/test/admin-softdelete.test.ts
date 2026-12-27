@@ -5,6 +5,7 @@ import { purgeSoftDeleted } from "@audit/application/admin/retention"
 import { softDeleteEntity } from "@audit/application/entities"
 import { uploadFile } from "@audit/application/files/commands"
 import { createDoc } from "@audit/application/docs/commands"
+import { createFolder } from "@audit/application/docs/folders"
 import { createProject, deleteProject, restoreProject } from "@audit/application/projects/commands"
 import { defaultBoardId } from "@audit/application/projects/read"
 import { createTask } from "@audit/application/tasks/commands"
@@ -48,7 +49,10 @@ const retire = async (id: string, days: number) => {
     update entities set deleted_at = now() - ${`${days} days`}::interval where id = ${id}`
 }
 
-const rowCount = async (table: "tasks" | "docs" | "messages" | "entities", id: string) => {
+const rowCount = async (
+  table: "tasks" | "docs" | "folders" | "messages" | "entities",
+  id: string,
+) => {
   const rows = await database.superuser.unsafe(`select id from ${table} where id = $1`, [id])
   return rows.length
 }
@@ -117,12 +121,16 @@ describe("soft-delete retention", () => {
     expect(await blobAt(`originals/${file.id}`)).toBeNull()
   })
 
-  test("expired task, doc and message go with their children and type rows", async () => {
+  test("expired task, folder, doc and message go with their children and type rows", async () => {
     const task = await runAs(database, owner.actor)(createTask.execute({ boardId, title: "Gone" }))
     const subtask = await runAs(
       database,
       owner.actor,
     )(createTask.execute({ boardId, title: "Gone sub", parentId: task.id }))
+    const folder = await runAs(
+      database,
+      owner.actor,
+    )(createFolder.execute({ parentId: projectId, title: "Gone folder" }))
     const doc = await runAs(
       database,
       owner.actor,
@@ -130,7 +138,7 @@ describe("soft-delete retention", () => {
     const child = await runAs(
       database,
       owner.actor,
-    )(createDoc.execute({ parentId: doc.id as EntityId, title: "Gone child" }))
+    )(createDoc.execute({ parentId: folder.id as EntityId, title: "Gone child" }))
     const channel = await runAs(
       database,
       owner.actor,
@@ -144,7 +152,7 @@ describe("soft-delete retention", () => {
       owner.actor,
     )(postMessage.execute({ channelId: channel.id, body: body("reply"), threadRootId: message.id }))
 
-    const ids = [task.id, subtask.id, doc.id, child.id, message.id, reply.id]
+    const ids = [task.id, subtask.id, folder.id, doc.id, child.id, message.id, reply.id]
     for (const id of ids) await retire(id, 3)
 
     const result = await runAs(database, system)(purgeSoftDeleted)
@@ -153,6 +161,7 @@ describe("soft-delete retention", () => {
     for (const id of ids) expect(await rowCount("entities", id)).toBe(0)
     expect(await rowCount("tasks", task.id)).toBe(0)
     expect(await rowCount("tasks", subtask.id)).toBe(0)
+    expect(await rowCount("folders", folder.id)).toBe(0)
     expect(await rowCount("docs", doc.id)).toBe(0)
     expect(await rowCount("docs", child.id)).toBe(0)
     expect(await rowCount("messages", message.id)).toBe(0)

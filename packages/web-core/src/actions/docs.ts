@@ -1,51 +1,120 @@
 import { t } from "@lingui/core/macro"
-import type { DocDetail, DocNode } from "@audit/domain/docs/schema"
+import type { DocDetail, DocNode, DocTree } from "@audit/domain/docs/schema"
+import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { Me } from "@audit/domain/identity/schema"
-import type { DocId } from "@audit/domain/ids"
-import { callApi } from "../api.ts"
-import { docKeys, docQuery, docTreeQuery } from "../docs/queries.ts"
-import { type MoveTarget, moveDown, moveFor, moveUp, subtreeIds } from "../docs/tree.ts"
+import type { DocId, EntityId, ProjectId } from "@audit/domain/ids"
+import { docQuery, docTreeQuery } from "../docs/queries.ts"
+import {
+  type AccessConfirmation,
+  deleteItemsMutation,
+  moveItemsMutation,
+  type MoveRequest,
+} from "../docs/explorer-mutations.ts"
+import { altMove } from "../docs/explorer-keys.ts"
+import { explorerTree, type ExplorerTree } from "../docs/tree.ts"
 import { exportVault } from "../docs/vault-export.ts"
-import { docHref } from "../entity-links.ts"
-import { type ActionContext, absoluteHref, copyText, done, go, runAction } from "./run.ts"
+import { docHref, folderHref } from "../entity-links.ts"
+import { toast } from "../toast.ts"
+import { type ActionContext, absoluteHref, copyText, go, mutate } from "./run.ts"
 import type { ActionGroup, EntityAction, Loaded, TargetOf } from "./types.ts"
 
 /** What the doc menu reads, loaded once the menu opens. */
 export const docActionQueries = (doc: DocNode) => ({
-  detail: docQuery(doc.id as DocId),
+  detail: docQuery(doc.id),
   tree: docTreeQuery(doc.projectId),
 })
 
 export interface DocActionData {
   readonly detail: Loaded<DocDetail>
-  readonly tree: Loaded<ReadonlyArray<DocNode>>
+  readonly tree: Loaded<DocTree>
   readonly me: Me | undefined
 }
 
-/** Moves a doc in the tree and refreshes doc caches. Shared by row menus and drag and drop. */
-export const moveDoc = (
+/** The project of a tree, or the space's id: the parent of its top level. */
+export const treeScope = (projectId: ProjectId | null): EntityId => projectId ?? WORKSPACE_SPACE_ID
+
+/**
+ * A move confirmation as a notice, for menus that have no dialog of their own: its button sends
+ * the move again with the change accepted.
+ */
+export const confirmInNotice =
+  (context: ActionContext) =>
+  (confirmation: AccessConfirmation): void =>
+    toast({
+      title: confirmation.title,
+      description: confirmation.description,
+      duration: Number.POSITIVE_INFINITY,
+      action: {
+        label: confirmation.confirmLabel,
+        onClick: () => moveItems(context, confirmation.retry, confirmInNotice(context)),
+      },
+    })
+
+/**
+ * Moves docs and folders with the explorer's optimistic update. A move that changes who can see
+ * something goes to `onAccessChange` (the view's confirmation dialog), else to a notice.
+ */
+export const moveItems = (
   context: ActionContext,
-  docId: DocId,
-  plan: MoveTarget | undefined,
-  message: string,
+  request: MoveRequest,
+  onAccessChange: (confirmation: AccessConfirmation) => void = confirmInNotice(context),
 ): void => {
-  if (plan === undefined) return
-  const { queryClient } = context
-  runAction(() => callApi((api) => api.docs.move({ params: { docId }, payload: plan })), {
-    invalidate: () => queryClient.invalidateQueries({ queryKey: ["docs"] }),
-    after: () => {
-      done(message)
-      void queryClient.invalidateQueries({ queryKey: docKeys.doc(docId) })
-    },
-  })
+  mutate(context.queryClient, moveItemsMutation(context.queryClient, onAccessChange), request)
+}
+
+/** Move up, down, out of its folder and into the folder above, as Alt and an arrow do. */
+export const structureActions = (
+  context: ActionContext,
+  tree: ExplorerTree | undefined,
+  scope: EntityId,
+  id: string,
+  onAccessChange: ((confirmation: AccessConfirmation) => void) | undefined,
+): ReadonlyArray<EntityAction> => {
+  const plan = (key: string) =>
+    tree === undefined ? undefined : altMove({ tree, order: "manual", scope }, [id], key)
+  const item = (
+    actionId: string,
+    label: string,
+    key: string,
+    icon: EntityAction["icon"],
+  ): EntityAction => {
+    const move = plan(key)
+    return {
+      id: actionId,
+      label,
+      icon,
+      disabled: move === undefined,
+      run: () => {
+        if (move !== undefined) moveItems(context, move, onAccessChange)
+      },
+    }
+  }
+  return [
+    item("move-up", t`Move up`, "ArrowUp", "arrow-up"),
+    item("move-down", t`Move down`, "ArrowDown", "arrow-down"),
+    item("move-into", t`Move into the folder above`, "ArrowRight", "corner-down-right"),
+    item("move-out", t`Move out of the folder`, "ArrowLeft", "corner-up-left"),
+  ]
 }
 
 /** An item shown only where the caller can perform it. */
-const optional = (
+export const optional = (
   id: string,
   label: string,
   action: (() => void) | undefined,
 ): ReadonlyArray<EntityAction> => (action === undefined ? [] : [{ id, label, run: action }])
+
+/** Where the explorer goes once the open item is deleted: its folder, or the docs page. */
+export const leaveHref = (
+  parentId: EntityId,
+  tree: ExplorerTree | undefined,
+  projectKey: string | null,
+) =>
+  tree?.items.get(parentId)?.kind === "folder"
+    ? folderHref(parentId, projectKey)
+    : projectKey === null
+      ? "/docs"
+      : `/p/${projectKey}/docs`
 
 export const docActions = (
   context: ActionContext,
@@ -57,101 +126,20 @@ export const docActions = (
   const selfId = doc.id as DocId
   const projectKey = target.projectKey ?? null
   const href = docHref(doc.id, projectKey)
-  const docs = data.tree.data ?? []
+  const tree = data.tree.data === undefined ? undefined : explorerTree(data.tree.data)
 
-  const invalidate = async () => {
-    await queryClient.invalidateQueries({ queryKey: docKeys.space })
-    if (doc.projectId !== null) {
-      await queryClient.invalidateQueries({ queryKey: docKeys.project(doc.projectId) })
-    }
-    await queryClient.invalidateQueries({ queryKey: docKeys.doc(selfId) })
-  }
-
-  const runMove = (plan: MoveTarget | undefined, message: string) =>
-    moveDoc(context, selfId, plan, message)
-
-  const siblings = docs
-    .filter((candidate) => candidate.parentId === doc.parentId)
-    .toSorted((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0))
-  const index = siblings.findIndex((candidate) => candidate.id === doc.id)
-  const priorSibling = index > 0 ? siblings[index - 1] : undefined
-  const parent = docs.find((candidate) => candidate.id === doc.parentId)
-
-  const structure: ReadonlyArray<EntityAction> = [
-    {
-      id: "move-up",
-      label: t`Move up`,
-      icon: "arrow-up",
-      disabled: moveUp(docs, selfId) === undefined,
-      run: () => runMove(moveUp(docs, selfId), t`Moved up.`),
-    },
-    {
-      id: "move-down",
-      label: t`Move down`,
-      icon: "arrow-down",
-      disabled: moveDown(docs, selfId) === undefined,
-      run: () => runMove(moveDown(docs, selfId), t`Moved down.`),
-    },
-    {
-      id: "nest",
-      label: t`Nest under previous`,
-      icon: "corner-down-right",
-      disabled: priorSibling === undefined,
-      run: () =>
-        runMove(
-          priorSibling === undefined
-            ? undefined
-            : moveFor(docs, selfId, priorSibling.id as DocId, "inside"),
-          t`Nested.`,
-        ),
-    },
-    {
-      id: "move-out",
-      label: t`Move out`,
-      icon: "corner-up-left",
-      disabled: parent === undefined,
-      run: () =>
-        runMove(
-          parent === undefined
-            ? undefined
-            : { parentId: parent.parentId, afterId: parent.id as DocId },
-          t`Moved out.`,
-        ),
-    },
-  ]
-
-  const descendantCount = data.tree.data === undefined ? 0 : subtreeIds(docs, selfId).size - 1
   const role = data.detail.data?.myRole
   const canDelete = role === "manager" || (role === "editor" && data.me?.userId === doc.createdBy)
 
   const deleteDoc = () => {
-    const deletedIds = subtreeIds(docs, selfId)
-    const openIsDeleted = [...deletedIds].some((id) => window.location.pathname.includes(id))
-    const parentHref =
-      parent !== undefined
-        ? docHref(parent.id, projectKey)
-        : projectKey === null
-          ? "/docs"
-          : `/p/${projectKey}/docs`
-    // Leave the deleted doc and confirm inside the request itself: the cache refresh (and the
-    // realtime event) refetch the deleted doc, and its 404 can remove the view holding this menu.
-    runAction(
-      async () => {
-        await callApi((api) => api.docs.delete({ params: { docId: selfId }, payload: {} }))
-        done(t`Doc deleted`)
-        if (openIsDeleted) go(context, parentHref)
-      },
-      { invalidate },
-    )
+    const openIsDeleted = window.location.pathname.includes(selfId)
+    mutate(queryClient, deleteItemsMutation(queryClient), [
+      { kind: "doc", id: selfId, version: doc.version },
+    ])
+    if (openIsDeleted) go(context, leaveHref(doc.parentId, tree, projectKey))
   }
 
   const title = doc.title || t`Untitled`
-  const deleteTitle =
-    descendantCount === 0
-      ? t`Delete “${title}”?`
-      : descendantCount === 1
-        ? t`Delete “${title}” and its 1 sub-doc?`
-        : t`Delete “${title}” and its ${descendantCount} sub-docs?`
 
   const exportItems: ReadonlyArray<EntityAction> = [
     {
@@ -209,11 +197,21 @@ export const docActions = (
       ...(target.onRename === undefined
         ? []
         : [{ id: "rename", label: t`Rename`, shortcut: "F2", run: target.onRename }]),
-      ...optional("new-sub-doc", t`New sub-doc`, target.onNewSubDoc),
-      ...optional("import-vault", t`Import vault here…`, target.onImportVault),
     ],
     [
-      { id: "structure", label: t`Move`, children: structure, pending: data.tree.pending },
+      ...optional("move-to", t`Move to…`, target.onMoveTo),
+      {
+        id: "structure",
+        label: t`Move`,
+        children: structureActions(
+          context,
+          tree,
+          treeScope(doc.projectId),
+          doc.id,
+          target.onAccessChange,
+        ),
+        pending: data.tree.pending,
+      },
       { id: "export", label: t`Export`, children: exportItems },
       { id: "settings", label: t`Properties`, run: target.onOpenProperties },
     ],
@@ -237,8 +235,8 @@ export const docActions = (
           ? undefined
           : t`Only the creator or a manager can delete this doc`,
         confirm: {
-          title: deleteTitle,
-          description: t`The doc will be removed from the tree.`,
+          title: t`Delete “${title}”?`,
+          description: t`The doc moves to the trash. Undo brings it back.`,
           confirmLabel: t`Delete`,
         },
         run: deleteDoc,

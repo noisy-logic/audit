@@ -8,6 +8,7 @@ import {
 import { loadDocState, saveDocContent } from "@audit/application/docs/content"
 import { resolveDocLink, resolveLinksToImported } from "@audit/application/docs/link-resolve"
 import { LiveDocuments, type LiveEdit } from "@audit/application/docs/live-documents"
+import { createFolder } from "@audit/application/docs/folders"
 import { getDoc } from "@audit/application/docs/queries"
 import { WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
@@ -25,6 +26,12 @@ const space = WORKSPACE_SPACE_ID as EntityId
 
 const newDoc = (person: Person, title: string, parentId: EntityId = space) =>
   runAs(database, person.actor)(createDoc.execute({ parentId, title })).then((doc) => doc.id)
+
+const newFolder = (person: Person, title: string, parentId: EntityId = space) =>
+  runAs(
+    database,
+    person.actor,
+  )(createFolder.execute({ parentId, title })).then((folder) => folder.id as EntityId)
 
 const wikilink = (title: string, anchor: string | null = null): JsonNode => ({
   type: "wikilink",
@@ -83,7 +90,7 @@ afterAll(() => database.drop())
 
 describe("doc.link.resolve", () => {
   test("creates the doc in the linking doc's folder and resolves the links to it", async () => {
-    const folder = await newDoc(owner, "Team")
+    const folder = await newFolder(owner, "Team")
     const notes = await newDoc(owner, "Notes", folder)
     await linking(owner, notes, "Not yet written")
 
@@ -161,7 +168,7 @@ describe("doc.link.resolve", () => {
       },
     ])
     // A nearer doc of the same title that Mia cannot see is not a candidate.
-    const folder = await newDoc(member, "Mia's folder")
+    const folder = await newFolder(member, "Mia's folder")
     const secret = await newDoc(owner, "Roadmap", folder)
     await runAs(
       database,

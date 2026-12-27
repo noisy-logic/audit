@@ -1,6 +1,5 @@
-import type { DocNode } from "@audit/domain/docs/schema"
 import type { DocId } from "@audit/domain/ids"
-import { ancestorIds } from "./tree.ts"
+import { type ExplorerTree, folderTitles } from "./tree.ts"
 
 /**
  * A search typed in the search view, split the way our search can answer it: the words and
@@ -32,17 +31,16 @@ export const parseDocSearch = (input: string): DocSearchQuery => {
   return { words, file, path }
 }
 
-/** Whether a doc titled `title` (with `id`, among `docs`) passes the `file:` and `path:` terms. */
+/** Whether a doc titled `title` (with `id`, in `tree`) passes the `file:` and `path:` terms. */
 export const matchesDocSearch = (
   query: DocSearchQuery,
   id: DocId,
   title: string,
-  docs: ReadonlyArray<DocNode>,
+  tree: ExplorerTree,
 ): boolean => {
   const lower = title.toLowerCase()
   if (!query.file.every((term) => lower.includes(term))) return false
   if (query.path.length === 0) return true
-  const byId = new Map(docs.map((doc) => [doc.id as string, doc.title.toLowerCase()]))
-  const folders = ancestorIds(docs, id).map((above) => byId.get(above) ?? "")
+  const folders = folderTitles(tree, id).map((folder) => folder.toLowerCase())
   return query.path.every((term) => folders.some((folder) => folder.includes(term)))
 }

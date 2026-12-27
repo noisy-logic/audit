@@ -111,6 +111,16 @@ msgstr ""
 #~ msgid "{0, plural, one {# other doc waiting to sync} other {# other docs waiting to sync}}"
 #~ msgstr "{0, plural, one {# other doc waiting to sync} other {# other docs waiting to sync}}"
 
+#. placeholder {0}: change.gain
+#: ../web-core/src/docs/explorer-mutations.ts
+msgid "{0, plural, one {# person will start seeing it} other {# people will start seeing it}}"
+msgstr "{0, plural, one {# person will start seeing it} other {# people will start seeing it}}"
+
+#. placeholder {0}: change.lose
+#: ../web-core/src/docs/explorer-mutations.ts
+msgid "{0, plural, one {# person will stop seeing it} other {# people will stop seeing it}}"
+msgstr "{0, plural, one {# person will stop seeing it} other {# people will stop seeing it}}"
+
 #. placeholder {0}: data.pinCount
 #: ../../apps/web/src/components/chat/channel-header.tsx
 #~ msgid "{0, plural, one {# pinned message} other {# pinned messages}}"
@@ -163,6 +173,11 @@ msgstr ""
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #~ msgid "{0, plural, one {# unread reply} other {# unread replies}}"
 #~ msgstr "{0, plural, one {# unread reply} other {# unread replies}}"
+
+#. placeholder {0}: targets.length
+#: ../web-core/src/docs/explorer-mutations.ts
+msgid "{0, plural, one {Moved to the trash} other {# items moved to the trash}}"
+msgstr "{0, plural, one {Moved to the trash} other {# items moved to the trash}}"
 
 #. placeholder {0}: cleanup.data?.purged ?? 0
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
@@ -625,6 +640,14 @@ msgstr "{first} is typing…"
 #: ../../apps/web/src/components/shell/sidebar-views.tsx
 #~ msgid "{inbox} unread notifications"
 #~ msgstr "{inbox} unread notifications"
+
+#: ../web-core/src/actions/folders.ts
+msgid "{inside, plural, one {Delete “{title}” and the item inside it?} other {Delete “{title}” and the # items inside it?}}"
+msgstr "{inside, plural, one {Delete “{title}” and the item inside it?} other {Delete “{title}” and the # items inside it?}}"
+
+#: ../web-core/src/docs/explorer-mutations.ts
+msgid "{items, plural, one {Move this item and change who can see it?} other {Move # items and change who can see them?}}"
+msgstr "{items, plural, one {Move this item and change who can see it?} other {Move # items and change who can see them?}}"
 
 #. placeholder {0}: typeLabels[property.type]
 #: ../../apps/web/src/components/docs/typed-properties.tsx
@@ -2649,6 +2672,7 @@ msgstr "Copy key"
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/entity.ts
+#: ../web-core/src/actions/folders.ts
 #: ../web-core/src/actions/notifications.ts
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
@@ -3006,6 +3030,7 @@ msgstr "Deactivate {0}?"
 
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/folders.ts
 #: ../web-core/src/actions/members.ts
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
@@ -3023,14 +3048,15 @@ msgid "Delete “{0}”?"
 msgstr "Delete “{0}”?"
 
 #: ../web-core/src/actions/docs.ts
-msgid "Delete “{title}” and its {descendantCount} sub-docs?"
-msgstr "Delete “{title}” and its {descendantCount} sub-docs?"
+#~ msgid "Delete “{title}” and its {descendantCount} sub-docs?"
+#~ msgstr "Delete “{title}” and its {descendantCount} sub-docs?"
 
 #: ../web-core/src/actions/docs.ts
-msgid "Delete “{title}” and its 1 sub-doc?"
-msgstr "Delete “{title}” and its 1 sub-doc?"
+#~ msgid "Delete “{title}” and its 1 sub-doc?"
+#~ msgstr "Delete “{title}” and its 1 sub-doc?"
 
 #: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/folders.ts
 msgid "Delete “{title}”?"
 msgstr "Delete “{title}”?"
 
@@ -3261,8 +3287,8 @@ msgstr "Doc"
 #~ msgstr "Doc compaction"
 
 #: ../web-core/src/actions/docs.ts
-msgid "Doc deleted"
-msgstr "Doc deleted"
+#~ msgid "Doc deleted"
+#~ msgstr "Doc deleted"
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 #~ msgid "Doc review due"
@@ -3871,6 +3897,7 @@ msgstr "Event deleted"
 #~ msgstr "Expires in"
 
 #: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/folders.ts
 msgid "Export"
 msgstr "Export"
 
@@ -4473,7 +4500,7 @@ msgstr "Import .ics"
 #~ msgid "Import vault"
 #~ msgstr "Import vault"
 
-#: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/folders.ts
 msgid "Import vault here…"
 msgstr "Import vault here…"
 
@@ -4727,6 +4754,10 @@ msgstr "Invites"
 #: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
 #~ msgid "It may have been deleted, or you may not have access to it."
 #~ msgstr "It may have been deleted, or you may not have access to it."
+
+#: ../web-core/src/actions/folders.ts
+msgid "It moves to the trash with what is inside it. Undo brings it all back."
+msgstr "It moves to the trash with what is inside it. Undo brings it all back."
 
 #: ../web-core/src/app-update.ts
 msgid "It opens once you are back online."
@@ -5060,6 +5091,7 @@ msgstr "Link address"
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/entity.ts
+#: ../web-core/src/actions/folders.ts
 #: ../web-core/src/actions/notifications.ts
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/actions/tasks.ts
@@ -5238,6 +5270,7 @@ msgstr "List"
 #~ msgstr "Look up an item to see who can reach it."
 
 #: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/folders.ts
 msgid "Lossless vault for re-import (.zip)"
 msgstr "Lossless vault for re-import (.zip)"
 
@@ -5262,6 +5295,10 @@ msgstr "Maintenance"
 #: ../web-core/src/actions/members.ts
 msgid "Make {0} an admin?"
 msgstr "Make {0} an admin?"
+
+#: ../web-core/src/actions/folders.ts
+msgid "Make a copy"
+msgstr "Make a copy"
 
 #: ../web-core/src/actions/members.ts
 msgid "Make admin"
@@ -5586,6 +5623,7 @@ msgstr "Message deleted"
 #~ msgstr "move"
 
 #: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/folders.ts
 msgid "Move"
 msgstr "Move"
 
@@ -5609,6 +5647,10 @@ msgstr "Move"
 #~ msgid "Move {0} up"
 #~ msgstr "Move {0} up"
 
+#: ../web-core/src/docs/explorer-mutations.ts
+msgid "Move anyway"
+msgstr "Move anyway"
+
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #~ msgid "Move between cards and columns; the cards are one Tab stop"
 #~ msgstr "Move between cards and columns; the cards are one Tab stop"
@@ -5626,8 +5668,16 @@ msgid "Move down"
 msgstr "Move down"
 
 #: ../web-core/src/actions/docs.ts
-msgid "Move out"
-msgstr "Move out"
+msgid "Move into the folder above"
+msgstr "Move into the folder above"
+
+#: ../web-core/src/actions/docs.ts
+#~ msgid "Move out"
+#~ msgstr "Move out"
+
+#: ../web-core/src/actions/docs.ts
+msgid "Move out of the folder"
+msgstr "Move out of the folder"
 
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 #~ msgid "Move selected to column"
@@ -5654,6 +5704,11 @@ msgstr "Move to"
 #~ msgstr "Move to column"
 
 #: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/folders.ts
+msgid "Move to…"
+msgstr "Move to…"
+
+#: ../web-core/src/actions/docs.ts
 msgid "Move up"
 msgstr "Move up"
 
@@ -5672,20 +5727,20 @@ msgstr "Move up"
 #~ msgstr "Moved document."
 
 #: ../web-core/src/actions/docs.ts
-msgid "Moved down."
-msgstr "Moved down."
+#~ msgid "Moved down."
+#~ msgstr "Moved down."
 
 #: ../web-core/src/actions/docs.ts
-msgid "Moved out."
-msgstr "Moved out."
+#~ msgid "Moved out."
+#~ msgstr "Moved out."
 
 #: ../../apps/web/src/components/task-panel/activity.tsx
 #~ msgid "Moved the task"
 #~ msgstr "Moved the task"
 
 #: ../web-core/src/actions/docs.ts
-msgid "Moved up."
-msgstr "Moved up."
+#~ msgid "Moved up."
+#~ msgstr "Moved up."
 
 #. placeholder {0}: keyOf(active)
 #: ../../apps/web/src/components/board/board-view.tsx
@@ -5759,12 +5814,12 @@ msgstr "My tasks"
 #~ msgstr "Needs review"
 
 #: ../web-core/src/actions/docs.ts
-msgid "Nest under previous"
-msgstr "Nest under previous"
+#~ msgid "Nest under previous"
+#~ msgstr "Nest under previous"
 
 #: ../web-core/src/actions/docs.ts
-msgid "Nested."
-msgstr "Nested."
+#~ msgid "Nested."
+#~ msgstr "Nested."
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #: ../../apps/web/src/routes/_app.admin.members.tsx
@@ -5849,6 +5904,10 @@ msgstr "New comment on {title}"
 #~ msgid "New event"
 #~ msgstr "New event"
 
+#: ../web-core/src/actions/folders.ts
+msgid "New folder"
+msgstr "New folder"
+
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "New invite"
 #~ msgstr "New invite"
@@ -5878,6 +5937,10 @@ msgstr "New message from {actor}"
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #~ msgid "New messages"
 #~ msgstr "New messages"
+
+#: ../web-core/src/actions/folders.ts
+msgid "New note"
+msgstr "New note"
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "New note ({mod}+N belongs to the browser)"
@@ -5914,8 +5977,8 @@ msgid "notify.thread_reply"
 msgstr "New reply from {actor}"
 
 #: ../web-core/src/actions/docs.ts
-msgid "New sub-doc"
-msgstr "New sub-doc"
+#~ msgid "New sub-doc"
+#~ msgstr "New sub-doc"
 
 #: ../../apps/web/src/components/task-panel/subtasks.tsx
 #~ msgid "New subtask title"
@@ -6642,6 +6705,7 @@ msgid "Numbered list"
 msgstr "Numbered list"
 
 #: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/folders.ts
 msgid "Obsidian vault (.zip)"
 msgstr "Obsidian vault (.zip)"
 
@@ -6731,6 +6795,10 @@ msgstr "Obsidian vault (.zip)"
 #: ../web-core/src/actions/docs.ts
 msgid "Only the creator or a manager can delete this doc"
 msgstr "Only the creator or a manager can delete this doc"
+
+#: ../web-core/src/actions/folders.ts
+msgid "Only the creator or a manager can delete this folder"
+msgstr "Only the creator or a manager can delete this folder"
 
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 #~ msgid "Only the occurrence you picked."
@@ -7814,6 +7882,7 @@ msgid "Removed from saved"
 msgstr "Removed from saved"
 
 #: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/folders.ts
 msgid "Rename"
 msgstr "Rename"
 
@@ -8046,6 +8115,7 @@ msgstr "Retention"
 #~ msgstr "Reveal current document"
 
 #: ../web-core/src/actions/docs.ts
+#: ../web-core/src/actions/folders.ts
 msgid "Reveal in file tree"
 msgstr "Reveal in file tree"
 
@@ -8833,6 +8903,7 @@ msgstr "Sign out everywhere"
 #~ msgstr "Someone else saved a newer version. Choose which version to keep for each field."
 
 #: ../web-core/src/actions/run.ts
+#: ../web-core/src/docs/explorer-mutations.ts
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
@@ -9357,13 +9428,17 @@ msgstr "The current feed link stops working."
 #~ msgid "The description links to nothing yet."
 #~ msgstr "The description links to nothing yet."
 
+#: ../web-core/src/actions/docs.ts
+msgid "The doc moves to the trash. Undo brings it back."
+msgstr "The doc moves to the trash. Undo brings it back."
+
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
 #~ msgid "The doc was imported, but some of its front matter could not be kept:"
 #~ msgstr "The doc was imported, but some of its front matter could not be kept:"
 
 #: ../web-core/src/actions/docs.ts
-msgid "The doc will be removed from the tree."
-msgstr "The doc will be removed from the tree."
+#~ msgid "The doc will be removed from the tree."
+#~ msgstr "The doc will be removed from the tree."
 
 #: ../../apps/web/src/components/chat/channel-ai-menu.tsx
 #~ msgid "The draft is in the message box. Edit it before you send."
@@ -9664,6 +9739,10 @@ msgstr "This and following events"
 #: ../web-core/src/actions/run.ts
 msgid "This changed elsewhere. Reload and try again."
 msgstr "This changed elsewhere. Reload and try again."
+
+#: ../web-core/src/docs/explorer-mutations.ts
+msgid "This changed elsewhere. The explorer was refreshed."
+msgstr "This changed elsewhere. The explorer was refreshed."
 
 #: ../../apps/web/src/components/chat/channel-view.tsx
 #: ../../apps/web/src/components/chat/thread-panel.tsx
@@ -10135,9 +10214,9 @@ msgstr "Unassigned"
 #~ msgid "unassigned you from"
 #~ msgstr "unassigned you from"
 
-#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
-#~ msgid "Undo"
-#~ msgstr "Undo"
+#: ../web-core/src/docs/explorer-mutations.ts
+msgid "Undo"
+msgstr "Undo"
 
 #: ../web-core/src/editor/folding.ts
 msgid "Unfold {label}"
@@ -10598,6 +10677,10 @@ msgstr "Watching task"
 #~ msgid "Who can see and manage this project."
 #~ msgstr "Who can see and manage this project."
 
+#: ../web-core/src/actions/folders.ts
+msgid "Who can see it"
+msgstr "Who can see it"
+
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
 #~ msgid "Who may invite people. How long audit records are kept is under <0>retention</0>."
 #~ msgstr "Who may invite people. How long audit records are kept is under <0>retention</0>."
@@ -10797,6 +10880,7 @@ msgstr "You cannot move this task."
 #~ msgstr "You do not have permission to do that."
 
 #: ../web-core/src/actions/run.ts
+#: ../web-core/src/docs/explorer-mutations.ts
 #: ../web-core/src/docs/vault-export.ts
 msgid "You don't have permission to do that."
 msgstr "You don't have permission to do that."

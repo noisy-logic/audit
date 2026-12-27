@@ -9,6 +9,7 @@ import {
   ColumnId,
   DocId,
   EntityId,
+  FolderId,
   MessageId,
   NotificationId,
   ProjectId,
@@ -149,6 +150,24 @@ export const DocChanged = Schema.TaggedStruct("DocChanged", {
   docId: DocId,
 })
 
+/**
+ * A folder of the docs explorer: its place, name, access and lifecycle. Space folders have a
+ * `null` project.
+ */
+export const FolderChanged = Schema.TaggedStruct("FolderChanged", {
+  ...base,
+  kind: Schema.Literals([
+    "created",
+    "renamed",
+    "moved",
+    "deleted",
+    "restored",
+    "restricted",
+    "access_changed",
+  ]),
+  folderId: FolderId,
+})
+
 /** Sent to the recipient's `inbox` scope only. */
 export const NotificationChanged = Schema.TaggedStruct("NotificationChanged", {
   ...base,
@@ -268,6 +287,7 @@ export const DomainEvent = Schema.Union([
   CommentChanged,
   NotificationChanged,
   DocChanged,
+  FolderChanged,
   ChannelChanged,
   MessageChanged,
   ReadStateChanged,

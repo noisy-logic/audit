@@ -179,6 +179,9 @@ describe("personal daily notes and personal data", () => {
     expect(failureTag(exit)).toBe("NotFound")
     const [deleted] = await database.superuser`select meta -> 'details' as details
       from trail_events where entity_id = ${leaver.userId} and action = 'member.deleted'`
-    expect(deleted?.details).toMatchObject({ deletedPersonalDocCount: 2 })
+    expect(deleted?.details).toMatchObject({
+      deletedPersonalDocCount: 1,
+      deletedPersonalFolderCount: 1,
+    })
   })
 })

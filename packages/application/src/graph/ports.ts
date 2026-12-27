@@ -5,7 +5,7 @@
  */
 import type { Actor } from "@audit/domain/actor"
 import type { EntityType, ReferenceKind } from "@audit/domain/entity"
-import type { DocId, EntityId, ProjectId } from "@audit/domain/ids"
+import type { DocId, EntityId, FolderId, ProjectId } from "@audit/domain/ids"
 import { Context, type Effect } from "effect"
 
 /** A live entity the viewer can see, with what its route needs. */
@@ -36,8 +36,8 @@ export interface GraphScope {
   /** A project, or `null` for the whole workspace. */
   readonly projectId: ProjectId | null
   readonly types: ReadonlyArray<EntityType>
-  /** Only docs in this doc's subtree (the doc included). */
-  readonly folder: DocId | null
+  /** Only what is inside this folder, at any depth. */
+  readonly folder: FolderId | null
   /** Only entities carrying this tag or one of its sub-tags. */
   readonly tag: string | null
   /** Only entities last updated at or after `from` and before `until`. */

@@ -100,19 +100,27 @@ export const TrailStoreLive = Layer.effect(
     const hasRowMacs = columnProbe("trail_events", "row_mac")
     /** Whether docs can be a person's private docs yet (the `daily_notes` migration), likewise. */
     const hasPersonalDocs = columnProbe("docs", "personal_owner_id")
+    /** Whether folders exist yet (the `doc_folders` migration), likewise. */
+    const hasFolders = columnProbe("folders", "personal_owner_id")
     return TrailStore.of({
       // One statement computes the row MAC over the values it inserts (id and time included).
       append: (row, key) =>
         Effect.gen(function* () {
           const actor = actorColumns(row.actor)
-          // A row whose subject sits in a person's private docs (a daily note, its comments and
-          // files) says so in `meta.personal`, so it stays out of admin reach after a purge.
+          // A row whose subject sits in a person's private docs or folders (a daily note, its
+          // comments and files, the daily notes folder) says so in `meta.personal`, so it stays
+          // out of admin reach after a purge.
+          const personalFolder = (yield* hasFolders)
+            ? sql`or exists (
+                select 1 from entities tr_s join folders tr_f on tr_f.id = any(tr_s.access_path)
+                where tr_s.id = ${row.entityId}::uuid and tr_f.personal_owner_id is not null)`
+            : sql``
           const personal =
             row.entityId !== null && (yield* hasPersonalDocs)
               ? sql`case when exists (
                   select 1 from entities tr_s join docs tr_d on tr_d.id = any(tr_s.access_path)
                   where tr_s.id = ${row.entityId}::uuid and tr_d.personal_owner_id is not null
-                ) then '{"personal": true}'::jsonb else '{}'::jsonb end`
+                ) ${personalFolder} then '{"personal": true}'::jsonb else '{}'::jsonb end`
               : sql`'{}'::jsonb`
           const values = sql`select uuidv7() as id, now() as at, ${actor.actorType}::text as actor_type,
             ${actor.actorId}::uuid as actor_id, ${actor.onBehalfOf}::uuid as on_behalf_of,

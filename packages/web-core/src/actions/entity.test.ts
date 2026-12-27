@@ -1,9 +1,15 @@
 import "../../test/dom.ts"
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { QueryClient } from "@tanstack/query-core"
-import type { DocDetail, DocNode } from "@audit/domain/docs/schema"
+import type {
+  DocDetail,
+  DocNode,
+  DocTree,
+  FolderDetail,
+  FolderNode,
+} from "@audit/domain/docs/schema"
 import type { Me } from "@audit/domain/identity/schema"
-import type { DocId, EntityId, UserId } from "@audit/domain/ids"
+import type { DocId, EntityId, FolderId, UserId } from "@audit/domain/ids"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { apiRequests, serveApi } from "../../test/api.ts"
 import { type Notice, setToaster } from "../toast.ts"
@@ -30,6 +36,7 @@ const makeDoc = (overrides: Partial<DocNode> = {}): DocNode => ({
   verifiedAt: null,
   lastEditedAt: null,
   updatedAt: new Date(0),
+  createdAt: new Date(0),
   createdBy: OTHER,
   version: 1,
   dailyDate: null,
@@ -73,12 +80,12 @@ const find = (
     .flat()
     .find((action) => action.id === id)
 
-const docDelete = (doc: DocNode, myRole: DocDetail["myRole"], children: Array<DocNode> = []) =>
+const docDelete = (doc: DocNode, myRole: DocDetail["myRole"]) =>
   find({ kind: "doc", doc }, "delete", {
     me,
     doc: {
       detail: { data: { myRole } as DocDetail, pending: false },
-      tree: { data: [doc, ...children], pending: false },
+      tree: { data: { folders: [], docs: [doc] }, pending: false },
     },
   })
 
@@ -91,29 +98,85 @@ describe("doc delete", () => {
     expect(refused?.disabledReason).toBe("Only the creator or a manager can delete this doc")
   })
 
-  test("names how many sub-docs go with it", () => {
-    const doc = makeDoc()
-    const child = (id: string) => makeDoc({ id: id as DocId, parentId: doc.id, title: id })
-    expect(docDelete(doc, "manager")?.confirm?.title).toBe("Delete “Spec”?")
-    expect(docDelete(doc, "manager", [child("d2")])?.confirm?.title).toBe(
-      "Delete “Spec” and its 1 sub-doc?",
-    )
-    expect(docDelete(doc, "manager", [child("d2"), child("d3"), child("d4")])?.confirm?.title).toBe(
-      "Delete “Spec” and its 3 sub-docs?",
-    )
-  })
-
-  test("leaves the open doc for its parent's place once deleted", async () => {
+  test("leaves the open doc, and Undo restores it", async () => {
     const doc = makeDoc({ createdBy: ME })
     window.history.replaceState(null, "", `/docs/${doc.id}`)
     const deletePath = `/api/docs/${doc.id}/delete`
-    serveApi(({ url }) =>
-      url.pathname === deletePath ? new Response(null, { status: 200 }) : undefined,
-    )
+    const restorePath = `/api/docs/${doc.id}/restore`
+    const restored = Promise.withResolvers<void>()
+    serveApi(({ url }) => {
+      if (url.pathname === deletePath) return new Response(null, { status: 200 })
+      if (url.pathname !== restorePath) return undefined
+      restored.resolve()
+      return Response.json(doc)
+    })
     docDelete(doc, "editor")?.run?.()
     expect(await visited.promise).toBe("/docs")
+    const notice = await noticed.promise
+    expect(notice.title).toBe("Moved to the trash")
     expect(apiRequests.some((request) => request.url.pathname === deletePath)).toBe(true)
-    expect(notices.map((notice) => notice.title)).toContain("Doc deleted")
+    notice.action?.onClick()
+    await restored.promise
+  })
+})
+
+const folderNode = (overrides: Partial<FolderNode> = {}): FolderNode => ({
+  id: "01a227e4-937b-75e0-9654-679cafea78f1" as FolderId,
+  parentId: "space-1" as EntityId,
+  projectId: null,
+  title: "Plans",
+  position: "a",
+  restricted: false,
+  personal: false,
+  daily: false,
+  createdBy: OTHER,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+  version: 1,
+  ...overrides,
+})
+
+describe("folder actions", () => {
+  const inside = (folder: FolderNode, count: number): DocTree => ({
+    folders: [folder],
+    docs: Array.from({ length: count }, (_, index) =>
+      makeDoc({ id: `doc-${index}` as DocId, parentId: folder.id, title: `Doc ${index}` }),
+    ),
+  })
+  const folderAction = (
+    folder: FolderNode,
+    id: string,
+    myRole: FolderDetail["myRole"],
+    count = 0,
+  ) =>
+    find({ kind: "folder", folder, onNewNote: () => undefined }, id, {
+      me,
+      folder: {
+        detail: { data: { myRole } as FolderDetail, pending: false },
+        tree: { data: inside(folder, count), pending: false },
+      },
+    })
+
+  test("delete names how many items go with the folder", () => {
+    expect(folderAction(folderNode(), "delete", "manager")?.confirm?.title).toBe("Delete “Plans”?")
+    expect(folderAction(folderNode(), "delete", "manager", 1)?.confirm?.title).toBe(
+      "Delete “Plans” and the item inside it?",
+    )
+    expect(folderAction(folderNode(), "delete", "manager", 3)?.confirm?.title).toBe(
+      "Delete “Plans” and the 3 items inside it?",
+    )
+  })
+
+  test("delete is for its creator and for managers; copying needs an editor", () => {
+    expect(folderAction(folderNode(), "delete", "editor")?.disabled).toBe(true)
+    expect(folderAction(folderNode({ createdBy: ME }), "delete", "editor")?.disabled).toBe(false)
+    expect(folderAction(folderNode(), "duplicate", "viewer")?.disabled).toBe(true)
+    expect(folderAction(folderNode(), "duplicate", "editor")?.disabled).toBe(false)
+  })
+
+  test("shows only the actions its view offers", () => {
+    expect(folderAction(folderNode(), "new-note", "editor")).toBeDefined()
+    expect(folderAction(folderNode(), "new-folder", "editor")).toBeUndefined()
   })
 })
 

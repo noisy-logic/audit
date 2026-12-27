@@ -2,6 +2,7 @@
 import * as docCommands from "@audit/application/docs/commands"
 import * as docComments from "@audit/application/docs/comments"
 import * as docDaily from "@audit/application/docs/daily"
+import * as folderCommands from "@audit/application/docs/folders"
 import { resolveDocLink, resolveLinksToImported } from "@audit/application/docs/link-resolve"
 import * as docQueries from "@audit/application/docs/queries"
 import { getVaultImport } from "@audit/application/vault/import"
@@ -25,9 +26,10 @@ export const docsHandlers: GroupHandlers<"docs", ServerServices> = {
   setIcon: ({ params, payload }) =>
     docCommands.setDocIcon.execute({ docId: params.docId, ...payload }),
   move: ({ params, payload }) => docCommands.moveDoc.execute({ docId: params.docId, ...payload }),
-  moveMany: ({ payload }) => docCommands.moveDocs.execute(payload),
+  moveItems: ({ payload }) => folderCommands.moveItems.execute(payload),
   delete: ({ params, payload }) =>
     docCommands.deleteDoc.execute({ docId: params.docId, ...payload }),
+  restore: ({ params }) => docCommands.restoreDoc.execute({ docId: params.docId }),
   setRestricted: ({ params, payload }) =>
     docCommands.setDocRestricted.execute({ docId: params.docId, ...payload }),
   setReview: ({ params, payload }) =>

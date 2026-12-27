@@ -80,6 +80,33 @@ export const EntityStoreLive = Layer.effect(
               where id in (select id from tree)`,
           )
           .pipe(Effect.asVoid, Effect.orDie),
+      restoreTree: (id, at) =>
+        db
+          .execute<{ restored: number }>(
+            sql`
+              with recursive tree(id) as (
+                select id from entities where id = ${id} and deleted_at = ${at}
+                union all
+                select e.id from entities e join tree t on e.parent_id = t.id
+                where e.deleted_at = ${at}
+              ) cycle id set is_cycle using visited,
+              restored as (
+                update entities
+                set deleted_at = null, updated_at = now(), version = entities.version + 1
+                where id in (select id from tree)
+                returning id
+              ),
+              -- Files the orphan job marked while they were in the trash count as kept again.
+              kept as (
+                update files set unreferenced_at = null
+                where id in (select id from restored) and unreferenced_at is not null
+              )
+              select count(*)::int as restored from restored`,
+          )
+          .pipe(
+            Effect.map((result) => result.rows[0]?.restored ?? 0),
+            Effect.orDie,
+          ),
     })
   }),
 )

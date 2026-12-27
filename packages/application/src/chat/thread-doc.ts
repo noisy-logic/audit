@@ -44,7 +44,7 @@ const restrictToMembers = (doc: DocNode, channelId: ChannelId, userId: UserId) =
     const members = yield* reads.listMembers(channelId)
     for (const member of members) {
       yield* docs.insertAccess({
-        docId: doc.id,
+        resourceId: doc.id,
         principal: { principalType: "user", principalId: member.userId, principalRole: null },
         role: member.userId === userId ? "manager" : "editor",
         grantedBy: userId,

@@ -1,7 +1,8 @@
 import type { ColumnId } from "@audit/domain/ids"
 import type { ChannelSummary, Message } from "@audit/domain/chat/schema"
 import type { EventOccurrence, CalendarSummary } from "@audit/domain/calendar/schema"
-import type { EntityRef, DocNode } from "@audit/domain/docs/schema"
+import type { EntityRef, DocNode, FolderNode } from "@audit/domain/docs/schema"
+import type { AccessConfirmation } from "../docs/explorer-mutations.ts"
 import type { Member } from "@audit/domain/identity/schema"
 import type { Notification } from "@audit/domain/notifications/schema"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
@@ -23,7 +24,10 @@ export type ActionIcon =
   | "corner-down-right"
   | "corner-up-left"
   | "external-link"
+  | "file-plus"
   | "file-up"
+  | "folder-input"
+  | "folder-plus"
   | "key-round"
   | "link-2"
   | "link-2-off"
@@ -95,8 +99,10 @@ export type EntityTarget =
       readonly doc: DocNode
       readonly projectKey?: string | undefined
       readonly onRename?: (() => void) | undefined
-      readonly onNewSubDoc?: (() => void) | undefined
-      readonly onImportVault?: (() => void) | undefined
+      /** Opens the "Move to…" chooser (`moveTargets`) for the doc. */
+      readonly onMoveTo?: (() => void) | undefined
+      /** Shows the confirmation of a move that changes who can see the doc; else a notice. */
+      readonly onAccessChange?: ((confirmation: AccessConfirmation) => void) | undefined
       readonly onOpenSide?: (() => void) | undefined
       readonly onOpenTab?: (() => void) | undefined
       readonly onOpenProperties?: (() => void) | undefined
@@ -113,6 +119,24 @@ export type EntityTarget =
       readonly onCloseOthers?: (() => void) | undefined
       /** Shows and selects the doc in the file tree. */
       readonly onReveal?: (() => void) | undefined
+    }
+  | {
+      readonly kind: "folder"
+      readonly folder: FolderNode
+      readonly projectKey?: string | undefined
+      readonly onRename?: (() => void) | undefined
+      /** Creates a note or a folder inside it, then starts renaming it. */
+      readonly onNewNote?: (() => void) | undefined
+      readonly onNewFolder?: (() => void) | undefined
+      /** Opens the "Move to…" chooser (`moveTargets`) for the folder. */
+      readonly onMoveTo?: (() => void) | undefined
+      /** Opens who can see the folder: its restriction and grants. */
+      readonly onShare?: (() => void) | undefined
+      readonly onImportVault?: (() => void) | undefined
+      /** Shows the folder in the explorer, opening the folders above it. */
+      readonly onReveal?: (() => void) | undefined
+      /** Shows the confirmation of a move that changes who can see it; else a notice. */
+      readonly onAccessChange?: ((confirmation: AccessConfirmation) => void) | undefined
     }
   | {
       readonly kind: "project"
