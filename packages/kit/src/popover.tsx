@@ -2,6 +2,7 @@ import { Popover as Base } from "@kobalte/core/popover"
 import { Show, type JSX } from "solid-js"
 import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
+import { keepKeysPressedOutside } from "./pressed-keys.ts"
 import { cx, popup } from "./recipes.ts"
 
 export type PopoverProps = {
@@ -18,25 +19,34 @@ export type PopoverProps = {
 }
 
 /** Non-modal content anchored to a trigger: Escape and outside clicks close it, focus returns. */
-export const Popover = (props: PopoverProps) => (
-  <Base
-    placement={props.placement ?? "bottom-start"}
-    gutter={4}
-    open={props.open}
-    onOpenChange={props.onOpenChange}
-  >
-    <Base.Trigger as={(trigger: object) => props.trigger(trigger)} />
-    <Base.Portal>
-      <Base.Content
-        {...passEscapeWhenClosed()}
-        aria-label={props.title ? undefined : props.label}
-        class={cx(popup, "p-3 max-w-(--kb-popper-content-available-width)", props.class)}
-      >
-        <Show when={props.title}>
-          <Base.Title class="mb-2 text-base font-semibold text-fg-strong">{props.title}</Base.Title>
-        </Show>
-        {props.children}
-      </Base.Content>
-    </Base.Portal>
-  </Base>
-)
+export const Popover = (props: PopoverProps) => {
+  const closed = passEscapeWhenClosed()
+  return (
+    <Base
+      placement={props.placement ?? "bottom-start"}
+      gutter={4}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+    >
+      <Base.Trigger as={(trigger: object) => props.trigger(trigger)} />
+      <Base.Portal>
+        <Base.Content
+          ref={(element: HTMLElement) => {
+            closed.ref(element)
+            keepKeysPressedOutside(element)
+          }}
+          onEscapeKeyDown={closed.onEscapeKeyDown}
+          aria-label={props.title ? undefined : props.label}
+          class={cx(popup, "p-3 max-w-(--kb-popper-content-available-width)", props.class)}
+        >
+          <Show when={props.title}>
+            <Base.Title class="mb-2 text-base font-semibold text-fg-strong">
+              {props.title}
+            </Base.Title>
+          </Show>
+          {props.children}
+        </Base.Content>
+      </Base.Portal>
+    </Base>
+  )
+}

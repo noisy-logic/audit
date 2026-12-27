@@ -6,6 +6,7 @@ import { createSignal, Index, Match, Show, Switch, type JSX } from "solid-js"
 import type { Icon } from "./button.tsx"
 import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
+import { claimActingKey } from "./pressed-keys.ts"
 import { cx, groupLabel, item, popup, separator, shortcut } from "./recipes.ts"
 import { focusMovedOn } from "./return-focus.ts"
 
@@ -97,6 +98,7 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
                 onChange={(checked: boolean) => box().onChange(checked)}
                 disabled={box().disabled}
                 closeOnSelect={false}
+                onKeyDown={claimActingKey}
               >
                 <span class={slot}>
                   <P.ItemIndicator class={slot}>
@@ -119,6 +121,7 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
                       class={item}
                       value={option().value}
                       closeOnSelect={radio().closeOnSelect === true}
+                      onKeyDown={claimActingKey}
                     >
                       <span class={slot}>
                         <P.ItemIndicator class="size-1.5 rounded-full bg-current" />
@@ -157,6 +160,7 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
                 class={cx(item, action().danger && "text-danger data-highlighted:bg-danger-tint")}
                 disabled={action().disabled}
                 onSelect={() => action().onSelect()}
+                onKeyDown={claimActingKey}
               >
                 <Show when={action().icon} fallback={indent() && <span class="size-4 shrink-0" />}>
                   {(icon) => {

@@ -16,6 +16,7 @@ import {
 import type { Icon } from "./button.tsx"
 import { createReturnFocus } from "./return-focus.ts"
 import { cx, kbd } from "./recipes.ts"
+import { keepKeysPressedOutside } from "./pressed-keys.ts"
 import { useStrings } from "./strings.tsx"
 
 export type CommandItem = {
@@ -126,6 +127,7 @@ export const CommandPalette = (props: CommandPaletteProps) => {
         <Base.Overlay class="fixed inset-0 z-50 bg-backdrop" />
         <div class="fixed inset-0 z-50 flex items-start justify-center px-4 pt-(--dialog-top)">
           <Base.Content
+            ref={keepKeysPressedOutside}
             aria-label={props.label}
             onCloseAutoFocus={returnFocus}
             class="flex max-h-(--dialog-max) w-full max-w-dialog-lg flex-col overflow-hidden rounded-xl bg-elevated shadow-dialog ring-1 ring-line outline-none"
