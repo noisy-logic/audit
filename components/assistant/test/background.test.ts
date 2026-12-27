@@ -98,9 +98,6 @@ const doc = async (person: Person, title: string, markdown: string) => {
   return made.id as DocId
 }
 
-/** A task link in its lossless form, found by id: typed refs become links with the mentions grammar. */
-const taskLink = (ref: string, id: TaskId) => `[[${ref}]]<!--audit:task:${id}-->`
-
 /** A doc's comments, with who wrote them and whether they are resolved. */
 const comments = (docId: string) =>
   server.db.superuser<
@@ -310,7 +307,7 @@ describe("doc upkeep", () => {
     const plan = await doc(
       mia.person,
       "Release plan",
-      `Sprint 12 is due Friday.\n\nThe launch follows on Tuesday.\n\nSee ${taskLink("upk#1", deadline)}.`,
+      "Sprint 12 is due Friday.\n\nThe launch follows on Tuesday.\n\nSee [[upk#1]].",
     )
     const [link] = await server.db.superuser`
       select 1 from "references" where source_id = ${plan} and target_id = ${deadline}`
@@ -368,7 +365,7 @@ describe("doc upkeep", () => {
     await as(mia.person)(
       applyDocEdit.execute({
         docId: plan,
-        markdown: `Sprint 12 is due Monday.\n\nThe launch follows soon.\n\nSee ${taskLink("upk#1", deadline)}.`,
+        markdown: "Sprint 12 is due Monday.\n\nThe launch follows soon.\n\nSee [[upk#1]].",
       }),
     )
     const refused = await server.fetch("POST", `${BASE}/proposals/${second!.id}/accept`, mia.cookie)
@@ -377,16 +374,8 @@ describe("doc upkeep", () => {
   })
 
   test("a passage already suggested is not suggested again, and a doc of someone else's is not reviewed", async () => {
-    const theirs = await doc(
-      server.owner,
-      "Owner plan",
-      `Sprint 12 is due Friday. See ${taskLink("upk#1", deadline)}.`,
-    )
-    const mine = await doc(
-      mia.person,
-      "Mia plan",
-      `Sprint 12 is due Friday. See ${taskLink("upk#1", deadline)}.`,
-    )
+    const theirs = await doc(server.owner, "Owner plan", "Sprint 12 is due Friday. See [[upk#1]].")
+    const mine = await doc(mia.person, "Mia plan", "Sprint 12 is due Friday. See [[upk#1]].")
     await as(server.owner)(updateTask.execute({ taskId: deadline, title: "Sprint 12 deadline?" }))
     const finding = {
       quote: "Sprint 12 is due Friday",
@@ -411,7 +400,7 @@ describe("doc upkeep", () => {
     const span = await doc(
       mia.person,
       "Span plan",
-      `Sprint 12 is due Friday.\n\nThe launch follows on Tuesday. See ${taskLink("upk#1", deadline)}.`,
+      "Sprint 12 is due Friday.\n\nThe launch follows on Tuesday. See [[upk#1]].",
     )
     const pending = (await upkeepProposals(mia.cookie)).length
     await as(server.owner)(updateTask.execute({ taskId: deadline, title: "Sprint 12 deadline." }))
@@ -442,11 +431,7 @@ describe("doc upkeep", () => {
       ),
     ).toEqual({ enabled: true })
     // Mia reads the doc, not the task it links to.
-    const shared = await doc(
-      server.owner,
-      "Shared plan",
-      `Sprint 12 is due Friday. See ${taskLink("qui#1", hidden)}.`,
-    )
+    const shared = await doc(server.owner, "Shared plan", "Sprint 12 is due Friday. See [[qui#1]].")
     await as(server.owner)(updateTask.execute({ taskId: hidden, title: "Quiet deadline moved" }))
     const before = model.prompts.length
     await runReviews(shared)
