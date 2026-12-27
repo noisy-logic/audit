@@ -159,7 +159,7 @@ export const BoardHeader = (props: {
               <Button
                 variant="primary"
                 icon={Plus}
-                class="@max-header:hidden"
+                class="@max-header-label:hidden"
                 onClick={() => props.update({ new: "task" })}
               >
                 {t`New task`}
@@ -168,7 +168,7 @@ export const BoardHeader = (props: {
                 variant="primary"
                 icon={Plus}
                 label={t`New task`}
-                class="@header:hidden"
+                class="@header-label:hidden"
                 onClick={() => props.update({ new: "task" })}
               />
             </>

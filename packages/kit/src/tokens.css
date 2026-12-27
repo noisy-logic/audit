@@ -223,8 +223,11 @@
   --container-page: 87.5rem;
   --container-aside: 23.75rem;
   --container-sidebar: 16.25rem;
-  /* A page header row narrower than this (a panel open beside it) keeps its buttons as icons. */
+  /* A page header row narrower than this (a panel open beside it) hides its count. */
   --container-header: 48rem;
+  /* Narrower still, it keeps its buttons as icons: the title, the toolbar and a labelled button
+     need about 42rem. */
+  --container-header-label: 42rem;
   /* The signed-out pages (sign in, setup, join): one narrow column. */
   --container-auth: 25rem;
   /* A board column on a phone: the screen less a glimpse of the next column. */
