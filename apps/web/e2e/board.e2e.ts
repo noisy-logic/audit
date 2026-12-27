@@ -744,7 +744,12 @@ test("while New task saves, its buttons keep their width and place", async ({ pa
   await dialog.getByLabel("Task title", { exact: true }).fill(unique("Slow"))
   const create = dialog.getByRole("button", { name: "Create task" })
   const cancel = dialog.getByRole("button", { name: "Cancel", exact: true })
-  const before = { create: await create.boundingBox(), cancel: await cancel.boundingBox() }
+  // The layout's own numbers: the dialog's way in and the press scale what is drawn for a moment.
+  const layout = async () => ({
+    create: await create.evaluate((button: HTMLElement) => [button.offsetLeft, button.offsetWidth]),
+    cancel: await cancel.evaluate((button: HTMLElement) => [button.offsetLeft, button.offsetWidth]),
+  })
+  const before = await layout()
   await page.route("**/api/**", async (route) => {
     if (route.request().method() === "POST")
       await new Promise((resolve) => setTimeout(resolve, 1_500))
@@ -752,11 +757,7 @@ test("while New task saves, its buttons keep their width and place", async ({ pa
   })
   await create.click()
   await expect(create).toHaveAttribute("aria-busy", "true")
-  // Within a pixel: the press itself scales the button by 2 % for a moment.
-  const near = (a: { x: number; width: number } | null, b: { x: number; width: number } | null) =>
-    a !== null && b !== null && Math.abs(a.x - b.x) < 1 && Math.abs(a.width - b.width) < 1
-  expect(near(await create.boundingBox(), before.create)).toBe(true)
-  expect(near(await cancel.boundingBox(), before.cancel)).toBe(true)
+  expect(await layout()).toEqual(before)
   expect(await create.evaluate((element) => getComputedStyle(element).opacity)).toBe("1")
   await expect(dialog).toBeHidden()
 })
