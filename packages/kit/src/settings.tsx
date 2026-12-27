@@ -1,10 +1,11 @@
 import { For, Show, type JSX } from "solid-js"
-import { cx } from "./recipes.ts"
-import { LayerCard } from "./card.tsx"
+import { cx, layer } from "./recipes.ts"
 
 export type SettingsSectionProps = {
-  /** The topic, in the card's header strip above the rows (never in a column beside them). */
+  /** The topic, above the rows (never in a column beside them). */
   title: JSX.Element
+  /** One line under the title: what these settings change. */
+  description?: JSX.Element
   children: JSX.Element
   /** Under the rows: a Save button for text fields that save together. */
   footer?: JSX.Element
@@ -12,17 +13,29 @@ export type SettingsSectionProps = {
   class?: string
 }
 
-/** One topic of settings: a layered card whose panel is a list of rows. */
+/** One topic of settings: title and its explanation above, a panel of rows below. */
 export const SettingsSection = (props: SettingsSectionProps) => (
-  <LayerCard
-    title={props.title}
-    action={props.action}
-    flush
-    class={props.class}
-    footer={props.footer}
-  >
-    <div class="flex flex-col divide-y divide-hairline">{props.children}</div>
-  </LayerCard>
+  <section class={cx(layer.tray, "flex min-w-0 flex-col", props.class)}>
+    <header class="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-2.5">
+      <div class="min-w-0 flex-1">
+        <h2 class="text-base font-medium text-fg">{props.title}</h2>
+        <Show when={props.description}>
+          <p class="text-sm text-fg-subtle">{props.description}</p>
+        </Show>
+      </div>
+      <Show when={props.action}>
+        <div class="flex items-center gap-2">{props.action}</div>
+      </Show>
+    </header>
+    <div class={cx(layer.panel, "flex min-w-0 flex-col divide-y divide-hairline")}>
+      {props.children}
+    </div>
+    <Show when={props.footer}>
+      <footer class="flex min-h-10 flex-wrap items-center justify-end gap-2 px-4 py-2 text-xs text-fg-subtle">
+        {props.footer}
+      </footer>
+    </Show>
+  </section>
 )
 
 export type SettingsRowProps = {
