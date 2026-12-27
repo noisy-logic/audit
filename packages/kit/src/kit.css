@@ -1,0 +1,315 @@
+/*
+ * The kit's stylesheet: the tokens, base rules and the few recipes that Tailwind utilities cannot
+ * express (gradient buttons, field rings, focus rings, popup and dialog motion). An app imports
+ * Tailwind first, then this file; `@source` makes Tailwind read the kit's class names.
+ */
+@import "@fontsource-variable/inter";
+@import "./tokens.css";
+
+@source ".";
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    /* Lets dialog backdrops cover the whole visual viewport on iOS Safari. */
+    position: relative;
+    background: var(--surface);
+    color: var(--fg);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    border-color: var(--line);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  code,
+  kbd,
+  samp {
+    font-size: 0.9em;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: default;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0s !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* The primary and destructive build: a vertical gradient, a 1 px inner highlight, a darker ring. */
+@utility btn-primary {
+  color: var(--accent-fg);
+  background-image: linear-gradient(var(--accent-top), var(--accent));
+  box-shadow:
+    inset 0 1px 0 var(--accent-highlight),
+    0 0 0 1px var(--accent-edge);
+}
+
+@utility btn-danger {
+  color: var(--danger-fg);
+  background-image: linear-gradient(var(--danger-top), var(--danger-solid));
+  box-shadow:
+    inset 0 1px 0 var(--danger-highlight),
+    0 0 0 1px var(--danger-edge);
+}
+
+/* Fields: a 1 px ring in the 3:1 `control` grey; 1.5 px in the accent on focus, red when invalid. */
+@utility field-ring {
+  box-shadow: inset 0 0 0 1px var(--control);
+  &:focus-within {
+    box-shadow: inset 0 0 0 1.5px var(--focus);
+  }
+  &:has(:focus-visible),
+  &:focus-visible {
+    outline: none;
+  }
+  &[data-invalid],
+  &:has([aria-invalid="true"]) {
+    box-shadow: inset 0 0 0 1.5px var(--danger);
+  }
+  /* Still invalid while focused: a halo outside shows the focus. */
+  &[data-invalid]:focus-within,
+  &:has([aria-invalid="true"]):focus-within {
+    box-shadow:
+      inset 0 0 0 1.5px var(--danger),
+      0 0 0 3px var(--danger-tint);
+  }
+}
+
+/* Items inside lists and menus: a 2 px inset ring, so scroll containers never clip it. */
+@utility focus-inset {
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--focus);
+  }
+}
+
+@utility skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--skeleton) 0%,
+    var(--skeleton-shine) 50%,
+    var(--skeleton) 100%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Popups grow from their trigger in 150 ms and leave faster. */
+@utility popup-motion {
+  transform-origin: var(--kb-popper-content-transform-origin, center);
+  animation: popup-in var(--duration-popup) var(--ease-out);
+  &[data-closed] {
+    animation: popup-out 100ms var(--ease-out) forwards;
+  }
+}
+
+/* Dialogs stay centred: 200 ms in, an 8 px drop and fade out. */
+@utility dialog-motion {
+  animation: dialog-in var(--duration-dialog) var(--ease-out);
+  &[data-closed] {
+    animation: dialog-out 150ms var(--ease-out) forwards;
+  }
+}
+
+@utility backdrop-motion {
+  animation: fade-in var(--duration-dialog) var(--ease-out);
+  &[data-closed] {
+    animation: fade-out 150ms var(--ease-out) forwards;
+  }
+}
+
+@utility panel-motion {
+  animation: panel-in var(--duration-drawer) var(--ease-in-out);
+  &[data-closed] {
+    animation: panel-out 200ms var(--ease-in-out) forwards;
+  }
+}
+
+@utility drawer-motion {
+  animation: drawer-in var(--duration-drawer) var(--ease-in-out);
+  &[data-closed] {
+    animation: drawer-out 200ms var(--ease-in-out) forwards;
+  }
+}
+
+@utility sheet-motion {
+  animation: sheet-in var(--duration-sheet) var(--ease-drawer);
+  &[data-closed] {
+    animation: sheet-out 250ms var(--ease-drawer) forwards;
+  }
+}
+
+@utility toast-motion {
+  animation: toast-in 300ms var(--ease-out);
+  &[data-closed] {
+    animation: fade-out 150ms var(--ease-out) forwards;
+  }
+  &[data-swipe="move"] {
+    transform: translateX(var(--kb-toast-swipe-move-x));
+  }
+  &[data-swipe="end"] {
+    animation: toast-swipe-out 150ms var(--ease-out) forwards;
+  }
+}
+
+/* A scroll area whose ends fade over 24 px (the mask only reads the gradient's alpha). */
+@utility fade-y {
+  mask-image: linear-gradient(
+    transparent,
+    var(--fg-strong) 1.5rem,
+    var(--fg-strong) calc(100% - 1.5rem),
+    transparent
+  );
+}
+
+/* Lists in popups: at most 24 rem, less where the viewport has less room. */
+@utility popup-max-h {
+  max-height: min(24rem, var(--kb-popper-content-available-height, 24rem));
+}
+
+/* A scroll area whose bar shows only on hover (sidebar, palettes). */
+@utility scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  &:hover {
+    scrollbar-color: var(--fill) transparent;
+  }
+}
+
+@keyframes popup-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes popup-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes panel-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes panel-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes drawer-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes toast-swipe-out {
+  from {
+    transform: translateX(var(--kb-toast-swipe-end-x));
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+/*
+ * Forced colours (Windows contrast themes): backgrounds and shadows are dropped, so state fills and
+ * ring-drawn edges vanish. Unlayered, so these win over utilities.
+ */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+  }
+
+  [role="dialog"],
+  [role="alertdialog"],
+  [role="menu"],
+  [role="listbox"],
+  [role="tooltip"],
+  [data-slot="card"],
+  [data-slot="field"] {
+    outline: 1px solid CanvasText;
+  }
+
+  [data-highlighted],
+  [role="option"][aria-selected="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  [aria-current="page"],
+  [aria-pressed="true"],
+  [data-checked]:not([role="menuitemcheckbox"], [role="menuitemradio"]),
+  [aria-selected="true"]:not([role="option"]) {
+    forced-color-adjust: none;
+    background: SelectedItem;
+    color: SelectedItemText;
+  }
+}

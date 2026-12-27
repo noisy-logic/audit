@@ -1,0 +1,329 @@
+import { Combobox as ComboBase } from "@kobalte/core/combobox"
+import { Select as SelectBase } from "@kobalte/core/select"
+import Check from "lucide-solid/icons/check"
+import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
+import X from "lucide-solid/icons/x"
+import { For, Show, type JSX } from "solid-js"
+import type { Icon } from "./button.tsx"
+import {
+  badge,
+  cx,
+  errorText,
+  field,
+  fieldInput,
+  help,
+  iconButton,
+  item,
+  label,
+  popup,
+} from "./recipes.ts"
+import { useStrings } from "./strings.tsx"
+
+export type Option = {
+  value: string
+  label: string
+  /** Second line, muted. */
+  description?: string
+  icon?: Icon
+  disabled?: boolean
+}
+
+type Common = {
+  label: JSX.Element
+  /** Hides the label visually; it stays the field's accessible name. */
+  hideLabel?: boolean
+  options: ReadonlyArray<Option>
+  placeholder?: string
+  help?: JSX.Element
+  error?: JSX.Element
+  disabled?: boolean
+  size?: "sm" | "base"
+  /** Shown and focusable, but not changeable. */
+  readOnly?: boolean
+  class?: string
+}
+
+const listbox = "peer popup-max-h overflow-y-auto outline-none"
+const popupWidth = "w-(--kb-popper-anchor-width) min-w-menu"
+
+const OptionRow = (props: { option: Option }) => (
+  <>
+    {props.option.icon && (
+      <props.option.icon size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+    )}
+    <span class="flex min-w-0 flex-1 flex-col">
+      <span class="truncate">{props.option.label}</span>
+      <Show when={props.option.description}>
+        <span class="truncate text-sm text-fg-subtle">{props.option.description}</span>
+      </Show>
+    </span>
+  </>
+)
+
+export type SelectProps = Common & {
+  value?: string
+  onChange?: (value: string) => void
+  name?: string
+}
+
+/** Pick one value from a short list. Type-ahead jumps to an option; the list opens below. */
+export const Select = (props: SelectProps) => {
+  const selected = () => props.options.find((option) => option.value === props.value) ?? null
+  return (
+    <SelectBase<Option>
+      class={cx("flex min-w-0 flex-col gap-1.5", props.class)}
+      options={[...props.options]}
+      optionValue="value"
+      optionTextValue="label"
+      optionDisabled="disabled"
+      value={selected()}
+      onChange={(option) => option && props.onChange?.(option.value)}
+      placeholder={props.placeholder}
+      disabled={props.disabled}
+      readOnly={props.readOnly}
+      name={props.name}
+      validationState={props.error ? "invalid" : "valid"}
+      gutter={4}
+      sameWidth={false}
+      itemComponent={(itemProps) => (
+        <SelectBase.Item item={itemProps.item} class={item}>
+          <SelectBase.ItemLabel class="contents">
+            <OptionRow option={itemProps.item.rawValue} />
+          </SelectBase.ItemLabel>
+          <SelectBase.ItemIndicator class="ms-auto">
+            <Check size={16} aria-hidden="true" />
+          </SelectBase.ItemIndicator>
+        </SelectBase.Item>
+      )}
+    >
+      <SelectBase.Label class={cx(label, props.hideLabel && "sr-only")}>
+        {props.label}
+      </SelectBase.Label>
+      {/* The native select only matters inside forms; elsewhere it is a focusable element hidden from screen readers. */}
+      <Show when={props.name}>
+        <SelectBase.HiddenSelect />
+      </Show>
+      <SelectBase.Trigger
+        data-slot="field"
+        class={cx(field(props.size), "cursor-default justify-between text-start")}
+      >
+        <SelectBase.Value<Option> class="min-w-0 flex-1 truncate data-placeholder-shown:text-fg-placeholder">
+          {(state) => (
+            <span class="flex min-w-0 items-center gap-2">
+              {state.selectedOption().icon &&
+                (() => {
+                  const Glyph = state.selectedOption().icon as Icon
+                  return <Glyph size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+                })()}
+              <span class="truncate">{state.selectedOption().label}</span>
+            </span>
+          )}
+        </SelectBase.Value>
+        <SelectBase.Icon class="shrink-0 text-fg-subtle">
+          <ChevronsUpDown size={14} aria-hidden="true" />
+        </SelectBase.Icon>
+      </SelectBase.Trigger>
+      <Show
+        when={props.error}
+        fallback={
+          <Show when={props.help}>
+            <SelectBase.Description class={help}>{props.help}</SelectBase.Description>
+          </Show>
+        }
+      >
+        <SelectBase.ErrorMessage class={errorText}>{props.error}</SelectBase.ErrorMessage>
+      </Show>
+      <SelectBase.Portal>
+        <SelectBase.Content class={cx(popup, popupWidth)}>
+          <SelectBase.Listbox class={listbox} />
+        </SelectBase.Content>
+      </SelectBase.Portal>
+    </SelectBase>
+  )
+}
+
+export type ComboboxProps = Common & {
+  value?: string
+  onChange?: (value: string | undefined) => void
+}
+
+/** Pick one value from a long list by typing to filter it. */
+export const Combobox = (props: ComboboxProps) => {
+  const strings = useStrings()
+  const selected = () => props.options.find((option) => option.value === props.value) ?? null
+  return (
+    <ComboBase<Option>
+      class={cx("flex min-w-0 flex-col gap-1.5", props.class)}
+      options={[...props.options]}
+      optionValue="value"
+      optionTextValue="label"
+      optionLabel="label"
+      optionDisabled="disabled"
+      value={selected()}
+      onChange={(option) => props.onChange?.(option?.value)}
+      placeholder={props.placeholder}
+      disabled={props.disabled}
+      readOnly={props.readOnly}
+      validationState={props.error ? "invalid" : "valid"}
+      gutter={4}
+      triggerMode="focus"
+      // The chosen option's own text in the input shows every option; typing filters.
+      defaultFilter={(option, input) =>
+        input === selected()?.label || option.label.toLowerCase().includes(input.toLowerCase())
+      }
+      itemComponent={(itemProps) => (
+        <ComboBase.Item item={itemProps.item} class={item}>
+          <ComboBase.ItemLabel class="contents">
+            <OptionRow option={itemProps.item.rawValue} />
+          </ComboBase.ItemLabel>
+          <ComboBase.ItemIndicator class="ms-auto">
+            <Check size={16} aria-hidden="true" />
+          </ComboBase.ItemIndicator>
+        </ComboBase.Item>
+      )}
+    >
+      <ComboBase.Label class={cx(label, props.hideLabel && "sr-only")}>
+        {props.label}
+      </ComboBase.Label>
+      <ComboBase.Control
+        data-slot="field"
+        class={cx(field(props.size), "pe-1")}
+        data-invalid={props.error ? "" : undefined}
+      >
+        <ComboBase.Input class={fieldInput} />
+        <ComboBase.Trigger
+          class={iconButton("ghost", "sm")}
+          aria-label={props.placeholder ?? strings.moreOptions}
+        >
+          <ComboBase.Icon>
+            <ChevronsUpDown size={14} aria-hidden="true" />
+          </ComboBase.Icon>
+        </ComboBase.Trigger>
+      </ComboBase.Control>
+      <Show
+        when={props.error}
+        fallback={
+          <Show when={props.help}>
+            <ComboBase.Description class={help}>{props.help}</ComboBase.Description>
+          </Show>
+        }
+      >
+        <ComboBase.ErrorMessage class={errorText}>{props.error}</ComboBase.ErrorMessage>
+      </Show>
+      <ComboBase.Portal>
+        <ComboBase.Content class={cx(popup, popupWidth)}>
+          <ComboBase.Listbox class={listbox} />
+          <ComboEmpty />
+        </ComboBase.Content>
+      </ComboBase.Portal>
+    </ComboBase>
+  )
+}
+
+// Kobalte renders an empty listbox when nothing matches; this line says so (`peer-empty`).
+const ComboEmpty = () => {
+  const strings = useStrings()
+  return (
+    <p class="hidden px-2 py-1.5 text-base text-fg-subtle peer-empty:block">{strings.noResults}</p>
+  )
+}
+
+export type MultiSelectProps = Common & {
+  value: ReadonlyArray<string>
+  onChange: (value: Array<string>) => void
+}
+
+/** Pick several values by typing; each chosen value is a removable pill. Backspace removes the last. */
+export const MultiSelect = (props: MultiSelectProps) => {
+  const strings = useStrings()
+  const selected = () => props.options.filter((option) => props.value.includes(option.value))
+  return (
+    <ComboBase<Option>
+      class={cx("flex min-w-0 flex-col gap-1.5", props.class)}
+      multiple
+      options={[...props.options]}
+      optionValue="value"
+      optionTextValue="label"
+      optionLabel="label"
+      optionDisabled="disabled"
+      value={selected()}
+      onChange={(options) => props.onChange(options.map((option) => option.value))}
+      placeholder={props.value.length === 0 ? props.placeholder : undefined}
+      disabled={props.disabled}
+      readOnly={props.readOnly}
+      validationState={props.error ? "invalid" : "valid"}
+      gutter={4}
+      triggerMode="focus"
+      removeOnBackspace
+      itemComponent={(itemProps) => (
+        <ComboBase.Item item={itemProps.item} class={item}>
+          <ComboBase.ItemLabel class="contents">
+            <OptionRow option={itemProps.item.rawValue} />
+          </ComboBase.ItemLabel>
+          <ComboBase.ItemIndicator class="ms-auto">
+            <Check size={16} aria-hidden="true" />
+          </ComboBase.ItemIndicator>
+        </ComboBase.Item>
+      )}
+    >
+      <ComboBase.Label class={cx(label, props.hideLabel && "sr-only")}>
+        {props.label}
+      </ComboBase.Label>
+      <ComboBase.Control<Option>
+        data-slot="field"
+        class={cx(field(props.size), "h-auto min-h-9 items-center gap-1 py-1 pe-1")}
+        data-invalid={props.error ? "" : undefined}
+      >
+        {(state) => (
+          <>
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5">
+              <For each={state.selectedOptions()}>
+                {(option) => (
+                  <span
+                    class={cx(badge("neutral"), "pe-0.5 pointer-coarse:h-11 pointer-coarse:ps-3")}
+                  >
+                    {option.label}
+                    <button
+                      type="button"
+                      class="inline-flex size-4 items-center justify-center rounded-full hover:bg-fill pointer-coarse:size-11"
+                      aria-label={strings.remove(option.label)}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={() => state.remove(option)}
+                    >
+                      <X size={10} aria-hidden="true" />
+                    </button>
+                  </span>
+                )}
+              </For>
+              <ComboBase.Input class={cx(fieldInput, "h-6 min-w-20 basis-20")} />
+            </div>
+            <ComboBase.Trigger
+              class={iconButton("ghost", "sm")}
+              aria-label={props.placeholder ?? strings.moreOptions}
+            >
+              <ComboBase.Icon>
+                <ChevronsUpDown size={14} aria-hidden="true" />
+              </ComboBase.Icon>
+            </ComboBase.Trigger>
+          </>
+        )}
+      </ComboBase.Control>
+      <Show
+        when={props.error}
+        fallback={
+          <Show when={props.help}>
+            <ComboBase.Description class={help}>{props.help}</ComboBase.Description>
+          </Show>
+        }
+      >
+        <ComboBase.ErrorMessage class={errorText}>{props.error}</ComboBase.ErrorMessage>
+      </Show>
+      <ComboBase.Portal>
+        <ComboBase.Content class={cx(popup, popupWidth)}>
+          <ComboBase.Listbox class={listbox} />
+          <ComboEmpty />
+        </ComboBase.Content>
+      </ComboBase.Portal>
+    </ComboBase>
+  )
+}

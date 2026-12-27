@@ -1,0 +1,388 @@
+// Named parts: see the note in dialog.tsx.
+import * as Dialog from "@kobalte/core/dialog"
+import ArrowLeft from "lucide-solid/icons/arrow-left"
+import ChevronRight from "lucide-solid/icons/chevron-right"
+import PanelLeft from "lucide-solid/icons/panel-left"
+import Search from "lucide-solid/icons/search"
+import {
+  createContext,
+  createSignal,
+  createUniqueId,
+  onCleanup,
+  onMount,
+  Show,
+  useContext,
+  type Accessor,
+  type JSX,
+} from "solid-js"
+import { Badge } from "./badge.tsx"
+import type { Icon } from "./button.tsx"
+import { cx, iconButton, kbd, navIcon, navRow } from "./recipes.ts"
+import { ResizeHandle } from "./resizable.tsx"
+import { createReturnFocus } from "./return-focus.ts"
+import { createSheetDrag } from "./sheet-drag.ts"
+import { useStrings } from "./strings.tsx"
+
+type SidebarState = {
+  /** Labels shown: expanded, or a collapsed rail that peeks open under the pointer or focus. */
+  wide: Accessor<boolean>
+  collapsed: Accessor<boolean>
+  toggle: () => void
+}
+
+const SidebarContext = createContext<SidebarState>({
+  wide: () => true,
+  collapsed: () => false,
+  toggle: () => {},
+})
+
+export const useSidebar = () => useContext(SidebarContext)
+
+export type SidebarProps = {
+  label: string
+  header: JSX.Element
+  children: JSX.Element
+  footer?: JSX.Element
+  collapsed: boolean
+  onCollapsedChange: (collapsed: boolean) => void
+  /** Below 768 px the sidebar is a drawer, opened by the top bar's menu button. */
+  mobileOpen: boolean
+  onMobileOpenChange: (open: boolean) => void
+  width?: number
+  onWidthChange?: (width: number) => void
+}
+
+const RAIL = 57
+
+/**
+ * The app sidebar: 260 px with a `line` edge, resizable from 200 to 480 px, collapsing to a 57 px
+ * icon rail (Ctrl/⌘+\ or the footer button) that opens over the page while the pointer or focus
+ * is in it. Below 768 px it is a 260 px drawer with a trapped focus that Escape or a swipe closes.
+ */
+export const Sidebar = (props: SidebarProps) => {
+  const [peek, setPeek] = createSignal(false)
+  const id = createUniqueId()
+  const width = () => props.width ?? 260
+  const wide = () => !props.collapsed || peek()
+  const toggle = () => props.onCollapsedChange(!props.collapsed)
+  const drag = createSheetDrag("x-left", () => props.onMobileOpenChange(false))
+  const returnFocus = createReturnFocus(() => props.mobileOpen)
+
+  onMount(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "\\" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        if (window.matchMedia("(min-width: 48rem)").matches) toggle()
+        else props.onMobileOpenChange(!props.mobileOpen)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    onCleanup(() => window.removeEventListener("keydown", onKey))
+  })
+
+  const panel = (mobile: boolean) => (
+    <SidebarContext.Provider
+      value={{ wide: () => mobile || wide(), collapsed: () => !mobile && props.collapsed, toggle }}
+    >
+      <div class="flex h-14.5 shrink-0 items-center border-b border-line px-3">{props.header}</div>
+      <div class="flex min-h-0 flex-1 flex-col">{props.children}</div>
+      <Show when={props.footer}>
+        <div class="flex h-12 shrink-0 items-center gap-1 border-t border-line px-3">
+          {props.footer}
+        </div>
+      </Show>
+    </SidebarContext.Provider>
+  )
+
+  return (
+    <>
+      <div
+        class="relative hidden shrink-0 md:block"
+        style={{ width: `${props.collapsed ? RAIL : width()}px` }}
+        onPointerEnter={() => props.collapsed && setPeek(true)}
+        onPointerLeave={() => setPeek(false)}
+        onFocusIn={() => props.collapsed && setPeek(true)}
+        onFocusOut={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPeek(false)
+        }}
+      >
+        <nav
+          id={id}
+          aria-label={props.label}
+          data-peek={props.collapsed && peek() ? "" : undefined}
+          class={cx(
+            "absolute inset-y-0 left-0 z-40 flex flex-col bg-surface",
+            props.collapsed && peek() ? "ring-1 ring-line shadow-lg" : "border-e border-line",
+          )}
+          style={{ width: `${wide() ? width() : RAIL}px` }}
+        >
+          {panel(false)}
+          <Show when={!props.collapsed && props.onWidthChange}>
+            <div class="absolute inset-y-0 -right-1 z-50 flex">
+              <ResizeHandle
+                size={width()}
+                min={200}
+                max={480}
+                onResize={(next) => props.onWidthChange?.(next)}
+                edge="end"
+                label={props.label}
+                controls={id}
+                class="mx-0"
+              />
+            </div>
+          </Show>
+        </nav>
+      </div>
+      <Dialog.Root open={props.mobileOpen} onOpenChange={props.onMobileOpenChange}>
+        <Dialog.Portal>
+          <Dialog.Overlay class="fixed inset-0 z-50 bg-backdrop backdrop-motion md:hidden" />
+          <Dialog.Content
+            ref={drag.surface}
+            onCloseAutoFocus={returnFocus}
+            aria-label={props.label}
+            class="fixed inset-y-0 left-0 z-50 flex w-sidebar max-w-full flex-col bg-surface pb-(--safe-bottom) ring-1 ring-line shadow-lg outline-none drawer-motion md:hidden"
+            onPointerDown={drag.onPointerDown}
+            onPointerMove={drag.onPointerMove}
+            onPointerUp={drag.onPointerUp}
+            onPointerCancel={drag.onPointerCancel}
+          >
+            <Dialog.Title class="sr-only">{props.label}</Dialog.Title>
+            <nav aria-label={props.label} class="flex min-h-0 flex-1 flex-col">
+              {panel(true)}
+            </nav>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
+  )
+}
+
+/** The scroll area: 14 px sides, 12 px ends, a 24 px fade at both edges, a bar only on hover. */
+export const SidebarContent = (props: { children: JSX.Element; class?: string }) => (
+  <div class={cx("min-h-0 flex-1 overflow-y-auto px-3.5 py-3 scroll-quiet fade-y", props.class)}>
+    {props.children}
+  </div>
+)
+
+/** The 34 px "Quick search…" button under the header, with its shortcut. */
+export const SidebarSearch = (props: { label: string; shortcut?: string; onClick: () => void }) => {
+  const sidebar = useSidebar()
+  return (
+    <div class="px-3.5 pt-3">
+      {/* A button that opens the palette, so it has a button's light edge, not a field's. In the rail it is a plain row. */}
+      <Show
+        when={sidebar.wide()}
+        fallback={
+          <button
+            type="button"
+            class={navRow}
+            aria-label={props.label}
+            onClick={() => props.onClick()}
+          >
+            <Search size={16} aria-hidden="true" class={navIcon} />
+          </button>
+        }
+      >
+        <button
+          type="button"
+          onClick={() => props.onClick()}
+          class="flex h-8.5 w-full items-center gap-2 rounded-lg bg-surface px-2.5 text-sm text-fg-subtle ring-1 ring-inset ring-line hover:bg-tint pointer-coarse:min-h-11"
+        >
+          <Search size={16} aria-hidden="true" class="shrink-0" />
+          <span class="min-w-0 flex-1 truncate text-start">{props.label}</span>
+          <Show when={props.shortcut}>
+            <kbd class={kbd}>{props.shortcut}</kbd>
+          </Show>
+        </button>
+      </Show>
+    </div>
+  )
+}
+
+/** A group of rows under a 13 px medium muted label. */
+export const SidebarGroup = (props: { label?: string; children: JSX.Element; first?: boolean }) => {
+  const sidebar = useSidebar()
+  const id = createUniqueId()
+  return (
+    <div
+      role="group"
+      aria-labelledby={props.label ? id : undefined}
+      class={props.first ? "pt-2" : "pt-4"}
+    >
+      <Show when={props.label}>
+        <p
+          id={id}
+          class={cx("px-3 pb-2 text-sm font-medium text-fg-subtle", !sidebar.wide() && "sr-only")}
+        >
+          {props.label}
+        </p>
+      </Show>
+      <ul class="flex flex-col gap-px">{props.children}</ul>
+    </div>
+  )
+}
+
+export type SidebarItemProps = {
+  label: string
+  icon?: Icon
+  href?: string
+  onClick?: () => void
+  current?: boolean
+  /** A count or a "New" mark at the end. */
+  badge?: string | number
+  /** A dashed "New"/"Beta" pill instead of a count. */
+  badgeDashed?: boolean
+  /** Sub-rows: the row expands them below with a guide line. */
+  children?: JSX.Element
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}
+
+/** A 34 px row: 16 px icon, 12 px gap, 13 px medium label; `tint` on hover and when current. */
+export const SidebarItem = (props: SidebarItemProps) => {
+  const sidebar = useSidebar()
+  const subId = createUniqueId()
+  const content = () => (
+    <>
+      {props.icon && <props.icon size={16} aria-hidden="true" class={navIcon} />}
+      <span class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}>
+        {props.label}
+      </span>
+      <Show when={sidebar.wide() && props.badge !== undefined}>
+        <Badge dashed={props.badgeDashed} class={props.badgeDashed ? undefined : "tabular-nums"}>
+          {props.badge}
+        </Badge>
+      </Show>
+      <Show when={sidebar.wide() && props.children !== undefined}>
+        <ChevronRight
+          size={16}
+          aria-hidden="true"
+          class={cx("shrink-0 opacity-40", props.open && "rotate-90")}
+        />
+      </Show>
+    </>
+  )
+  return (
+    <li>
+      <Show
+        when={props.children === undefined && props.href !== undefined}
+        fallback={
+          <button
+            type="button"
+            class={navRow}
+            aria-current={props.current ? "page" : undefined}
+            aria-expanded={props.children !== undefined ? props.open === true : undefined}
+            aria-controls={
+              props.children !== undefined && props.open && sidebar.wide() ? subId : undefined
+            }
+            onClick={() =>
+              props.children !== undefined ? props.onOpenChange?.(!props.open) : props.onClick?.()
+            }
+          >
+            {content()}
+          </button>
+        }
+      >
+        <a
+          href={props.href}
+          class={navRow}
+          aria-current={props.current ? "page" : undefined}
+          onClick={() => props.onClick?.()}
+        >
+          {content()}
+        </a>
+      </Show>
+      <Show when={props.children !== undefined && props.open && sidebar.wide()}>
+        <ul
+          id={subId}
+          class="relative mt-px flex flex-col gap-px ps-7 before:absolute before:inset-y-0 before:left-4.5 before:w-px before:bg-line"
+        >
+          {props.children}
+        </ul>
+      </Show>
+    </li>
+  )
+}
+
+/** A sub-row: 34 px, 13 px medium, no icon, under the guide line. */
+export const SidebarSubItem = (props: {
+  label: string
+  href: string
+  current?: boolean
+  onClick?: () => void
+}) => (
+  <li>
+    <a
+      href={props.href}
+      class={navRow}
+      aria-current={props.current ? "page" : undefined}
+      onClick={() => props.onClick?.()}
+    >
+      <span class="min-w-0 flex-1 truncate">{props.label}</span>
+    </a>
+  </li>
+)
+
+export const SidebarSeparator = () => <hr class="mx-3 my-3 border-line" />
+
+/** The "Back" row at the top of a sliding view. */
+export const SidebarBack = (props: { label: string; onClick: () => void }) => {
+  const strings = useStrings()
+  const sidebar = useSidebar()
+  return (
+    <button
+      type="button"
+      class={cx(navRow, "mb-2 text-fg-subtle")}
+      onClick={() => props.onClick()}
+      aria-label={`${strings.back}: ${props.label}`}
+    >
+      <ArrowLeft size={16} aria-hidden="true" class={navIcon} />
+      <span class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}>
+        {props.label}
+      </span>
+    </button>
+  )
+}
+
+/**
+ * Sliding views: entering an object (a project, admin) slides the sidebar to its own rows.
+ * The incoming view slides 250 ms from the side it comes from; nothing animates with reduced motion.
+ */
+export const SidebarViews = (props: {
+  view: string
+  direction: "forward" | "back"
+  children: JSX.Element
+}) => (
+  <div class="relative min-h-0 flex-1 overflow-hidden">
+    <Show when={props.view} keyed>
+      {(view) => (
+        <div
+          data-view={view}
+          class={cx(
+            "absolute inset-0 flex flex-col",
+            props.direction === "forward" ? "animate-slide-in-end" : "animate-slide-in-start",
+          )}
+        >
+          {props.children}
+        </div>
+      )}
+    </Show>
+  </div>
+)
+
+/** The footer's collapse button. */
+export const SidebarCollapse = () => {
+  const strings = useStrings()
+  const sidebar = useSidebar()
+  return (
+    <button
+      type="button"
+      class={iconButton("ghost", "sm")}
+      aria-label={sidebar.collapsed() ? strings.expandSidebar : strings.collapseSidebar}
+      aria-keyshortcuts="Control+\\"
+      onClick={() => sidebar.toggle()}
+    >
+      <PanelLeft size={16} aria-hidden="true" />
+    </button>
+  )
+}

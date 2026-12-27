@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "types": ["vite/client", "bun"],
+    // Solid components forward optional props as `undefined` (`disabled={props.disabled}`), and
+    // Kobalte's prop types do not accept it under this flag.
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["src", "test", "gallery", "*.ts"]
+}

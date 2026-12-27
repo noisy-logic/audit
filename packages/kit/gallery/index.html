@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Audit kit</title>
+    <link rel="icon" href="data:," />
+    <script>
+      // Before the first paint, so a dark gallery never flashes white.
+      const theme =
+        new URLSearchParams(location.search).get("theme") ?? localStorage.getItem("kit-theme")
+      if (
+        theme === "dark" ||
+        (theme === null && matchMedia("(prefers-color-scheme: dark)").matches)
+      )
+        document.documentElement.classList.add("dark")
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

@@ -49,7 +49,10 @@ export default defineConfig({
       },
       {
         text: "Developers",
-        items: [{ text: "Writing a component", link: "/components/" }],
+        items: [
+          { text: "Writing a component", link: "/components/" },
+          { text: "Interface kit", link: "/components/kit" },
+        ],
       },
       { text: "Security model", link: "/security" },
       {
