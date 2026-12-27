@@ -1520,3 +1520,33 @@ test("a search says how many of the board's tasks it shows once the total is in,
   await search.fill("")
   await expect(live).toContainText("Showing all 3 tasks")
 })
+
+test("a task's reference keeps a right-to-left address whole, its number after it", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "مشروع تجريبي שלום")
+  const task = await createTask(page.request, board, unique("Probe"))
+  await page.goto(`/p/${board.slug}/t/${task.number}`)
+  const crumb = page
+    .getByRole("navigation", { name: "Breadcrumb", exact: true })
+    .locator("[aria-current=page]")
+  await expect(crumb).toContainText(`#${task.number}`)
+  // The address is drawn as one piece, and the number to its right, not inside it.
+  const placed = await crumb.evaluate((element) => {
+    const address = element.querySelector("bdi")
+    const number = address?.nextSibling
+    if (address === null || number === null || number === undefined) return null
+    const range = document.createRange()
+    range.selectNodeContents(number)
+    return {
+      address: address.textContent,
+      addressEnd: address.getBoundingClientRect().right,
+      numberStart: range.getBoundingClientRect().left,
+      number: number.textContent,
+    }
+  })
+  expect(placed).not.toBeNull()
+  expect(placed!.address).toBe(board.slug)
+  expect(placed!.number).toBe(`#${task.number}`)
+  expect(placed!.numberStart).toBeGreaterThanOrEqual(placed!.addressEnd - 0.5)
+})

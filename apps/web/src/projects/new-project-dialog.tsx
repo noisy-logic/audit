@@ -11,6 +11,7 @@ import { keys } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
 import { createSignal, createUniqueId, Show } from "solid-js"
+import { isolated } from "../tasks/task-ref.tsx"
 
 /** "New project": a name, the address it gives (shown while typing), and who can see it. */
 export const NewProjectDialog = (props: {
@@ -80,7 +81,7 @@ export const NewProjectDialog = (props: {
       <form id={formId} class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
         <Field
           label={t`Name`}
-          help={t`Its address: /p/${slug()}. Tasks are named ${slug()}#12; a number is added when another project has it.`}
+          help={t`Its address: /p/${isolated(slug())}. Tasks are named ${isolated(slug())}#12; a number is added when another project has it.`}
           error={errors().name}
         >
           <Input

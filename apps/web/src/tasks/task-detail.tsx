@@ -68,6 +68,7 @@ import {
 } from "solid-js"
 import { useOnline } from "../lib/reactive.ts"
 import { RichTextView } from "./rich-text-view.tsx"
+import { TaskRef } from "./task-ref.tsx"
 
 export interface TaskDetailProps {
   readonly task: TaskDetail
@@ -749,9 +750,12 @@ const Subtasks = (props: {
                 >
                   {card.title}
                 </a>
-                <span class="shrink-0 font-mono text-xs text-fg-subtle">
-                  {displayTaskRef(card.projectSlug, card.number, props.task.projectSlug)}
-                </span>
+                <TaskRef
+                  slug={card.projectSlug}
+                  number={card.number}
+                  within={props.task.projectSlug}
+                  class="shrink-0 font-mono text-xs text-fg-subtle"
+                />
               </li>
             )}
           </For>
@@ -903,9 +907,12 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
               {(card) => (
                 <li>
                   <button type="button" class={item} onClick={() => void add(card)}>
-                    <span class="shrink-0 font-mono text-xs text-fg-subtle">
-                      {displayTaskRef(card.projectSlug, card.number, props.task.projectSlug)}
-                    </span>
+                    <TaskRef
+                      slug={card.projectSlug}
+                      number={card.number}
+                      within={props.task.projectSlug}
+                      class="shrink-0 font-mono text-xs text-fg-subtle"
+                    />
                     <span class="min-w-0 truncate">{card.title}</span>
                   </button>
                 </li>
@@ -932,13 +939,12 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
                     href={taskPageHref({ ...relation, id: relation.targetId })}
                     class={cx(link, "min-w-0 flex-1 truncate font-normal text-fg")}
                   >
-                    <span class="me-1.5 font-mono text-xs text-fg-subtle">
-                      {displayTaskRef(
-                        relation.projectSlug,
-                        relation.number,
-                        props.task.projectSlug,
-                      )}
-                    </span>
+                    <TaskRef
+                      slug={relation.projectSlug}
+                      number={relation.number}
+                      within={props.task.projectSlug}
+                      class="me-1.5 font-mono text-xs text-fg-subtle"
+                    />
                     {relation.title}
                   </a>
                   <Show when={props.editable}>
