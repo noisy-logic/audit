@@ -1179,6 +1179,39 @@ test("on a phone, a strip of the columns says which one is shown and jumps to an
   )
 })
 
+test("on a phone, a column picked in the strip with the keyboard takes the keyboard along", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const board = await projectWithBoard(page.request, "Strip keys")
+  const names = [...board.columns.keys()]
+  const last = names.at(-1)!
+  await createTask(page.request, board, unique("First"), board.columns.get(names[0]!))
+  const done = await createTask(page.request, board, unique("Finished"), board.columns.get(last))
+  await openBoard(page, board.slug)
+  const strip = page.getByRole("navigation", { name: "Columns", exact: true })
+  const card = page.locator(`[data-task-id="${done.id}"] [data-card-title]`)
+
+  // A column with cards: its first card.
+  await strip.getByRole("button", { name: new RegExp(`^${last}`) }).focus()
+  await page.keyboard.press("Enter")
+  await expect(card).toBeFocused()
+  const region = page.getByRole("region", { name: last, exact: true })
+  await expect(region).toBeInViewport({ ratio: 0.9 })
+  // Tab goes on inside that card, and the board stays on its column.
+  await page.keyboard.press("Tab")
+  await expect(region.locator(":focus")).toHaveCount(1)
+  await expect(region).toBeInViewport({ ratio: 0.9 })
+
+  // An empty column: its "Add a task".
+  const empty = names[1]!
+  await strip.getByRole("button", { name: new RegExp(`^${empty}`) }).focus()
+  await page.keyboard.press("Enter")
+  await expect(
+    page.getByRole("textbox", { name: `Add a task to ${empty}`, exact: true }),
+  ).toBeFocused()
+})
+
 test("on a phone the top bar names the project and the strip the column, with its menu, once each", async ({
   page,
 }) => {

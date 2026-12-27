@@ -253,6 +253,11 @@ const BoardScreen = (
                 block: "nearest",
                 behavior: scrollMotion(),
               })
+              // The keyboard goes along: to the column's first card, or its "Add a task" when it
+              // has none. Left on the strip, the next Tab would go back to the first column.
+              const first = data.lanes()[columnId]?.[0]
+              if (first !== undefined) selection.focusCard(first, "title", columnId)
+              else selection.quickAdds.get(columnId)?.focus({ preventScroll: true })
             }}
           />
           <div class="relative flex min-h-0 flex-1 flex-col short:flex-none">
