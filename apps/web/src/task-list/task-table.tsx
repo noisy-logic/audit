@@ -269,7 +269,8 @@ export const TaskTable = (props: {
                               role="cell"
                               class={cx(cell, mid, "font-mono text-fg-subtle tabular-nums")}
                             >
-                              {nameOf(shown())}
+                              {/* Short: where projects are mixed, the project is under the title. */}
+                              {shortTaskRef(shown().number)}
                             </div>
                             <div role="cell" class={cx(cell, full)}>
                               {props.status(shown())}

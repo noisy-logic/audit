@@ -94,7 +94,8 @@ export const TaskCardView = (props: TaskCardViewProps) => {
       onContextMenu={() => props.onMenuOpen()}
     >
       <BoardCard
-        taskRef={name()}
+        // Short also where projects are mixed: the project's name is on the card's first line.
+        taskRef={shortTaskRef(props.task.number)}
         title={props.task.title}
         selected={props.selected || props.open}
         priority={props.task.priority === "none" ? undefined : props.task.priority}
