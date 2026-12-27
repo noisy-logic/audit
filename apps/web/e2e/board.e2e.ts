@@ -1272,3 +1272,29 @@ test("rows keep their own heights after a filter is cleared, and the card menu k
   await page.waitForTimeout(1000)
   await expect(done.getByRole("button", { name: "Plain 0", exact: true })).toBeFocused()
 })
+
+test("a search says how many of the board's tasks it shows once the total is in, and its end says the board is whole", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Said counts")
+  for (const title of ["Vendor contract", "Plain one", "Plain two"])
+    await createTask(page.request, board, title)
+  // The board's total comes slowly: until it is in, nothing may claim one.
+  await page.route(
+    (url) => url.pathname.endsWith("/view") && url.searchParams.get("limit") === "1",
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_500))
+      await route.continue()
+    },
+  )
+  await page.goto(`/p/${board.key}/board`)
+  await expect(page.getByRole("button", { name: "Plain two", exact: true })).toBeVisible()
+  const live = page.locator("[data-announcer]")
+  const search = page.getByRole("searchbox", { name: "Search this board" })
+  await search.fill("vendor")
+  await expect(page.getByRole("button", { name: "Plain two", exact: true })).toBeHidden()
+  await expect(live).not.toContainText("Showing 1 of 1")
+  await expect(live).toContainText("Showing 1 of 3 tasks")
+  await search.fill("")
+  await expect(live).toContainText("Showing all 3 tasks")
+})

@@ -1,3 +1,4 @@
+import type { BoardId } from "@audit/domain/ids"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import type { DuePreset } from "@audit/domain/tasks/schema"
 import { Button, IconButton } from "@audit/kit/button"
@@ -8,6 +9,7 @@ import { announce } from "@audit/web-core/announce"
 import { priorityNames } from "@audit/web-core/tasks/labels"
 import { PRIORITY_ORDER } from "@audit/web-core/tasks/search"
 import { plural, t } from "@lingui/core/macro"
+import { useQuery } from "@tanstack/solid-query"
 import BookmarkPlus from "lucide-solid/icons/bookmark-plus"
 import ChevronDown from "lucide-solid/icons/chevron-down"
 import Pencil from "lucide-solid/icons/pencil"
@@ -17,6 +19,7 @@ import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import type { BoardData } from "./board-data.ts"
 import type { BoardDialogs } from "./board-dialogs.tsx"
 import { duePresetOf, type BoardSearch, type UpdateSearch } from "./board-search.ts"
+import { boardColumnsQuery } from "./columns-query.ts"
 
 /**
  * The board's one header row: its name and count, the saved views as one menu, the search and
@@ -25,6 +28,7 @@ import { duePresetOf, type BoardSearch, type UpdateSearch } from "./board-search
  */
 export const BoardHeader = (props: {
   project: ProjectSummary
+  boardId: BoardId
   search: BoardSearch
   setSearch: (next: BoardSearch) => void
   update: UpdateSearch
@@ -60,16 +64,37 @@ export const BoardHeader = (props: {
     )
   }
   onCleanup(() => window.clearTimeout(typing))
-  // Each new count is said, so a screen reader hears what the filters left.
+  // The board's size without filters: the same query as `data().all()`, read here to know when
+  // it is in. Until then the total would be the filtered count, so nothing is said yet.
+  const total = useQuery(() => ({
+    ...boardColumnsQuery(props.boardId),
+    enabled: data().filtered(),
+  }))
+  /** What the filters left, once the board and its total are in. */
+  const summary = createMemo(
+    () => {
+      if (data().view.data === undefined || data().view.isPlaceholderData) return undefined
+      const count = data().shown()
+      if (!data().filtered())
+        return {
+          filtered: false,
+          text: plural(count, { one: "Showing all # task", other: "Showing all # tasks" }),
+        }
+      if (!total.isSuccess) return undefined
+      return { filtered: true, text: t`Showing ${count} of ${data().all()} tasks` }
+    },
+    undefined,
+    { equals: (a, b) => a?.text === b?.text },
+  )
+  // Each new count under filters is said, and so is their end, so a screen reader hears what the
+  // filters left and that the board is whole again. The first count, as the board opens, is not.
+  let wasFiltered: boolean | undefined
   createEffect(
-    on(
-      () => (data().view.isPlaceholderData ? undefined : data().shown()),
-      (count) => {
-        if (count !== undefined && data().filtered())
-          announce(t`Showing ${count} of ${data().all()} tasks`)
-      },
-      { defer: true },
-    ),
+    on(summary, (next) => {
+      if (next === undefined) return
+      if (wasFiltered !== undefined && (next.filtered || wasFiltered)) announce(next.text)
+      wasFiltered = next.filtered
+    }),
   )
 
   const activeFilters = (): ActiveFilters => {

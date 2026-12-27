@@ -621,6 +621,10 @@ msgstr "{count, plural, one {# resultado} other {# resultados}}"
 #~ msgid "{count, plural, one {# task shown, more can load} other {# tasks shown, more can load}}"
 #~ msgstr "{count, plural, one {# tarea mostrada, se pueden cargar más} other {# tareas mostradas, se pueden cargar más}}"
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "{count, plural, one {Showing all # task} other {Showing all # tasks}}"
+msgstr "{count, plural, one {Mostrando la única tarea} other {Mostrando las # tareas}}"
+
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 #~ msgid "{count} documents inside"
 #~ msgstr "{count} documentos dentro"

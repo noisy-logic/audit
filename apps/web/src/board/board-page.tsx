@@ -179,6 +179,7 @@ const BoardScreen = (
     >
       <BoardHeader
         project={props.project}
+        boardId={props.boardId}
         search={props.search()}
         setSearch={props.setSearch}
         update={update}
