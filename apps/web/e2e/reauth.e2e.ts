@@ -23,10 +23,12 @@ test("a wrong password is said at the field, which keeps focus and text; the rig
   page,
 }) => {
   const { toggle, on } = await probeSwitch(page)
-  await toggle.click()
+  // From the keyboard: the switch's track covers its input.
+  await toggle.focus()
+  await toggle.press("Space")
   const dialog = page.getByRole("dialog", { name: "Confirm it is you" })
   await expect(dialog).toBeVisible()
-  const password = dialog.getByLabel("Password", { exact: true })
+  const password = dialog.getByRole("textbox", { name: "Password", exact: true })
   await expect(password).toBeFocused()
 
   await password.fill("not the password")
@@ -45,7 +47,9 @@ test("a wrong password is said at the field, which keeps focus and text; the rig
 
 test("cancelling changes nothing and gives focus back", async ({ page }) => {
   const { toggle, on } = await probeSwitch(page)
-  await toggle.click()
+  // From the keyboard: the switch's track covers its input.
+  await toggle.focus()
+  await toggle.press("Space")
   const dialog = page.getByRole("dialog", { name: "Confirm it is you" })
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click()
   await expect(dialog).toBeHidden()
@@ -55,9 +59,13 @@ test("cancelling changes nothing and gives focus back", async ({ page }) => {
 
 test("a code printed on the server confirms too", async ({ page }) => {
   const { toggle } = await probeSwitch(page)
-  await toggle.click()
+  // From the keyboard: the switch's track covers its input.
+  await toggle.focus()
+  await toggle.press("Space")
   const dialog = page.getByRole("dialog", { name: "Confirm it is you" })
-  await dialog.getByRole("radio", { name: "Server code" }).click()
+  // The segment's label, which the radio's styled track covers.
+  await dialog.getByText("Server code", { exact: true }).first().click()
+  await expect(dialog.getByRole("radio", { name: "Server code" })).toBeChecked()
   await expect(dialog.getByText("Run audit auth reauth-code on the server")).toBeVisible()
-  await expect(dialog.getByLabel("Server code", { exact: true })).toBeVisible()
+  await expect(dialog.getByRole("textbox", { name: "Server code", exact: true })).toBeVisible()
 })

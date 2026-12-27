@@ -13,7 +13,7 @@ interface PermissionInfo {
 
 const confirmIdentity = async (page: Page) => {
   const dialog = page.getByRole("dialog", { name: "Confirm it is you" })
-  await dialog.getByLabel("Password", { exact: true }).fill(OWNER.password)
+  await dialog.getByRole("textbox", { name: "Password", exact: true }).fill(OWNER.password)
   await dialog.getByRole("button", { name: "Confirm", exact: true }).click()
   await expect(dialog).toBeHidden()
 }
@@ -38,7 +38,8 @@ test("a custom role carries only grantable permissions and is assigned to a team
   await expect(dialog.getByRole("checkbox", { name: title("members.manage") })).toHaveCount(0)
   await expect(dialog.getByRole("checkbox", { name: title("roles.manage") })).toHaveCount(0)
   await dialog.getByLabel("Name", { exact: true }).fill(roleName)
-  await dialog.getByRole("checkbox", { name: title("trail.read") }).check()
+  await dialog.getByText(title("trail.read"), { exact: true }).click()
+  await expect(dialog.getByRole("checkbox", { name: title("trail.read") })).toBeChecked()
   await dialog.getByRole("button", { name: "Create role" }).click()
   await confirmIdentity(page)
   await expect(dialog).toBeHidden()
@@ -49,17 +50,23 @@ test("a custom role carries only grantable permissions and is assigned to a team
   await row.getByRole("button", { name: `More actions: ${roleName}` }).click()
   await page.getByRole("menuitem", { name: "Assign" }).click()
   const assign = page.getByRole("dialog", { name: `Assign ${roleName}` })
-  await assign.getByRole("combobox", { name: "Person or team" }).fill(teamName)
-  await page.getByRole("option", { name: new RegExp(teamName) }).click()
+  // Typed: one team is left, and the first option is taken.
+  await assign.getByRole("combobox", { name: "Person or team" }).click()
+  await page.keyboard.type(teamName, { delay: 20 })
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  await expect(assign.getByRole("combobox", { name: "Person or team" })).toHaveValue(teamName)
   await assign.getByRole("button", { name: "Assign", exact: true }).click()
   const proof = page.getByRole("dialog", { name: "Confirm it is you" })
-  if (await proof.isVisible()) await confirmIdentity(page)
-  await expect(assign).toBeHidden()
-
+  // The proof of a moment ago may still hold; else it is asked for again.
   const assignment = page
     .getByRole("table", { name: "Role assignments" })
     .getByRole("row")
     .filter({ hasText: teamName })
+  await expect(proof.or(assignment)).toBeVisible()
+  if (await proof.isVisible()) await confirmIdentity(page)
+  await expect(assign).toBeHidden()
+
   await expect(assignment).toContainText(roleName)
   await expect(row).toContainText("1")
 })

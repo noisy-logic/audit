@@ -2,7 +2,7 @@
 
 Exactly one **sign-in provider** proves who someone is. Whatever it is, the app keeps its own
 sessions, limits, second-factor policy and audit trail: the provider only says "this is subject X
-of issuer Y, with this address". Only the **owner** sees and changes the sign-in settings, and
+of issuer Y, with this address". Only the **owner** sees and changes the sign-in settings (**Admin → Security**, under Sign-in provider), and
 every change asks them to confirm it is them.
 
 ## Choosing a provider

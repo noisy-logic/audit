@@ -4,7 +4,7 @@
  * all of it.
  */
 import { expect, test, type Page } from "@playwright/test"
-import { api, newMember, OWNER, unique } from "./helpers.ts"
+import { api, BASE_URL, newMember, OWNER, unique } from "./helpers.ts"
 
 const noAccess = (page: Page) => page.getByText("You cannot change this", { exact: true })
 
@@ -20,15 +20,13 @@ const setRole = async (owner: Page, member: Page, role: "admin" | "guest") => {
       password: OWNER.password,
     },
   )
-  await api(
-    owner.request,
-    "POST",
-    "/api/members/role",
-    { userId: me.userId, role },
-    {
-      "reauth-proof": proof,
-    },
-  )
+  // The change answers no body, so it is sent as is.
+  const changed = await owner.request.fetch("/api/members/role", {
+    method: "POST",
+    data: { userId: me.userId, role },
+    headers: { origin: BASE_URL, "reauth-proof": proof },
+  })
+  expect(changed.ok()).toBe(true)
 }
 
 test("a member changes only their own settings", async ({ page, browser }) => {

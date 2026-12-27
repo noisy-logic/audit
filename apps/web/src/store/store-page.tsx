@@ -16,7 +16,7 @@ import { FieldError } from "@audit/kit/field"
 import { SettingsSection } from "@audit/kit/settings"
 import { DataTable } from "@audit/kit/table"
 import { adminComponentsQuery, holds, postFile } from "@audit/web-core/admin"
-import { callApi } from "@audit/web-core/api"
+import { ApiError, callApi } from "@audit/web-core/api"
 import { componentsKey, enabledComponentsQuery } from "@audit/web-core/extensions/enabled"
 import { localized } from "@audit/web-core/extensions/text"
 import { i18n } from "@audit/web-core/i18n"
@@ -28,7 +28,8 @@ import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import Puzzle from "lucide-solid/icons/puzzle"
 import Upload from "lucide-solid/icons/upload"
-import { createSignal, For, Show } from "solid-js"
+import { createEffect, createSignal, For, Show } from "solid-js"
+import { createStore, reconcile } from "solid-js/store"
 import { applyChange, Allowed, LoadFailed, SettingsScreen, usePending } from "../settings/frame.tsx"
 import { SchemaSettingsForm } from "./schema-form.tsx"
 
@@ -141,8 +142,17 @@ export const StorePage = () => {
       on ? t`${component.name} turned on` : t`${component.name} turned off`,
     )
 
-  const active = () =>
-    (list.data?.installed ?? []).filter((entry) => entry.status !== "uninstalled")
+  // Rows keep their identity across refreshes, so the switch that asked keeps focus once a
+  // change is confirmed.
+  const [active, setActive] = createStore<Array<InstalledComponent>>([])
+  createEffect(() =>
+    setActive(
+      reconcile(
+        (list.data?.installed ?? []).filter((entry) => entry.status !== "uninstalled"),
+        { key: "id" },
+      ),
+    ),
+  )
 
   return (
     <Allowed when={holds(session.data ?? undefined, "components.manage")} title={t`Components`}>
@@ -194,7 +204,7 @@ export const StorePage = () => {
           >
             <DataTable
               label={t`Installed components`}
-              rows={list.isPending ? undefined : active()}
+              rows={list.isPending ? undefined : active}
               rowId={(component) => component.id}
               rowLabel={(component) => component.name}
               phone="stack"
@@ -520,7 +530,14 @@ const InstallDialog = (props: {
         }
         props.onClose()
       } catch (error) {
-        if (!(error instanceof ReauthCancelled)) toast({ title: refusal(error), tone: "error" })
+        if (error instanceof ReauthCancelled) return
+        // A package that installs but fails to start is refused with why; the list shows it failed.
+        const why = startFailure(error)
+        if (why === null) toast({ title: refusal(error), tone: "error" })
+        else {
+          setFailed(why)
+          await props.onInstalled()
+        }
       }
     })
   }
@@ -600,4 +617,16 @@ const InstallDialog = (props: {
       </Show>
     </Dialog>
   )
+}
+
+/** The server's words when an installed package did not start; null for any other refusal. */
+const startFailure = (error: unknown): string | null => {
+  if (!(error instanceof ApiError) || error._tag === "Forbidden") return null
+  const detail = error.detail
+  return typeof detail === "object" &&
+    detail !== null &&
+    "message" in detail &&
+    typeof detail.message === "string"
+    ? detail.message
+    : null
 }

@@ -43,7 +43,7 @@ const installed = (page: Page, name: string) =>
 /** Answers "Confirm it is you" with `password`. */
 const confirmIdentity = async (page: Page, password: string) => {
   const dialog = page.getByRole("dialog", { name: "Confirm it is you" })
-  await dialog.getByLabel("Password", { exact: true }).fill(password)
+  await dialog.getByRole("textbox", { name: "Password", exact: true }).fill(password)
   await dialog.getByRole("button", { name: "Confirm", exact: true }).click()
   return dialog
 }
@@ -60,11 +60,13 @@ test("the owner installs components through the page, after a plain warning", as
   await shoot(page, "store-empty")
 
   const probe = bundled(page, "Probe")
-  await expect(probe.getByText("Contacts other servers")).toBeVisible()
+  await expect(probe.getByText("Contact other servers")).toBeVisible()
   await probe.getByRole("button", { name: "Install" }).click()
   const dialog = page.getByRole("dialog", { name: "Install Probe 1.0.0" })
-  await expect(dialog.getByText("they inform you and do not restrict it")).toBeVisible()
-  await expect(dialog.getByText("Keeps passwords or tokens, encrypted")).toBeVisible()
+  await expect(
+    dialog.getByText("the others describe what the component says it does"),
+  ).toBeVisible()
+  await expect(dialog.getByText("Keep secrets")).toBeVisible()
   await expect(dialog.getByRole("heading", { name: "What it adds" })).toBeVisible()
   await shoot(page, "store-install-prompt")
 
@@ -84,7 +86,7 @@ test("the owner installs components through the page, after a plain warning", as
   await expect(
     page.getByRole("table", { name: "Installed components" }).getByRole("columnheader"),
   ).toHaveText(["Component", "Version", "Status", "Actions"])
-  await expect(row.getByText("Contacts other servers").filter({ visible: true })).toHaveCount(1)
+  await expect(row.getByText("Contact other servers").filter({ visible: true })).toHaveCount(1)
   if (width !== null) await page.setViewportSize(width)
 
   await bundled(page, "Broken").getByRole("button", { name: "Install" }).click()
@@ -92,6 +94,8 @@ test("the owner installs components through the page, after a plain warning", as
   await second.getByRole("button", { name: "Install", exact: true }).click()
   // A fresh proof was given a moment ago; the server may still ask again.
   const asked = page.getByRole("dialog", { name: "Confirm it is you" })
+  const why = second.getByText(/broken on purpose/)
+  await expect(asked.or(why)).toBeVisible()
   if (await asked.isVisible()) await confirmIdentity(page, OWNER.password)
   // It installed but did not start: the dialog says why, the list shows it failed.
   await expect(second.getByText(/broken on purpose/)).toBeVisible()
