@@ -1,14 +1,18 @@
 /**
- * "Confirm it is you" in the browser, started from a real screen: turning a component on or off on
- * the admin's Components page needs a fresh proof. Pending (`pending.ts`) until that page exists;
- * the dialog's every answer against real servers is covered meanwhile by
- * `test/reauth-dialog.test.tsx`. The names here are the ones the page is to have.
+ * "Confirm it is you" in the browser, started from a real screen: turning a component on on the
+ * the admin's Components page needs a fresh proof.
  */
 import { expect, type Page, test } from "@playwright/test"
-import { OWNER } from "./helpers.ts"
+import { BASE_URL, installBundled, OWNER } from "./helpers.ts"
 
 /** The probe test component's switch on the Components page, and whether it is on now. */
 const probeSwitch = async (page: Page) => {
+  // Off to start with: turning it on is what asks for a proof (turning off does not).
+  await installBundled(page.request, "Probe")
+  await page.request.fetch("/api/admin/components/probe/disable", {
+    method: "POST",
+    headers: { origin: BASE_URL },
+  })
   await page.goto("/admin/components")
   await expect(page.getByRole("heading", { name: "Components", level: 1 })).toBeVisible()
   const toggle = page.getByRole("switch", { name: "Probe" })

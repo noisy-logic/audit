@@ -16,6 +16,7 @@ import {
   labelsQuery,
   membersQuery,
   projectAccessQuery,
+  sessionQuery,
   teamsQuery,
 } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
@@ -550,6 +551,8 @@ const LabelsSection = () => {
   const project = useProject()
   const queryClient = useQueryClient()
   const labels = useQuery(() => labelsQuery(project().id))
+  // A new label starts in the workspace accent; its colour is changed right in its row.
+  const session = useQuery(() => sessionQuery)
   const [removing, setRemoving] = createSignal<Label | null>(null)
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.labels(project().id) })
   const change = (label: Label, payload: { name?: string; color?: string }) =>
@@ -575,7 +578,7 @@ const LabelsSection = () => {
                 callApi((api) =>
                   api.boards.createLabel({
                     params: { projectId: project().id },
-                    payload: { name: t`New label`, color: "#6366f1" as never },
+                    payload: { name: t`New label`, color: (session.data?.workspace.accentColor ?? "") as never },
                   }),
                 ).then(refresh),
               t`Label added`,

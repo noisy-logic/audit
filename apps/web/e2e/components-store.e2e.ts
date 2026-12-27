@@ -1,0 +1,118 @@
+/**
+ * The component store on the admin's Components page: the owner installs the probe test component
+ * (and one that fails to start) after a plain warning, confirming it is them; the list says what
+ * each does and may do; turned off it says so; purging says what is deleted. Runs before the other
+ * component specs (file order), on a workspace whose setup chose no component.
+ *
+ * `E2E_SHOTS_DIR` saves screenshots of the page there, light and dark, at 1440 and 390 px.
+ */
+import { expect, test, type Page } from "@playwright/test"
+import { mkdirSync } from "node:fs"
+import { join } from "node:path"
+import { BASE_URL, OWNER } from "./helpers.ts"
+
+const SHOTS = process.env.E2E_SHOTS_DIR ?? ""
+
+const shoot = async (page: Page, name: string) => {
+  if (SHOTS === "") return
+  mkdirSync(SHOTS, { recursive: true })
+  const size = page.viewportSize() ?? { width: 1440, height: 900 }
+  for (const width of [1440, 390]) {
+    for (const scheme of ["light", "dark"] as const) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      await page.emulateMedia({ colorScheme: scheme })
+      await page.waitForTimeout(150)
+      await page.screenshot({ path: join(SHOTS, `${name}-${scheme}-${width}.png`), fullPage: true })
+    }
+  }
+  await page.setViewportSize(size)
+  await page.emulateMedia({ colorScheme: "light" })
+}
+
+/** A package the image ships, in the list of components that come with the server. */
+const bundled = (page: Page, name: string) =>
+  page.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) })
+
+/** A component's row in the table of installed components. */
+const installed = (page: Page, name: string) =>
+  page
+    .getByRole("table", { name: "Installed components" })
+    .getByRole("row")
+    .filter({ hasText: name })
+
+/** Answers "Confirm it is you" with `password`. */
+const confirmIdentity = async (page: Page, password: string) => {
+  const dialog = page.getByRole("dialog", { name: "Confirm it is you" })
+  await dialog.getByLabel("Password", { exact: true }).fill(password)
+  await dialog.getByRole("button", { name: "Confirm", exact: true }).click()
+  return dialog
+}
+
+test.describe.configure({ mode: "serial" })
+
+test("the owner installs components through the page, after a plain warning", async ({ page }) => {
+  await page.goto("/admin/components")
+  await expect(page.getByRole("heading", { name: "Components", level: 1 })).toBeVisible()
+  await expect(page.getByText("No components installed")).toBeVisible()
+  await expect(
+    page.getByRole("region", { name: "A component runs with the server's full access" }),
+  ).toBeVisible()
+  await shoot(page, "store-empty")
+
+  const probe = bundled(page, "Probe")
+  await expect(probe.getByText("Contacts other servers")).toBeVisible()
+  await probe.getByRole("button", { name: "Install" }).click()
+  const dialog = page.getByRole("dialog", { name: "Install Probe 1.0.0" })
+  await expect(dialog.getByText("they inform you and do not restrict it")).toBeVisible()
+  await expect(dialog.getByText("Keeps passwords or tokens, encrypted")).toBeVisible()
+  await expect(dialog.getByRole("heading", { name: "What it adds" })).toBeVisible()
+  await shoot(page, "store-install-prompt")
+
+  // A wrong password is refused at the field; the right one installs.
+  await dialog.getByRole("button", { name: "Install", exact: true }).click()
+  const confirm = await confirmIdentity(page, "not the password")
+  await expect(confirm.getByText("That did not work. Check it and try again.")).toBeVisible()
+  await confirmIdentity(page, OWNER.password)
+  await expect(dialog).toBeHidden()
+  const row = installed(page, "Probe")
+  await expect(row.getByText("Running")).toBeVisible()
+  await expect(row.getByRole("switch", { name: "Probe" })).toHaveAttribute("aria-checked", "true")
+
+  // At 768 px the permissions move under the description instead of squeezing it.
+  const width = page.viewportSize()
+  await page.setViewportSize({ width: 768, height: 900 })
+  await expect(
+    page.getByRole("table", { name: "Installed components" }).getByRole("columnheader"),
+  ).toHaveText(["Component", "Version", "Status", "Actions"])
+  await expect(row.getByText("Contacts other servers").filter({ visible: true })).toHaveCount(1)
+  if (width !== null) await page.setViewportSize(width)
+
+  await bundled(page, "Broken").getByRole("button", { name: "Install" }).click()
+  const second = page.getByRole("dialog", { name: "Install Broken 1.0.0" })
+  await second.getByRole("button", { name: "Install", exact: true }).click()
+  // A fresh proof was given a moment ago; the server may still ask again.
+  const asked = page.getByRole("dialog", { name: "Confirm it is you" })
+  if (await asked.isVisible()) await confirmIdentity(page, OWNER.password)
+  // It installed but did not start: the dialog says why, the list shows it failed.
+  await expect(second.getByText(/broken on purpose/)).toBeVisible()
+  await second.getByRole("button", { name: "Cancel" }).click()
+  const broken = installed(page, "Broken")
+  await expect(broken.getByText("Failed")).toBeVisible()
+  await expect(broken.getByText(/Last error: .*broken on purpose/)).toBeVisible()
+  await shoot(page, "store-installed-and-failed")
+})
+
+test("turned off elsewhere, the page says so; purging names what goes", async ({ page }) => {
+  const off = await page.request.fetch("/api/admin/components/probe/disable", {
+    method: "POST",
+    headers: { origin: BASE_URL },
+  })
+  expect(off.ok()).toBe(true)
+  await page.goto("/admin/components")
+  await expect(installed(page, "Probe").getByText("Turned off")).toBeVisible()
+  await installed(page, "Broken").getByRole("button", { name: "More actions for Broken" }).click()
+  await page.getByRole("menuitem", { name: "Purge data" }).click()
+  const purge = page.getByRole("alertdialog", { name: "Purge Broken?" })
+  await expect(purge.getByText(/its tables, its stored settings and secrets/)).toBeVisible()
+  await purge.getByRole("button", { name: "Cancel" }).click()
+})

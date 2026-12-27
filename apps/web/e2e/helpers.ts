@@ -207,3 +207,38 @@ export const anotherMember = async (owner: Page, browser: Browser) => {
   someone ??= await join(owner, context, "Someone")
   return signInMember(context, someone)
 }
+
+/**
+ * Installs the bundled package named `name` (the probe test component, say) as the owner when it
+ * is not installed yet; the store's own spec installs through the page.
+ */
+export const installBundled = async (request: APIRequestContext, name: string): Promise<void> => {
+  const list = await api<{
+    installed: ReadonlyArray<{ name: string; status: string }>
+    available: ReadonlyArray<{ file: string; name: string | null }>
+  }>(request, "GET", "/api/admin/components")
+  if (list.installed.some((entry) => entry.name === name && entry.status !== "uninstalled")) return
+  const bundle = list.available.find((entry) => entry.name === name)
+  if (bundle === undefined) throw new Error(`${name} is not bundled with this server`)
+  const { proof } = await api<{ proof: string }>(request, "POST", "/api/auth/reauthenticate", {
+    action: "components.manage",
+    password: OWNER.password,
+  })
+  const consent = await api<{ sha256: string; permissions: ReadonlyArray<{ permission: string }> }>(
+    request,
+    "POST",
+    "/api/admin/components/inspect",
+    { file: bundle.file },
+  )
+  await api(
+    request,
+    "POST",
+    "/api/admin/components/install",
+    {
+      file: bundle.file,
+      sha256: consent.sha256,
+      permissions: consent.permissions.map((item) => item.permission),
+    },
+    { "reauth-proof": proof },
+  )
+}

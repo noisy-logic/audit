@@ -7,6 +7,11 @@ test("first-run setup creates the workspace and signs the owner in", async ({ pa
   await page.getByLabel("Your name", { exact: true }).fill(OWNER.name)
   await page.getByLabel("Email", { exact: true }).fill(OWNER.email)
   await page.getByLabel("Password", { exact: true }).fill(OWNER.password)
+  // The official components are offered, none chosen, and can wait.
+  await expect(page.getByText("you can turn them on later", { exact: false })).toBeVisible()
+  const offered = page.getByRole("group", { name: "Components" }).getByRole("checkbox")
+  expect(await offered.count()).toBeGreaterThan(0)
+  for (const box of await offered.all()) await expect(box).not.toBeChecked()
   await page.getByRole("button", { name: "Create workspace", exact: true }).click()
 
   // The app opens on Projects: there is no home screen yet.

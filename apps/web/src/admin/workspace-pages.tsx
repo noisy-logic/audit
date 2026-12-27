@@ -21,7 +21,11 @@ import { Allowed, applyChange, LoadFailed, SettingsScreen, usePending } from "..
 
 /** The overview: the workspace's numbers at a glance, and the trail's integrity. */
 export const AdminOverviewPage = () => {
-  const overview = useQuery(() => adminOverviewQuery)
+  const session = useQuery(() => sessionQuery)
+  const overview = useQuery(() => ({
+    ...adminOverviewQuery,
+    enabled: holds(session.data ?? undefined, "workspace.settings"),
+  }))
   const [verify, setVerify] = createSignal<string>()
   const [pending, run] = usePending()
 
@@ -40,72 +44,74 @@ export const AdminOverviewPage = () => {
     })
 
   return (
-    <SettingsScreen title={t`Overview`} description={t`The workspace at a glance.`} wide>
-      <Show
-        when={!overview.isError}
-        fallback={<LoadFailed onRetry={() => void overview.refetch()} />}
-      >
-        <Show when={overview.data} fallback={<Skeleton class="h-32 w-full rounded-lg" />}>
-          {(data) => (
-            <>
-              <MetricGroup>
-                <MetricTile label={t`Members`} value={String(data().members)} />
-                <MetricTile
-                  label={t`Owners and admins`}
-                  value={String(data().owners + data().admins)}
-                />
-                <MetricTile label={t`Pending invites`} value={String(data().pendingInvites)} />
-                <MetricTile
-                  label={t`Storage used`}
-                  value={formatBytes(i18n.locale, data().storage.usedBytes)}
-                  unit={t`of ${formatBytes(i18n.locale, data().storage.quotaBytes)}`}
-                />
-              </MetricGroup>
-              <SettingsSection
-                title={t`Status`}
-                description={t`How the workspace is set up today.`}
-              >
-                <div class="px-4 py-3">
-                  <DefinitionList
-                    items={[
-                      {
-                        term: t`Email`,
-                        value: data().emailEnabled ? t`Enabled` : t`Not configured`,
-                      },
-                      {
-                        term: t`Sign-up`,
-                        value:
-                          data().signupPolicy.mode === "closed"
-                            ? t`By invitation only`
-                            : t`Open to ${data().signupPolicy.domains.join(", ")}`,
-                      },
-                      {
-                        term: t`Upload limit`,
-                        value: formatBytes(i18n.locale, data().storage.uploadLimitBytes),
-                      },
-                      {
-                        term: t`Version`,
-                        value: `${data().version}${data().gitSha === null ? "" : ` (${data().gitSha!.slice(0, 7)})`}`,
-                      },
-                    ]}
+    <Allowed when={holds(session.data ?? undefined, "workspace.settings")} title={t`Overview`}>
+      <SettingsScreen title={t`Overview`} description={t`The workspace at a glance.`} wide>
+        <Show
+          when={!overview.isError}
+          fallback={<LoadFailed onRetry={() => void overview.refetch()} />}
+        >
+          <Show when={overview.data} fallback={<Skeleton class="h-32 w-full rounded-lg" />}>
+            {(data) => (
+              <>
+                <MetricGroup>
+                  <MetricTile label={t`Members`} value={String(data().members)} />
+                  <MetricTile
+                    label={t`Owners and admins`}
+                    value={String(data().owners + data().admins)}
                   />
-                </div>
-              </SettingsSection>
-              <SettingsSection
-                title={t`Audit log`}
-                description={t`${data().trailEvents} events recorded. Each links to the one before, so a changed entry shows.`}
-              >
-                <SettingsRow label={t`Integrity`} description={verify()}>
-                  <Button icon={ShieldCheck} loading={pending()} onClick={() => void check()}>
-                    {t`Verify integrity`}
-                  </Button>
-                </SettingsRow>
-              </SettingsSection>
-            </>
-          )}
+                  <MetricTile label={t`Pending invites`} value={String(data().pendingInvites)} />
+                  <MetricTile
+                    label={t`Storage used`}
+                    value={formatBytes(i18n.locale, data().storage.usedBytes)}
+                    unit={t`of ${formatBytes(i18n.locale, data().storage.quotaBytes)}`}
+                  />
+                </MetricGroup>
+                <SettingsSection
+                  title={t`Status`}
+                  description={t`How the workspace is set up today.`}
+                >
+                  <div class="px-4 py-3">
+                    <DefinitionList
+                      items={[
+                        {
+                          term: t`Email`,
+                          value: data().emailEnabled ? t`Enabled` : t`Not configured`,
+                        },
+                        {
+                          term: t`Sign-up`,
+                          value:
+                            data().signupPolicy.mode === "closed"
+                              ? t`By invitation only`
+                              : t`Open to ${data().signupPolicy.domains.join(", ")}`,
+                        },
+                        {
+                          term: t`Upload limit`,
+                          value: formatBytes(i18n.locale, data().storage.uploadLimitBytes),
+                        },
+                        {
+                          term: t`Version`,
+                          value: `${data().version}${data().gitSha === null ? "" : ` (${data().gitSha!.slice(0, 7)})`}`,
+                        },
+                      ]}
+                    />
+                  </div>
+                </SettingsSection>
+                <SettingsSection
+                  title={t`Audit log`}
+                  description={t`${data().trailEvents} events recorded. Each links to the one before, so a changed entry shows.`}
+                >
+                  <SettingsRow label={t`Integrity`} description={verify()}>
+                    <Button icon={ShieldCheck} loading={pending()} onClick={() => void check()}>
+                      {t`Verify integrity`}
+                    </Button>
+                  </SettingsRow>
+                </SettingsSection>
+              </>
+            )}
+          </Show>
         </Show>
-      </Show>
-    </SettingsScreen>
+      </SettingsScreen>
+    </Allowed>
   )
 }
 

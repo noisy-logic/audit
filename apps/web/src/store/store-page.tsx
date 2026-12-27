@@ -6,7 +6,9 @@ import type {
 import type { ComponentContributions } from "@audit/domain/components/manifest"
 import { Badge } from "@audit/kit/badge"
 import { Banner } from "@audit/kit/banner"
-import { Button } from "@audit/kit/button"
+import { Button, IconButton } from "@audit/kit/button"
+import { Menu } from "@audit/kit/menu"
+import Ellipsis from "lucide-solid/icons/ellipsis"
 import { Switch } from "@audit/kit/choice"
 import { ConfirmDialog, Dialog, TypedConfirmDialog } from "@audit/kit/dialog"
 import { EmptyState } from "@audit/kit/empty"
@@ -251,21 +253,41 @@ export const StorePage = () => {
                   header: t`Actions`,
                   width: "w-28",
                   cell: (component) => (
-                    <Switch
-                      label={component.name}
-                      hideLabel
-                      class="min-h-11 sm:min-h-0"
-                      checked={component.status === "enabled"}
-                      onChange={(on) => toggle(component, on)}
-                    />
+                    <span class="flex items-center gap-1">
+                      <Switch
+                        label={component.name}
+                        hideLabel
+                        class="min-h-11 sm:min-h-0"
+                        checked={component.status === "enabled"}
+                        onChange={(on) => toggle(component, on)}
+                      />
+                      <Menu
+                        placement="bottom-end"
+                        entries={[
+                          { label: t`Settings`, onSelect: () => setSettingsOf(component) },
+                          { type: "separator" as const },
+                          {
+                            label: t`Uninstall`,
+                            danger: true,
+                            onSelect: () => setUninstalling(component),
+                          },
+                          {
+                            label: t`Purge data`,
+                            danger: true,
+                            onSelect: () => setPurging(component),
+                          },
+                        ]}
+                        trigger={(trigger) => (
+                          <IconButton
+                            {...trigger}
+                            icon={Ellipsis}
+                            label={t`More actions for ${component.name}`}
+                          />
+                        )}
+                      />
+                    </span>
                   ),
                 },
-              ]}
-              rowMenu={(component) => [
-                { label: t`Settings`, onSelect: () => setSettingsOf(component) },
-                { type: "separator" as const },
-                { label: t`Uninstall`, danger: true, onSelect: () => setUninstalling(component) },
-                { label: t`Purge data`, danger: true, onSelect: () => setPurging(component) },
               ]}
             />
           </SettingsSection>
