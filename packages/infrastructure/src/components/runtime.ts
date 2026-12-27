@@ -988,15 +988,18 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           )
           entry.removers.push(authProviders.unregister(entry.id))
         }
-        // Jobs put back while it was not running are due again; delayed ones keep their time.
-        await runEffect(
-          sql`
-            update pgboss.job set start_after = now()
-            where name = ${componentJob.name} and state = 'created'
-              and data->>'component' = ${entry.id} and data->>'parked' = 'true'
-              and start_after > now()`,
-        )
       }
+
+      /**
+       * Jobs parked while the component was not running are due again; delayed ones keep their
+       * time.
+       */
+      const releaseParked = (id: string) =>
+        sql`
+          update pgboss.job set start_after = now()
+          where name = ${componentJob.name} and state = 'created'
+            and data->>'component' = ${id} and data->>'parked' = 'true'
+            and start_after > now()`
 
       /** The manifests of the components installed but not running here, for blocked reasons. */
       const waiting = async () =>
@@ -1040,6 +1043,14 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         }
         running.set(component.id, entry)
         headers = headersOf(running.values())
+        // Only once it counts as running: a job the worker finds before then is parked, and the
+        // worker releases its copy itself when it sees the component running by the time it parked.
+        try {
+          await runEffect(releaseParked(entry.id))
+        } catch (error) {
+          await deactivate(component.id)
+          throw error
+        }
         // What it missed while it was stopped, blocked or not yet installed.
         if (options.worker !== false) drain(entry)
         return { _tag: "Running" }
@@ -1553,6 +1564,8 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                     ...(run.singletonKey === undefined ? {} : { singletonKey: run.singletonKey }),
                   },
                 )
+                // It started meanwhile, and may have released what was parked before this copy.
+                if (running.has(payload.component)) yield* releaseParked(payload.component)
                 return
               }
               const handler = entry.jobs.get(payload.job)
