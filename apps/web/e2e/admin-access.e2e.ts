@@ -93,3 +93,31 @@ test("the owner reaches components and the sign-in provider", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Sign-in provider" })).toBeVisible()
   await expect(page.getByText(/recovery works only from the server/)).toBeVisible()
 })
+
+test("the sidebar lists the pages of the settings and the admin console, and leads back", async ({
+  page,
+}) => {
+  await page.goto("/projects")
+  await page.getByRole("button", { name: /^Account: / }).click()
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click()
+  const settings = page.getByRole("navigation", { name: "Settings", exact: true })
+  await expect(settings.getByRole("link", { name: "Profile", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  )
+  await settings.getByRole("link", { name: "Notifications", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible()
+  await settings.getByRole("link", { name: "Back to Projects" }).click()
+  await expect(page).toHaveURL(/\/projects$/)
+
+  await page.getByRole("link", { name: "Admin", exact: true }).click()
+  const admin = page.getByRole("navigation", { name: "Admin", exact: true })
+  for (const name of ["Members", "Roles", "Security", "Audit log", "Components"]) {
+    await admin.getByRole("link", { name, exact: true }).click()
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
+    await expect(admin.getByRole("link", { name, exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    )
+  }
+})

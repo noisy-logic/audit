@@ -10,15 +10,18 @@ import { signOut } from "@audit/web-core/sign-out-flow"
 import type { ThemeMode } from "@audit/web-core/theme"
 import { t } from "@lingui/core/macro"
 import { useMutation, useQueryClient } from "@tanstack/solid-query"
+import { useNavigate } from "@tanstack/solid-router"
 import Keyboard from "lucide-solid/icons/keyboard"
 import Languages from "lucide-solid/icons/languages"
 import LogOut from "lucide-solid/icons/log-out"
+import Settings from "lucide-solid/icons/settings"
 import SunMoon from "lucide-solid/icons/sun-moon"
 import type { Accessor } from "solid-js"
 import { chooseTheme } from "./theme.ts"
 
-/** The person's menu at the end of the top bar: theme, language, shortcuts, sign out. */
+/** The person's menu at the end of the top bar: settings, theme, language, shortcuts, sign out. */
 export const UserMenu = (props: { me: Me; theme: Accessor<ThemeMode> }) => {
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const changeLocale = useMutation(() => changeLocaleMutation(props.me, queryClient))
   return (
@@ -29,6 +32,11 @@ export const UserMenu = (props: { me: Me; theme: Accessor<ThemeMode> }) => {
           type: "group",
           label: props.me.email,
           entries: [
+            {
+              label: t`Settings`,
+              icon: Settings,
+              onSelect: () => void navigate({ to: "/settings/profile" }),
+            },
             {
               type: "submenu",
               label: t`Theme`,

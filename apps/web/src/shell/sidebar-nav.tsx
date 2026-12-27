@@ -31,7 +31,16 @@ import { pinnedProjects } from "@audit/web-core/sidebar"
 import { sharesName } from "@audit/web-core/projects/names"
 import { t } from "@lingui/core/macro"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
-import { createMemo, createSignal, For, Show, type Accessor, type JSX } from "solid-js"
+import {
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  Show,
+  Switch,
+  type Accessor,
+  type JSX,
+} from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
 import { EntryBadge } from "./entry-badge.tsx"
 import { navIcon } from "./nav.ts"
@@ -255,19 +264,34 @@ export interface SidebarNavProps {
 }
 
 /**
- * The sidebar's views: the workspace (its places, pins and recents) or, inside a project, the
- * project's own views with Back. Entering a project slides its view in.
+ * The sidebar's views: the workspace (its places, pins and recents) or, inside a project, the admin
+ * console or the settings, the pages of that place with Back. Entering one slides its view in.
  */
 export const SidebarNav = (props: SidebarNavProps) => {
   const visible = (view: NavView) => navEntriesFor(props.entries(), "sidebar", props.access, view)
   const workspaceEntries = createMemo(() => visible("workspace"))
-  const projectEntries = createMemo(() => visible("project"))
   // The way back is named by the page it leads to, as the breadcrumb names it ("Projects").
   const backLabel = createMemo(() => {
-    const path = props.backHref.split(/[?#]/)[0]
-    const entry = workspaceEntries().find((candidate) => entryPath(candidate, undefined) === path)
-    return entry === undefined ? t`Projects` : entry.label()
+    const path = props.backHref.split(/[?#]/)[0] ?? ""
+    const entry = workspaceEntries().find((candidate) => isEntryActive(candidate, path, undefined))
+    return entry === undefined ? t`Workspace` : entry.label()
   })
+  /** One view beside the workspace's: the way back, what it is about, and its pages. */
+  const inner = (view: NavView, label: string, heading: JSX.Element, end?: JSX.Element) => (
+    <nav aria-label={label} class="flex min-h-0 flex-1 flex-col">
+      <SidebarContent>
+        <SidebarBack label={backLabel()} href={props.backHref} />
+        {heading}
+        <EntryGroups
+          view={view}
+          entries={() => visible(view)}
+          pathname={props.pathname}
+          projectSlug={view === "project" ? props.projectSlug : undefined}
+        />
+        {end}
+      </SidebarContent>
+    </nav>
+  )
   return (
     <>
       <SidebarSearch
@@ -279,8 +303,7 @@ export const SidebarNav = (props: SidebarNavProps) => {
         view={props.view === "project" ? `project:${props.projectSlug ?? ""}` : props.view}
         direction={props.direction}
       >
-        <Show
-          when={props.view === "project"}
+        <Switch
           fallback={
             <nav aria-label={t`Workspace`} class="flex min-h-0 flex-1 flex-col">
               <SidebarContent>
@@ -308,20 +331,21 @@ export const SidebarNav = (props: SidebarNavProps) => {
             </nav>
           }
         >
-          <nav aria-label={t`Project views`} class="flex min-h-0 flex-1 flex-col">
-            <SidebarContent>
-              <SidebarBack label={backLabel()} href={props.backHref} />
-              <ProjectHeading project={props.project} />
-              <EntryGroups
-                view="project"
-                entries={projectEntries}
-                pathname={props.pathname}
-                projectSlug={props.projectSlug}
-              />
-              <OtherProjects projects={props.projects} pathname={props.pathname} />
-            </SidebarContent>
-          </nav>
-        </Show>
+          <Match when={props.view === "project"}>
+            {inner(
+              "project",
+              t`Project views`,
+              <ViewHeading title={props.project?.name ?? ""} />,
+              <OtherProjects projects={props.projects} pathname={props.pathname} />,
+            )}
+          </Match>
+          <Match when={props.view === "admin"}>
+            {inner("admin", t`Admin`, <ViewHeading title={t`Admin`} />)}
+          </Match>
+          <Match when={props.view === "settings"}>
+            {inner("settings", t`Settings`, <ViewHeading title={t`Settings`} />)}
+          </Match>
+        </Switch>
       </SidebarViews>
     </>
   )
@@ -345,14 +369,14 @@ const OtherProjects = (props: {
   )
 }
 
-/** The project the view belongs to: its name, above its views. */
-const ProjectHeading = (props: { project: ProjectSummary | undefined }) => {
+/** What the view is about, above its pages: the project's name, "Admin" or "Settings". */
+const ViewHeading = (props: { title: string }) => {
   const sidebar = useSidebar()
   return (
     <Show when={sidebar.wide()}>
       <div class="flex min-w-0 items-center px-3 pt-1 pb-1">
         <span dir="auto" class="min-w-0 truncate text-base font-semibold text-fg-strong">
-          {props.project?.name ?? ""}
+          {props.title}
         </span>
       </div>
     </Show>

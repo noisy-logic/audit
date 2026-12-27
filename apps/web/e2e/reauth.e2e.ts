@@ -3,12 +3,13 @@
  * the admin's Components page needs a fresh proof.
  */
 import { expect, type Page, test } from "@playwright/test"
-import { BASE_URL, installBundled, OWNER } from "./helpers.ts"
+import { turnOnBundled } from "./components-shared.ts"
+import { BASE_URL, OWNER } from "./helpers.ts"
 
 /** The probe test component's switch on the Components page, and whether it is on now. */
 const probeSwitch = async (page: Page) => {
   // Off to start with: turning it on is what asks for a proof (turning off does not).
-  await installBundled(page.request, "Probe")
+  await turnOnBundled(page.request, "probe")
   await page.request.fetch("/api/admin/components/probe/disable", {
     method: "POST",
     headers: { origin: BASE_URL },

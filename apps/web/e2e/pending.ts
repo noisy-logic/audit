@@ -15,7 +15,6 @@ export const PENDING_SPECS: ReadonlyArray<string> = [
   "blocks.e2e.ts",
   "calendar.e2e.ts",
   "chat.e2e.ts",
-  "components-admin.e2e.ts",
   "components-places.e2e.ts",
   "cross-references.e2e.ts",
   "daily-notes.e2e.ts",

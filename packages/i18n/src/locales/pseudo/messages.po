@@ -1473,6 +1473,7 @@ msgid "Adds: {0}"
 msgstr ""
 
 #: ../../apps/web/src/admin/people-shared.tsx
+#: ../../apps/web/src/shell/sidebar-nav.tsx
 #: ../web-core/src/actions/members.ts
 #: ../web-core/src/navigation.ts
 msgid "Admin"
@@ -5281,6 +5282,7 @@ msgstr ""
 #~ msgid "general"
 #~ msgstr ""
 
+#: ../../apps/web/src/components/component-settings.tsx
 #: ../web-core/src/navigation.ts
 msgid "General"
 msgstr ""
@@ -5913,11 +5915,9 @@ msgstr ""
 msgid "permission.invites.create.title"
 msgstr ""
 
-#: ../../apps/web/src/components/home/home-page.tsx
-#: ../../apps/web/src/components/shell/app-sidebar.tsx
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "Invite people"
-#~ msgstr ""
+#: ../../apps/web/src/shell/app-shell.tsx
+msgid "Invite people"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "Invite people with a one-time link."
@@ -10965,6 +10965,8 @@ msgstr ""
 msgid "Set; leave empty to keep it"
 msgstr ""
 
+#: ../../apps/web/src/shell/sidebar-nav.tsx
+#: ../../apps/web/src/shell/user-menu.tsx
 #: ../../apps/web/src/store/store-page.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/projects.ts
@@ -13791,6 +13793,7 @@ msgstr ""
 msgid "permission.workspace.settings.title"
 msgstr ""
 
+#: ../../apps/web/src/shell/app-shell.tsx
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Workspace settings"
 msgstr ""

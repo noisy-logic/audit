@@ -9,6 +9,7 @@ import { t } from "@lingui/core/macro"
 import ShieldOff from "lucide-solid/icons/shield-off"
 import { createSignal, Show, type JSX } from "solid-js"
 import { usePageTitle } from "../shell/page-title.ts"
+import { useTopBar } from "../shell/top-bar.tsx"
 
 /**
  * The frame of every settings and admin page: its title and one line of what it changes, then its
@@ -24,6 +25,13 @@ export const SettingsScreen = (props: {
   children: JSX.Element
 }) => {
   usePageTitle(() => props.title)
+  useTopBar({
+    phone: {
+      get title() {
+        return props.title
+      },
+    },
+  })
   return (
     <div class={cx(page.frame, props.wide ? page.directory : page.settings, "flex flex-col gap-6")}>
       <PageHeader

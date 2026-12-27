@@ -1,6 +1,6 @@
 /**
  * Installed components in the interface, end to end: the probe test component is installed through
- * the API (the admin page has its own spec, `components-admin.e2e.ts`), then each place it fills
+ * the API (the admin page has its own spec, `components-store.e2e.ts`), then each place it fills
  * is used: its page and note page, the sidebar entry with its badge, its settings panels and its
  * palette command, its failure panel, and turned off while its page is open.
  *

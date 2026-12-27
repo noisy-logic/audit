@@ -197,7 +197,7 @@ msgstr "{0, plural, one {Se eliminó # tarea} other {Se eliminaron # tareas}}"
 #. placeholder {2}: formatDateTime(event.failedAt)
 #: ../../apps/web/src/store/component-events.tsx
 #~ msgid "{0, plural, one {Failed after # attempt, {1}} other {Failed after # attempts, {2}}}"
-#~ msgstr ""
+#~ msgstr "{0, plural, one {Falló tras # intento, {1}} other {Falló tras # intentos, {2}}}"
 
 #. placeholder {0}: targets.length
 #: ../web-core/src/docs/explorer-mutations.ts
@@ -1499,6 +1499,7 @@ msgid "Adds: {0}"
 msgstr "Añade: {0}"
 
 #: ../../apps/web/src/admin/people-shared.tsx
+#: ../../apps/web/src/shell/sidebar-nav.tsx
 #: ../web-core/src/actions/members.ts
 #: ../web-core/src/navigation.ts
 msgid "Admin"
@@ -5358,6 +5359,7 @@ msgstr "De componentes"
 #~ msgid "general"
 #~ msgstr "general"
 
+#: ../../apps/web/src/components/component-settings.tsx
 #: ../web-core/src/navigation.ts
 msgid "General"
 msgstr "General"
@@ -5994,11 +5996,9 @@ msgstr "Invitar miembros e invitados, cuando el espacio de trabajo permite invit
 msgid "permission.invites.create.title"
 msgstr "Invitar personas"
 
-#: ../../apps/web/src/components/home/home-page.tsx
-#: ../../apps/web/src/components/shell/app-sidebar.tsx
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "Invite people"
-#~ msgstr "Invitar personas"
+#: ../../apps/web/src/shell/app-shell.tsx
+msgid "Invite people"
+msgstr "Invitar personas"
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "Invite people with a one-time link."
@@ -11124,6 +11124,8 @@ msgstr "Configurar la autenticación en dos pasos"
 msgid "Set; leave empty to keep it"
 msgstr "Configurado; déjalo vacío para mantenerlo"
 
+#: ../../apps/web/src/shell/sidebar-nav.tsx
+#: ../../apps/web/src/shell/user-menu.tsx
 #: ../../apps/web/src/store/store-page.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/projects.ts
@@ -13992,6 +13994,7 @@ msgstr "Rol en el espacio de trabajo"
 msgid "permission.workspace.settings.title"
 msgstr "Ajustes del espacio de trabajo"
 
+#: ../../apps/web/src/shell/app-shell.tsx
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Workspace settings"
 msgstr "Configuración del espacio de trabajo"
@@ -14388,7 +14391,7 @@ msgstr "Tu inicio de sesión de prueba caducó: vuelve a iniciar sesión de prue
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 #~ msgid "Your test sign-in has expired. Sign in as a test again."
-#~ msgstr ""
+#~ msgstr "Tu inicio de sesión de prueba ha caducado. Vuelve a iniciar sesión de prueba."
 
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 #~ msgid "Your version"

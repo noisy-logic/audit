@@ -1499,6 +1499,7 @@ msgid "Adds: {0}"
 msgstr "Adds: {0}"
 
 #: ../../apps/web/src/admin/people-shared.tsx
+#: ../../apps/web/src/shell/sidebar-nav.tsx
 #: ../web-core/src/actions/members.ts
 #: ../web-core/src/navigation.ts
 msgid "Admin"
@@ -5362,6 +5363,7 @@ msgstr "From components"
 #~ msgid "general"
 #~ msgstr "general"
 
+#: ../../apps/web/src/components/component-settings.tsx
 #: ../web-core/src/navigation.ts
 msgid "General"
 msgstr "General"
@@ -5998,11 +6000,9 @@ msgstr "Invite members and guests, when the workspace lets members invite."
 msgid "permission.invites.create.title"
 msgstr "Invite people"
 
-#: ../../apps/web/src/components/home/home-page.tsx
-#: ../../apps/web/src/components/shell/app-sidebar.tsx
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "Invite people"
-#~ msgstr "Invite people"
+#: ../../apps/web/src/shell/app-shell.tsx
+msgid "Invite people"
+msgstr "Invite people"
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "Invite people with a one-time link."
@@ -11132,6 +11132,8 @@ msgstr "Set up two-factor authentication"
 msgid "Set; leave empty to keep it"
 msgstr "Set; leave empty to keep it"
 
+#: ../../apps/web/src/shell/sidebar-nav.tsx
+#: ../../apps/web/src/shell/user-menu.tsx
 #: ../../apps/web/src/store/store-page.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/projects.ts
@@ -14000,6 +14002,7 @@ msgstr "Workspace role"
 msgid "permission.workspace.settings.title"
 msgstr "Workspace settings"
 
+#: ../../apps/web/src/shell/app-shell.tsx
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Workspace settings"
 msgstr "Workspace settings"
