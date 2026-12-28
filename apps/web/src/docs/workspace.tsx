@@ -441,6 +441,11 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
             fallback={
               <EmptyPane
                 writable={props.writable}
+                none={
+                  treeQuery.isSuccess &&
+                  treeQuery.data.docs.length === 0 &&
+                  treeQuery.data.folders.length === 0
+                }
                 onCreate={() => void creation.newNote({ sameTab: true })}
               />
             }

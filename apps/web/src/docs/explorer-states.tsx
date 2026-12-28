@@ -26,8 +26,3 @@ export const ExplorerLoading = (props: {
     </div>
   </Show>
 )
-
-/** No docs in this tree: one line, the middle of the screen holds its empty state. */
-export const ExplorerEmpty = () => (
-  <p class="px-1 py-2 text-sm text-fg-subtle">{t`No docs here yet.`}</p>
-)
