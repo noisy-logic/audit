@@ -3,12 +3,50 @@ import { createRenderEffect, on } from "solid-js"
 /** How long focus is offered again once an overlay is gone, while the page is still inert. */
 const FRAMES_AFTER = 60
 
+const FOCUSABLE =
+  "a[href], button:not(:disabled), input:not(:disabled):not([type=hidden]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])"
+
+/** Where an opener sits in a list: its item's position, and which of the item's controls it is. */
+type Place = { list: Element; section: Element | null; index: number; control: number }
+
+const placeOf = (element: HTMLElement): Place | null => {
+  const item = element.closest("li, tr, [role=row], [role=listitem]")
+  const list = item?.parentElement
+  if (item === null || item === undefined || list === null || list === undefined) return null
+  return {
+    list,
+    section: list.closest("section"),
+    index: [...list.children].indexOf(item),
+    control: [...item.querySelectorAll<HTMLElement>(FOCUSABLE)].indexOf(element),
+  }
+}
+
+/**
+ * The opener's item is gone (it was removed): the same control of the item now in its place, or of
+ * the last one, else the heading of the section around the list.
+ */
+const inPlace = (place: Place): HTMLElement | null => {
+  const items = place.list.isConnected ? [...place.list.children] : []
+  const item = items[Math.min(place.index, items.length - 1)]
+  const controls = item === undefined ? [] : [...item.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  const control = controls[place.control] ?? controls[0]
+  if (control !== undefined) return control
+  const heading =
+    place.section?.isConnected === true
+      ? place.section.querySelector<HTMLElement>("h1, h2, h3, h4")
+      : null
+  if (heading !== null && !heading.hasAttribute("tabindex")) heading.tabIndex = -1
+  return heading
+}
+
 /**
  * Overlays opened by their `open` prop (not by a Kobalte trigger) give focus back to the element
- * that had it when they opened. Pass the result as the content's `onCloseAutoFocus`.
+ * that had it when they opened; when that is gone, to the item now in its place in the list, else
+ * the list's section heading. Pass the result as the content's `onCloseAutoFocus`.
  */
 export const createReturnFocus = (open: () => boolean) => {
   let opener: HTMLElement | null = null
+  let place: Place | null = null
   // A render effect: it runs as `open` turns true, before the overlay mounts and moves focus.
   createRenderEffect(
     on(open, (isOpen) => {
@@ -24,6 +62,7 @@ export const createReturnFocus = (open: () => boolean) => {
         opener =
           (trigger === null || trigger === undefined ? null : document.getElementById(trigger)) ??
           document.activeElement
+        place = placeOf(opener)
       }
     }),
   )
@@ -36,17 +75,21 @@ export const createReturnFocus = (open: () => boolean) => {
     }
     if (focusMovedOn(event)) {
       opener = null
+      place = null
       event.preventDefault()
       return
     }
     const element = opener
+    const where = place
     opener = null
+    place = null
     // Redrawn while the overlay was open or on its way out (a list that renders its rows again):
-    // its successor, known by the same id, takes focus.
-    const target = () =>
-      element === null || element.isConnected || element.id === ""
-        ? element
-        : document.getElementById(element.id)
+    // its successor, known by the same id, takes focus; else what is now in its place.
+    const target = () => {
+      if (element === null || element.isConnected) return element
+      const successor = element.id === "" ? null : document.getElementById(element.id)
+      return successor ?? (where === null ? null : inPlace(where))
+    }
     if (target()?.isConnected !== true) return
     event.preventDefault()
     target()?.focus({ preventScroll: true })
