@@ -104,7 +104,7 @@ msgid "{0, plural, one {# late} other {# late}}"
 msgstr "{0, plural, one {# vencida} other {# vencidas}}"
 
 #. placeholder {0}: data().members.length
-#. placeholder {0}: props.header.members.length
+#. placeholder {0}: header.members.length
 #. placeholder {0}: props.members.length
 #: ../../apps/web/src/chat/admin-channel.tsx
 #: ../../apps/web/src/chat/conversation-header.tsx
@@ -2269,6 +2269,7 @@ msgstr "Al menos 30."
 msgid "Attach a file"
 msgstr "Adjuntar un archivo"
 
+#: ../../apps/web/src/editor/composer-field.tsx
 #: ../../apps/web/src/editor/composer.tsx
 msgid "Attach file"
 msgstr "Adjuntar archivo"
@@ -2442,6 +2443,10 @@ msgstr "Códigos de respaldo"
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Base URL (optional)"
 #~ msgstr "URL base (opcional)"
+
+#: ../../apps/web/src/chat/thread-panel.tsx
+msgid "Be told of new replies"
+msgstr "Recibir avisos de nuevas respuestas"
 
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
@@ -5719,8 +5724,16 @@ msgid "Follow"
 msgstr "Seguir"
 
 #: ../../apps/web/src/chat/thread-panel.tsx
+msgid "Follow. Be told of new replies"
+msgstr "Seguir. Recibir avisos de nuevas respuestas"
+
+#: ../../apps/web/src/chat/thread-panel.tsx
 msgid "Following"
 msgstr "Siguiendo"
+
+#: ../../apps/web/src/chat/thread-panel.tsx
+msgid "Following. Stop following this thread"
+msgstr "Siguiendo. Dejar de seguir este hilo"
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "For every member: whether they can sign in after the switch, and how."
@@ -10197,7 +10210,7 @@ msgstr "Fijar en la barra lateral"
 msgid "Pinned"
 msgstr "Fijados"
 
-#. placeholder {0}: props.header.pinCount
+#. placeholder {0}: header.pinCount
 #: ../../apps/web/src/chat/conversation-header.tsx
 msgid "Pinned {0}"
 msgstr "Fijados {0}"
@@ -12054,6 +12067,7 @@ msgstr "Tareas seleccionadas"
 #~ msgid "Semantic search"
 #~ msgstr "Búsqueda semántica"
 
+#: ../../apps/web/src/editor/composer-field.tsx
 #: ../../apps/web/src/editor/composer.tsx
 msgid "Send"
 msgstr "Enviar"
@@ -12827,9 +12841,9 @@ msgstr "Barra de estado"
 #~ msgid "Stop"
 #~ msgstr "Detener"
 
-#: ../../apps/web/src/components/chat/thread-panel.tsx
-#~ msgid "Stop following this thread"
-#~ msgstr "Dejar de seguir este hilo"
+#: ../../apps/web/src/chat/thread-panel.tsx
+msgid "Stop following this thread"
+msgstr "Dejar de seguir este hilo"
 
 #: ../web-core/src/actions/tasks.ts
 msgid "Stopped watching"
@@ -15455,8 +15469,8 @@ msgid "Write a comment…"
 msgstr "Escribe un comentario…"
 
 #: ../../apps/web/src/chat/channel-screen.tsx
-msgid "Write a message…"
-msgstr "Escribe un mensaje…"
+#~ msgid "Write a message…"
+#~ msgstr "Escribe un mensaje…"
 
 #: ../../apps/web/src/tasks/task-text.tsx
 msgid "Write a reply; @ mentions someone"

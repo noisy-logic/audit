@@ -104,7 +104,7 @@ msgid "{0, plural, one {# late} other {# late}}"
 msgstr ""
 
 #. placeholder {0}: data().members.length
-#. placeholder {0}: props.header.members.length
+#. placeholder {0}: header.members.length
 #. placeholder {0}: props.members.length
 #: ../../apps/web/src/chat/admin-channel.tsx
 #: ../../apps/web/src/chat/conversation-header.tsx
@@ -2222,6 +2222,7 @@ msgstr ""
 msgid "Attach a file"
 msgstr ""
 
+#: ../../apps/web/src/editor/composer-field.tsx
 #: ../../apps/web/src/editor/composer.tsx
 msgid "Attach file"
 msgstr ""
@@ -2391,6 +2392,10 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Base URL (optional)"
 #~ msgstr ""
+
+#: ../../apps/web/src/chat/thread-panel.tsx
+msgid "Be told of new replies"
+msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
@@ -5642,7 +5647,15 @@ msgid "Follow"
 msgstr ""
 
 #: ../../apps/web/src/chat/thread-panel.tsx
+msgid "Follow. Be told of new replies"
+msgstr ""
+
+#: ../../apps/web/src/chat/thread-panel.tsx
 msgid "Following"
+msgstr ""
+
+#: ../../apps/web/src/chat/thread-panel.tsx
+msgid "Following. Stop following this thread"
 msgstr ""
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
@@ -10064,7 +10077,7 @@ msgstr ""
 msgid "Pinned"
 msgstr ""
 
-#. placeholder {0}: props.header.pinCount
+#. placeholder {0}: header.pinCount
 #: ../../apps/web/src/chat/conversation-header.tsx
 msgid "Pinned {0}"
 msgstr ""
@@ -11900,6 +11913,7 @@ msgstr ""
 #~ msgid "Semantic search"
 #~ msgstr ""
 
+#: ../../apps/web/src/editor/composer-field.tsx
 #: ../../apps/web/src/editor/composer.tsx
 msgid "Send"
 msgstr ""
@@ -12673,9 +12687,9 @@ msgstr ""
 #~ msgid "Stop"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/chat/thread-panel.tsx
-#~ msgid "Stop following this thread"
-#~ msgstr ""
+#: ../../apps/web/src/chat/thread-panel.tsx
+msgid "Stop following this thread"
+msgstr ""
 
 #: ../web-core/src/actions/tasks.ts
 msgid "Stopped watching"
@@ -15259,8 +15273,8 @@ msgid "Write a comment…"
 msgstr ""
 
 #: ../../apps/web/src/chat/channel-screen.tsx
-msgid "Write a message…"
-msgstr ""
+#~ msgid "Write a message…"
+#~ msgstr ""
 
 #: ../../apps/web/src/tasks/task-text.tsx
 msgid "Write a reply; @ mentions someone"

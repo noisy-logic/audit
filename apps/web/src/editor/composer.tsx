@@ -38,12 +38,18 @@ export interface ComposerProps extends EditorContext {
   /** More buttons beside Attach and Send. */
   readonly actions?: JSX.Element
   /** The editor once it exists, for the screen's own commands. */
-  readonly onReady?: (editor: Editor) => void
+  readonly onReady?: (editor: Editor, controls: ComposerControls) => void
   /**
    * The screen's own keys (`ArrowUp` to edit the last message…), before the composer's; skipped
    * while a picker is open. Return `true` when used.
    */
   readonly keys?: Readonly<Record<string, (editor: Editor) => boolean>>
+}
+
+/** What the composer does on its own buttons: Send, and Attach with files already picked. */
+export interface ComposerControls {
+  readonly send: () => void
+  readonly attach: (files: ReadonlyArray<File>) => void
 }
 
 type Keys = Readonly<Record<string, (editor: Editor) => boolean>>
@@ -150,7 +156,7 @@ export const Composer = (props: ComposerProps) => {
           onReady={(created) => {
             editor = created
             setBlank(created.isEmpty)
-            props.onReady?.(created)
+            props.onReady?.(created, { send: () => void send(), attach })
           }}
           onChange={(changed) => {
             setBlank(changed.isEmpty)

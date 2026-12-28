@@ -11,77 +11,119 @@ import Pin from "lucide-solid/icons/pin"
 import Users from "lucide-solid/icons/users"
 import { Show } from "solid-js"
 
+interface ConversationActionsProps {
+  header: ChannelHeader
+  pane: DetailsTab | undefined
+  actions: ReadonlyArray<MenuEntry>
+  onPane: (tab: DetailsTab, from: HTMLElement) => void
+}
+
+const membersLabel = (header: ChannelHeader) =>
+  plural(header.members.length, { one: "# member", other: "# members" })
+const pinnedLabel = (header: ChannelHeader) =>
+  header.pinCount > 0 ? t`Pinned ${header.pinCount}` : t`Pinned`
+
+const ActionsMenu = (props: { actions: ReadonlyArray<MenuEntry>; size: "sm" | "base" }) => (
+  <Menu
+    placement="bottom-end"
+    entries={props.actions}
+    trigger={(trigger) => (
+      <IconButton {...trigger} icon={Ellipsis} size={props.size} label={t`Conversation actions`} />
+    )}
+  />
+)
+
 /**
  * A conversation's one header row: its name and topic, the members and Pinned (each opening the
  * details on its tab) and the conversation's actions. Beside a thread or the details the buttons
- * keep only their icons; their names are still read.
+ * keep only their icons; their names are still read. On phones only the name stays, for screen
+ * readers: the buttons are in the top bar (`PhoneConversationActions`), as the board's are.
  */
-export const ConversationHeader = (props: {
-  header: ChannelHeader
-  title: string
-  pane: DetailsTab | undefined
-  /** A thread or the details is open beside the conversation. */
-  narrow: boolean
-  actions: ReadonlyArray<MenuEntry>
-  onPane: (tab: DetailsTab, from: HTMLElement) => void
-}) => {
+export const ConversationHeader = (
+  props: ConversationActionsProps & {
+    title: string
+    /** A thread or the details is open beside the conversation. */
+    narrow: boolean
+    phone: boolean
+  },
+) => {
   const channel = () => props.header.channel
   return (
-    <header class="flex h-14.5 shrink-0 items-center gap-2 border-b border-line ps-5 pe-3 max-md:h-12 max-md:ps-4">
-      <span class="shrink-0 text-fg-subtle max-md:hidden" aria-hidden="true">
+    <header
+      class={cx(
+        "flex h-14.5 shrink-0 items-center gap-2 border-b border-line ps-5 pe-3",
+        props.phone && "sr-only",
+      )}
+    >
+      <span class="shrink-0 text-fg-subtle" aria-hidden="true">
         <Show when={isRoom(channel())}>
           {channel().kind === "private" ? <Lock size={18} /> : <Hash size={18} />}
         </Show>
       </span>
       <h1
-        class={cx(page.compactTitle, "min-w-24 shrink truncate max-md:sr-only")}
+        class={cx(page.compactTitle, "min-w-24 shrink truncate")}
         dir="auto"
         data-route-focus
         tabIndex={-1}
       >
         {isRoom(channel()) ? channel().name : props.title}
       </h1>
-      <Show when={channel().topic !== ""}>
-        <p
-          class="min-w-0 flex-1 truncate text-sm text-fg-subtle max-lg:hidden"
-          dir="auto"
-          title={channel().topic}
+      <Show when={!props.phone}>
+        <Show when={channel().topic !== ""}>
+          <p
+            class="min-w-0 flex-1 truncate text-sm text-fg-subtle max-lg:hidden"
+            dir="auto"
+            title={channel().topic}
+          >
+            {channel().topic}
+          </p>
+        </Show>
+        <span class="flex-1" />
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Users}
+          data-details-opener
+          aria-expanded={props.pane === "members"}
+          onClick={(event) => props.onPane("members", event.currentTarget)}
         >
-          {channel().topic}
-        </p>
+          <span class={props.narrow ? "sr-only" : ""}>{membersLabel(props.header)}</span>
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Pin}
+          aria-expanded={props.pane === "pins"}
+          onClick={(event) => props.onPane("pins", event.currentTarget)}
+        >
+          <span class={props.narrow ? "sr-only" : ""}>{pinnedLabel(props.header)}</span>
+        </Button>
+        <ActionsMenu actions={props.actions} size="sm" />
       </Show>
-      <span class="flex-1" />
-      <Button
-        size="sm"
-        variant="ghost"
-        icon={Users}
-        data-details-opener
-        aria-expanded={props.pane === "members"}
-        onClick={(event) => props.onPane("members", event.currentTarget)}
-      >
-        <span class={props.narrow ? "sr-only" : ""}>
-          {plural(props.header.members.length, { one: "# member", other: "# members" })}
-        </span>
-      </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        icon={Pin}
-        collapse
-        aria-expanded={props.pane === "pins"}
-        onClick={(event) => props.onPane("pins", event.currentTarget)}
-      >
-        <span class={props.narrow ? "sr-only" : ""}>
-          {props.header.pinCount > 0 ? t`Pinned ${props.header.pinCount}` : t`Pinned`}
-        </span>
-      </Button>
-      <Menu
-        placement="bottom-end"
-        entries={props.actions}
-        trigger={(trigger) => (
-          <IconButton {...trigger} icon={Ellipsis} size="sm" label={t`Conversation actions`} />
-        )}
-      />
     </header>
   )
 }
+
+/** On phones, the members, Pinned and the conversation's actions, in the top bar's place for them. */
+export const PhoneConversationActions = (props: ConversationActionsProps) => (
+  <div class="flex items-center">
+    <IconButton
+      icon={Users}
+      variant="ghost"
+      label={membersLabel(props.header)}
+      tooltip={false}
+      data-details-opener
+      aria-expanded={props.pane === "members"}
+      onClick={(event) => props.onPane("members", event.currentTarget)}
+    />
+    <IconButton
+      icon={Pin}
+      variant="ghost"
+      label={pinnedLabel(props.header)}
+      tooltip={false}
+      aria-expanded={props.pane === "pins"}
+      onClick={(event) => props.onPane("pins", event.currentTarget)}
+    />
+    <ActionsMenu actions={props.actions} size="base" />
+  </div>
+)

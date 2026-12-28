@@ -10,6 +10,7 @@ import { Button, IconButton } from "@audit/kit/button"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { ResizeHandle } from "@audit/kit/resizable"
 import { SkeletonText } from "@audit/kit/skeleton"
+import { Tooltip } from "@audit/kit/tooltip"
 import { callApi } from "@audit/web-core/api"
 import { refusal } from "@audit/web-core/actions/run"
 import {
@@ -24,8 +25,8 @@ import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useInfiniteQuery, useQueryClient } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
-import Bell from "lucide-solid/icons/bell"
-import BellOff from "lucide-solid/icons/bell-off"
+import BellCheck from "lucide-solid/icons/bell-check"
+import BellPlus from "lucide-solid/icons/bell-plus"
 import FilePlus from "lucide-solid/icons/file-plus"
 import MessageSquareOff from "lucide-solid/icons/message-square-off"
 import X from "lucide-solid/icons/x"
@@ -197,17 +198,35 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
       <div class="flex min-h-14.5 shrink-0 items-center gap-1 border-b border-line ps-4 pe-2">
         <h2 class="min-w-0 flex-1 truncate text-lg font-semibold text-fg-strong">{t`Thread`}</h2>
         <Show when={data()}>
-          {(view) => (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={view().following ? BellOff : Bell}
-              aria-pressed={view().following}
-              onClick={() => void follow()}
-            >
-              {view().following ? t`Following` : t`Follow`}
-            </Button>
-          )}
+          {(view) => {
+            // The text says the state, as the icon does; the name and tooltip say what a press does.
+            return (
+              <Tooltip
+                content={
+                  view().following ? t`Stop following this thread` : t`Be told of new replies`
+                }
+                trigger={(trigger) => (
+                  <Button
+                    {...trigger}
+                    size="sm"
+                    variant="ghost"
+                    icon={view().following ? BellCheck : BellPlus}
+                    aria-label={
+                      view().following
+                        ? t`Following. Stop following this thread`
+                        : t`Follow. Be told of new replies`
+                    }
+                    onClick={(event) => {
+                      if (typeof trigger.onClick === "function") trigger.onClick(event)
+                      void follow()
+                    }}
+                  >
+                    {view().following ? t`Following` : t`Follow`}
+                  </Button>
+                )}
+              />
+            )
+          }}
         </Show>
         <Show when={room() && data() !== undefined && props.canWrite}>
           <IconButton
@@ -326,22 +345,20 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
           class="shrink-0 border-t border-line p-3 pb-[max(--spacing(3),var(--safe-bottom))]"
         >
           <div class="rounded-xl bg-surface ring-1 ring-line focus-within:ring-2 focus-within:ring-focus">
-            <Suspense>
-              <Composer
-                label={t`Reply in thread`}
-                placeholder={t`Reply…`}
-                draftKey={`thread:${props.rootId}`}
-                autofocus
-                upload={uploadTo(channelId())}
-                onSend={reply}
-                keys={{
-                  Escape: () => {
-                    props.onClose()
-                    return true
-                  },
-                }}
-              />
-            </Suspense>
+            <Composer
+              label={t`Reply in thread`}
+              placeholder={t`Reply…`}
+              draftKey={`thread:${props.rootId}`}
+              autofocus
+              upload={uploadTo(channelId())}
+              onSend={reply}
+              keys={{
+                Escape: () => {
+                  props.onClose()
+                  return true
+                },
+              }}
+            />
           </div>
         </div>
       </Show>

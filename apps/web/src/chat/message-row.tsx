@@ -22,7 +22,7 @@ import CornerDownRight from "lucide-solid/icons/corner-down-right"
 import Ellipsis from "lucide-solid/icons/ellipsis"
 import Pin from "lucide-solid/icons/pin"
 import SmilePlus from "lucide-solid/icons/face-slightly-smiling-plus"
-import { createSignal, For, Show, Suspense } from "solid-js"
+import { createSignal, For, Show } from "solid-js"
 import { Composer, RichTextView } from "../editor/index.ts"
 
 /** The reactions offered first; any other arrives with the message from someone else. */
@@ -158,28 +158,26 @@ export const MessageRow = (props: MessageRowProps) => {
           }
         >
           <div class="my-1 rounded-lg bg-surface ring-1 ring-line">
-            <Suspense>
-              <Composer
-                label={t`Edit message`}
-                initial={props.message.body}
-                autofocus
-                upload={props.upload}
-                onReady={(editor) =>
-                  // Opened from a menu, which hands focus back to its button as it fades out:
-                  // the text takes it again after.
-                  window.setTimeout(() => {
-                    if (!editor.isDestroyed && !editor.isFocused) editor.commands.focus("end")
-                  }, 200)
-                }
-                onSend={save}
-                keys={{
-                  Escape: () => {
-                    props.onEditEnd?.()
-                    return true
-                  },
-                }}
-              />
-            </Suspense>
+            <Composer
+              label={t`Edit message`}
+              initial={props.message.body}
+              autofocus
+              upload={props.upload}
+              onReady={(editor) =>
+                // Opened from a menu, which hands focus back to its button as it fades out:
+                // the text takes it again after.
+                window.setTimeout(() => {
+                  if (!editor.isDestroyed && !editor.isFocused) editor.commands.focus("end")
+                }, 200)
+              }
+              onSend={save}
+              keys={{
+                Escape: () => {
+                  props.onEditEnd?.()
+                  return true
+                },
+              }}
+            />
             <p class="px-3 pb-1.5 text-xs text-fg-subtle">{t`Enter saves · Escape cancels`}</p>
           </div>
         </Show>

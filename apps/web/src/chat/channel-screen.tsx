@@ -37,7 +37,15 @@ import { useNavigate } from "@tanstack/solid-router"
 import type { Editor } from "@tiptap/core"
 import MessageSquareOff from "lucide-solid/icons/message-square-off"
 import Upload from "lucide-solid/icons/upload"
-import { createEffect, createSignal, onCleanup, onMount, Show, Suspense } from "solid-js"
+import {
+  createEffect,
+  createSignal,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+  type Setter,
+} from "solid-js"
 import { actionEntries } from "../actions/entity-menu.tsx"
 import { Composer, RichTextScopeContext } from "../editor/index.ts"
 import { fromStore } from "../lib/reactive.ts"
@@ -45,7 +53,7 @@ import { claimConnectionNotice } from "../shell/connection-notice.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { markReadLocally, uploadTo, useActionContext, useChannels, useMe } from "./chat-data.ts"
-import { ConversationHeader } from "./conversation-header.tsx"
+import { ConversationHeader, PhoneConversationActions } from "./conversation-header.tsx"
 import { TaskFromMessageDialog } from "./chat-dialogs.tsx"
 import { DetailsPane } from "./details-pane.tsx"
 import { ThreadPanel } from "./thread-panel.tsx"
@@ -75,7 +83,10 @@ export const ChannelScreen = (props: ChannelScreenProps) => {
   usePageTitle(title)
   const channels = useChannels()
   const stars = fromStore(starredChannels)
+  // The conversation's own buttons on phones, once it is there (see `PhoneConversationActions`).
+  const [topActions, setTopActions] = createSignal<() => JSX.Element>()
   useTopBar({
+    actions: () => topActions()?.(),
     // "Chat / #channel", with the switcher to the other conversations and the star.
     crumbs: () => (
       <Breadcrumbs
@@ -133,12 +144,17 @@ export const ChannelScreen = (props: ChannelScreenProps) => {
         </Show>
       }
     >
-      {(data) => <Conversation {...props} header={data()} />}
+      {(data) => <Conversation {...props} header={data()} setTopActions={setTopActions} />}
     </Show>
   )
 }
 
-const Conversation = (props: ChannelScreenProps & { header: ChannelHeader }) => {
+const Conversation = (
+  props: ChannelScreenProps & {
+    header: ChannelHeader
+    setTopActions: Setter<(() => JSX.Element) | undefined>
+  },
+) => {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const context = useActionContext()
@@ -324,6 +340,35 @@ const Conversation = (props: ChannelScreenProps & { header: ChannelHeader }) => 
     }
   }
 
+  const channelActions = () =>
+    actionEntries(
+      entityActions(
+        context,
+        {
+          kind: "channel",
+          channel: channel(),
+          onSettings: () =>
+            openPane(
+              "about",
+              document.querySelector<HTMLElement>("[data-details-opener]") ?? document.body,
+            ),
+        },
+        { me: me() },
+      ),
+    )
+  // A function is a setter's update: the element's function is handed in one.
+  props.setTopActions(() => () => (
+    <Show when={phone()}>
+      <PhoneConversationActions
+        header={props.header}
+        pane={props.pane}
+        actions={channelActions()}
+        onPane={openPane}
+      />
+    </Show>
+  ))
+  onCleanup(() => props.setTopActions(undefined))
+
   const side = () =>
     props.threadId !== undefined ? "thread" : props.pane !== undefined ? "details" : undefined
   const [threadMenu, setThreadMenu] = createSignal<Message>()
@@ -379,22 +424,9 @@ const Conversation = (props: ChannelScreenProps & { header: ChannelHeader }) => 
             title={title()}
             pane={props.pane}
             narrow={side() !== undefined}
+            phone={phone()}
             onPane={openPane}
-            actions={actionEntries(
-              entityActions(
-                context,
-                {
-                  kind: "channel",
-                  channel: channel(),
-                  onSettings: () =>
-                    openPane(
-                      "about",
-                      document.querySelector<HTMLElement>("[data-details-opener]") ?? document.body,
-                    ),
-                },
-                { me: me() },
-              ),
-            )}
+            actions={channelActions()}
           />
           <Show when={archived()}>
             <Banner
@@ -438,18 +470,16 @@ const Conversation = (props: ChannelScreenProps & { header: ChannelHeader }) => 
             >
               <p class="h-5 truncate text-xs text-fg-subtle">{typing()}</p>
               <div class="rounded-xl bg-surface shadow-xs ring-1 ring-line focus-within:ring-2 focus-within:ring-focus">
-                <Suspense fallback={<div class="h-11" />}>
-                  <Composer
-                    label={t`Message ${title()}`}
-                    placeholder={t`Write a message…`}
-                    draftKey={`channel:${props.channelId}`}
-                    upload={uploadTo(props.channelId)}
-                    onSend={(body) => sendMessage(props.channelId, body)}
-                    onTyping={() => sendTyping(scope, true)}
-                    onReady={(editor) => (composer = editor)}
-                    keys={{ ArrowUp: (editor) => editor.isEmpty && editLast() }}
-                  />
-                </Suspense>
+                <Composer
+                  label={t`Message ${title()}`}
+                  placeholder={t`Message ${title()}`}
+                  draftKey={`channel:${props.channelId}`}
+                  upload={uploadTo(props.channelId)}
+                  onSend={(body) => sendMessage(props.channelId, body)}
+                  onTyping={() => sendTyping(scope, true)}
+                  onReady={(editor) => (composer = editor)}
+                  keys={{ ArrowUp: (editor) => editor.isEmpty && editLast() }}
+                />
               </div>
             </div>
           </Show>

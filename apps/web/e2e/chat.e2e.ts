@@ -741,6 +741,120 @@ test("offline, the notice says messages wait and stays clear of the composer, on
   }
 })
 
+test("the message field is there from the first frame, holds still, and keeps keys typed before the editor", async ({
+  page,
+}) => {
+  const name = unique("early keys").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name,
+    kind: "public",
+  })
+  // The editor's chunk waits until let through, as on a slow line.
+  let release = Promise.withResolvers<void>()
+  await page.route(/\/assets\/editors-[\w-]+\.js$/, async (route) => {
+    await release.promise
+    await route.continue()
+  })
+  await page.goto(`/c/${channel.id}`)
+  const field = page.getByRole("textbox", { name: `Message #${name}`, exact: true })
+  await expect(field).toBeVisible()
+  await expect(field).toHaveAttribute("placeholder", `Message #${name}`)
+  const frame = field.locator("xpath=ancestor::div[contains(@class, 'rounded-xl')][1]")
+  const send = page.getByRole("button", { name: "Send", exact: true })
+  const before = { frame: await frame.boundingBox(), send: await send.boundingBox() }
+
+  // A message written and sent before the editor is there goes once it is.
+  await field.click()
+  await page.keyboard.type("Sent before the editor")
+  await page.keyboard.press("Enter")
+  release.resolve()
+  const article = (text: string) =>
+    page.getByRole("article", { name: /^Olivia Owner, / }).filter({ hasText: text })
+  await expect(article("Sent before the editor")).toBeVisible()
+  await expect(page.locator(".ProseMirror[contenteditable='true']")).toBeVisible()
+  // The editor took the field's place: the same size and buttons, its text the same.
+  await expect(field).toBeEmpty()
+  await expect(field).toBeFocused()
+  expect(await frame.boundingBox()).toEqual(before.frame)
+  expect(await send.boundingBox()).toEqual(before.send)
+
+  // Keys typed while the editor arrives all land, in order.
+  release = Promise.withResolvers<void>()
+  await page.goto(`/c/${channel.id}`)
+  await field.click()
+  await page.keyboard.type("Half typed ")
+  release.resolve()
+  await page.keyboard.type("and finished")
+  await page.keyboard.press("Enter")
+  await expect(article("Half typed and finished")).toBeVisible()
+})
+
+test("on a phone the conversation's buttons sit in the top bar, with no second row", async ({
+  browser,
+  page,
+}) => {
+  const name = unique("phone header").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name,
+    kind: "public",
+  })
+  // A phone: a coarse pointer, whose targets are 44 px.
+  const context = await browser.newContext({
+    storageState: "e2e/.auth/owner.json",
+    baseURL: BASE_URL,
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+  })
+  const phone = await context.newPage()
+  await phone.goto(`/c/${channel.id}`)
+  const timeline = phone.getByRole("region", { name: `Messages in #${name}`, exact: true })
+  const members = phone.getByRole("button", { name: "1 member", exact: true })
+  const actions = phone.getByRole("button", { name: "Conversation actions", exact: true })
+  await expect(members).toHaveCount(1)
+  await expect(phone.getByRole("button", { name: "Pinned", exact: true })).toHaveCount(1)
+  await expect(actions).toHaveCount(1)
+  const bar = await actions.boundingBox()
+  const list = await timeline.boundingBox()
+  // The buttons share the top bar's row; the messages start right under it.
+  expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(list?.y ?? 0)
+  expect((list?.y ?? 0) - ((bar?.y ?? 0) + (bar?.height ?? 0))).toBeLessThan(16)
+  for (const button of [members, actions]) {
+    const box = await button.boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+  }
+  // Members opens the details on their tab.
+  await members.tap()
+  await expect(phone.getByRole("tab", { name: /Members/ })).toHaveAttribute("aria-selected", "true")
+  await context.close()
+})
+
+test("a thread's Follow says whether it is followed and what a press does", async ({ page }) => {
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: unique("follow room").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  const root = await api<Message>(
+    page.request,
+    "POST",
+    `/api/chat/channels/${channel.id}/messages`,
+    {
+      body: paragraph(unique("Follow root")),
+    },
+  )
+  await page.goto(`/c/${channel.id}/t/${root.id}`)
+  const thread = page.getByRole("complementary", { name: "Thread" })
+  const following = thread.getByRole("button", { name: "Following. Stop following this thread" })
+  const notFollowing = thread.getByRole("button", { name: "Follow. Be told of new replies" })
+  // Reading a thread follows it.
+  await expect(following).toHaveText("Following")
+  await following.hover()
+  await expect(page.getByRole("tooltip")).toHaveText("Stop following this thread")
+  await following.click()
+  await expect(notFollowing).toHaveText("Follow")
+  await notFollowing.click()
+  await expect(following).toHaveText("Following")
+})
+
 test("a thread and the details take focus when they open, and Escape gives it back", async ({
   page,
 }) => {
