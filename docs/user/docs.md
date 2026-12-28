@@ -212,10 +212,11 @@ holds anything. Folders and notes share one order inside their folder.
   **Reveal the open document** opens the folders above the note you are reading and selects it;
   **Collapse all** closes every folder.
 - The explorer's header has **New document**, **New folder**, **Change sort order**, **Collapse
-  all** and **More file actions**: a new document from a template, in another project or as
+  all** and **More doc actions**: a new document from a template, in another project or as
   today's daily note (and **Today's project note** where the project keeps one), **Reveal the open
   document**, and **Import Markdown file…**, **Import vault…** and **Export**. An imported
-  Markdown file opens in a tab of its own; front matter it could not keep is named in a notice.
+  Markdown file opens in a tab of its own, named by its front matter's `title:` (else by the
+  file); front matter it could not keep is named in a notice.
 - Right-click a row, or press its **…** button, for its menu: **Open in new tab** and **Open to the
   side** for a note, **New document** and **New folder** inside a folder, **Rename**, **Move to…**
   (search any folder by its path), **Export** (a note as Markdown or HTML, or as a vault), and

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import * as chat from "@audit/application/chat/commands"
 import { createDoc, importDoc } from "@audit/application/docs/commands"
 import { loadDocState, saveDocContent } from "@audit/application/docs/content"
-import { exportDoc, listAnchors, previewDoc } from "@audit/application/docs/queries"
+import { exportDoc, getDoc, listAnchors, previewDoc } from "@audit/application/docs/queries"
 import { createProject } from "@audit/application/projects/commands"
 import { defaultBoardId } from "@audit/application/projects/read"
 import { createTask } from "@audit/application/tasks/commands"
@@ -49,6 +49,19 @@ describe("a single imported Markdown file", () => {
     const risks = anchors.find((a) => a.text === "Risks")!
     const preview = await as(owner)(previewDoc(doc.id as DocId, risks.anchorId))
     expect(JSON.stringify(preview.content)).toContain("None.")
+  })
+
+  test("its front matter's title names it, before the file's name, and is no property", async () => {
+    const doc = await importMarkdown(
+      "---\ntitle: R2 Imported plan\nstatus: draft\n---\n\n# Goals\n",
+      "r2-flow-import",
+    )
+    const read = await as(owner)(getDoc(doc.id as DocId))
+    expect(read.title).toBe("R2 Imported plan")
+    expect(Object.keys(read.properties)).toEqual(["status"])
+    // Without one, the file's name.
+    const plain = await importMarkdown("---\nstatus: draft\n---\n\n# Goals\n", "plain-file")
+    expect((await as(owner)(getDoc(plain.id as DocId))).title).toBe("plain-file")
   })
 
   test("an anchor naming a heading without an id falls back to its text", async () => {
