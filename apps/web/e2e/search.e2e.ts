@@ -148,7 +148,8 @@ test("the palette groups what it finds by kind, tasks among them however many do
   await searchable(page.request, `${word} the task`)
   await searchable(page.request, `${word} doc 22 ${word}`)
 
-  await page.goto("/")
+  await page.goto("/projects")
+  await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible()
   await page.keyboard.press("Control+k")
   await palette(page).getByRole("combobox").fill(word)
   await expect(

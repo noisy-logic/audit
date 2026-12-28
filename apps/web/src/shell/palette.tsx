@@ -106,14 +106,15 @@ export const Palette = (props: PaletteProps) => {
     }),
     staleTime: 15_000,
   })
-  // Tasks are asked for on their own: among every kind they lose their places to long docs.
+  // Tasks are asked for on their own: among every kind they lose their places to long docs. One
+  // more than shown says there are more.
   const tasks = useTypedQuery(() => ({
-    ...searchFor("task", PER_KIND, taskRef() ? openProject()?.id : undefined),
+    ...searchFor("task", PER_KIND + 1, taskRef() ? openProject()?.id : undefined),
     enabled: typed() && findsTasks,
   }))
   // The open project's tasks come first among them.
   const ownTasks = useTypedQuery(() => ({
-    ...searchFor("task", PER_KIND, openProject()?.id),
+    ...searchFor("task", PER_KIND + 1, openProject()?.id),
     enabled: typed() && findsTasks && !taskRef() && openProject() !== undefined,
   }))
   const others = useTypedQuery(() => ({
