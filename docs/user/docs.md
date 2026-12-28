@@ -347,7 +347,9 @@ The round trip is exact: a lossless export imported back gives the same folders,
 links and content, and a vault imported then exported gives back its own folders and notes. The
 one exception is a folder or note name a file system refuses: a `/` in a name is written as `-`
 (and the other characters file systems refuse are replaced the same way), so that name comes back
-changed.
+changed. A link naming a note by its alias keeps that text, and a picture embedded with a size
+(`![[picture.png|300]]`) keeps it. What a vault keeps and what it does not, item by item, is listed
+in [Markdown dialect](./markdown.md#obsidian-compatibility).
 
 ## AI
 

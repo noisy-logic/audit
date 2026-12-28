@@ -273,7 +273,15 @@ export const resolveInVault = (path: string, json: JsonNode, index: VaultIndex):
         }
       }
       return file.mime.startsWith("image/")
-        ? { type: "image", attrs: { src: `/files/${file.fileId}`, alt: null } }
+        ? {
+            type: "image",
+            attrs: {
+              src: `/files/${file.fileId}`,
+              alt: null,
+              ...(typeof attrs.width === "number" ? { width: attrs.width } : {}),
+              ...(typeof attrs.height === "number" ? { height: attrs.height } : {}),
+            },
+          }
         : {
             type: "fileAttachment",
             attrs: { fileId: file.fileId, name: file.name, size: file.size },
@@ -315,9 +323,22 @@ export const resolveInVault = (path: string, json: JsonNode, index: VaultIndex):
     const target = targetAnchor(anchor, note)
     if (!target.ok) issue("missing_anchor", linkText(title || note.title, anchor))
     resolved += 1
+    // `[[Roadmap]]` naming a note by one of its aliases reads "Roadmap" in Obsidian: so it does here.
+    const written = title.trim().toLowerCase()
+    const byAlias =
+      node.type === "wikilink" &&
+      (attrs.alias ?? null) === null &&
+      written !== note.title.toLowerCase() &&
+      note.aliases.some((alias) => alias.toLowerCase() === written)
     return {
       ...node,
-      attrs: { ...attrs, targetId: note.docId, title: note.title, anchor: target.anchor },
+      attrs: {
+        ...attrs,
+        targetId: note.docId,
+        title: note.title,
+        anchor: target.anchor,
+        ...(byAlias ? { alias: title.trim() } : {}),
+      },
     }
   }
 
