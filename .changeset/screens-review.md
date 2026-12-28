@@ -9,8 +9,8 @@ Fixes from the first review of the screens:
 - Inbox rows start with what they are about instead of "Task overdue"; Escape closes the item open
   beside the list; on a phone the views are one picker.
 - "3 new" on home is readable in the dark. Home and My tasks count your open tasks the same way,
-  and "more due this week" opens My tasks filtered to exactly those (the new **Late or next 7
-  days** filter).
+  and "more due this week" opens My tasks filtered to exactly those (the new **Late or due this
+  week** filter).
 - A component's notification shows its own icon and says what it is ("Invited to an event: Hiring
   sync").
 - Tables (projects, admin pages, components) turn into a list when they are narrow, also on a

@@ -72,7 +72,8 @@ export const searchable = (request: APIRequestContext, title: string) =>
 export const expectAccessible = async (page: Page, path: string) => {
   await page.goto(path)
   await expect(page.locator("main").first()).toBeVisible()
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  // Present, not necessarily shown: on a phone the top bar names the page and its heading is read.
+  await expect(page.getByRole("heading", { level: 1 })).toBeAttached()
   await page.waitForLoadState("networkidle")
   const results = await new AxeBuilder({ page }).analyze()
   expect(

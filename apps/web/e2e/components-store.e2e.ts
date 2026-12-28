@@ -81,14 +81,20 @@ test("the owner installs components through the page, after a plain warning", as
   await expect(row.getByText("Running")).toBeVisible()
   await expect(row.getByRole("switch", { name: "Probe" })).toHaveAttribute("aria-checked", "true")
 
-  // At 768 px the permissions move under the description instead of squeezing it.
+  // At 768 px, beside the sidebar, the table is too narrow for its columns: each component is one
+  // item of a list instead, its description and permissions whole, its switch and menu at hand.
   const width = page.viewportSize()
   await page.setViewportSize({ width: 768, height: 900 })
-  await expect(
-    page.getByRole("table", { name: "Installed components" }).getByRole("columnheader"),
-  ).toHaveText(["Component", "Version", "Status", "Actions"])
-  await expect(row.getByText("Contact other servers").filter({ visible: true })).toHaveCount(1)
+  await expect(page.getByRole("table", { name: "Installed components" })).toHaveCount(0)
+  const item = page
+    .getByRole("listitem")
+    .filter({ hasText: "Contact other servers" })
+    .filter({
+      has: page.getByRole("switch", { name: "Probe" }),
+    })
+  await expect(item.getByText("Contact other servers").filter({ visible: true })).toHaveCount(1)
   if (width !== null) await page.setViewportSize(width)
+  await expect(row.getByText("Running")).toBeVisible()
 
   await bundled(page, "Broken").getByRole("button", { name: "Install" }).click()
   const second = page.getByRole("dialog", { name: "Install Broken 1.0.0" })

@@ -6975,8 +6975,12 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/board/task-filters.ts
-msgid "Late or next 7 days"
+msgid "Late or due this week"
 msgstr ""
+
+#: ../../apps/web/src/board/task-filters.ts
+#~ msgid "Late or next 7 days"
+#~ msgstr ""
 
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 msgid "Layout"

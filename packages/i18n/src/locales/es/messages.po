@@ -7056,8 +7056,12 @@ msgstr "Última respuesta {0}"
 #~ msgstr "Última actualización"
 
 #: ../../apps/web/src/board/task-filters.ts
-msgid "Late or next 7 days"
-msgstr "Atrasadas o próximos 7 días"
+msgid "Late or due this week"
+msgstr "Atrasadas o para esta semana"
+
+#: ../../apps/web/src/board/task-filters.ts
+#~ msgid "Late or next 7 days"
+#~ msgstr "Atrasadas o próximos 7 días"
 
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 msgid "Layout"
