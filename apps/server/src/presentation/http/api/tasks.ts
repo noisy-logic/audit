@@ -18,6 +18,7 @@ export const tasksHandlers: GroupHandlers<"tasks", ServerServices> = {
   get: ({ params }) => taskQueries.taskDetail(params.taskId),
   byNumber: ({ params }) => taskQueries.taskByNumber(params.projectId, params.number),
   subtasks: ({ params }) => taskQueries.subtasksOf(params.taskId),
+  page: ({ params }) => taskQueries.taskPage(params.address, params.number),
   create: ({ params, payload }) =>
     taskCommands.createTask.execute({ boardId: params.boardId, ...payload }),
   update: ({ params, payload }) =>

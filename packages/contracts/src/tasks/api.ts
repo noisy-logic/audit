@@ -130,6 +130,16 @@ export const TasksApi = HttpApiGroup.make("tasks")
     }),
   )
   .add(
+    HttpApiEndpoint.get("page", "/api/projects/at/:address/tasks/:number", {
+      params: {
+        address: Schema.String.check(Schema.isMaxLength(200)),
+        number: Schema.NumberFromString.check(Schema.isInt()),
+      },
+      success: Schema.Struct({ task: TaskDetail, subtasks: Schema.Array(TaskCard) }),
+      error: CommandErrors,
+    }),
+  )
+  .add(
     HttpApiEndpoint.get("subtasks", "/api/tasks/:taskId/subtasks", {
       ...taskParams,
       success: Schema.Array(TaskCard),
