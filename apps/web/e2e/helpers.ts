@@ -180,6 +180,9 @@ const signInMember = async (context: BrowserContext, { email, name }: Account) =
   return { context, page, name }
 }
 
+let joins = 0
+
+/** Each member joins from an address of their own: one address may join 20 times in ten minutes. */
 const join = async (owner: Page, context: BrowserContext, label: string): Promise<Account> => {
   const email = `${unique(label.toLowerCase()).replaceAll(" ", ".")}@e2e.test`
   const name = unique(label)
@@ -190,7 +193,7 @@ const join = async (owner: Page, context: BrowserContext, label: string): Promis
   const token = new URL(invite.url).pathname.split("/").at(-1) ?? ""
   const joined = await context.request.post("/api/join", {
     data: { token, name, password: MEMBER_PASSWORD },
-    headers: { origin: BASE_URL },
+    headers: { origin: BASE_URL, "x-forwarded-for": `10.${process.pid % 256}.0.${++joins}` },
   })
   if (!joined.ok()) throw new Error(`join failed: ${joined.status()}`)
   return { email, name }
@@ -205,8 +208,7 @@ export const newMember = async (owner: Page, browser: Browser, label = "Member")
 let someone: Account | undefined
 
 /**
- * A member for tests that need another person and not a new one: the same account every time, as
- * the server allows only 20 joins in ten minutes.
+ * A member for tests that need another person and not a new one: the same account every time.
  */
 export const anotherMember = async (owner: Page, browser: Browser) => {
   const context = await memberContext(browser)

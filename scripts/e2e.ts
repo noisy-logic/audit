@@ -309,6 +309,8 @@ try {
     DATABASE_URL: databaseUrl(databaseName),
     AUDIT_SECRET_KEY: secretKey,
     SETUP_TOKEN: setupToken,
+    // Members of the specs join from addresses of their own (`join` in `e2e/helpers.ts`).
+    TRUST_PROXY: "true",
     // The assistant specs' mock provider listens on 127.0.0.1, at the one port listed for it.
     COMPONENT_PRIVATE_HOSTS: `assistant=127.0.0.1:${modelPort}`,
   }
