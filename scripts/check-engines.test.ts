@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { bumpsOf, nextVersion, refusals } from "./check-engines.ts"
+import { bumpsOf, nextVersion, refusals, unbumped } from "./check-engines.ts"
 
 describe("the version the pending changesets lead to", () => {
   test("is the largest bump of any @audit package, all moving together", () => {
@@ -21,4 +21,15 @@ describe("the version the pending changesets lead to", () => {
     expect(refusals("3.0.0", [{ id: "mail", range: ">=2.1.0 <4" }])).toEqual([])
     expect(refusals("2.2.0", [{ id: "odd", range: "not a range" }])).toHaveLength(1)
   })
+})
+
+test("a component that changed since the last release needs a higher version", () => {
+  const mail = { id: "mail", version: "0.2.0", released: "0.2.0", changed: true }
+  expect(unbumped("v3.0.0", [mail])).toEqual([
+    "mail: changed since v3.0.0, but is still 0.2.0; raise it in audit-component.json",
+  ])
+  expect(unbumped("v3.0.0", [{ ...mail, version: "0.2.1" }])).toEqual([])
+  expect(unbumped("v3.0.0", [{ ...mail, changed: false }])).toEqual([])
+  // New since the release: nobody has it yet.
+  expect(unbumped("v3.0.0", [{ ...mail, released: null }])).toEqual([])
 })
