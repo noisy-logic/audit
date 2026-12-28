@@ -75,6 +75,7 @@ import {
 import { ComponentSections } from "../components/lazy-places.tsx"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { useOnline } from "../lib/reactive.ts"
+import TaskActivity from "./task-activity.tsx"
 import { Comments, Description } from "./task-text.tsx"
 import { TaskGoneContext, unsavedTitleNotice } from "./task-loader.tsx"
 import { TaskRef } from "./task-ref.tsx"
@@ -119,9 +120,6 @@ const Section = (props: {
 const BacklinkList = lazy(() =>
   import("../editor/backlinks.tsx").then((module) => ({ default: module.BacklinkList })),
 )
-
-// Folded under the comments and opened rarely: loaded after the task.
-const TaskActivity = lazy(() => import("./task-activity.tsx"))
 
 /** Docs, messages, comments and events that link to the task; nothing while none does. */
 const LinkedFrom = (props: { taskId: TaskId }) => {
@@ -299,9 +297,8 @@ export const TaskDetailView = (props: TaskDetailProps) => {
           canComment={props.projectWritable && roleAtLeast(props.task.myRole, "commenter")}
           highlight={props.comment}
         />
-        <Suspense>
-          <TaskActivity entries={props.task.activity} members={props.members} />
-        </Suspense>
+        {/* With the fields, not after them: a chunk of its own held the whole panel back. */}
+        <TaskActivity entries={props.task.activity} members={props.members} />
       </div>
     </div>
   )

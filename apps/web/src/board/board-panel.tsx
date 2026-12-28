@@ -10,9 +10,10 @@ import { cardStep, locate } from "@audit/web-core/board/model"
 import { taskHref, taskPageHref } from "@audit/web-core/entity-links"
 import { labelsQuery, projectsQuery, taskDetailQuery } from "@audit/web-core/queries"
 import { isStrayTyping, registerShortcut } from "@audit/web-core/shortcuts/keys"
+import { taskPageQuery } from "@audit/web-core/tasks/queries"
 import { t } from "@lingui/core/macro"
 import ArrowUpRight from "lucide-solid/icons/arrow-up-right"
-import { useQuery } from "@tanstack/solid-query"
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/solid-query"
 import {
   createEffect,
   createMemo,
@@ -27,24 +28,52 @@ import {
   type JSX,
 } from "solid-js"
 import { useSidebarRail } from "../shell/sidebar-rail.ts"
+import type * as DetailModule from "../tasks/task-detail.tsx"
+import type { TaskDetailProps } from "../tasks/task-detail.tsx"
+import type * as PresenceModule from "./presence.tsx"
 import { TaskLoader, TaskSkeleton } from "../tasks/task-loader.tsx"
 import { scrollMotion, type BoardSelection, type LaneData } from "./board-selection.ts"
 import { boardColumnsQuery } from "./columns-query.ts"
 
 /**
  * The task's fields and text, about a fifth of the board's scripts, are not part of the board's
- * first load: they come with an address that opens a task, else once the board is drawn and the
- * browser is idle, or at the first pointer or focus on the board, whichever is first; so opening a
- * task waits for nothing more than before. Inside the panel's own `Suspense`.
+ * first load: they come once the board is drawn and the browser is idle, at the first pointer or
+ * focus on the board, or when a task opens, whichever is first. Inside the panel's own `Suspense`.
+ * The faces of who else has the task open come with them: a chunk still on its way when the
+ * panel opens would hold the panel back.
  */
-const loadDetail = () => import("../tasks/task-detail.tsx")
-const TaskDetailView = lazy(() =>
+let detail: typeof DetailModule | undefined
+let presence: typeof PresenceModule | undefined
+const loadDetail = () =>
+  Promise.all([import("../tasks/task-detail.tsx"), import("./presence.tsx")]).then(
+    ([loadedDetail, loadedPresence]) => {
+      detail = loadedDetail
+      presence = loadedPresence
+      return loadedDetail
+    },
+  )
+const LazyDetailView = lazy(() =>
   loadDetail().then((module) => ({ default: module.TaskDetailView })),
 )
-
-const TaskViewers = lazy(() =>
-  import("./presence.tsx").then((module) => ({ default: module.TaskViewers })),
-)
+const LazyViewers = lazy(() => loadDetail().then(() => ({ default: presence!.TaskViewers })))
+/*
+ * Once the code is in, the fields and faces are drawn in the same pass as the panel: `lazy` waits
+ * for its promise on each first draw, a frame later.
+ */
+const TaskDetailView = (props: TaskDetailProps) => {
+  const loaded = detail
+  return (
+    <>
+      {loaded === undefined ? <LazyDetailView {...props} /> : <loaded.TaskDetailView {...props} />}
+    </>
+  )
+}
+const TaskViewers = (props: { taskId: string }) => {
+  const loaded = presence
+  return (
+    <>{loaded === undefined ? <LazyViewers {...props} /> : <loaded.TaskViewers {...props} />}</>
+  )
+}
 
 /** The task panel's width on this device. */
 const PANEL_WIDTH_KEY = "audit.taskPanel.width"
@@ -67,6 +96,8 @@ export interface PanelTasks {
   readonly href: (key: TaskKey, card: TaskCard | undefined) => string
   /** The task's fields; `onTitle` hears its title once it is loaded. */
   readonly body: (key: TaskKey, onTitle: (title: string) => void) => JSX.Element
+  /** Asks for what `body` reads first, as it reads it, before `body` is drawn. */
+  readonly prefetch: (queryClient: QueryClient, key: TaskKey) => void
 }
 
 /** The side panel with the open task, and the room the board makes for it. */
@@ -77,8 +108,8 @@ export interface BoardPanel {
   /** The width the panel covers at the board's end below 1280 px, when it is open there. */
   readonly cover: Accessor<number | undefined>
   readonly phone: Accessor<boolean>
-  /** The id of the open task, once the board shows it. */
-  readonly openId: Accessor<string | undefined>
+  /** Opens a card's task, asking for it and its fields' code before the address changes. */
+  readonly open: (task: TaskCard) => void
 }
 
 export const createBoardPanel = (options: {
@@ -87,8 +118,6 @@ export const createBoardPanel = (options: {
   readonly selection: BoardSelection
   /** Names the open task for the tab, `undefined` when none is. */
   readonly onTitle: (title: string | undefined) => void
-  /** The project whose presence names who else has the open task open. */
-  readonly projectId?: string
 }): BoardPanel => {
   const { tasks: shown, data, selection } = options
   const open = () => shown.open() !== undefined
@@ -117,9 +146,15 @@ export const createBoardPanel = (options: {
   // The task the panel shows: the last one opened, kept while the panel slides out, so it does
   // not empty itself on the way.
   const [panelTask, setPanelTask] = createSignal(shown.open())
+  const queryClient = useQueryClient()
   createEffect(() => {
     const key = shown.open()
-    if (key !== undefined) setPanelTask(key)
+    if (key === undefined) return
+    setPanelTask(key)
+    // Also for a task the address opens (a link, back, Up and Down): asked for while the panel
+    // paints its frame, not after.
+    void loadDetail()
+    shown.prefetch(queryClient, key)
   })
   /**
    * Each opening of the panel, and each task it moves to while open, is a turn. The task's fields,
@@ -365,10 +400,12 @@ export const createBoardPanel = (options: {
       }
       actions={
         <>
-          <Show when={options.projectId !== undefined && openId()}>
+          {/* Keyed: another task is another scope to join. With the fields, after the panel's
+              first paint: joining starts the live connection anew. */}
+          <Show when={drawnTurn() === turn() ? openId() : undefined} keyed>
             {(id) => (
               <Suspense>
-                <TaskViewers projectId={options.projectId!} taskId={id()} />
+                <TaskViewers taskId={id} />
               </Suspense>
             )}
           </Show>
@@ -406,7 +443,12 @@ export const createBoardPanel = (options: {
     room,
     cover: () => (open() && !wide() && !phone() ? width() + 16 : undefined),
     phone,
-    openId,
+    open: (task) => {
+      const key = shown.keyOf(task)
+      void loadDetail()
+      shown.prefetch(queryClient, key)
+      shown.go(key)
+    },
   }
 }
 
@@ -426,6 +468,12 @@ export const numberedTasks = (options: {
   // Inside its own project a task is named by its number alone.
   name: (key) => shortTaskRef(Number(key)),
   href: (key) => taskHref(options.project.slug!, Number(key)),
+  // As `TaskLoader` asks: a task that is not there says so at once.
+  prefetch: (queryClient, key) =>
+    void queryClient.prefetchQuery({
+      ...taskPageQuery(options.project.slug!, Number(key)),
+      retry: false,
+    }),
   body: (key, onTitle) => (
     <TaskLoader project={options.project} number={Number(key)}>
       {(task) => {
@@ -460,6 +508,7 @@ export const tasksById = (options: {
   keyOf: (task) => task.id,
   name: (_key, card) => card?.ref ?? (card === undefined ? "" : shortTaskRef(card.number)),
   href: (key, card) => (card === undefined ? `/t/${key}` : taskPageHref(card)),
+  prefetch: (queryClient, key) => void queryClient.prefetchQuery(taskDetailQuery(key as TaskId)),
   body: (key, onTitle) => (
     <TaskById
       taskId={String(key) as TaskId}

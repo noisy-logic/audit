@@ -60,7 +60,7 @@ test("the lead and the role of everyone else apply at once", async ({ page }) =>
   await page.getByRole("option", { name: "No lead", exact: true }).click()
   await expect(page.getByText("Lead changed")).toBeVisible()
 
-  await page.getByRole("combobox", { name: "Role of everyone else in the workspace" }).click()
+  await page.getByRole("button", { name: /^Role of everyone else in the workspace/ }).click()
   await page.getByRole("option", { name: "Viewer", exact: true }).click()
   await expect(page.getByText("Role changed")).toBeVisible()
 

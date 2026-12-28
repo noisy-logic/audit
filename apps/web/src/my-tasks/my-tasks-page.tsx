@@ -532,7 +532,7 @@ const MyTasksBoard = (props: LayoutProps) => {
               data={data}
               openKey={props.search().task}
               keyOf={(task) => task.id}
-              onOpen={(task) => props.update({ task: task.id, comment: undefined })}
+              onOpen={panel.open}
               projectName={props.projectName}
               columnNote={(column) =>
                 FOLDED_CATEGORIES.includes(column.category)
@@ -634,7 +634,7 @@ const MyTasksList = (props: LayoutProps) => {
           labelName={() => undefined}
           openKey={props.search().task}
           keyOf={(task) => task.id}
-          onOpen={(task) => props.update({ task: task.id, comment: undefined })}
+          onOpen={panel.open}
           selection={selection}
           keyboard={keyboard}
           editable={props.editable()}

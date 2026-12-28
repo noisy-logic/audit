@@ -1,7 +1,7 @@
 /**
- * Who else has the project's board or list open, and which task: faces in the top bar, and in the
- * task's panel the people looking at the same task. Loaded after the page, which shows nothing of
- * it until someone else is there.
+ * Who else has the project's board or list open: faces in the top bar; and in the task's panel the
+ * people who have the same task open. Loaded after the page, which shows nothing of it until
+ * someone else is there.
  */
 import type { EntityId } from "@audit/domain/ids"
 import { AvatarGroup } from "@audit/kit/avatar"
@@ -9,7 +9,7 @@ import { joinPresence, presenceOf, setPresenceFocus } from "@audit/web-core/real
 import { sessionQuery } from "@audit/web-core/queries"
 import { plural, t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
-import { createEffect, createMemo, onCleanup, Show } from "solid-js"
+import { createMemo, onCleanup, Show } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
 
 const others = (scope: string) => {
@@ -35,19 +35,23 @@ const names = (people: ReadonlyArray<{ name: string }>) =>
       })
 
 /** Joins the project's presence while the page shows; the faces of the others on it. */
-export const PageViewers = (props: { projectId: string; taskId: string | undefined }) => {
+export const PageViewers = (props: { projectId: string }) => {
   const scope = `project:${props.projectId}`
   onCleanup(joinPresence(scope))
-  // The open task is where this person is: the others' panels show them on it.
-  createEffect(() => setPresenceFocus(scope, (props.taskId ?? null) as EntityId | null))
   const people = others(scope)
   return <Faces people={people()} label={names(people())} />
 }
 
-/** The others with the same task open, in its panel. */
-export const TaskViewers = (props: { projectId: string; taskId: string }) => {
-  const viewers = others(`project:${props.projectId}`)
-  const people = () => viewers().filter((viewer) => viewer.focusEntityId === props.taskId)
+/**
+ * Joins the task's own presence while its panel shows it, focused on the task: the server names
+ * a focus only inside the scope of the entity it is, so only those who may read the task see who
+ * has it open.
+ */
+export const TaskViewers = (props: { taskId: string }) => {
+  const scope = `entity:${props.taskId}`
+  onCleanup(joinPresence(scope))
+  setPresenceFocus(scope, props.taskId as EntityId)
+  const people = others(scope)
   return (
     <Faces
       people={people()}

@@ -129,7 +129,6 @@ const BoardScreen = (
     data,
     selection,
     onTitle: (title) => props.onTitle(title),
-    projectId: props.project.id,
   })
 
   usePaletteCommands(() => [
@@ -183,7 +182,7 @@ const BoardScreen = (
     actions: () => (
       <>
         <Suspense>
-          <PageViewers projectId={props.project.id} taskId={panel.openId()} />
+          <PageViewers projectId={props.project.id} />
         </Suspense>
         <Show when={editable()}>
           <IconButton
@@ -315,9 +314,10 @@ const BoardScreen = (
             <BoardGrid
               data={data}
               boardId={props.boardId}
+              labels={data.labels.data}
               openKey={props.search().task}
               keyOf={(task) => task.number}
-              onOpen={(task) => update({ task: task.number, comment: undefined })}
+              onOpen={panel.open}
               dim={data.view.isPlaceholderData}
               selection={selection}
               reorder={reorder}

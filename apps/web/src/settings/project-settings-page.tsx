@@ -148,9 +148,10 @@ export const ProjectSettingsPage = () => {
           title={t`Lead`}
           description={t`The person who answers for the project. Shown on the projects list.`}
         >
-          <div class="px-4 py-3">
+          <SettingsRow label={t`Project lead`}>
             <Combobox
               label={t`Project lead`}
+              hideLabel
               class="sm:w-72"
               value={project().leadUserId ?? NO_LEAD}
               options={[
@@ -170,14 +171,14 @@ export const ProjectSettingsPage = () => {
                 )
               }
             />
-          </div>
+          </SettingsRow>
         </SettingsSection>
 
         <SettingsSection
           title={t`Visibility`}
           description={t`Applies at once. Admins always see that a restricted project exists, not what is inside.`}
         >
-          <div class="flex flex-col gap-4 px-4 py-3">
+          <div class="px-4 py-3">
             <RadioGroup
               label={t`Who can see it`}
               value={project().visibility}
@@ -189,17 +190,22 @@ export const ProjectSettingsPage = () => {
                 { value: "restricted", label: t`Only people added to it` },
               ]}
             />
-            <Show when={project().visibility === "workspace"}>
+          </div>
+          <Show when={project().visibility === "workspace"}>
+            <SettingsRow
+              label={t`Role of everyone else in the workspace`}
+              description={t`What members not added below may do in the project.`}
+            >
               <Select
                 label={t`Role of everyone else in the workspace`}
-                help={t`What members not added below may do in the project.`}
-                class="sm:w-72"
+                hideLabel
+                class="sm:w-48"
                 value={project().memberRole}
                 options={roleOptions()}
                 onChange={(value) => update({ memberRole: value as ResourceRole }, t`Role changed`)}
               />
-            </Show>
-          </div>
+            </SettingsRow>
+          </Show>
         </SettingsSection>
 
         <PeopleSection />
