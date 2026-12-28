@@ -303,6 +303,8 @@ export const MessageRow = (props: MessageRowProps) => {
         <div
           class={cx(
             "absolute -top-3 end-4 z-10 flex items-center gap-0.5 rounded-lg bg-elevated p-0.5 shadow-lg ring-1 ring-line",
+            // A tap shows it over the end of the text being acted on: on touch it stands above.
+            "pointer-coarse:top-0 pointer-coarse:-translate-y-full",
             // Kept in the tab order: hidden until the message is hovered or holds focus.
             "opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 focus-within:opacity-100",
           )}

@@ -325,6 +325,13 @@ const Conversation = (
         queryClient.invalidateQueries({ queryKey: chatKeys.browse }),
       ])
       announce(t`You joined #${channel().name}`)
+      // The banner and its button go: focus goes to the field that now writes in the channel,
+      // which draws once the channel says the person is in it.
+      const focusComposer = (frames: number) => {
+        if (composer !== undefined && !composer.isDestroyed) composer.commands.focus("end")
+        else if (frames > 0) requestAnimationFrame(() => focusComposer(frames - 1))
+      }
+      focusComposer(60)
     } catch (caught) {
       toast({ tone: "error", title: refusal(caught) })
     }
@@ -542,7 +549,19 @@ const Conversation = (
           )}
         </Show>
       </div>
-      <TaskFromMessageDialog message={taskFrom()} onClose={() => setTaskFrom(undefined)} />
+      <TaskFromMessageDialog
+        message={taskFrom()}
+        projectId={channel().projectId}
+        onClose={() => {
+          const from = taskFrom()
+          setTaskFrom(undefined)
+          // The menu's button is drawn anew as the pointer leaves the row: found by its message.
+          if (from !== undefined)
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLElement>(`[data-more-for="${from.id}"]`)?.focus(),
+            )
+        }}
+      />
     </RichTextScopeContext.Provider>
   )
 }

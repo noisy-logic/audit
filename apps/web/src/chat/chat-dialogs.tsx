@@ -24,7 +24,7 @@ import { useNavigate } from "@tanstack/solid-router"
 import Compass from "lucide-solid/icons/compass"
 import Hash from "lucide-solid/icons/hash"
 import Lock from "lucide-solid/icons/lock"
-import { createMemo, createSignal, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js"
 
 const refresh = (queryClient: QueryClient) =>
   Promise.all([
@@ -319,6 +319,8 @@ export const NewMessageDialog = (props: {
 /** "Create task" on a message: the project and board it goes to, and its title. */
 export const TaskFromMessageDialog = (props: {
   message: Message | undefined
+  /** The channel's project, chosen first with its first board. */
+  projectId: ProjectId | null
   onClose: () => void
 }) => {
   const navigate = useNavigate()
@@ -331,6 +333,33 @@ export const TaskFromMessageDialog = (props: {
     ...boardsQuery((projectId() ?? "") as ProjectId),
     enabled: projectId() !== undefined,
   }))
+  const offered = () =>
+    ((projects.isPending ? undefined : projects.data) ?? []).filter(
+      (entry) => entry.name !== null && entry.status === "active",
+    )
+  // Each opening starts from the channel's project, when the person may add to it.
+  createEffect(
+    on(
+      () => props.message,
+      (message) => {
+        setBoardId(undefined)
+        setTitle("")
+        setProjectId(undefined)
+        if (message !== undefined && props.projectId !== null) setProjectId(props.projectId)
+      },
+    ),
+  )
+  // A project with its boards in and none chosen: its first board.
+  createEffect(() => {
+    const first = boards.isSuccess ? boards.data[0] : undefined
+    if (boardId() === undefined && first !== undefined) setBoardId(first.id)
+  })
+  // The channel's project is not one the person may pick (archived, out of reach): no choice made.
+  createEffect(() => {
+    const chosen = projectId()
+    if (chosen === undefined || projects.isPending) return
+    if (!offered().some((entry) => entry.id === chosen)) setProjectId(undefined)
+  })
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
     const message = props.message
@@ -391,9 +420,7 @@ export const TaskFromMessageDialog = (props: {
         <Combobox
           label={t`Project`}
           placeholder={t`Choose a project`}
-          options={((projects.isPending ? undefined : projects.data) ?? [])
-            .filter((entry) => entry.name !== null && entry.status === "active")
-            .map((entry) => ({ value: entry.id, label: entry.name ?? "" }))}
+          options={offered().map((entry) => ({ value: entry.id, label: entry.name ?? "" }))}
           value={projectId()}
           onChange={(value) => {
             setProjectId(value)
