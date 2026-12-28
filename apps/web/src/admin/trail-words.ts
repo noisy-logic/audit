@@ -103,7 +103,10 @@ const text = (value: unknown): string | undefined =>
  */
 export const entityWords = (
   event: TrailEvent,
-  names: { person: (id: string) => string | undefined; project: (id: string) => string | undefined },
+  names: {
+    person: (id: string) => string | undefined
+    project: (id: string) => string | undefined
+  },
 ): string | undefined => {
   if (event.entityId === null) return undefined
   if (event.entityType === "user") return names.person(event.entityId) ?? t`A former member`

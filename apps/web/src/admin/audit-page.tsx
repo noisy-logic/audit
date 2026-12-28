@@ -41,7 +41,8 @@ export const AdminAuditPage = () => {
   const [verified, setVerified] = createSignal<string>()
   const [verifying, verify] = usePending()
   const people = createMemo(
-    () => new Map((members.data ?? []).map((member) => [member.userId as string, member.displayName])),
+    () =>
+      new Map((members.data ?? []).map((member) => [member.userId as string, member.displayName])),
   )
   const projectNames = createMemo(
     () =>

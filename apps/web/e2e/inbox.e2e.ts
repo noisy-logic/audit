@@ -37,7 +37,9 @@ test("a notification arrives live, opens beside the list, and is read", async ({
     await expect(row(inbox, name)).toBeVisible({ timeout: 15_000 })
     await expect(row(inbox, name)).toContainText("unread")
     // The title is shown first; the project and the number are in the quiet line under it.
-    const item = list(inbox).getByRole("listitem").filter({ has: row(inbox, name) })
+    const item = list(inbox)
+      .getByRole("listitem")
+      .filter({ has: row(inbox, name) })
     await expect(item).toContainText(`${project.name} #${task.number}`)
     // A real link: Ctrl+click opens it in a tab of its own and leaves the row unread.
     await expect(row(inbox, name)).toHaveAttribute(

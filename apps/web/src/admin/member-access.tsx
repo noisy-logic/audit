@@ -178,9 +178,7 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
                   <li class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
                     <span class="flex min-w-0 flex-col">
                       <span class="flex items-center gap-2">
-                        <span class="font-medium text-fg-strong">
-                          {signInName(entry.provider)}
-                        </span>
+                        <span class="font-medium text-fg-strong">{signInName(entry.provider)}</span>
                         <Show when={entry.confirmedAt === null}>
                           <Badge tone="warning">{t`Not confirmed`}</Badge>
                         </Show>

@@ -1,9 +1,8 @@
 import "../test/dom.ts"
 import { describe, expect, test } from "bun:test"
 // Loaded after dom.ts registers the Lingui macro mock.
-const { BUILT_IN_ENTRIES, isEntryActive, navIconName, sidebarViewFor } = await import(
-  "./navigation.ts"
-)
+const { BUILT_IN_ENTRIES, isEntryActive, navIconName, sidebarViewFor } =
+  await import("./navigation.ts")
 
 describe("navigation registry", () => {
   test("unknown icons fall back", () => {

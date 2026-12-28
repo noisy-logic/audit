@@ -308,9 +308,9 @@ describe("a member's sign-ins", () => {
         })
       ).status,
     ).toBe(204)
-    expect(
-      (await new Browser(origin).signIn(person.email, "a password set again")).status,
-    ).toBe(200)
+    expect((await new Browser(origin).signIn(person.email, "a password set again")).status).toBe(
+      200,
+    )
     const [restored] =
       await db.superuser`select linked_by from identity_links where user_id = ${person.userId} and provider = 'builtin'`
     expect(restored.linked_by).toBe("reset")
