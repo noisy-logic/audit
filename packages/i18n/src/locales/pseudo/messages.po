@@ -1295,6 +1295,10 @@ msgstr ""
 msgid "A new version of the app is available."
 msgstr ""
 
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "A note for each day, in the project's Daily notes folder."
+msgstr ""
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "A package is at most {MAX_UPLOAD_MB} MB."
 #~ msgstr ""
@@ -4255,9 +4259,9 @@ msgstr ""
 #~ msgid "Daily note for {day}"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/docs/daily-note.tsx
-#~ msgid "Daily notes"
-#~ msgstr ""
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "Daily notes"
+msgstr ""
 
 #. placeholder {0}: props.member.displayName
 #: ../../apps/web/src/admin/members-page.tsx
@@ -7068,9 +7072,9 @@ msgstr ""
 msgid "Keep {0}"
 msgstr ""
 
-#: ../../apps/web/src/components/docs/daily-note.tsx
-#~ msgid "Keep a shared project daily note"
-#~ msgstr ""
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "Keep a shared project daily note"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Keep AI conversations for (days)"
@@ -12124,6 +12128,7 @@ msgstr ""
 #: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
 #: ../../apps/web/src/docs/doc-review.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
@@ -14189,6 +14194,10 @@ msgstr ""
 msgid "The project could not load"
 msgstr ""
 
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "The project's docs offer Today's project note, which everyone in it can write in."
+msgstr ""
+
 #: ../../apps/web/src/settings/project-boards.tsx
 msgid "The project's managers always see a restricted board. Add the people and teams who may see it too."
 msgstr ""
@@ -14903,9 +14912,9 @@ msgstr ""
 msgid "Today's daily note"
 msgstr ""
 
-#: ../../apps/web/src/components/docs/docs-page.tsx
-#~ msgid "Today's project note"
-#~ msgstr ""
+#: ../../apps/web/src/docs/workspace-create.ts
+msgid "Today's project note"
+msgstr ""
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Today's schedule"

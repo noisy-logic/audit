@@ -30,6 +30,7 @@ import Trash from "lucide-solid/icons/trash"
 import { createSignal, createUniqueId, For, Show } from "solid-js"
 import { projectRights, useProject } from "../projects/project-context.tsx"
 import { ComponentSettingsPanel } from "../components/component-settings.tsx"
+import { DailyNotesSetting } from "../docs/daily-notes-setting.tsx"
 import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { SchemaSettingsForm } from "../store/schema-form.tsx"
 import { Allowed, applyChange, SettingsScreen, usePending } from "./frame.tsx"
@@ -212,6 +213,7 @@ export const ProjectSettingsPage = () => {
         <BoardsSection />
         <ColumnsSection />
         <LabelsSection />
+        <DailyNotesSetting projectId={project().id} />
 
         <For
           each={(components.data ?? []).filter(

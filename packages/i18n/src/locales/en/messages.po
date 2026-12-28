@@ -1313,6 +1313,10 @@ msgstr "A message's buttons, then the message field"
 msgid "A new version of the app is available."
 msgstr "A new version of the app is available."
 
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "A note for each day, in the project's Daily notes folder."
+msgstr "A note for each day, in the project's Daily notes folder."
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "A package is at most {MAX_UPLOAD_MB} MB."
 #~ msgstr "A package is at most {MAX_UPLOAD_MB} MB."
@@ -4319,9 +4323,9 @@ msgstr "Custom range"
 #~ msgid "Daily note for {day}"
 #~ msgstr "Daily note for {day}"
 
-#: ../../apps/web/src/components/docs/daily-note.tsx
-#~ msgid "Daily notes"
-#~ msgstr "Daily notes"
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "Daily notes"
+msgstr "Daily notes"
 
 #. placeholder {0}: props.member.displayName
 #: ../../apps/web/src/admin/members-page.tsx
@@ -7153,9 +7157,9 @@ msgstr "Jump to newest"
 msgid "Keep {0}"
 msgstr "Keep {0}"
 
-#: ../../apps/web/src/components/docs/daily-note.tsx
-#~ msgid "Keep a shared project daily note"
-#~ msgstr "Keep a shared project daily note"
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "Keep a shared project daily note"
+msgstr "Keep a shared project daily note"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Keep AI conversations for (days)"
@@ -12278,6 +12282,7 @@ msgstr "Save view"
 #: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
 #: ../../apps/web/src/docs/doc-review.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
@@ -14359,6 +14364,10 @@ msgstr "The project could not load"
 #~ msgid "The project disappears from every list except this page. Type the project key to confirm."
 #~ msgstr "The project disappears from every list except this page. Type the project key to confirm."
 
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "The project's docs offer Today's project note, which everyone in it can write in."
+msgstr "The project's docs offer Today's project note, which everyone in it can write in."
+
 #: ../../apps/web/src/settings/project-boards.tsx
 msgid "The project's managers always see a restricted board. Add the people and teams who may see it too."
 msgstr "The project's managers always see a restricted board. Add the people and teams who may see it too."
@@ -15081,9 +15090,9 @@ msgstr "Today"
 msgid "Today's daily note"
 msgstr "Today's daily note"
 
-#: ../../apps/web/src/components/docs/docs-page.tsx
-#~ msgid "Today's project note"
-#~ msgstr "Today's project note"
+#: ../../apps/web/src/docs/workspace-create.ts
+msgid "Today's project note"
+msgstr "Today's project note"
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Today's schedule"

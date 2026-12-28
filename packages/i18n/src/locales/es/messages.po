@@ -1313,6 +1313,10 @@ msgstr "Los botones de un mensaje y luego el campo del mensaje"
 msgid "A new version of the app is available."
 msgstr "Hay una nueva versión de la aplicación."
 
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "A note for each day, in the project's Daily notes folder."
+msgstr "Una nota por día, en la carpeta de notas diarias del proyecto."
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "A package is at most {MAX_UPLOAD_MB} MB."
 #~ msgstr "Un paquete ocupa como máximo {MAX_UPLOAD_MB} MB."
@@ -4319,9 +4323,9 @@ msgstr "Rango personalizado"
 #~ msgid "Daily note for {day}"
 #~ msgstr "Nota diaria del {day}"
 
-#: ../../apps/web/src/components/docs/daily-note.tsx
-#~ msgid "Daily notes"
-#~ msgstr "Notas diarias"
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "Daily notes"
+msgstr "Notas diarias"
 
 #. placeholder {0}: props.member.displayName
 #: ../../apps/web/src/admin/members-page.tsx
@@ -7149,9 +7153,9 @@ msgstr "Ir a lo más reciente"
 msgid "Keep {0}"
 msgstr "Mantener {0}"
 
-#: ../../apps/web/src/components/docs/daily-note.tsx
-#~ msgid "Keep a shared project daily note"
-#~ msgstr "Mantener una nota diaria compartida del proyecto"
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "Keep a shared project daily note"
+msgstr "Mantener una nota diaria compartida del proyecto"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Keep AI conversations for (days)"
@@ -12270,6 +12274,7 @@ msgstr "Guardar vista"
 #: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
 #: ../../apps/web/src/docs/doc-review.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
@@ -14351,6 +14356,10 @@ msgstr "No se pudo cargar el proyecto"
 #~ msgid "The project disappears from every list except this page. Type the project key to confirm."
 #~ msgstr "El proyecto desaparece de todas las listas excepto de esta página. Escribe la clave del proyecto para confirmar."
 
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "The project's docs offer Today's project note, which everyone in it can write in."
+msgstr "Los docs del proyecto ofrecen la nota de hoy del proyecto, en la que todos pueden escribir."
+
 #: ../../apps/web/src/settings/project-boards.tsx
 msgid "The project's managers always see a restricted board. Add the people and teams who may see it too."
 msgstr "Los gestores del proyecto siempre ven un tablero restringido. Añade a las personas y equipos que también pueden verlo."
@@ -15073,9 +15082,9 @@ msgstr "Hoy"
 msgid "Today's daily note"
 msgstr "Nota diaria de hoy"
 
-#: ../../apps/web/src/components/docs/docs-page.tsx
-#~ msgid "Today's project note"
-#~ msgstr "Nota del proyecto de hoy"
+#: ../../apps/web/src/docs/workspace-create.ts
+msgid "Today's project note"
+msgstr "Nota del proyecto de hoy"
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Today's schedule"

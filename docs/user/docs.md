@@ -211,7 +211,8 @@ holds anything. Folders and notes share one order inside their folder.
   **Collapse all** closes every folder.
 - The explorer's header has **New document**, **New folder**, **Change sort order**, **Collapse
   all** and **More file actions**: a new document from a template, in another project or as
-  today's daily note, **Reveal the open document**, and **Import Markdown file…**, **Import vault…** and **Export**. An imported
+  today's daily note (and **Today's project note** where the project keeps one), **Reveal the open
+  document**, and **Import Markdown file…**, **Import vault…** and **Export**. An imported
   Markdown file opens in a tab of its own; front matter it could not keep is named in a notice.
 - Right-click a row, or press its **…** button, for its menu: **Open in new tab** and **Open to the
   side** for a note, **New document** and **New folder** inside a folder, **Rename**, **Move to…**
@@ -228,7 +229,9 @@ holds anything. Folders and notes share one order inside their folder.
   Breadcrumbs above a note show its folders. When two open tabs hold notes of the same name, each
   tab adds the folders that tell them apart.
 - Daily notes live in a **Daily notes** folder: your own (private to you) for your daily notes, and
-  one per project for its shared daily note. audit creates it with the first daily note.
+  one per project for its shared daily note. audit creates it with the first daily note. A project
+  keeps a shared daily note once a manager turns on **Keep a shared project daily note** in the
+  project's settings.
 - A note opened to the side has **Swap panes** and **Close split** in its bar.
 
 ### Keyboard and dragging

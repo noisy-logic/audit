@@ -3,12 +3,12 @@
  * template, a note in another project, today's daily note. The explorer's "New" menu and the quick
  * switcher offer them all; each opens the new note in a tab of its own.
  */
-import type { DocId, EntityId, UserId } from "@audit/domain/ids"
+import type { DocId, EntityId, ProjectId, UserId } from "@audit/domain/ids"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { TEMPLATES, type Template } from "@audit/editor/templates"
 import type { MenuEntry } from "@audit/kit/menu"
 import { createItemMutation } from "@audit/web-core/docs/explorer-mutations"
-import { newDocHref, openDailyNoteMutation } from "@audit/web-core/docs/new-docs"
+import { dailySettingQuery, newDocHref, openDailyNoteMutation } from "@audit/web-core/docs/new-docs"
 import { today } from "@audit/web-core/time"
 import { requestPaneCommand } from "@audit/web-core/docs/pane-commands"
 import { freeTitle, newItemParent, type ExplorerTree } from "@audit/web-core/docs/tree"
@@ -19,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
 import CalendarDays from "lucide-solid/icons/calendar-days"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import LayoutTemplate from "lucide-solid/icons/layout-template"
-import type { Accessor } from "solid-js"
+import { createSignal, type Accessor } from "solid-js"
 import { projectRights } from "../projects/project-context.tsx"
 import type { DocsScope } from "./scope.ts"
 import { setOpenIntent } from "./scope.ts"
@@ -117,12 +117,19 @@ export const useDocCreation = (options: {
     requestPaneCommand(created.id as DocId, note.title === undefined ? "title" : "focus")
   }
 
-  const openDaily = () =>
-    void daily.mutateAsync({ date: today() }).then((doc) => {
+  const openDaily = (project?: { readonly id: ProjectId; readonly slug: string | null }) =>
+    void daily.mutateAsync({ date: today(), projectId: project?.id }).then((doc) => {
       setOpenIntent("new-tab")
-      options.go(docHref(doc.id, null))
+      options.go(docHref(doc.id, project?.slug ?? null))
       requestPaneCommand(doc.id, "focus")
     })
+
+  // Whether the project keeps a shared daily note: asked once its menu first opens, not with the page.
+  const [menuOpened, setMenuOpened] = createSignal(false)
+  const projectDaily = useQuery(() => ({
+    ...dailySettingQuery((options.scope.projectId ?? "") as ProjectId),
+    enabled: menuOpened() && options.scope.projectId !== null,
+  }))
 
   /** The explorer's "New" menu. */
   const newEntries = (): ReadonlyArray<MenuEntry> => [
@@ -157,9 +164,33 @@ export const useDocCreation = (options: {
       label: t`Today's daily note`,
       icon: CalendarDays,
       shortcut: "Ctrl Shift D",
-      onSelect: openDaily,
+      onSelect: () => openDaily(),
     },
+    // Last: it arrives a moment after the menu opens and moves nothing above it.
+    // Not read while pending: that would suspend the explorer, menu and all.
+    ...(!projectDaily.isPending &&
+    projectDaily.data?.enabled === true &&
+    options.scope.projectId !== null
+      ? [
+          {
+            label: t`Today's project note`,
+            icon: CalendarDays,
+            onSelect: () =>
+              openDaily({
+                id: options.scope.projectId as ProjectId,
+                slug: options.scope.projectSlug,
+              }),
+          },
+        ]
+      : []),
   ]
 
-  return { createItem, newNote, openDaily, newEntries, otherProjects }
+  return {
+    createItem,
+    newNote,
+    openDaily: () => openDaily(),
+    newEntries,
+    otherProjects,
+    menuOpened: () => setMenuOpened(true),
+  }
 }
