@@ -264,6 +264,8 @@ export type SidebarItemProps = {
   current?: boolean
   /** A count or a "New" mark at the end. */
   badge?: string | number
+  /** What the badge means, read in its place ("12 unread"): a bare number says nothing heard. */
+  badgeLabel?: string
   /** A dashed "New"/"Beta" pill instead of a count. */
   badgeDashed?: boolean
   /** Sub-rows: the row expands them below with a guide line. */
@@ -292,9 +294,16 @@ export const SidebarItem = (props: SidebarItemProps) => {
         {props.label}
       </span>
       <Show when={sidebar.wide() && props.badge !== undefined}>
-        <Badge dashed={props.badgeDashed} class={props.badgeDashed ? undefined : "tabular-nums"}>
+        <Badge
+          dashed={props.badgeDashed}
+          class={props.badgeDashed ? undefined : "tabular-nums"}
+          aria-hidden={props.badgeLabel === undefined ? undefined : "true"}
+        >
           {props.badge}
         </Badge>
+      </Show>
+      <Show when={props.badge !== undefined && props.badgeLabel}>
+        {(label) => <span class="sr-only">, {label()}</span>}
       </Show>
       <Show when={chevron && sidebar.wide() && nested()}>
         <ChevronRight

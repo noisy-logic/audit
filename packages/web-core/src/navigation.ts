@@ -111,6 +111,8 @@ export interface NavEntry {
   readonly goKey?: string
   /** Active only on the exact path, not below it (overview pages). */
   readonly exact?: boolean
+  /** Other paths whose pages belong to the entry, and the pages below them (Chat's conversations). */
+  readonly within?: ReadonlyArray<string>
   /** A count an installed component keeps, shown like `badge`. */
   readonly liveBadge?: LiveBadge
   /**
@@ -177,6 +179,7 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     label: () => t`Chat`,
     icon: "messages-square",
     path: "/chat",
+    within: ["/c", "/threads", "/saved"],
     badge: "chat",
     keywords: ["channels", "messages"],
     places: withTab,
@@ -531,7 +534,9 @@ export const isEntryActive = (
 ): boolean => {
   const path = entryPath(entry, projectSlug)
   if (entry.exact === true || path === "/") return pathname === path
-  return pathname === path || pathname.startsWith(`${path}/`)
+  return [path, ...(entry.within ?? [])].some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  )
 }
 
 /** What the viewer may see: workspace admin, and manager of the current project. */

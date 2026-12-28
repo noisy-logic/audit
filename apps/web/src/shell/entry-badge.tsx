@@ -2,12 +2,22 @@ import { channelsQuery, chatUnreadCountQuery } from "@audit/web-core/chat/querie
 import type { NavEntry } from "@audit/web-core/navigation"
 import { notificationUnreadCountQuery } from "@audit/web-core/queries"
 import { subscribeScopes } from "@audit/web-core/realtime/scopes"
+import { plural, t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import { useRouterState } from "@tanstack/solid-router"
 import { type Accessor, createEffect, createMemo, from, type JSX, onCleanup, Show } from "solid-js"
 import { createIdleStart } from "../lib/reactive.ts"
 
 type BadgeChildren = (count: Accessor<number>) => JSX.Element
+
+/** A count as every badge shows it: up to 99, then "99+". */
+export const badgeText = (count: number) => (count > 99 ? "99+" : String(count))
+
+/** A count as it is heard: the number with what it counts. */
+export const badgeLabel = (entry: NavEntry, count: number) =>
+  entry.badge === "inbox"
+    ? plural(count, { one: "# unread notification", other: "# unread notifications" })
+    : t`${count} unread`
 
 /**
  * The messages unread in chat. In chat the channel list knows each conversation's unread and
