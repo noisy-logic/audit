@@ -30,6 +30,17 @@ test("the editor has the focus and the caret at once, so the next letter is not 
   element.remove()
 })
 
+test("an editor whose place is still loading takes the focus once it is on the page", async () => {
+  const element = document.createElement("div")
+  const editor = new Editor({ element, extensions: [StarterKit], content: "<p>Text</p>" })
+  focusNow(editor, "end")
+  document.body.append(element)
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+  expect(document.activeElement).toBe(editor.view.dom)
+  editor.destroy()
+  element.remove()
+})
+
 test("going to the end of a note that ends in an embed gives a new line, so typing keeps the embed", () => {
   const element = document.createElement("div")
   document.body.append(element)

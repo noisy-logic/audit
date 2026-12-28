@@ -3,13 +3,19 @@ import type { Editor } from "@tiptap/core"
 /**
  * Moves the keyboard and the caret to the editor at once (`null` leaves the caret where it was).
  * TipTap's own `focus` waits for the next frame: letters typed until then go where the focus was,
- * and a field opened in between loses it again.
+ * and a field opened in between loses it again. Only an editor that is not on the page yet (its
+ * place is still loading) waits for that frame: nothing off the page can take the keyboard.
  */
 export const focusNow = (editor: Editor, position: "end" | number | null): void => {
-  editor.view.focus()
-  if (position === null) return
-  const at = position === "end" ? editor.state.doc.content.size : position
-  editor.chain().setTextSelection(at).scrollIntoView().run()
+  const take = () => {
+    if (editor.isDestroyed) return
+    editor.view.focus()
+    if (position === null) return
+    const at = position === "end" ? editor.state.doc.content.size : position
+    editor.chain().setTextSelection(at).scrollIntoView().run()
+  }
+  if (editor.view.dom.isConnected) take()
+  else requestAnimationFrame(take)
 }
 
 /**

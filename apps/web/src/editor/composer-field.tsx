@@ -70,8 +70,11 @@ const StandInComposer = (props: ComposerProps) => {
     if (focused) {
       // Each line is a paragraph: a line break in the field is two positions in the document.
       const lines = text.slice(0, caret).split("\n").length - 1
-      if (text === initial && draft !== undefined) controls.focus("end")
-      else controls.focus(caret + 1 + lines)
+      const to = text === initial && draft !== undefined ? "end" : caret + 1 + lines
+      // Once `ready` is on the page (a hidden editor takes no focus), still before the next key.
+      queueMicrotask(() => {
+        if (!editor.isDestroyed) controls.focus(to)
+      })
     }
     if (picked.length > 0) controls.attach(picked.splice(0))
     if (sendAsked) controls.send()
