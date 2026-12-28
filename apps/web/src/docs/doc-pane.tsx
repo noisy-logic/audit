@@ -51,6 +51,7 @@ import {
 import { fromStore, useOnline } from "../lib/reactive.ts"
 import { preloadEditor } from "../editor/index.ts"
 import { anchorOf, setPendingComment, setShownComment } from "./comments/comment-state.ts"
+import { caretColour } from "@audit/web-core/editor/caret-colours"
 import { DailyNotePanel } from "./daily-note-panel.tsx"
 import { DocPropertiesPanel } from "./doc-properties.tsx"
 import { DocText } from "./doc-text.tsx"
@@ -63,21 +64,6 @@ const SourceView = lazy(() => import("./source/source-view.tsx"))
 const UnsavedSourceNotice = lazy(() =>
   import("./source/unsaved-notice.tsx").then((module) => ({ default: module.UnsavedSourceNotice })),
 )
-
-/** Caret colours of co-editors, picked by person so each keeps theirs. */
-const CARET_COLOURS = [
-  "var(--color-accent)",
-  "var(--color-info)",
-  "var(--color-success)",
-  "var(--color-warning)",
-  "var(--color-danger)",
-]
-
-const caretColour = (id: string): string => {
-  let hash = 0
-  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) | 0
-  return CARET_COLOURS[Math.abs(hash) % CARET_COLOURS.length]!
-}
 
 export interface PaneActions {
   /** Steps the pane's tab through its history; `undefined` when that way is empty. */

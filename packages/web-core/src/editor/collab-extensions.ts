@@ -10,6 +10,7 @@ import { CollaborationCaret } from "@tiptap/extension-collaboration-caret"
 import type { HocuspocusProvider } from "@hocuspocus/provider"
 import type { Transaction } from "@tiptap/pm/state"
 import * as Y from "yjs"
+import { caretClass } from "./caret-colours.ts"
 
 export interface CollabUser {
   readonly name: string
@@ -62,6 +63,22 @@ export const collabExtensions = (
     ),
     Collaboration.configure({ document: ydoc, field: "default", yUndoOptions: { undoManager } }),
     PaneHistory,
-    CollaborationCaret.configure({ provider, user }),
+    CollaborationCaret.configure({
+      provider,
+      user,
+      // Drawn in the reader's theme from the slot the colour names (`caret-colours.ts`).
+      render: (person: Record<string, unknown>) => {
+        const caret = document.createElement("span")
+        caret.className = `collaboration-carets__caret ${caretClass(person["color"])}`
+        const label = document.createElement("div")
+        label.className = "collaboration-carets__label"
+        label.textContent = typeof person["name"] === "string" ? person["name"] : ""
+        caret.append(label)
+        return caret
+      },
+      selectionRender: (person: Record<string, unknown>) => ({
+        class: `collaboration-carets__selection ${caretClass(person["color"])}`,
+      }),
+    }),
   ]
 }
