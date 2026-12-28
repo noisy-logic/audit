@@ -3,7 +3,7 @@ import { Select as SelectBase } from "@kobalte/core/select"
 import Check from "lucide-solid/icons/check"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import X from "lucide-solid/icons/x"
-import { For, Show, type JSX } from "solid-js"
+import { createSignal, For, Show, type JSX } from "solid-js"
 import { Avatar } from "./avatar.tsx"
 import { passEscapeWhenClosed } from "./escape.ts"
 import type { Icon } from "./button.tsx"
@@ -79,8 +79,12 @@ export type SelectProps = Common & {
 /** Pick one value from a short list. Type-ahead jumps to an option; the list opens below. */
 export const Select = (props: SelectProps) => {
   const selected = () => props.options.find((option) => option.value === props.value) ?? null
+  // Held here because the Escape handler below replaces Kobalte's own, which is what closed it.
+  const [open, setOpen] = createSignal(false)
   return (
     <SelectBase<Option>
+      open={open()}
+      onOpenChange={setOpen}
       class={cx(props.size === "row" ? row.root : "flex min-w-0 flex-col gap-1.5", props.class)}
       options={[...props.options]}
       optionValue="value"
@@ -121,6 +125,7 @@ export const Select = (props: SelectProps) => {
       </Show>
       <SelectBase.Trigger
         data-slot="field"
+        aria-invalid={props.error ? true : undefined}
         class={cx(field(props.size), "cursor-default justify-between text-start")}
       >
         <SelectBase.Value<Option> class="min-w-0 flex-1 truncate data-placeholder-shown:text-fg-placeholder">
@@ -150,7 +155,13 @@ export const Select = (props: SelectProps) => {
         <SelectBase.ErrorMessage class={errorText}>{props.error}</SelectBase.ErrorMessage>
       </Show>
       <SelectBase.Portal>
-        <SelectBase.Content {...passEscapeWhenClosed()} class={cx(popup, popupWidth)}>
+        {/* A top layer for the screen reader too: inside a dialog, which hides what is outside it,
+            the options would be there for the eye only. */}
+        <SelectBase.Content
+          {...passEscapeWhenClosed(() => setOpen(false))}
+          data-kb-top-layer=""
+          class={cx(popup, popupWidth)}
+        >
           <SelectBase.Listbox class={listbox} />
         </SelectBase.Content>
       </SelectBase.Portal>

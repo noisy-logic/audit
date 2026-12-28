@@ -37,6 +37,8 @@ export const NewTaskDialog = (props: {
   onCreated?: (task: TaskCard) => void
   /** Offline, Create waits: everything else stays usable. */
   online: boolean
+  /** Who a new task is for unless changed (My tasks: the person, or it would never show there). */
+  assignee?: string
   /**
    * Where projects mix (My tasks): the project it goes to, first. `boardId` and `columns` follow
    * the choice; until one is made there are none.
@@ -60,13 +62,15 @@ export const NewTaskDialog = (props: {
   const [due, setDue] = createSignal("")
   const [pending, setPending] = createSignal(false)
   const [error, setError] = createSignal<string>()
+  const [projectError, setProjectError] = createSignal<string>()
+  let projectField: HTMLDivElement | undefined
 
   // What was typed stays until the task is created: closing (Escape, Cancel, a dropped connection)
   // and opening again finds it as it was. An empty dialog opens in the column it is opened for;
   // a refetch of the board while it is open (new columns, someone's change) leaves it alone.
   const clear = () => {
     setTitle("")
-    setAssignee("")
+    setAssignee(props.assignee ?? "")
     setPriority("none")
     setDue("")
     setDueValid(true)
@@ -77,7 +81,11 @@ export const NewTaskDialog = (props: {
       (open) => {
         if (!open) return
         setError(undefined)
-        if (title() === "") setColumn(props.columnId ?? props.columns[0]?.id ?? "")
+        setProjectError(undefined)
+        if (title() === "") {
+          setColumn(props.columnId ?? props.columns[0]?.id ?? "")
+          setAssignee(props.assignee ?? "")
+        }
       },
     ),
   )
@@ -96,7 +104,8 @@ export const NewTaskDialog = (props: {
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
     if (props.project !== undefined && props.project.value === "") {
-      setError(t`Choose a project for the task.`)
+      setProjectError(t`Choose a project for the task.`)
+      projectField?.querySelector<HTMLElement>("button, input")?.focus()
       return
     }
     const name = title().trim()
@@ -145,6 +154,7 @@ export const NewTaskDialog = (props: {
       onOpenChange={props.onOpenChange}
       title={t`New task`}
       size="md"
+      keepsDraft
       footer={
         <>
           <Button onClick={() => props.onOpenChange(false)}>{t`Cancel`}</Button>
@@ -179,14 +189,20 @@ export const NewTaskDialog = (props: {
         <div class="grid gap-4 sm:grid-cols-2">
           <Show when={props.project}>
             {(project) => (
-              <Select
-                label={t`Project`}
-                class="sm:col-span-2"
-                value={project().value}
-                onChange={project().onChange}
-                placeholder={t`Choose a project`}
-                options={project().options}
-              />
+              <div ref={(element) => (projectField = element)} class="contents">
+                <Select
+                  label={t`Project`}
+                  class="sm:col-span-2"
+                  value={project().value}
+                  onChange={(value) => {
+                    setProjectError(undefined)
+                    project().onChange(value)
+                  }}
+                  placeholder={t`Choose a project`}
+                  options={project().options}
+                  error={projectError()}
+                />
+              </div>
             )}
           </Show>
           <Select

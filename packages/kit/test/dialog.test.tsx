@@ -1,10 +1,15 @@
 import { describe, expect, test } from "bun:test"
-import { createSignal, Show } from "solid-js"
+import { createSignal, Show, type JSX } from "solid-js"
 import { Button } from "../src/button.tsx"
 import { ConfirmDialog, Dialog, TypedConfirmDialog } from "../src/dialog.tsx"
 import { Field, Input } from "../src/field.tsx"
+import { DateField } from "../src/date.tsx"
 import { Menu } from "../src/menu.tsx"
+import { Combobox, Select } from "../src/select.tsx"
 import { expectFocus, focused, render, settle } from "./dom.ts"
+
+type Screen = ReturnType<typeof render>["screen"]
+type User = ReturnType<typeof render>["user"]
 
 describe("Dialog", () => {
   test("traps Tab inside, closes on Escape and gives focus back to what opened it", async () => {
@@ -202,5 +207,148 @@ describe("TypedConfirmDialog", () => {
     expect(confirm.disabled).toBe(true)
     await user.type(input, "-relaunch")
     expect(confirm.disabled).toBe(false)
+  })
+})
+
+describe("Dialog with a list inside", () => {
+  const options = [
+    { value: "web", label: "Website" },
+    { value: "app", label: "App" },
+  ]
+  type Kind = {
+    name: string
+    field: () => JSX.Element
+    open: (screen: Screen, user: User) => Promise<void>
+    popup: (screen: Screen) => HTMLElement
+    /** The open list in the page, hidden from screen readers or not. */
+    present: () => Element | null
+  }
+  const kinds: Kind[] = [
+    {
+      name: "a select",
+      field: () => <Select label="Project" options={options} />,
+      open: async (screen, user) => {
+        screen.getByRole("button", { name: /^Project/ }).focus()
+        await user.keyboard("{Enter}")
+      },
+      popup: (screen) => screen.getByRole("listbox"),
+      present: () => document.querySelector("[role=listbox]"),
+    },
+    {
+      name: "a combobox",
+      field: () => <Combobox label="Assignee" options={options} />,
+      open: async (screen, user) => {
+        await user.click(screen.getByRole("combobox", { name: "Assignee" }))
+      },
+      popup: (screen) => screen.getByRole("listbox"),
+      present: () => document.querySelector("[role=listbox]"),
+    },
+    {
+      name: "a date picker",
+      field: () => (
+        <DateField label="Due date" value="2026-03-14" onChange={() => {}} locale="en-GB" />
+      ),
+      open: async (screen, user) => {
+        await user.click(screen.getByRole("button", { name: "Choose date" }))
+      },
+      popup: (screen) => screen.getByRole("grid", { name: "March 2026" }),
+      present: () => document.querySelector("[role=grid]"),
+    },
+    {
+      name: "a menu",
+      field: () => (
+        <Menu
+          entries={[{ label: "Duplicate", onSelect: () => {} }]}
+          trigger={(trigger) => <Button {...trigger}>More</Button>}
+        />
+      ),
+      open: async (screen, user) => {
+        await user.click(screen.getByRole("button", { name: "More" }))
+      },
+      popup: (screen) => screen.getByRole("menu"),
+      present: () => document.querySelector("[role=menu]"),
+    },
+  ]
+
+  /** A form whose submit refuses an empty title, with `kind`'s field below it. */
+  const renderForm = (kind: Kind, answer: "at once" | "from the server" = "at once") => {
+    const [open, setOpen] = createSignal(true)
+    const [error, setError] = createSignal<string>()
+    return render(() => (
+      <Dialog
+        open={open()}
+        onOpenChange={setOpen}
+        title="New task"
+        footer={
+          <Button type="submit" form="new-task" variant="primary">
+            Create
+          </Button>
+        }
+      >
+        <form
+          id="new-task"
+          onSubmit={(event) => {
+            event.preventDefault()
+            setError(undefined)
+            if (answer === "at once") setError("Give the task a title.")
+            else setTimeout(() => setError("Give the task a title."), 150)
+          }}
+        >
+          <Field label="Title" error={error()}>
+            <Input />
+          </Field>
+          {kind.field()}
+        </form>
+      </Dialog>
+    ))
+  }
+
+  for (const kind of kinds) {
+    test(`with ${kind.name}: after a refused submit it opens for screen readers too, and Escape closes it, then the dialog`, async () => {
+      const { screen, user } = renderForm(kind)
+      await settle()
+      await user.click(screen.getByRole("button", { name: "Create" }))
+      await settle()
+      expectFocus(screen.getByRole("textbox", { name: "Title" }))
+
+      await kind.open(screen, user)
+      // The dialog hides what is added outside it a moment later; a popup stays out of that.
+      await settle()
+      await settle()
+      const popup = kind.popup(screen)
+      // Focus is in it (a combobox keeps it in its input) and stays there.
+      const layer = popup.closest("[data-popper-positioner]")
+      expect(layer?.contains(focused()) || focused()?.getAttribute("role") === "combobox").toBe(
+        true,
+      )
+
+      await user.keyboard("{Escape}")
+      await settle()
+      expect(kind.present()).toBeNull()
+      expect(screen.queryByRole("dialog", { name: "New task" })).not.toBeNull()
+      await user.keyboard("{Escape}")
+      await settle()
+      expect(screen.queryByRole("dialog", { name: "New task" })).toBeNull()
+    })
+  }
+
+  test("an error from the server takes focus for the submit that caused it, not once the person moved on", async () => {
+    const { screen, user } = renderForm(kinds[0] as Kind, "from the server")
+    await settle()
+    const create = screen.getByRole("button", { name: "Create" })
+    await user.click(create)
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    const title = screen.getByRole("textbox", { name: "Title" })
+    expectFocus(title)
+
+    // Submitted again, the person goes on to the project before the answer comes.
+    await user.click(create)
+    const project = screen.getByRole("button", { name: /^Project/ })
+    project.focus()
+    await user.keyboard("{Enter}")
+    await settle()
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    expect(title.getAttribute("aria-invalid")).toBe("true")
+    expect(screen.getByRole("listbox").contains(focused())).toBe(true)
   })
 })

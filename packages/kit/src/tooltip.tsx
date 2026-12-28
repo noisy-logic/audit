@@ -1,7 +1,7 @@
 import { Tooltip as Base } from "@kobalte/core/tooltip"
-import { createSignal, Show, type JSX } from "solid-js"
+import { createSignal, mergeProps, onCleanup, Show, type JSX } from "solid-js"
 import { passEscapeWhenClosed } from "./escape.ts"
-import type { TriggerRender } from "./polymorphic.ts"
+import type { TriggerProps, TriggerRender } from "./polymorphic.ts"
 
 export type TooltipProps = {
   content: JSX.Element
@@ -23,19 +23,54 @@ let lastClosed = Number.NEGATIVE_INFINITY
  */
 export const Tooltip = (props: TooltipProps) => {
   const [instant, setInstant] = createSignal(false)
+  const [open, setOpen] = createSignal(false)
+  // Once the control is used (it opened a dialog, a menu), its label would only cover what came:
+  // it stays closed until the pointer leaves the control or focus moves away and back.
+  let used = false
+  const watch = (element: HTMLElement) => {
+    const use = () => {
+      used = true
+      setOpen(false)
+    }
+    const reset = () => {
+      used = false
+    }
+    element.addEventListener("click", use)
+    element.addEventListener("pointerleave", reset)
+    element.addEventListener("blur", reset)
+    onCleanup(() => {
+      element.removeEventListener("click", use)
+      element.removeEventListener("pointerleave", reset)
+      element.removeEventListener("blur", reset)
+    })
+  }
   return (
     <Base
+      open={open()}
       openDelay={500}
       closeDelay={0}
       skipDelayDuration={SKIP_DELAY_MS}
       placement={props.placement ?? "top"}
       gutter={6}
-      onOpenChange={(open) => {
-        if (open) setInstant(performance.now() - lastClosed < SKIP_DELAY_MS)
+      onOpenChange={(next) => {
+        if (next && used) return
+        if (next) setInstant(performance.now() - lastClosed < SKIP_DELAY_MS)
         else lastClosed = performance.now()
+        setOpen(next)
       }}
     >
-      <Base.Trigger as={(trigger: object) => props.trigger(trigger)} />
+      <Base.Trigger
+        as={(trigger: TriggerProps) =>
+          props.trigger(
+            mergeProps(trigger, {
+              ref: (element: HTMLElement) => {
+                trigger.ref?.(element)
+                watch(element)
+              },
+            }),
+          )
+        }
+      />
       <Base.Portal>
         <Base.Content
           {...passEscapeWhenClosed()}

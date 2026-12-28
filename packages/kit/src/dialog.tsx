@@ -36,6 +36,40 @@ type FrameProps = {
   footer?: JSX.Element
   /** Hides the header's close button (confirmations close through their own buttons). */
   closeButton?: boolean
+  /**
+   * What is typed stays when the dialog closes (it opens again as it was left). Without it,
+   * Escape, the close button or a click outside ask before throwing typed text away.
+   */
+  keepsDraft?: boolean
+}
+
+/** The text in a dialog's fields, to tell whether something was typed since it opened. */
+const typedIn = (element: HTMLElement | undefined): string =>
+  element === undefined
+    ? ""
+    : [
+        ...element.querySelectorAll<HTMLElement>(
+          "input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true]",
+        ),
+      ]
+        .map((field) =>
+          field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement
+            ? field.value
+            : (field.textContent ?? ""),
+        )
+        .join("\u0000")
+
+/**
+ * Whether an Escape belongs to an open list (a select's, a picker's) inside the dialog: it closes
+ * that list, never the dialog with it. Read as the key goes down, before the list closes.
+ */
+const inOpenList = (): boolean => {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement)) return false
+  return (
+    active.getAttribute("aria-expanded") === "true" ||
+    active.closest("[role=listbox], [role=menu], [data-kb-top-layer]") !== null
+  )
 }
 
 /**
@@ -45,6 +79,20 @@ type FrameProps = {
  */
 const Frame = (props: FrameProps) => {
   const strings = useStrings()
+  // Typed text is not thrown away by a stray Escape or click outside: those ask first.
+  let typedAtOpen = ""
+  const [asking, setAsking] = createSignal(false)
+  let escapeInList = false
+  const noteEscape = (event: KeyboardEvent) => {
+    if (event.key === "Escape") escapeInList = inOpenList()
+  }
+  window.addEventListener("keydown", noteEscape, true)
+  onCleanup(() => window.removeEventListener("keydown", noteEscape, true))
+  const requestChange = (open: boolean) => {
+    if (open || props.alert || props.keepsDraft) return props.onOpenChange(open)
+    if (typedIn(body) !== typedAtOpen) return setAsking(true)
+    props.onOpenChange(false)
+  }
   const closed = passEscapeWhenClosed()
   const drag = createSheetDrag("y", () => props.onOpenChange(false))
   const returnFocus = createReturnFocus(() => props.open)
@@ -59,6 +107,55 @@ const Frame = (props: FrameProps) => {
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     onCleanup(() => observer.disconnect())
+    // A submit that leaves an error shows it: the first one is scrolled into view and its field
+    // (or the message itself) takes focus, wherever it is in a tall body. Every form, one rule.
+    // The error may come with the server's answer: it is looked for until it shows, a while, and
+    // never once the person has moved on (a key, a click): focus is theirs then.
+    const ERRORS = "[aria-invalid=true], [role=alert]"
+    let watching: MutationObserver | undefined
+    let giveUp = 0
+    const reveal = (): boolean => {
+      const first = element.querySelector<HTMLElement>(ERRORS)
+      if (first === null) return false
+      const active = document.activeElement
+      // The person already went back to a field that says what is wrong.
+      if (active instanceof HTMLElement && active.getAttribute("aria-invalid") === "true")
+        return true
+      const field =
+        first.getAttribute("aria-invalid") === "true"
+          ? first
+          : (first.parentElement?.querySelector<HTMLElement>("[aria-invalid=true]") ?? first)
+      if (field === first && !first.hasAttribute("tabindex")) first.tabIndex = -1
+      field.scrollIntoView({ block: "nearest" })
+      field.focus({ preventScroll: true })
+      return true
+    }
+    let waiting = 0
+    const stop = () => {
+      watching?.disconnect()
+      watching = undefined
+      cancelAnimationFrame(waiting)
+      window.clearTimeout(giveUp)
+      window.removeEventListener("keydown", stop, true)
+      window.removeEventListener("pointerdown", stop, true)
+    }
+    element.addEventListener("submit", () => {
+      stop()
+      // Added after the key or click that submitted, which is still on its way.
+      queueMicrotask(() => {
+        window.addEventListener("keydown", stop, true)
+        window.addEventListener("pointerdown", stop, true)
+      })
+      waiting = requestAnimationFrame(() => {
+        if (reveal()) return stop()
+        watching = new MutationObserver(() => {
+          if (reveal()) stop()
+        })
+        watching.observe(element, { subtree: true, childList: true, attributes: true })
+        giveUp = window.setTimeout(stop, 10_000)
+      })
+    })
+    onCleanup(stop)
   }
   // Opening starts on the field marked `data-autofocus` (the one to fill when a choice comes
   // before it), else the first field of the body, else on the footer's first button (Cancel in a
@@ -70,6 +167,7 @@ const Frame = (props: FrameProps) => {
         "input:not([type=hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [contenteditable=true], button:not(:disabled), [tabindex='0']",
       ) ??
       footer?.querySelector<HTMLElement>("button:not(:disabled)")
+    typedAtOpen = typedIn(body)
     if (target === null || target === undefined) return
     event.preventDefault()
     // After this update: a dialog open below still traps focus until its trap pauses for this
@@ -77,7 +175,7 @@ const Frame = (props: FrameProps) => {
     queueMicrotask(() => target.focus({ preventScroll: true }))
   }
   return (
-    <Base.Root open={props.open} onOpenChange={props.onOpenChange}>
+    <Base.Root open={props.open} onOpenChange={requestChange}>
       <Base.Portal>
         <Base.Overlay class="fixed inset-0 z-50 bg-backdrop backdrop-motion" />
         <div class="fixed inset-0 z-50 flex items-end justify-center md:items-start md:p-6 md:pt-(--dialog-top)">
@@ -88,7 +186,10 @@ const Frame = (props: FrameProps) => {
               closed.ref(element)
               keepKeysPressedOutside(element)
             }}
-            onEscapeKeyDown={closed.onEscapeKeyDown}
+            onEscapeKeyDown={(event: KeyboardEvent) => {
+              closed.onEscapeKeyDown(event)
+              if (escapeInList) event.preventDefault()
+            }}
             onOpenAutoFocus={focusFirst}
             onCloseAutoFocus={returnFocus}
             class={cx(
@@ -161,6 +262,30 @@ const Frame = (props: FrameProps) => {
           </Dynamic>
         </div>
       </Base.Portal>
+      <Show when={!props.alert && !props.keepsDraft}>
+        <Frame
+          alert
+          open={asking()}
+          onOpenChange={setAsking}
+          title={strings.discardTitle}
+          description={strings.discardText}
+          closeButton={false}
+          footer={
+            <>
+              <Button onClick={() => setAsking(false)}>{strings.keepEditing}</Button>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  setAsking(false)
+                  props.onOpenChange(false)
+                }}
+              >
+                {strings.discard}
+              </Button>
+            </>
+          }
+        />
+      </Show>
     </Base.Root>
   )
 }

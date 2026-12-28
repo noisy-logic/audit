@@ -32,11 +32,26 @@ describe("Select", () => {
     expectFocus(trigger)
   })
 
+  test("Escape closes the list and gives focus back to the trigger", async () => {
+    const { screen, user } = render(() => <Select label="Status" options={statuses} />)
+    const trigger = screen.getByRole("button", { name: /Status/ })
+    trigger.focus()
+    await user.keyboard("{Enter}")
+    await settle()
+    expect(screen.getByRole("listbox")).toBeTruthy()
+    await user.keyboard("{Escape}")
+    await settle()
+    expect(screen.queryByRole("listbox")).toBeNull()
+    expectFocus(trigger)
+  })
+
   test("an error marks the trigger invalid", () => {
     const { screen } = render(() => (
       <Select label="Project" options={statuses} error="Pick a project" />
     ))
-    expect(screen.getByRole("button", { name: /Project/ }).hasAttribute("data-invalid")).toBe(true)
+    const trigger = screen.getByRole("button", { name: /Project/ })
+    expect(trigger.hasAttribute("data-invalid")).toBe(true)
+    expect(trigger.getAttribute("aria-invalid")).toBe("true")
     expect(screen.getByText("Pick a project")).toBeTruthy()
   })
 })

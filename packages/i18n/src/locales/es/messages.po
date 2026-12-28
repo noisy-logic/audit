@@ -2740,6 +2740,7 @@ msgstr "Cancelada"
 
 #: ../../apps/web/src/shell/reauth-dialog.tsx
 #: ../../apps/web/src/sign-in.tsx
+#: ../web-core/src/actions/run.ts
 msgid "Cannot reach the server. Check your connection."
 msgstr "No se puede conectar con el servidor. Revisa tu conexión."
 
@@ -4591,6 +4592,7 @@ msgstr "Mensajes directos"
 #: ../../apps/web/src/chat/timeline.tsx
 #: ../../apps/web/src/docs/source/unsaved-actions.tsx
 #: ../../apps/web/src/editor/rich-text-editor.tsx
+#: ../../apps/web/src/kit-strings.ts
 msgid "Discard"
 msgstr "Descartar"
 
@@ -4601,6 +4603,10 @@ msgstr "Descartar"
 #: ../../apps/web/src/docs/source/unsaved-actions.tsx
 msgid "Discard my changes for good"
 msgstr "Descartar mis cambios definitivamente"
+
+#: ../../apps/web/src/kit-strings.ts
+msgid "Discard what you typed?"
+msgstr "¿Descartar lo que escribiste?"
 
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 msgid "Discard your changes?"
@@ -6940,6 +6946,10 @@ msgstr "Conservar ambos"
 #: ../../apps/web/src/lib/text-conflict-dialog.tsx
 msgid "Keep both puts their text first, then yours."
 msgstr "Conservar ambos pone primero su texto y luego el tuyo."
+
+#: ../../apps/web/src/kit-strings.ts
+msgid "Keep editing"
+msgstr "Seguir editando"
 
 #: ../../apps/web/src/lib/text-conflict-dialog.tsx
 msgid "Keep mine"
@@ -15373,6 +15383,10 @@ msgstr "Lo que te llega"
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 msgid "What you typed here will be lost."
 msgstr "Se perderá lo que escribiste aquí."
+
+#: ../../apps/web/src/kit-strings.ts
+msgid "What you typed in this dialog will be lost."
+msgstr "Se perderá lo que escribiste en este cuadro."
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "What you typed is kept; press Enter to try again."

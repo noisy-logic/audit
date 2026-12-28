@@ -355,6 +355,7 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
       <NewTaskDialog
         open={props.search().new === "task" && writableProjects().length > 0}
         online={online()}
+        assignee={me()}
         onOpenChange={(open) => {
           if (!open) update({ new: undefined }, true)
         }}

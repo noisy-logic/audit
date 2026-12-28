@@ -2740,6 +2740,7 @@ msgstr "Canceled"
 
 #: ../../apps/web/src/shell/reauth-dialog.tsx
 #: ../../apps/web/src/sign-in.tsx
+#: ../web-core/src/actions/run.ts
 msgid "Cannot reach the server. Check your connection."
 msgstr "Cannot reach the server. Check your connection."
 
@@ -4591,6 +4592,7 @@ msgstr "Direct messages"
 #: ../../apps/web/src/chat/timeline.tsx
 #: ../../apps/web/src/docs/source/unsaved-actions.tsx
 #: ../../apps/web/src/editor/rich-text-editor.tsx
+#: ../../apps/web/src/kit-strings.ts
 msgid "Discard"
 msgstr "Discard"
 
@@ -4601,6 +4603,10 @@ msgstr "Discard"
 #: ../../apps/web/src/docs/source/unsaved-actions.tsx
 msgid "Discard my changes for good"
 msgstr "Discard my changes for good"
+
+#: ../../apps/web/src/kit-strings.ts
+msgid "Discard what you typed?"
+msgstr "Discard what you typed?"
 
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 msgid "Discard your changes?"
@@ -6944,6 +6950,10 @@ msgstr "Keep both"
 #: ../../apps/web/src/lib/text-conflict-dialog.tsx
 msgid "Keep both puts their text first, then yours."
 msgstr "Keep both puts their text first, then yours."
+
+#: ../../apps/web/src/kit-strings.ts
+msgid "Keep editing"
+msgstr "Keep editing"
 
 #: ../../apps/web/src/lib/text-conflict-dialog.tsx
 msgid "Keep mine"
@@ -15381,6 +15391,10 @@ msgstr "What reaches you"
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 msgid "What you typed here will be lost."
 msgstr "What you typed here will be lost."
+
+#: ../../apps/web/src/kit-strings.ts
+msgid "What you typed in this dialog will be lost."
+msgstr "What you typed in this dialog will be lost."
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "What you typed is kept; press Enter to try again."
