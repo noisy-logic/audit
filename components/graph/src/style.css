@@ -113,10 +113,11 @@
   pointer-events: auto;
 }
 
+/* Columns as wide as their widest entry: entries line up under each other whatever their names. */
 .graph-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+  display: grid;
+  grid-template-columns: repeat(var(--legend-columns), minmax(0, max-content));
+  gap: 2px 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -125,12 +126,51 @@
   line-height: var(--text-xs--line-height);
 }
 
+.graph-legend[hidden] {
+  display: none;
+}
+
+@media (max-width: 47.99rem) {
+  .graph-legend {
+    grid-template-columns: repeat(var(--legend-columns-narrow), minmax(0, max-content));
+  }
+}
+
 .graph-overlay .graph-legend {
-  max-width: min(100%, 560px);
+  max-width: 100%;
   padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: color-mix(in oklab, var(--surface) 92%, transparent);
+}
+
+/* Over a list the legend heads it, on the frame's surface, a hairline under it. */
+.graph-legend-bar {
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--line);
+}
+
+.graph-legend-bar:empty {
+  display: none;
+}
+
+.graph-legend-bar .graph-legend {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* On a phone: the button, and the legend above it once opened. */
+.graph-legend-fold {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.graph-legend-bar .graph-legend-fold {
+  flex-direction: column-reverse;
 }
 
 .graph-legend-label {
@@ -301,5 +341,6 @@ a.graph-row-title:focus-visible {
 }
 
 .graph-side .graph-legend {
+  grid-template-columns: repeat(var(--legend-columns-narrow), minmax(0, max-content));
   padding-inline: 4px;
 }

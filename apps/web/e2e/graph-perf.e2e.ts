@@ -10,7 +10,9 @@ import {
 } from "./support/typing-cost.ts"
 import { requireWebGL2 } from "./support/webgl.ts"
 
-test.use({ storageState: OWNER_STATE, viewport: { width: 1600, height: 1000 } })
+// Playwright's trace copies the whole page after every key and pointer move, on the page's own
+// thread: it would be measured as the graph's work.
+test.use({ storageState: OWNER_STATE, viewport: { width: 1600, height: 1000 }, trace: "off" })
 
 // A shared machine has slow minutes: the budget holds when one of three tries meets it.
 test.describe.configure({ retries: 2 })
@@ -137,14 +139,17 @@ test("a graph of 5,000 nodes and 100,000 links stays movable", async ({ page }) 
 
   await view.focus()
   await view.press("Home")
+  // Keys and reads go to the element itself, as over the plain field below: a locator would look
+  // the drawing up by its role in the whole page before each, and that would be measured too.
+  const drawing = (await view.elementHandle())!
   const focusedAfter: Array<string | null> = []
   const walking = await inputCost(
     cdp,
     async () => {
       for (const key of ARROWS) {
-        await view.press(key)
+        await page.keyboard.press(key)
         await page.waitForTimeout(150)
-        focusedAfter.push(await view.getAttribute("data-focused"))
+        focusedAfter.push(await drawing.getAttribute("data-focused"))
       }
     },
     "keydown",
@@ -166,6 +171,7 @@ test("a graph of 5,000 nodes and 100,000 links stays movable", async ({ page }) 
       for (const key of ARROWS) {
         await page.keyboard.press(key)
         await page.waitForTimeout(150)
+        await drawing.getAttribute("data-focused")
       }
     },
     "keydown",

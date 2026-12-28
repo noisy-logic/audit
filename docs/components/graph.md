@@ -130,17 +130,24 @@ graph), `web/project-view.tsx` and `web/side.tsx`. The page and the project view
 `web/screen.tsx` (header, filters, legend, layouts in `web/layouts.tsx`), all three
 `web/view.tsx`: the drawing, its legend and the same nodes as a list.
 
-- **The drawing** (`web/canvas.ts`) is Sigma over Graphology, imported only once a graph is drawn,
-  with each type's colour (one shade per theme, 3:1 against the page) and shape
-  (`web/node-colors.ts`). Hover and focus are item states, never reducers, so moving the camera
-  re-runs nothing per node. Labels appear by size (the most linked first) on Sigma's grid, one per
-  cell.
+- **The drawing** (`web/canvas.ts`, `web/draw.ts`) is the graph's own WebGL 2 code, imported only
+  once a graph is drawn: links as one line batch, nodes as one batch of points, with each type's
+  colour (one shade per theme, 3:1 against the page) and shape (`web/node-colors.ts`). A hovered or
+  focused node fades the rest and draws its links and neighbours again on top. A graph of more than
+  2,000 nodes is drawn once into a texture while the camera and the layout stay still, and a hover
+  or an arrow key lays that texture down dimmed, so it costs the node's links, not the graph's.
+  Labels go on a 2D canvas above, the most linked first, never over each other; a graph of up to
+  100 nodes names every node there is room for, and a doc's graph always names the doc.
 - **The layout** runs in a worker (`web/layout.worker.ts`): ForceAtlas2's iteration over two typed
-  arrays, without Graphology, in batches of about 40 ms. `web/layout-gate.ts` holds batches while
-  the camera moves; the worker pauses while the page is hidden and idles once its iterations are
-  spent, so nothing runs once a graph has settled. A dragged node is pinned there
+  arrays, without Graphology, in batches of about 40 ms. The gravity is weak, so groups with few
+  links between them (a project's folders, say) stand apart, and grows with distance, so what
+  links to nothing rings the rest. Each node starts at a place taken from its
+  id, so the same graph settles the same way on every visit. `web/layout-gate.ts` holds batches
+  while the camera moves; the worker pauses while the page is hidden and idles once its iterations
+  are spent, so nothing runs once a graph has settled. A dragged node is pinned there
   (`web/layout-protocol.ts`), and a saved layout's nodes start pinned in their places; with every
-  node placed the layout does not run. With reduced motion only the settled places are drawn.
+  node placed the layout does not run. With reduced motion only the settled places are drawn. A
+  worker that does not load shows that graph as its list; the page around it carries on.
 - **The keyboard** walks along links (`web/nav.ts`): to the neighbour that lies that way on screen,
   else the nearest node that way. A live region names the focused node.
 - **The address** (`web/search.ts`) holds `types`, `folder`, `tag`, `days` (or `from`/`to`),

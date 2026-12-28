@@ -37,6 +37,7 @@ export const table: Table = {
   shownMore: "{shown} de mais de {total} visíveis",
   showMore: "Mostrar até {count}",
   noWebGL: "Este navegador não consegue desenhar o grafo, então ele aparece em lista.",
+  noLayout: "Não foi possível organizar o grafo, então ele aparece em lista.",
   keys: "As setas seguem as ligações, Enter abre, Home volta, mais e menos aproximam e afastam.",
   search: "Buscar no grafo",
   searchPlaceholder: "Buscar no grafo",

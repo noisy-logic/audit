@@ -41,6 +41,7 @@ const en = {
   shownMore: "{shown} of more than {total} shown",
   showMore: "Show up to {count}",
   noWebGL: "This browser cannot draw the graph, so it is listed.",
+  noLayout: "The graph could not be arranged, so it is listed.",
   keys: "Arrow keys walk along links, Enter opens, Home goes back, plus and minus zoom.",
   // Toolbar
   search: "Search the graph",

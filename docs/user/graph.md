@@ -12,11 +12,13 @@ never connects two things you see.
 **Graph** in the sidebar's workspace group shows the workspace's docs and tasks, and what they
 link to. A project's **Graph**, among its views beside the board and docs, shows that project's.
 
-Each kind of thing has its own colour and shape, listed in the legend at the foot of the graph:
-docs and tags are dots, tasks, files and folders squares, people and channels triangles, and other
-items diamonds. The things with the most links are drawn largest and their names show first; more
-names appear as you zoom in, and they never cover each other. Hover over a thing, or move to it with
-the keyboard, and what is not linked to it fades.
+Each kind of thing has its own colour and shape, listed in the legend at the foot of the graph (at
+the head of the list view, and behind **Legend** on a phone): docs and tags are dots, tasks, files
+and folders squares, people and channels triangles, and other items diamonds. Things that link to
+each other gather in groups, and what links to nothing rings the rest; the same graph is arranged
+the same way each time you open it. The things with the most links are drawn largest and their
+names show first; more names appear as you zoom in, and they never cover each other. Hover over a
+thing, or move to it with the keyboard, and what is not linked to it fades.
 
 Narrow it down:
 

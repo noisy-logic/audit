@@ -54,6 +54,7 @@ const DocGraph = (props: { readonly docId: string }) => {
     <div class="graph-side">
       <SegmentedControl
         label={t("reach")}
+        size="sm"
         fill
         value={String(depth() ?? 1)}
         onChange={(value) => setDepth(Number(value))}

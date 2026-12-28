@@ -8,10 +8,21 @@ import { SegmentedControl } from "@audit/kit/choice"
 import { FilterBar, type FilterDefinition } from "@audit/kit/filter-bar"
 import { PageHeader } from "@audit/kit/page"
 import { Button } from "@audit/kit/button"
+import { createMedia, PHONE } from "@audit/kit/media.ts"
 import { Skeleton } from "@audit/kit/skeleton"
+import ChevronDown from "lucide-solid/icons/chevron-down"
+import ChevronUp from "lucide-solid/icons/chevron-up"
 import List from "lucide-solid/icons/list"
 import Waypoints from "lucide-solid/icons/waypoints"
-import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  on,
+  onCleanup,
+  Show,
+} from "solid-js"
 import type { Graph } from "../graph.ts"
 import { ApiError } from "./api.ts"
 import { createQuery, keys, useGraph } from "./app.tsx"
@@ -138,6 +149,9 @@ export const GraphScreen = (props: {
     const current = data()
     return current === undefined ? new Map<string, number>() : typeCounts(current)
   })
+  // What is drawn reads as chosen, even a type the person's defaults do not name.
+  const isChosen = (type: string) =>
+    (chosenTypes()?.includes(type) ?? false) || (counts().get(type) ?? 0) > 0
   const toggleType = (type: string, checked: boolean) => {
     const current = chosenTypes() ?? []
     const next = checked ? [...current, type] : current.filter((other) => other !== type)
@@ -185,6 +199,47 @@ export const GraphScreen = (props: {
           ? ["range"]
           : [],
   })
+
+  // On a phone the legend folds behind a button, so the graph keeps its height.
+  const phone = createMedia(PHONE)
+  const [legendOpen, setLegendOpen] = createSignal(false)
+  const legendId = createUniqueId()
+  /** The legend; on a phone behind its button, opening up over the graph or down over a list. */
+  const legend = (opensUp: boolean) => (
+    // An empty graph of the default types has nothing to tell apart or to choose back.
+    <Show when={(data()?.nodes.length ?? 0) > 0 || search().types !== undefined}>
+      {legendBody(opensUp)}
+    </Show>
+  )
+  const legendBody = (opensUp: boolean) => (
+    <Show
+      when={phone()}
+      fallback={
+        <Legend types={legendTypes()} counts={counts()} chosen={isChosen} onToggle={toggleType} />
+      }
+    >
+      <div class="graph-legend-fold">
+        <Legend
+          id={legendId}
+          hidden={!legendOpen()}
+          types={legendTypes()}
+          counts={counts()}
+          chosen={isChosen}
+          onToggle={toggleType}
+        />
+        <Button
+          size="sm"
+          variant="secondary"
+          trailing={legendOpen() === opensUp ? ChevronDown : ChevronUp}
+          aria-expanded={legendOpen()}
+          aria-controls={legendId}
+          onClick={() => setLegendOpen((open) => !open)}
+        >
+          {t("legend")}
+        </Button>
+      </div>
+    </Show>
+  )
 
   const title = () => t("graph")
   const label = () =>
@@ -271,6 +326,10 @@ export const GraphScreen = (props: {
         }
       />
       <div class="graph-body">
+        {/* Over a list the legend would cover its last rows: there it heads the list. */}
+        <Show when={search().view === "list"}>
+          <div class="graph-legend-bar">{legend(false)}</div>
+        </Show>
         <Show
           when={!graph().isError}
           fallback={
@@ -317,12 +376,7 @@ export const GraphScreen = (props: {
             </Show>
           </Show>
           <div class="graph-overlay">
-            <Legend
-              types={legendTypes()}
-              counts={counts()}
-              chosen={(type) => chosenTypes()?.includes(type) ?? false}
-              onToggle={toggleType}
-            />
+            <Show when={search().view === "graph"}>{legend(true)}</Show>
             <Show when={data()?.truncated === true}>
               <p class="graph-shown">
                 {data()!.matched === undefined

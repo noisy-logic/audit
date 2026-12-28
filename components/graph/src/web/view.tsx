@@ -32,51 +32,77 @@ const canDraw = () =>
     typeof document !== "undefined" &&
     document.createElement("canvas").getContext("webgl2") !== null)
 
-const SHAPE_PATHS: Readonly<Record<NodeShape, JSX.Element>> = {
-  circle: <circle cx="6" cy="6" r="4.5" />,
-  square: <rect x="1.75" y="1.75" width="8.5" height="8.5" rx="1" />,
-  diamond: <path d="M6 0.75 11.25 6 6 11.25 0.75 6Z" />,
-  triangle: <path d="M6 1 11.25 10.5H0.75Z" />,
+// Functions, not elements: an element is one DOM node, and a second swatch of the same shape
+// would take it from the first.
+const SHAPE_PATHS: Readonly<Record<NodeShape, () => JSX.Element>> = {
+  circle: () => <circle cx="6" cy="6" r="4.5" />,
+  square: () => <rect x="1.75" y="1.75" width="8.5" height="8.5" rx="1" />,
+  diamond: () => <path d="M6 0.75 11.25 6 6 11.25 0.75 6Z" />,
+  triangle: () => <path d="M6 1 11.25 10.5H0.75Z" />,
 }
 
 /** A type's mark: its shape in its colour, as the drawing shows it. */
-export const Swatch = (props: { readonly type: string }) => {
-  const app = useGraph()
-  return (
-    <svg
-      class="graph-swatch"
-      viewBox="0 0 12 12"
-      width="12"
-      height="12"
-      aria-hidden="true"
-      fill={nodeColor(props.type, app.theme())}
-    >
-      {SHAPE_PATHS[nodeShape(props.type)]}
-    </svg>
-  )
-}
+export const Swatch = (props: { readonly type: string }) => (
+  <svg
+    class="graph-swatch"
+    viewBox="0 0 12 12"
+    width="12"
+    height="12"
+    aria-hidden="true"
+    fill={nodeColor(props.type)}
+  >
+    {SHAPE_PATHS[nodeShape(props.type)]()}
+  </svg>
+)
 
 /**
- * Each type with its colour, shape and count. With `onToggle`, each is also the checkbox that
- * draws or hides that type.
+ * Each type with its colour, shape and count, in even columns. With `onToggle`, each is also the
+ * checkbox that draws or hides that type. A chosen type with nothing in the graph is left out: it
+ * would take room to say nothing. An unchosen one stays, so it can be chosen again.
  */
 export const Legend = (props: {
   readonly types: ReadonlyArray<string>
   readonly counts: ReadonlyMap<string, number>
   readonly chosen?: (type: string) => boolean
   readonly onToggle?: (type: string, on: boolean) => void
+  readonly id?: string
+  readonly hidden?: boolean
   readonly class?: string
 }) => {
   const app = useGraph()
+  const shown = createMemo(() =>
+    props.types.filter(
+      (type) =>
+        (props.counts.get(type) ?? 0) > 0 ||
+        (props.onToggle !== undefined && props.chosen?.(type) === false),
+    ),
+  )
   return (
-    <ul aria-label={app.t("legend")} class={`graph-legend ${props.class ?? ""}`}>
-      <For each={props.types}>
+    <ul
+      id={props.id}
+      hidden={props.hidden}
+      aria-label={app.t("legend")}
+      class={`graph-legend ${props.class ?? ""}`}
+      // Four columns at most, two where narrow; never more than there are entries.
+      style={{
+        "--legend-columns": String(Math.max(1, Math.min(4, shown().length))),
+        "--legend-columns-narrow": String(Math.max(1, Math.min(2, shown().length))),
+      }}
+    >
+      <For each={shown()}>
         {(type) => {
           const label = () => (
             <span class="graph-legend-label">
               <Swatch type={type} />
-              {typePlural(app.t, type)}{" "}
-              <span class="graph-legend-count">{app.count(props.counts.get(type) ?? 0)}</span>
+              {typePlural(app.t, type)}
+              <Show when={props.counts.get(type)}>
+                {(count) => (
+                  <>
+                    {" "}
+                    <span class="graph-legend-count">{app.count(count())}</span>
+                  </>
+                )}
+              </Show>
             </span>
           )
           return (
@@ -200,6 +226,8 @@ export const GraphView = (props: GraphViewProps) => {
   const [canvas, setCanvas] = createSignal<GraphCanvas>()
   const [focused, setFocused] = createSignal<string | null>(null)
   const [layout, setLayout] = createSignal<"running" | "done">("running")
+  /** The layout's worker did not load: the list stands in, as without WebGL. */
+  const [failed, setFailed] = createSignal(false)
   /** The node the open menu is for. */
   const [menuNode, setMenuNode] = createSignal<string | null>(null)
   const degree = createMemo(() => nodeDegrees(props.data))
@@ -215,8 +243,10 @@ export const GraphView = (props: GraphViewProps) => {
     let shownPlacement: Placement | undefined
     createEffect(
       on(
+        // A new theme draws again, in its colours.
         [() => props.data, app.theme, app.reducedMotion, () => props.placement] as const,
-        async ([data, theme, reducedMotion, placement]) => {
+        async ([data, , reducedMotion, placement]) => {
+          if (failed()) return
           const current = ++generation
           const before = canvas()
           // A new layout puts nodes where it says; anything else keeps them where they were.
@@ -226,7 +256,7 @@ export const GraphView = (props: GraphViewProps) => {
           const keptFocus = focused()
           before?.destroy()
           setCanvas(undefined)
-          // Loaded with the first graph: Sigma, Graphology and the layout stay out of the rest.
+          // Loaded with the first graph: the drawing and the layout stay out of the rest.
           const { drawGraph } = await import("./canvas.ts")
           if (current !== generation) return
           setLayout("running")
@@ -234,13 +264,18 @@ export const GraphView = (props: GraphViewProps) => {
           const next = drawGraph(host, {
             data,
             rootId: props.rootId,
-            theme,
             reducedMotion,
             placement: start,
             onOpen: open,
             onFocus: setFocused,
             onSettled: () => setLayout("done"),
             onPinned: () => props.onPinned?.(),
+            onFailed: () => {
+              generation++
+              canvas()?.destroy()
+              setCanvas(undefined)
+              setFailed(true)
+            },
           })
           setCanvas(next)
           const asked = props.reveal
@@ -293,10 +328,10 @@ export const GraphView = (props: GraphViewProps) => {
 
   return (
     <Show
-      when={canDraw()}
+      when={canDraw() && !failed()}
       fallback={
         <div class={`graph-fallback ${props.class ?? ""}`}>
-          <p class="graph-note">{app.t("noWebGL")}</p>
+          <p class="graph-note">{app.t(failed() ? "noLayout" : "noWebGL")}</p>
           <NodeList data={props.data} />
         </div>
       }

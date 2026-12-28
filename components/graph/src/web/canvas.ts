@@ -13,7 +13,7 @@
  * something changed. While the page is hidden the layout pauses.
  */
 import type { Graph as GraphData, GraphNode } from "../graph.ts"
-import { type Camera, createDrawing, type Marked, rgba, shapeId } from "./draw.ts"
+import { type Camera, createDrawing, type Marked, shapeId } from "./draw.ts"
 import { LayoutGate, STILL_AFTER_MS } from "./layout-gate.ts"
 import {
   type LayoutMessage,
@@ -24,12 +24,7 @@ import {
 } from "./layout-protocol.ts"
 import { neighbourIds, nodeDegrees, rankNodes } from "./model.ts"
 import { directionOf, nextAlongLinks, type ScreenPoint } from "./nav.ts"
-import { type GraphTheme, nodeColor, nodeShape } from "./node-colors.ts"
-
-const STYLE = {
-  light: { label: "#18181b", halo: "#ffffff", edge: "#a1a1aa", near: "#52525b", focus: "#4f46e5" },
-  dark: { label: "#f4f4f5", halo: "#18181b", edge: "#71717a", near: "#d4d4d8", focus: "#818cf8" },
-} as const
+import { nodeShape, nodeToken, tokenColors } from "./node-colors.ts"
 
 /** Where nodes are and which keep their place: a saved layout's, or the graph drawn before. */
 export interface Placement {
@@ -42,7 +37,6 @@ export interface GraphCanvasOptions {
   readonly data: GraphData
   /** The local graph's root: drawn larger, and where Home goes. */
   readonly rootId?: string | undefined
-  readonly theme: GraphTheme
   /** Where nodes start; with every node placed the layout does not run. */
   readonly placement?: Placement | undefined
   /** The person asked for less motion: the graph shows once settled, the camera jumps. */
@@ -55,6 +49,8 @@ export interface GraphCanvasOptions {
   readonly onSettled: () => void
   /** A node was dragged and keeps its new place. */
   readonly onPinned?: (() => void) | undefined
+  /** The layout's worker could not start (its file did not load): the graph cannot settle. */
+  readonly onFailed: () => void
 }
 
 export interface GraphCanvas {
@@ -72,19 +68,25 @@ export interface GraphCanvas {
 /** Pointer travel under which a press is a click, not a drag. */
 const CLICK_SLOP = 5
 
+/** Nodes up to which every node is named where its label fits. */
+const SMALL = 100
+
 /** Draws `options.data` into `element` and lays it out. */
 export const drawGraph = (element: HTMLElement, options: GraphCanvasOptions): GraphCanvas => {
-  const { data, rootId, theme, reducedMotion } = options
+  const { data, rootId, reducedMotion } = options
+  // The theme's colours as they apply now: a new theme draws the graph again.
+  const tokens = tokenColors(element)
   const count = data.nodes.length
   const indexOf = new Map(data.nodes.map((node, index) => [node.id, index]))
   const degree = nodeDegrees(data)
   const nearIds = neighbourIds(data)
   const ranked = rankNodes(data, degree)
   const home = rootId ?? ranked[0]?.id ?? null
+  const rootIndex = rootId === undefined ? null : (indexOf.get(rootId) ?? null)
   const large = count > 2000
 
   // Nodes as arrays the drawing and the worker read.
-  const positions = seedPositions(count)
+  const positions = seedPositions(data.nodes.map((node) => node.id))
   const fixed = new Uint8Array(count)
   const sizes = new Float32Array(count)
   const colors = new Float32Array(count * 4)
@@ -102,7 +104,7 @@ export const drawGraph = (element: HTMLElement, options: GraphCanvasOptions): Gr
     // largest, so their labels come first.
     const links = degree.get(node.id) ?? 0
     sizes[index] = (node.id === rootId ? 6 : 2.5) + Math.min(8, Math.sqrt(links) * 1.3)
-    colors.set(rgba(nodeColor(node.type, theme)), index * 4)
+    colors.set(tokens.rgba(nodeToken(node.type)), index * 4)
     shapes[index] = shapeId(nodeShape(node.type))
   })
   const allPlaced = placed === count
@@ -124,7 +126,6 @@ export const drawGraph = (element: HTMLElement, options: GraphCanvasOptions): Gr
     Uint32Array.from([...(nearIds.get(node.id) ?? [])].flatMap((id) => indexOf.get(id) ?? [])),
   )
 
-  const colorsOf = STYLE[theme]
   const drawing = createDrawing(
     element,
     {
@@ -138,15 +139,16 @@ export const drawGraph = (element: HTMLElement, options: GraphCanvasOptions): Gr
     },
     edgeIndex,
     {
-      edge: rgba(colorsOf.edge, pairs.length > 40_000 ? 0.12 : pairs.length > 4000 ? 0.25 : 0.5),
-      edgeNear: rgba(colorsOf.near, 0.9),
-      focus: rgba(colorsOf.focus),
-      label: colorsOf.label,
-      halo: colorsOf.halo,
+      edge: tokens.rgba("control", pairs.length > 40_000 ? 0.12 : pairs.length > 4000 ? 0.25 : 0.5),
+      edgeNear: tokens.rgba("fg-subtle", 0.9),
+      focus: tokens.rgba("focus"),
+      label: tokens.css("fg"),
+      halo: tokens.css("surface"),
       font: getComputedStyle(element).fontFamily || "system-ui, sans-serif",
     },
     !large,
   )
+  tokens.done()
   // With less motion the graph shows once it has settled, never while it moves.
   if (reducedMotion && !allPlaced) element.style.visibility = "hidden"
 
@@ -189,7 +191,10 @@ export const drawGraph = (element: HTMLElement, options: GraphCanvasOptions): Gr
       edges[slot * 2] = edgeIndex[at]!
       edges[slot * 2 + 1] = edgeIndex[at + 1]!
     })
-    return { node, near: near[node]!, edges }
+    const nodes = new Uint32Array(near[node]!.length + 1)
+    nodes.set(near[node]!)
+    nodes[near[node]!.length] = node
+    return { node, near: near[node]!, nodes, edges }
   }
   let mark: Marked | null = null
   const remark = () => {
@@ -203,8 +208,10 @@ export const drawGraph = (element: HTMLElement, options: GraphCanvasOptions): Gr
       boost: Math.min(3, Math.max(0.7, Math.sqrt(camera.scale / fitted))),
       marked: mark,
       focused,
+      root: rootIndex,
       labels: !(large && moving),
-      labelThreshold: large ? 7.5 : 5,
+      // A small graph names every node there is room for; a larger one only its larger nodes.
+      labelThreshold: count <= SMALL ? 0 : large ? 7.5 : 5,
     })
   }
   function render() {
@@ -302,6 +309,11 @@ export const drawGraph = (element: HTMLElement, options: GraphCanvasOptions): Gr
   function scheduleLayout() {
     if (layoutFrame === 0) layoutFrame = requestAnimationFrame(applyLayout)
   }
+  // A worker that does not load fails this graph alone; the page around it carries on.
+  worker.addEventListener("error", (event) => {
+    event.preventDefault()
+    options.onFailed()
+  })
   worker.addEventListener("message", (event: MessageEvent<LayoutTick>) => {
     if (event.data.run !== run) return
     gate.push(event.data)

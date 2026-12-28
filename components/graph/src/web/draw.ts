@@ -2,8 +2,11 @@
  * The graph's pixels: links as one WebGL 2 line batch and nodes as one batch of points, both read
  * from the same buffer of positions, so a layout step is one upload and moving the camera is a
  * few uniforms. A marked node (hovered or focused) fades the rest and draws itself, its links and
- * its neighbours again on top: work in proportion to its links, never to the graph. Labels are
- * drawn on a 2D canvas above, the largest nodes first, each only where no other label is.
+ * its neighbours again on top: work in proportion to its links, never to the graph. On a large
+ * graph the whole graph is drawn once into a texture while the camera and the layout stay still,
+ * and that texture is laid down again, dimmed or not: a hover or an arrow key then costs one
+ * full-view copy and the marked node's links, not the graph's 100,000. Labels are drawn on a 2D
+ * canvas above, the largest nodes first, each only where no other label is.
  */
 import type { NodeShape } from "./node-colors.ts"
 
@@ -37,12 +40,6 @@ const SHAPE_ID: Readonly<Record<NodeShape, number>> = {
 }
 
 export const shapeId = (shape: NodeShape) => SHAPE_ID[shape]
-
-/** `#rrggbb` as RGBA in 0…1. */
-export const rgba = (hex: string, alpha = 1): [number, number, number, number] => {
-  const value = Number.parseInt(hex.slice(1), 16)
-  return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, alpha]
-}
 
 const VIEW = `
 uniform vec2 u_center;
@@ -107,6 +104,28 @@ void main() {
   color = vec4(u_color.rgb * u_color.a, u_color.a);
 }`
 
+// The baked graph over the whole view: one triangle that covers it, with no buffer.
+const COPY_VERTEX = `#version 300 es
+out vec2 v_at;
+void main() {
+  vec2 corner = vec2(float((gl_VertexID & 1) << 2), float((gl_VertexID & 2) << 1));
+  v_at = corner * 0.5;
+  gl_Position = vec4(corner - 1.0, 0.0, 1.0);
+}`
+
+const COPY_FRAGMENT = `#version 300 es
+precision mediump float;
+uniform sampler2D u_layer;
+uniform float u_alpha;
+in vec2 v_at;
+out vec4 color;
+void main() {
+  color = texture(u_layer, v_at) * u_alpha;
+}`
+
+/** How much of the graph shows behind a marked node. */
+const FADED = 0.22
+
 const compile = (gl: WebGL2RenderingContext, vertex: string, fragment: string) => {
   const program = gl.createProgram()
   for (const [type, source] of [
@@ -140,6 +159,8 @@ export interface DrawStyle {
 export interface Marked {
   readonly node: number
   readonly near: Uint32Array
+  /** The neighbours and the node last, drawn over the links. */
+  readonly nodes: Uint32Array
   readonly edges: Uint32Array
 }
 
@@ -149,6 +170,8 @@ export interface Frame {
   readonly boost: number
   readonly marked: Marked | null
   readonly focused: number | null
+  /** A local graph's root (the open doc): always named. */
+  readonly root: number | null
   /** Labels are left out while the camera moves on a large graph. */
   readonly labels: boolean
   /** Nodes smaller than this many pixels have no label unless marked. */
@@ -161,7 +184,10 @@ export const createDrawing = (
   nodes: DrawNodes,
   edges: Uint32Array,
   style: DrawStyle,
-  /** Multisampled edges; a large graph goes without, as resolving them costs every frame. */
+  /**
+   * Multisampled edges, drawn straight to the view. A large graph goes without, as resolving them
+   * costs every frame, and keeps a baked copy of itself instead.
+   */
   antialias: boolean,
 ) => {
   const canvas = document.createElement("canvas")
@@ -228,6 +254,15 @@ export const createDrawing = (
   ])
   const lineAt = uniforms(lines, ["u_center", "u_scale", "u_half", "u_color"])
 
+  // The baked graph: a texture the size of the view, drawn into while nothing moves.
+  const bake = !antialias
+  const copy = bake ? compile(gl, COPY_VERTEX, COPY_FRAGMENT) : null
+  const copyAt = copy === null ? {} : uniforms(copy, ["u_layer", "u_alpha"])
+  const layer = bake ? gl.createTexture() : null
+  const target = bake ? gl.createFramebuffer() : null
+  /** What the baked graph shows; `null` once something it shows changed. */
+  let baked: { x: number; y: number; scale: number; boost: number } | null = null
+
   let width = 0
   let height = 0
   let dpr = 1
@@ -235,10 +270,32 @@ export const createDrawing = (
     width = element.clientWidth
     height = element.clientHeight
     dpr = window.devicePixelRatio || 1
-    for (const layer of [canvas, text]) {
-      layer.width = Math.max(1, Math.round(width * dpr))
-      layer.height = Math.max(1, Math.round(height * dpr))
+    for (const surface of [canvas, text]) {
+      surface.width = Math.max(1, Math.round(width * dpr))
+      surface.height = Math.max(1, Math.round(height * dpr))
     }
+    if (layer !== null) {
+      gl.bindTexture(gl.TEXTURE_2D, layer)
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA8,
+        canvas.width,
+        canvas.height,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        null,
+      )
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, layer, 0)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    }
+    baked = null
   }
   resize()
 
@@ -266,6 +323,7 @@ export const createDrawing = (
     gl.drawElements(gl.LINES, count, gl.UNSIGNED_INT, 0)
   }
 
+  /** Every node, or with `only` the first `only` indexes uploaded to `markIndex`. */
   const drawPoints = (
     frame: Frame,
     options: { alpha: number; grow?: number; override?: readonly number[]; only?: number },
@@ -280,7 +338,11 @@ export const createDrawing = (
     const o = options.override ?? [0, 0, 0, 0]
     gl.uniform4f(pointAt["u_override"]!, o[0]!, o[1]!, o[2]!, o[3]!)
     if (options.only === undefined) gl.drawArrays(gl.POINTS, 0, nodes.count)
-    else gl.drawElements(gl.POINTS, options.only, gl.UNSIGNED_INT, 0)
+    else {
+      // The index buffer belongs to the vertex array bound: the subset goes to this one.
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, markIndex)
+      gl.drawElements(gl.POINTS, options.only, gl.UNSIGNED_INT, 0)
+    }
   }
 
   const toScreen = (camera: Camera, index: number) => ({
@@ -319,16 +381,34 @@ export const createDrawing = (
       if (!always && radius < frame.labelThreshold) return
       const { x, y } = toScreen(frame.camera, index)
       if (x < -200 || y < -20 || x > width + 20 || y > height + 20) return
-      const words = shown(nodes.labels[index] ?? "")
+      let words = shown(nodes.labels[index] ?? "")
       if (widths[index]! < 0) widths[index] = ctx.measureText(words).width
-      const left = x + radius + 4
-      const box = [left - 2, y - 8, widths[index]! + 4, 16] as const
+      let wide = widths[index]!
+      // After the node; before it when the view's edge would cut it there; where neither has the
+      // room (a long name in a narrow view), shortened to the wider side.
+      const after = x + radius + 4
+      const before = x - radius - 4
+      let left = after
+      if (after + wide > width) {
+        if (before - wide >= 0) left = before - wide
+        else {
+          const room = Math.max(width - after, before) - 4
+          if (room < 40) return
+          while (words.length > 2 && wide > room) {
+            words = `${words.slice(0, Math.max(1, Math.floor(words.length * (room / wide)) - 2))}…`
+            wide = ctx.measureText(words).width
+          }
+          left = before > width - after ? before - wide : after
+        }
+      }
+      const box = [left - 2, y - 8, wide + 4, 16] as const
       if (!fits(...box)) return
       placed.push(...box)
       ctx.strokeText(words, left, y)
       ctx.fillText(words, left, y)
     }
-    // The marked node and its neighbours first, then the rest by rank, up to 300 labels.
+    // The root, the marked node and its neighbours first, then the rest by rank, up to 300 labels.
+    if (frame.root !== null) label(frame.root, true)
     if (frame.focused !== null) label(frame.focused, true)
     if (frame.marked !== null) {
       label(frame.marked.node, true)
@@ -348,32 +428,55 @@ export const createDrawing = (
     positionsChanged: () => {
       gl.bindBuffer(gl.ARRAY_BUFFER, positions)
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, nodes.positions)
+      baked = null
     },
     draw: (frame: Frame) => {
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.clearColor(0, 0, 0, 0)
-      gl.clear(gl.COLOR_BUFFER_BIT)
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       const marked = frame.marked
       const faded = marked !== null
-      drawLines(
-        frame,
-        faded ? [style.edge[0], style.edge[1], style.edge[2], style.edge[3] * 0.35] : style.edge,
-        edgeIndex,
-        edges.length,
-      )
-      drawPoints(frame, { alpha: faded ? 0.16 : 1 })
+      if (copy !== null) {
+        const { camera, boost } = frame
+        if (
+          baked === null ||
+          baked.x !== camera.x ||
+          baked.y !== camera.y ||
+          baked.scale !== camera.scale ||
+          baked.boost !== boost
+        ) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+          gl.clear(gl.COLOR_BUFFER_BIT)
+          drawLines(frame, style.edge, edgeIndex, edges.length)
+          drawPoints(frame, { alpha: 1 })
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+          baked = { x: camera.x, y: camera.y, scale: camera.scale, boost }
+        }
+        gl.clear(gl.COLOR_BUFFER_BIT)
+        gl.useProgram(copy)
+        gl.bindVertexArray(null)
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D, layer)
+        gl.uniform1i(copyAt["u_layer"]!, 0)
+        gl.uniform1f(copyAt["u_alpha"]!, faded ? FADED : 1)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+      } else {
+        gl.clear(gl.COLOR_BUFFER_BIT)
+        drawLines(
+          frame,
+          faded ? [style.edge[0], style.edge[1], style.edge[2], style.edge[3] * 0.35] : style.edge,
+          edgeIndex,
+          edges.length,
+        )
+        drawPoints(frame, { alpha: faded ? 0.16 : 1 })
+      }
       if (marked !== null) {
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, markIndex)
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, marked.edges, gl.STREAM_DRAW)
         drawLines(frame, style.edgeNear, markIndex, marked.edges.length)
-        const subset = new Uint32Array(marked.near.length + 1)
-        subset.set(marked.near)
-        subset[marked.near.length] = marked.node
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, markIndex)
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, subset, gl.STREAM_DRAW)
-        drawPoints(frame, { alpha: 1, only: subset.length })
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, marked.nodes, gl.STREAM_DRAW)
+        drawPoints(frame, { alpha: 1, only: marked.nodes.length })
       }
       if (frame.focused !== null) {
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, markIndex)
