@@ -1,5 +1,6 @@
 import type { UserId } from "@audit/domain/ids"
-import type { BoardColumn, ColumnCategory, Label } from "@audit/domain/projects/schema"
+import type { Member } from "@audit/domain/identity/schema"
+import type { AccessEntry, BoardColumn, ColumnCategory, Label } from "@audit/domain/projects/schema"
 import type { ResourceRole } from "@audit/domain/roles"
 import { slugify } from "@audit/domain/projects/slug"
 import { Button, IconButton } from "@audit/kit/button"
@@ -9,7 +10,9 @@ import { Input } from "@audit/kit/field"
 import { Combobox, Select } from "@audit/kit/select"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { DataTable } from "@audit/kit/table"
+import { refusal } from "@audit/web-core/actions/run"
 import { callApi } from "@audit/web-core/api"
+import { errorKind } from "@audit/web-core/errors"
 import { enabledComponentsQuery } from "@audit/web-core/extensions/enabled"
 import {
   boardsQuery,
@@ -17,9 +20,9 @@ import {
   labelsQuery,
   membersQuery,
   projectAccessQuery,
-  sessionQuery,
   teamsQuery,
 } from "@audit/web-core/queries"
+import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
@@ -33,8 +36,9 @@ import { ComponentSettingsPanel } from "../components/component-settings.tsx"
 import { DailyNotesSetting } from "../docs/daily-notes-setting.tsx"
 import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { SchemaSettingsForm } from "../store/schema-form.tsx"
+import { roleName } from "../admin/people-shared.tsx"
 import { Allowed, applyChange, SettingsScreen, usePending } from "./frame.tsx"
-import { BoardPicker, BoardsSection, roleOptions } from "./project-boards.tsx"
+import { BoardPicker, BoardsSection, focusInRow, roleOptions } from "./project-boards.tsx"
 
 /** The lead's picker value for "no lead". */
 const NO_LEAD = "none"
@@ -118,11 +122,6 @@ export const ProjectSettingsPage = () => {
           <SettingsSection
             title={t`Name`}
             description={t`The name gives the project its address and the names of its tasks.`}
-            footer={
-              <Button type="submit" variant="primary" disabled={!renamed()} loading={pending()}>
-                {t`Rename`}
-              </Button>
-            }
           >
             <SettingsRow
               label={t`Project name`}
@@ -133,14 +132,20 @@ export const ProjectSettingsPage = () => {
                   : t`Address: /p/${project().slug ?? ""}`
               }
             >
-              <Input
-                id={nameId}
-                class="sm:w-72"
-                required
-                maxLength={120}
-                value={typed()}
-                onInput={(event) => setName(event.currentTarget.value)}
-              />
+              {/* A text field has its own Save beside it. */}
+              <div class="flex flex-wrap items-center gap-2">
+                <Input
+                  id={nameId}
+                  class="min-w-0 flex-1 sm:w-72 sm:flex-none"
+                  required
+                  maxLength={120}
+                  value={typed()}
+                  onInput={(event) => setName(event.currentTarget.value)}
+                />
+                <Button type="submit" variant="primary" disabled={!renamed()} loading={pending()}>
+                  {t`Rename`}
+                </Button>
+              </div>
             </SettingsRow>
           </SettingsSection>
         </form>
@@ -166,10 +171,7 @@ export const ProjectSettingsPage = () => {
                   })),
               ]}
               onChange={(value) =>
-                update(
-                  { leadUserId: value === NO_LEAD ? null : (value as UserId) },
-                  t`Lead changed`,
-                )
+                update({ leadUserId: value === NO_LEAD ? null : (value as UserId) }, t`Saved`)
               }
             />
           </SettingsRow>
@@ -333,6 +335,22 @@ export const ProjectSettingsPage = () => {
   )
 }
 
+/** The project roles from least to most: rights add up, the widest grant wins. */
+const RANK: Readonly<Record<ResourceRole, number>> = {
+  viewer: 0,
+  commenter: 1,
+  editor: 2,
+  manager: 3,
+}
+
+/** A grant's name as people read it: a workspace role by its label ("Member", not "member"). */
+const principalLabel = (entry: AccessEntry) =>
+  entry.principalType === "role" && WORKSPACE_ROLES.includes(entry.principalId)
+    ? roleName(entry.principalId as Member["role"])
+    : entry.principalName
+
+const WORKSPACE_ROLES: ReadonlyArray<string> = ["owner", "admin", "member", "guest"]
+
 const PeopleSection = () => {
   const project = useProject()
   const queryClient = useQueryClient()
@@ -341,6 +359,21 @@ const PeopleSection = () => {
   const teams = useQuery(() => teamsQuery)
   const [who, setWho] = createSignal<string>()
   const [role, setRole] = createSignal<ResourceRole>("editor")
+  /**
+   * A wider role a person has in the project through their workspace role, when it is wider than
+   * the one given to them here: rights add up, so theirs then adds nothing.
+   */
+  const wider = (entry: AccessEntry) => {
+    if (entry.principalType !== "user" || access.isPending || members.isPending) return undefined
+    const workspaceRole = members.data?.find((member) => member.userId === entry.principalId)?.role
+    if (workspaceRole === undefined) return undefined
+    const through = (access.data ?? [])
+      .filter((grant) => grant.principalType === "role" && grant.principalId === workspaceRole)
+      .toSorted((a, b) => RANK[b.role] - RANK[a.role])[0]
+    return through !== undefined && RANK[through.role] > RANK[entry.role] ? through : undefined
+  }
+  const roleLabel = (value: ResourceRole) =>
+    roleOptions().find((option) => option.value === value)?.label ?? value
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.access(project().id) })
   const grant = (principal: string, next: ResourceRole, success: string) => {
     const [principalType, principalId] = principal.split(":") as ["user" | "team" | "role", string]
@@ -400,8 +433,14 @@ const PeopleSection = () => {
           disabled={who() === undefined}
           onClick={() => {
             const principal = who()
-            if (principal !== undefined)
-              void grant(principal, role(), t`Added to the project`).then(() => setWho(undefined))
+            if (principal === undefined) return
+            const name = candidates().find((option) => option.value === principal)?.label ?? ""
+            void grant(principal, role(), t`Added to the project`).then((added) => {
+              setWho(undefined)
+              // The new row takes the focus: the Add button is disabled again, the focus would
+              // fall to the page.
+              if (added) focusInRow(t`People and teams`, name)
+            })
           }}
         >
           {t`Add`}
@@ -411,19 +450,30 @@ const PeopleSection = () => {
         label={t`People and teams`}
         rows={access.isPending ? undefined : (access.data ?? [])}
         rowId={(entry) => `${entry.principalType}:${entry.principalId}`}
-        rowLabel={(entry) => entry.principalName}
+        rowLabel={principalLabel}
         phone="stack"
         columns={[
           {
             id: "who",
             header: t`Name`,
             cell: (entry) => (
-              <span dir="auto">
-                {entry.principalName}
-                <Show when={entry.principalType !== "user"}>
-                  <span class="ms-2 text-sm text-fg-subtle">
-                    {entry.principalType === "team" ? t`Team` : t`Workspace role`}
-                  </span>
+              <span class="flex min-w-0 flex-col">
+                <span dir="auto">
+                  {principalLabel(entry)}
+                  <Show when={entry.principalType !== "user"}>
+                    {/* Heard apart from the name: "Engineering, Team", not "EngineeringTeam". */}
+                    <span class="sr-only">, </span>
+                    <span class="ms-2 text-sm text-fg-subtle">
+                      {entry.principalType === "team" ? t`Team` : t`Workspace role`}
+                    </span>
+                  </Show>
+                </span>
+                <Show when={wider(entry)}>
+                  {(through) => (
+                    <span class="text-sm text-fg-subtle">
+                      {t`${roleLabel(through().role)} through the workspace role ${principalLabel(through())}: this role adds nothing`}
+                    </span>
+                  )}
                 </Show>
               </span>
             ),
@@ -434,7 +484,7 @@ const PeopleSection = () => {
             width: "w-40",
             cell: (entry) => (
               <Select
-                label={t`Role of ${entry.principalName}`}
+                label={t`Role of ${principalLabel(entry)}`}
                 hideLabel
                 size="sm"
                 value={entry.role}
@@ -493,10 +543,11 @@ const ColumnsSection = () => {
         : [queryClient.invalidateQueries({ queryKey: keys.board(board()!.id) })]),
     ])
   const move = (column: BoardColumn, by: -1 | 1) => {
-    const list = columns()
-    const index = list.indexOf(column)
+    const all = columns()
+    const index = all.indexOf(column)
     // Moving up puts it after the column two before; moving down, after the next one.
-    const after = by === -1 ? (list[index - 2]?.id ?? null) : (list[index + 1]?.id ?? null)
+    const after = by === -1 ? (all[index - 2]?.id ?? null) : (all[index + 1]?.id ?? null)
+    const position = index + by + 1
     void applyChange(
       () =>
         callApi((api) =>
@@ -505,8 +556,18 @@ const ColumnsSection = () => {
             payload: { afterColumnId: after },
           }),
         ).then(refresh),
-      t`Column moved`,
-    )
+      t`${column.name} moved to position ${position} of ${all.length}`,
+    ).then((moved) => {
+      if (!moved) return
+      // The rows are drawn again: the focus stays on the moved column's same button, or on its
+      // other one at the edge.
+      requestAnimationFrame(() => {
+        const row = document.querySelector<HTMLElement>(`[data-column-id="${column.id}"]`)
+        const buttons = [...(row?.querySelectorAll<HTMLButtonElement>("[data-move]") ?? [])]
+        const same = buttons.find((button) => button.dataset["move"] === String(by))
+        ;(same?.disabled === false ? same : buttons.find((button) => !button.disabled))?.focus()
+      })
+    })
   }
   const change = (column: BoardColumn, payload: { name?: string; category?: ColumnCategory }) =>
     void applyChange(
@@ -523,6 +584,7 @@ const ColumnsSection = () => {
       description={t`The board's columns, left to right. The kind says whether a task in it is open or done.`}
       action={
         <Button
+          size="sm"
           icon={Plus}
           disabled={board() === undefined}
           onClick={() => {
@@ -547,9 +609,9 @@ const ColumnsSection = () => {
       <BoardPicker boards={boards.data ?? []} value={board()?.id} onChange={setChosen} />
       <For each={columns()}>
         {(column, index) => (
-          <div class="flex flex-wrap items-center gap-2 px-4 py-2">
+          <div data-column-id={column.id} class="flex flex-wrap items-center gap-2 px-4 py-2">
             <Input
-              aria-label={t`Column name`}
+              aria-label={t`Name of column ${index() + 1} (${column.name})`}
               class="min-w-0 flex-1 sm:max-w-64"
               value={column.name}
               maxLength={120}
@@ -570,12 +632,14 @@ const ColumnsSection = () => {
               <IconButton
                 icon={ArrowUp}
                 label={t`Move ${column.name} left`}
+                data-move="-1"
                 disabled={index() === 0}
                 onClick={() => move(column, -1)}
               />
               <IconButton
                 icon={ArrowDown}
                 label={t`Move ${column.name} right`}
+                data-move="1"
                 disabled={index() === columns().length - 1}
                 onClick={() => move(column, 1)}
               />
@@ -620,46 +684,89 @@ const ColumnsSection = () => {
   )
 }
 
+/**
+ * New labels take the next colour of these that no label has yet, so two new ones never look
+ * alike; past them, they go round again. Each is readable as a swatch in both themes. Data the
+ * server stores with the label (`#rrggbb`), not styles: the tokens do not apply to them.
+ */
+const LABEL_COLOURS = [
+  0x2563eb, 0x16a34a, 0xd97706, 0xdc2626, 0x9333ea, 0x0891b2, 0xdb2777, 0x65a30d, 0x4b5563,
+].map((rgb) => `#${rgb.toString(16).padStart(6, "0")}`)
+
+/** A label's change, and how it went: a taken name is said as such, not as a conflict. */
+const labelChange = async (request: () => Promise<unknown>, success: string) => {
+  try {
+    await request()
+    toast({ title: success, tone: "success" })
+    return true
+  } catch (error) {
+    toast({
+      tone: "error",
+      title: errorKind(error) === "conflict" ? t`A label with that name exists.` : refusal(error),
+    })
+    return false
+  }
+}
+
 const LabelsSection = () => {
   const project = useProject()
   const queryClient = useQueryClient()
   const labels = useQuery(() => labelsQuery(project().id))
-  // A new label starts in the workspace accent; its colour is changed right in its row.
-  const session = useQuery(() => sessionQuery)
   const [removing, setRemoving] = createSignal<Label | null>(null)
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.labels(project().id) })
   const change = (label: Label, payload: { name?: string; color?: string }) =>
-    void applyChange(
+    void labelChange(
       () =>
         callApi((api) =>
           api.boards.updateLabel({ params: { labelId: label.id }, payload: payload as never }),
         ).then(refresh),
       t`Label saved`,
     )
+  /** "New label", or "New label 2", 3…: the first name no label has. */
+  const freeName = () => {
+    const taken = new Set((labels.data ?? []).map((label) => label.name.toLowerCase()))
+    const base = t`New label`
+    let name = base
+    for (let count = 2; taken.has(name.toLowerCase()); count++) name = `${base} ${count}`
+    return name
+  }
+  const nextColour = () => {
+    const used = new Set((labels.data ?? []).map((label) => label.color.toLowerCase()))
+    return (
+      LABEL_COLOURS.find((colour) => !used.has(colour)) ??
+      LABEL_COLOURS[(labels.data?.length ?? 0) % LABEL_COLOURS.length]!
+    )
+  }
+  const add = () => {
+    const name = freeName()
+    void labelChange(
+      () =>
+        callApi((api) =>
+          api.boards.createLabel({
+            params: { projectId: project().id },
+            payload: { name, color: nextColour() as never },
+          }),
+        ).then(refresh),
+      t`Label added`,
+    ).then((added) => {
+      if (!added) return
+      // Its name takes the focus, chosen, ready to be typed over.
+      requestAnimationFrame(() => {
+        const field = [
+          ...document.querySelectorAll<HTMLInputElement>("input[data-label-name]"),
+        ].find((input) => input.value === name)
+        field?.focus()
+        field?.select()
+      })
+    })
+  }
 
   return (
     <SettingsSection
       title={t`Labels`}
       description={t`Coloured labels the project's tasks can carry, apart from #tags. Renaming one renames it on every task.`}
       action={
-        <Button
-          icon={Plus}
-          onClick={() =>
-            void applyChange(
-              () =>
-                callApi((api) =>
-                  api.boards.createLabel({
-                    params: { projectId: project().id },
-                    payload: {
-                      name: t`New label`,
-                      color: (session.data?.workspace.accentColor ?? "") as never,
-                    },
-                  }),
-                ).then(refresh),
-              t`Label added`,
-            )
-          }
-        >
+        <Button size="sm" icon={Plus} disabled={labels.isPending} onClick={add}>
           {t`Add label`}
         </Button>
       }
@@ -678,7 +785,8 @@ const LabelsSection = () => {
               onChange={(event) => change(label, { color: event.currentTarget.value })}
             />
             <Input
-              aria-label={t`Label name`}
+              aria-label={t`Name of the label ${label.name}`}
+              data-label-name=""
               class="min-w-0 flex-1 sm:max-w-64"
               value={label.name}
               maxLength={120}

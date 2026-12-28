@@ -30,6 +30,29 @@ export const roleOptions = (): ReadonlyArray<{
   { value: "manager", label: t`Manager` },
 ]
 
+/**
+ * After a change draws a table again: the focus goes to the first control of the row that names
+ * `name` (the one just added) in the table labelled `table`, once it is drawn and once a closing
+ * dialog has given its focus back. A table stacked on a phone is a list.
+ */
+export const focusInRow = (table: string, name: string) => {
+  let tries = 30
+  const attempt = () => {
+    const container = [...document.querySelectorAll<HTMLElement>("table, ul")].find(
+      (candidate) => candidate.getAttribute("aria-label") === table,
+    )
+    const row = [...(container?.querySelectorAll<HTMLElement>("tr, li") ?? [])].find(
+      (candidate) => candidate.textContent?.includes(name) === true,
+    )
+    const control = row?.querySelector<HTMLElement>(
+      "button:not([disabled]), input:not([disabled]), [role=switch]",
+    )
+    if (control !== null && control !== undefined) control.focus()
+    else if (tries-- > 0) requestAnimationFrame(attempt)
+  }
+  requestAnimationFrame(() => requestAnimationFrame(attempt))
+}
+
 /** The name of a new or renamed board, with its own Save. */
 const NameDialog = (props: {
   title: string
@@ -256,6 +279,8 @@ export const BoardsSection = () => {
   const [renaming, setRenaming] = createSignal<Board>()
   const [removing, setRemoving] = createSignal<Board>()
   const [access, setAccess] = createSignal<Board>()
+  /** The board just created, whose row takes the focus once its dialog has closed. */
+  let created: string | undefined
   const refresh = (board: Board) => invalidateBoards(queryClient, project().id, board.id)
 
   const restrict = (board: Board, restricted: boolean) =>
@@ -335,7 +360,12 @@ export const BoardsSection = () => {
           title={t`New board`}
           confirmLabel={t`Create board`}
           initial=""
-          onClose={() => setCreating(false)}
+          onClose={() => {
+            setCreating(false)
+            const name = created
+            created = undefined
+            if (name !== undefined) focusInRow(t`Boards`, name)
+          }}
           onSave={(name) =>
             applyChange(
               () =>
@@ -350,7 +380,10 @@ export const BoardsSection = () => {
                   }),
                 ),
               t`Board created`,
-            )
+            ).then((saved) => {
+              if (saved) created = name
+              return saved
+            })
           }
         />
       </Show>

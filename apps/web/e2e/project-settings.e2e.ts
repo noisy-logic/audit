@@ -3,7 +3,7 @@
  * it does; a label is added; deleting asks for the project's name.
  */
 import { expect, test } from "@playwright/test"
-import { api, unique } from "./helpers.ts"
+import { anotherMember, api, unique } from "./helpers.ts"
 
 test("renaming shows the new address and the old one still leads to the project", async ({
   page,
@@ -37,7 +37,7 @@ test("a label is added, and deleting asks for the project's name", async ({ page
   })
   await page.goto(`/p/${project.slug}/settings`)
   await page.getByRole("button", { name: "Add label" }).click()
-  await expect(page.getByLabel("Label name").first()).toHaveValue("New label")
+  await expect(page.getByLabel("Name of the label New label")).toHaveValue("New label")
 
   await page.getByRole("button", { name: "Delete", exact: true }).click()
   const dialog = page.getByRole("alertdialog", { name: `Delete ${projectName}?` })
@@ -58,7 +58,7 @@ test("the lead and the role of everyone else apply at once", async ({ page }) =>
   await page.getByRole("combobox", { name: "Project lead" }).click()
   // Whoever makes a project leads it at first.
   await page.getByRole("option", { name: "No lead", exact: true }).click()
-  await expect(page.getByText("Lead changed")).toBeVisible()
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible()
 
   await page.getByRole("button", { name: /^Role of everyone else in the workspace/ }).click()
   await page.getByRole("option", { name: "Viewer", exact: true }).click()
@@ -131,4 +131,65 @@ test("a second board is made, switched to from the board, renamed, restricted an
     .getByRole("button", { name: "Delete board" })
     .click()
   await expect(boards.getByText("Later", { exact: true })).toHaveCount(0)
+})
+
+test("labels: each new one takes a free name and its own colour, and its name the focus", async ({
+  page,
+}) => {
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Labelled project"),
+  })
+  await page.goto(`/p/${project.slug}/settings`)
+  const add = page.getByRole("button", { name: "Add label" })
+  await add.click()
+  await expect(page.getByLabel("Name of the label New label")).toBeFocused()
+  await add.click()
+  await expect(page.getByLabel("Name of the label New label 2")).toBeFocused()
+  const labels = await api<ReadonlyArray<{ name: string; color: string }>>(
+    page.request,
+    "GET",
+    `/api/projects/${project.id}/labels`,
+  )
+  expect(labels.map((label) => label.name).toSorted()).toEqual(["New label", "New label 2"])
+  expect(new Set(labels.map((label) => label.color)).size).toBe(2)
+})
+
+test("a person given less than the workspace gives them is told their role adds nothing", async ({
+  page,
+  browser,
+}) => {
+  const someone = await anotherMember(page, browser)
+  await someone.context.close()
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Viewer project"),
+  })
+  await page.goto(`/p/${project.slug}/settings`)
+  // Workspace roles read as Members writes them.
+  await expect(page.getByText("Member", { exact: true }).first()).toBeVisible()
+  await page.getByRole("combobox", { name: "Add a person or team" }).fill("Someone")
+  await page
+    .getByRole("option", { name: /Someone/ })
+    .first()
+    .click()
+  await page.getByRole("button", { name: /^Role/ }).first().click()
+  await page.getByRole("option", { name: "Viewer", exact: true }).click()
+  await page.getByRole("button", { name: "Add", exact: true }).click()
+  await expect(
+    page.getByText("Editor through the workspace role Member: this role adds nothing"),
+  ).toBeVisible()
+  // The new row takes the focus, not the page.
+  await expect(page.locator("body")).not.toBeFocused()
+  await expect(page.getByRole("button", { name: /^Role of Someone/ })).toBeFocused()
+})
+
+test("moving a column keeps the focus on its button and says where it went", async ({ page }) => {
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Columns project"),
+  })
+  await page.goto(`/p/${project.slug}/settings`)
+  const right = page.getByRole("button", { name: "Move Backlog right", exact: true })
+  await right.focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByText(/^Backlog moved to position 2 of \d+$/)).toBeVisible()
+  await expect(page.getByRole("button", { name: "Move Backlog right", exact: true })).toBeFocused()
 })
