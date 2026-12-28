@@ -17,6 +17,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  lazy,
   on,
   onCleanup,
   onMount,
@@ -26,10 +27,20 @@ import {
   type JSX,
 } from "solid-js"
 import { useSidebarRail } from "../shell/sidebar-rail.ts"
-import { TaskDetailView } from "../tasks/task-detail.tsx"
 import { TaskLoader, TaskSkeleton } from "../tasks/task-loader.tsx"
 import { scrollMotion, type BoardSelection, type LaneData } from "./board-selection.ts"
 import { boardColumnsQuery } from "./columns-query.ts"
+
+/**
+ * The task's fields and text, about a fifth of the board's scripts, are not part of the board's
+ * first load: they come with an address that opens a task, else once the board is drawn and the
+ * browser is idle, or at the first pointer or focus on the board, whichever is first; so opening a
+ * task waits for nothing more than before. Inside the panel's own `Suspense`.
+ */
+const loadDetail = () => import("../tasks/task-detail.tsx")
+const TaskDetailView = lazy(() =>
+  loadDetail().then((module) => ({ default: module.TaskDetailView })),
+)
 
 /** The task panel's width on this device. */
 const PANEL_WIDTH_KEY = "audit.taskPanel.width"
@@ -73,6 +84,22 @@ export const createBoardPanel = (options: {
 }): BoardPanel => {
   const { tasks: shown, data, selection } = options
   const open = () => shown.open() !== undefined
+  onMount(() => {
+    const preload = () => {
+      stop()
+      void loadDetail()
+    }
+    const idle = window.requestIdleCallback?.(preload) ?? window.setTimeout(preload, 200)
+    const stop = () => {
+      window.cancelIdleCallback?.(idle)
+      window.clearTimeout(idle)
+      document.removeEventListener("pointerdown", preload, true)
+      document.removeEventListener("focusin", preload, true)
+    }
+    document.addEventListener("pointerdown", preload, true)
+    document.addEventListener("focusin", preload, true)
+    onCleanup(stop)
+  })
   // From 1280 px the board makes room for the panel instead of going under it.
   const phone = createMedia(PHONE)
   const wide = createMedia("(min-width: 80rem)")
