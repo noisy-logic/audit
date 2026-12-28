@@ -376,6 +376,8 @@ test("a project doc opened at /docs/<id> moves to its project address; ?template
   const doc = await createDoc(page, project.id, unique("Canonical doc"))
   await page.goto(`/docs/${doc.id}`)
   await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/docs/${doc.id}$`))
+  // The page that asked for the editor's code is gone; the one after it still gets its editor.
+  await expect(page.locator(".ProseMirror").first()).toHaveAttribute("contenteditable", "true")
 
   const fresh = await createDoc(page, project.id, unique("Meeting from template"))
   await page.goto(`/p/${project.slug}/docs/${fresh.id}?template=meeting-notes`)
