@@ -1,11 +1,16 @@
 /**
- * The explorer's vault tools: import an Obsidian vault into the project or the space, export it as
- * one (entries of the explorer's menu), and an Export submenu on each folder and doc.
+ * The explorer's import and export tools: import an Obsidian vault or a Markdown file into the
+ * project or the space, export it as a vault (entries of the explorer's menu), and an Export
+ * submenu on each folder and doc.
  */
-import type { EntityId } from "@audit/domain/ids"
+import type { DocId, EntityId } from "@audit/domain/ids"
 import type { MenuEntry } from "@audit/kit/menu"
-import { exportVault } from "@audit/web-core/docs/vault-export"
+import { importMarkdownMutation } from "@audit/web-core/docs/new-docs"
+import { exportDoc, exportVault } from "@audit/web-core/docs/vault-export"
+import type { ExplorerItem } from "@audit/web-core/docs/tree"
+import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
+import { useMutation, useQueryClient } from "@tanstack/solid-query"
 import { createSignal, lazy, Show, Suspense, type JSX } from "solid-js"
 
 const VaultImportDialog = lazy(() =>
@@ -20,20 +25,55 @@ export interface VaultToolsProps {
   readonly projectSlug: string | null
   /** The person may add docs here: import is offered. */
   readonly writable: boolean
+  /** The folder a new doc goes in (the open doc's), for an imported Markdown file. */
+  readonly newParent: () => EntityId
+  /** Opens an imported doc in a tab of its own. */
+  readonly openImported: (id: DocId) => void
 }
 
-/** The vault's entries for the explorer's menu, and the import dialog they open. */
+/** The tools' entries for the explorer's menu, and the dialog and file field they use. */
 export const useVaultTools = (
   props: VaultToolsProps,
-): { readonly entries: () => ReadonlyArray<MenuEntry>; readonly dialog: JSX.Element } => {
-  const [importing, setImporting] = createSignal(false)
+): {
+  readonly entries: () => ReadonlyArray<MenuEntry>
+  /** Opens the vault import into a folder of the explorer. */
+  readonly importInto: (folderId: EntityId) => void
+  readonly dialog: JSX.Element
+} => {
+  const queryClient = useQueryClient()
+  // The folder, project or space a vault import goes in while its dialog is open.
+  const [importing, setImporting] = createSignal<EntityId | null>(null)
+  const importMarkdown = useMutation(() => importMarkdownMutation(queryClient))
+  let markdownInput: HTMLInputElement | undefined
+  const importFile = (file: File) =>
+    importMarkdown.mutate(
+      { file, parentId: props.newParent() },
+      {
+        onSuccess: (doc) => {
+          props.openImported(doc.id)
+          // What the front matter could not carry over is said; the doc is there either way.
+          if (doc.issues.length > 0) {
+            const left = doc.issues.map((issue) => issue.subject).join(", ")
+            toast({
+              title: t`Imported “${doc.title}”`,
+              description: t`Left out of its front matter: ${left}`,
+              duration: Number.POSITIVE_INFINITY,
+            })
+          }
+        },
+        onError: () => toast({ tone: "error", title: t`The Markdown file could not be imported.` }),
+      },
+    )
   const entries = (): ReadonlyArray<MenuEntry> => [
     {
       type: "group",
-      label: t`Vault import and export`,
+      label: t`Import and export`,
       entries: [
         ...(props.writable
-          ? [{ label: t`Import vault…`, onSelect: () => setImporting(true) }]
+          ? [
+              { label: t`Import Markdown file…`, onSelect: () => markdownInput?.click() },
+              { label: t`Import vault…`, onSelect: () => setImporting(props.scopeId) },
+            ]
           : []),
         {
           type: "submenu",
@@ -54,30 +94,73 @@ export const useVaultTools = (
     },
   ]
   const dialog = (
-    <Show when={importing()}>
+    <>
+      <input
+        ref={(element) => {
+          markdownInput = element
+        }}
+        type="file"
+        accept=".md,.markdown,text/markdown"
+        tabIndex={-1}
+        aria-hidden="true"
+        class="sr-only"
+        data-testid="markdown-import"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ""
+          if (file !== undefined) importFile(file)
+        }}
+      />
       {/* Its own boundary waits for the dialog's code: the one above holds the explorer. */}
-      <Suspense>
-        <VaultImportDialog
-          open={importing()}
-          onOpenChange={setImporting}
-          parentId={props.scopeId}
-          projectSlug={props.projectSlug}
-        />
-      </Suspense>
-    </Show>
+      <Show when={importing()}>
+        {(parentId) => (
+          <Suspense>
+            <VaultImportDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setImporting(null)
+              }}
+              parentId={parentId()}
+              projectSlug={props.projectSlug}
+            />
+          </Suspense>
+        )}
+      </Show>
+    </>
   )
-  return { entries, dialog }
+  return { entries, importInto: setImporting, dialog }
 }
-/** A folder's or doc's Export submenu: it and what is inside it, as a vault. */
-export const exportEntries = (id: EntityId): ReadonlyArray<MenuEntry> => [
+
+/**
+ * A folder's or doc's Export submenu: a doc as one file (Markdown for Obsidian and other tools, or
+ * HTML), and it with what is inside it as a vault.
+ */
+export const exportEntries = (item: {
+  readonly kind: ExplorerItem["kind"]
+  readonly id: EntityId
+  readonly title: string
+}): ReadonlyArray<MenuEntry> => [
   {
     type: "submenu",
     label: t`Export`,
     entries: [
-      { label: t`Obsidian vault (.zip)`, onSelect: () => exportVault(id, "portable") },
+      ...(item.kind === "doc"
+        ? [
+            {
+              label: t`Markdown (.md)`,
+              onSelect: () => exportDoc(item.id as DocId, item.title, "md"),
+            },
+            {
+              label: t`HTML (.html)`,
+              onSelect: () => exportDoc(item.id as DocId, item.title, "html"),
+            },
+            { type: "separator" as const },
+          ]
+        : []),
+      { label: t`Obsidian vault (.zip)`, onSelect: () => exportVault(item.id, "portable") },
       {
         label: t`Lossless vault for re-import (.zip)`,
-        onSelect: () => exportVault(id, "lossless"),
+        onSelect: () => exportVault(item.id, "lossless"),
       },
     ],
   },

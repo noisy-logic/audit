@@ -3794,6 +3794,7 @@ msgstr "Conversaciones"
 msgid "Copied"
 msgstr "Copiado"
 
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Copied as Markdown"
@@ -3823,6 +3824,7 @@ msgstr "Copiar"
 #~ msgid "Copy answer"
 #~ msgstr "Copiar respuesta"
 
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Copy as Markdown"
 msgstr "Copiar como Markdown"
@@ -3912,6 +3914,7 @@ msgstr "No se pudo cambiar el idioma"
 msgid "Could not change your time zone. Try again."
 msgstr "No se pudo cambiar tu zona horaria. Inténtalo de nuevo."
 
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/actions/run.ts
@@ -3955,6 +3958,10 @@ msgstr "No se pudo eliminar la vista."
 #: ../web-core/src/board/delete-later.ts
 msgid "Could not delete. The tasks are back on the board."
 msgstr "No se pudo eliminar. Las tareas vuelven a estar en el tablero."
+
+#: ../web-core/src/docs/vault-export.ts
+msgid "Could not export the doc."
+msgstr "No se pudo exportar el doc."
 
 #: ../web-core/src/docs/vault-export.ts
 msgid "Could not export the vault."
@@ -6412,6 +6419,10 @@ msgstr "Cómo editas los documentos."
 msgid "HTML"
 msgstr "HTML"
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "HTML (.html)"
+msgstr "HTML (.html)"
+
 #: ../../apps/web/src/components/task-panel/rich-editor.tsx
 #~ msgid "I"
 #~ msgstr "C"
@@ -6466,6 +6477,10 @@ msgstr "Importar"
 #~ msgid "Import .ics"
 #~ msgstr "Importar .ics"
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Import and export"
+msgstr "Importar y exportar"
+
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #~ msgid "Import events"
 #~ msgstr "Importar eventos"
@@ -6478,9 +6493,9 @@ msgstr "Problemas de la importación"
 #~ msgid "Import Markdown file"
 #~ msgstr "Importar archivo Markdown"
 
-#: ../../apps/web/src/components/docs/new-doc-dialog.tsx
-#~ msgid "Import Markdown file…"
-#~ msgstr "Importar archivo Markdown…"
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Import Markdown file…"
+msgstr "Importar archivo Markdown…"
 
 #. placeholder {0}: name()
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
@@ -6499,6 +6514,7 @@ msgstr "Progreso de la importación"
 msgid "Import vault"
 msgstr "Importar bóveda"
 
+#: ../../apps/web/src/docs/workspace.tsx
 #: ../web-core/src/actions/folders.ts
 msgid "Import vault here…"
 msgstr "Importar bóveda aquí…"
@@ -6506,6 +6522,11 @@ msgstr "Importar bóveda aquí…"
 #: ../../apps/web/src/docs/vault/vault-menu.tsx
 msgid "Import vault…"
 msgstr "Importar bóveda…"
+
+#. placeholder {0}: doc.title
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Imported “{0}”"
+msgstr "Se importó «{0}»"
 
 #. placeholder {0}: props.name
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
@@ -7380,6 +7401,10 @@ msgstr "Deja vacío el campo de retención de mensajes para conservarlos indefin
 msgid "Left channel"
 msgstr "Saliste del canal"
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Left out of its front matter: {left}"
+msgstr "Quedó fuera de su front matter: {left}"
+
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "Left sidebar"
 #~ msgstr "Barra lateral izquierda"
@@ -7872,6 +7897,10 @@ msgstr "Marcar como no leída"
 #: ../web-core/src/actions/docs.ts
 msgid "Markdown"
 msgstr "Markdown"
+
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Markdown (.md)"
+msgstr "Markdown (.md)"
 
 #: ../../apps/web/src/docs/source/source-view.tsx
 msgid "Markdown saved"
@@ -13442,9 +13471,9 @@ msgstr "Subtareas"
 #~ msgid "Summary of unread messages"
 #~ msgstr "Resumen de mensajes sin leer"
 
-#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
-#~ msgid "Swap panes"
-#~ msgstr "Intercambiar paneles"
+#: ../../apps/web/src/docs/pane-bar.tsx
+msgid "Swap panes"
+msgstr "Intercambiar paneles"
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Switch"
@@ -14180,6 +14209,10 @@ msgstr "No se pudo cargar la lista"
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "The logo, accent colour and default theme shown to everyone in the workspace."
 #~ msgstr "El logotipo, el color de acento y el tema predeterminado que ven todos en el espacio de trabajo."
+
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "The Markdown file could not be imported."
+msgstr "No se pudo importar el archivo Markdown."
 
 #: ../web-core/src/actions/chat.ts
 msgid "The message is removed for everyone."
@@ -15689,8 +15722,8 @@ msgid "Vault downloaded."
 msgstr "Bóveda descargada."
 
 #: ../../apps/web/src/docs/vault/vault-menu.tsx
-msgid "Vault import and export"
-msgstr "Importar y exportar bóvedas"
+#~ msgid "Vault import and export"
+#~ msgstr "Importar y exportar bóvedas"
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Verified"

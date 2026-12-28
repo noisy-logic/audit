@@ -3794,6 +3794,7 @@ msgstr "Conversations"
 msgid "Copied"
 msgstr "Copied"
 
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Copied as Markdown"
@@ -3823,6 +3824,7 @@ msgstr "Copy"
 #~ msgid "Copy answer"
 #~ msgstr "Copy answer"
 
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Copy as Markdown"
 msgstr "Copy as Markdown"
@@ -3912,6 +3914,7 @@ msgstr "Could not change language"
 msgid "Could not change your time zone. Try again."
 msgstr "Could not change your time zone. Try again."
 
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/actions/run.ts
@@ -3955,6 +3958,10 @@ msgstr "Could not delete the view."
 #: ../web-core/src/board/delete-later.ts
 msgid "Could not delete. The tasks are back on the board."
 msgstr "Could not delete. The tasks are back on the board."
+
+#: ../web-core/src/docs/vault-export.ts
+msgid "Could not export the doc."
+msgstr "Could not export the doc."
 
 #: ../web-core/src/docs/vault-export.ts
 msgid "Could not export the vault."
@@ -6416,6 +6423,10 @@ msgstr "How you edit docs."
 msgid "HTML"
 msgstr "HTML"
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "HTML (.html)"
+msgstr "HTML (.html)"
+
 #: ../../apps/web/src/components/task-panel/rich-editor.tsx
 #~ msgid "I"
 #~ msgstr "I"
@@ -6470,6 +6481,10 @@ msgstr "Import"
 #~ msgid "Import .ics"
 #~ msgstr "Import .ics"
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Import and export"
+msgstr "Import and export"
+
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #~ msgid "Import events"
 #~ msgstr "Import events"
@@ -6482,9 +6497,9 @@ msgstr "Import issues"
 #~ msgid "Import Markdown file"
 #~ msgstr "Import Markdown file"
 
-#: ../../apps/web/src/components/docs/new-doc-dialog.tsx
-#~ msgid "Import Markdown file…"
-#~ msgstr "Import Markdown file…"
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Import Markdown file…"
+msgstr "Import Markdown file…"
 
 #. placeholder {0}: name()
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
@@ -6503,6 +6518,7 @@ msgstr "Import progress"
 msgid "Import vault"
 msgstr "Import vault"
 
+#: ../../apps/web/src/docs/workspace.tsx
 #: ../web-core/src/actions/folders.ts
 msgid "Import vault here…"
 msgstr "Import vault here…"
@@ -6510,6 +6526,11 @@ msgstr "Import vault here…"
 #: ../../apps/web/src/docs/vault/vault-menu.tsx
 msgid "Import vault…"
 msgstr "Import vault…"
+
+#. placeholder {0}: doc.title
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Imported “{0}”"
+msgstr "Imported “{0}”"
 
 #. placeholder {0}: props.name
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
@@ -7384,6 +7405,10 @@ msgstr "Leave message retention empty to keep messages indefinitely."
 msgid "Left channel"
 msgstr "Left channel"
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Left out of its front matter: {left}"
+msgstr "Left out of its front matter: {left}"
+
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "Left sidebar"
 #~ msgstr "Left sidebar"
@@ -7876,6 +7901,10 @@ msgstr "Mark as unread"
 #: ../web-core/src/actions/docs.ts
 msgid "Markdown"
 msgstr "Markdown"
+
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Markdown (.md)"
+msgstr "Markdown (.md)"
 
 #: ../../apps/web/src/docs/source/source-view.tsx
 msgid "Markdown saved"
@@ -13450,9 +13479,9 @@ msgstr "Subtasks"
 #~ msgid "Summary of unread messages"
 #~ msgstr "Summary of unread messages"
 
-#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
-#~ msgid "Swap panes"
-#~ msgstr "Swap panes"
+#: ../../apps/web/src/docs/pane-bar.tsx
+msgid "Swap panes"
+msgstr "Swap panes"
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Switch"
@@ -14188,6 +14217,10 @@ msgstr "The list could not load"
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "The logo, accent colour and default theme shown to everyone in the workspace."
 #~ msgstr "The logo, accent colour and default theme shown to everyone in the workspace."
+
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "The Markdown file could not be imported."
+msgstr "The Markdown file could not be imported."
 
 #: ../web-core/src/actions/chat.ts
 msgid "The message is removed for everyone."
@@ -15697,8 +15730,8 @@ msgid "Vault downloaded."
 msgstr "Vault downloaded."
 
 #: ../../apps/web/src/docs/vault/vault-menu.tsx
-msgid "Vault import and export"
-msgstr "Vault import and export"
+#~ msgid "Vault import and export"
+#~ msgstr "Vault import and export"
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Verified"

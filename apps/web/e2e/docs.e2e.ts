@@ -593,3 +593,73 @@ test("someone who may only read gets the text drawn without the editor", async (
     await reader.context.close()
   }
 })
+
+test("Swap panes puts the doc beside in the main pane and the main one beside it", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const main = await createDoc(page, project.id, unique("Left doc"))
+  const side = await createDoc(page, project.id, unique("Right doc"))
+
+  await page.goto(`/p/${project.slug}/docs/${main.id}?split=${side.id}`)
+  await expect(page.locator(".ProseMirror")).toHaveCount(2)
+  await page.getByRole("button", { name: "Swap panes", exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/docs/${side.id}\\?split=${main.id}`))
+  const titles = page.getByRole("textbox", { name: "Doc title" })
+  await expect(titles.first()).toHaveValue(side.title)
+  await expect(titles.last()).toHaveValue(main.title)
+})
+
+test("a doc downloads as Markdown and as HTML, and copies as Markdown, from its menu", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Export me"))
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await editor.click()
+  await page.keyboard.type("Shipping notes")
+  await expect(page.getByRole("status", { name: "All changes saved" })).toBeVisible()
+
+  for (const [entry, extension] of [
+    ["Markdown (.md)", "md"],
+    ["HTML (.html)", "html"],
+  ] as const) {
+    const menu = await openDocActions(page, doc.title)
+    await menu.getByRole("menuitem", { name: "Export", exact: true }).hover()
+    const download = page.waitForEvent("download")
+    await page.getByRole("menuitem", { name: entry, exact: true }).click()
+    const file = await download
+    expect(file.suggestedFilename()).toBe(`${doc.title}.${extension}`)
+    const path = await file.path()
+    expect(await Bun.file(path).text()).toContain("Shipping notes")
+  }
+
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  const menu = await openDocActions(page, doc.title)
+  await menu.getByRole("menuitem", { name: "Copy as Markdown", exact: true }).click()
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toContain("Shipping notes")
+})
+
+test("a Markdown file imports as a doc that opens in a tab of its own", async ({ page }) => {
+  const project = await createProject(page)
+  await page.goto(`/p/${project.slug}/docs`)
+  const title = unique("Imported plan")
+  await page.getByRole("button", { name: "More file actions" }).click()
+  const chooser = page.waitForEvent("filechooser")
+  await page.getByRole("menuitem", { name: "Import Markdown file…" }).click()
+  await (
+    await chooser
+  ).setFiles({
+    name: `${title}.md`,
+    mimeType: "text/markdown",
+    buffer: Buffer.from("---\naliases: [Plan B]\n---\n# Goals\n\nShip the import.\n"),
+  })
+  await expect(page.getByRole("textbox", { name: "Doc title" })).toHaveValue(title)
+  await expect(page.locator("main").getByText("Ship the import.")).toBeVisible()
+  await expect(
+    page.getByRole("tree", { name: "Docs", exact: true }).getByText(title, { exact: true }),
+  ).toBeVisible()
+})

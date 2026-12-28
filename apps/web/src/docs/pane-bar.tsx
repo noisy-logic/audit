@@ -5,9 +5,14 @@ import { Avatar } from "@audit/kit/avatar"
 import { IconButton } from "@audit/kit/button"
 import { Menu, type MenuEntry } from "@audit/kit/menu"
 import { badge } from "@audit/kit/recipes.ts"
+import type { JsonNode } from "@audit/editor/json"
+import { callApi } from "@audit/web-core/api"
 import type { CollabUser } from "@audit/web-core/editor/collab-extensions"
+import { toast } from "@audit/web-core/toast"
+import { useQueryClient } from "@tanstack/solid-query"
 import { t } from "@lingui/core/macro"
 import ArrowLeft from "lucide-solid/icons/arrow-left"
+import ArrowLeftRight from "lucide-solid/icons/arrow-left-right"
 import ArrowRight from "lucide-solid/icons/arrow-right"
 import BookOpen from "lucide-solid/icons/book-open"
 import Ellipsis from "lucide-solid/icons/ellipsis"
@@ -24,6 +29,7 @@ import {
   useComponentActions,
 } from "../components/component-actions.tsx"
 import type { DocPaneProps } from "./doc-pane.tsx"
+import { exportEntries } from "./vault/vault-menu.tsx"
 
 export const PaneBar = (bar: {
   props: DocPaneProps
@@ -63,6 +69,30 @@ export const PaneBar = (bar: {
     ]
     return entries.length === 0 ? [] : [{ type: "separator" as const }, ...entries]
   }
+  const queryClient = useQueryClient()
+  /**
+   * The whole doc as Markdown, links to what the reader may not see reading "Restricted item":
+   * from the editor with unsaved keys included; reading and source views have none, so the text
+   * as last saved, which the server writes for this reader.
+   */
+  const copyWhole = async (current: DocDetail) => {
+    const editor = bar.editor
+    if (editor !== undefined) {
+      // Part of the editor's chunk, loaded already: a static import would put the editor's schema
+      // in the docs page's first load.
+      const { copyMarkdown } = await import("@audit/web-core/editor/restricted-clipboard")
+      return copyMarkdown(queryClient, editor.getJSON() as JsonNode)
+    }
+    try {
+      const markdown = await callApi((api) =>
+        api.docs.exportMarkdown({ params: { docId: current.id }, query: {} }),
+      )
+      await navigator.clipboard.writeText(markdown)
+      toast({ tone: "success", title: t`Copied as Markdown` })
+    } catch {
+      toast({ tone: "error", title: t`Could not copy` })
+    }
+  }
   const canWrite = () => bar.doc !== undefined && roleAtLeast(bar.doc.myRole, "editor")
   const canDelete = () =>
     bar.doc !== undefined &&
@@ -96,6 +126,8 @@ export const PaneBar = (bar: {
           void navigator.clipboard?.writeText(new URL(location.pathname, location.origin).href)
         },
       },
+      { label: t`Copy as Markdown`, onSelect: () => void copyWhole(current) },
+      ...exportEntries({ kind: "doc", id: current.id, title: current.title }),
       { type: "separator" },
       canDelete()
         ? remove
@@ -178,6 +210,11 @@ export const PaneBar = (bar: {
               />
             )}
           />
+        )}
+      </Show>
+      <Show when={props.actions.swap}>
+        {(swap) => (
+          <IconButton label={t`Swap panes`} icon={ArrowLeftRight} size="sm" onClick={swap()} />
         )}
       </Show>
       <Show when={props.actions.closeSplit}>

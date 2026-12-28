@@ -86,6 +86,8 @@ export interface PaneActions {
   readonly toggleReading: () => void
   readonly openToSide?: () => void
   readonly closeSplit?: () => void
+  /** Swaps the doc beside with the main one. */
+  readonly swap?: () => void
   readonly rename: (title: string) => void
   readonly remove: (doc: DocDetail) => void
   readonly createDoc: (title: string) => Promise<{ readonly id: string; readonly title: string }>

@@ -3734,6 +3734,7 @@ msgstr ""
 msgid "Copied"
 msgstr ""
 
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Copied as Markdown"
@@ -3763,6 +3764,7 @@ msgstr ""
 #~ msgid "Copy answer"
 #~ msgstr ""
 
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Copy as Markdown"
 msgstr ""
@@ -3852,6 +3854,7 @@ msgstr ""
 msgid "Could not change your time zone. Try again."
 msgstr ""
 
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/actions/run.ts
@@ -3894,6 +3897,10 @@ msgstr ""
 
 #: ../web-core/src/board/delete-later.ts
 msgid "Could not delete. The tasks are back on the board."
+msgstr ""
+
+#: ../web-core/src/docs/vault-export.ts
+msgid "Could not export the doc."
 msgstr ""
 
 #: ../web-core/src/docs/vault-export.ts
@@ -6335,6 +6342,10 @@ msgstr ""
 msgid "HTML"
 msgstr ""
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "HTML (.html)"
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #~ msgid "iCalendar file"
 #~ msgstr ""
@@ -6385,6 +6396,10 @@ msgstr ""
 #~ msgid "Import .ics"
 #~ msgstr ""
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Import and export"
+msgstr ""
+
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #~ msgid "Import events"
 #~ msgstr ""
@@ -6397,9 +6412,9 @@ msgstr ""
 #~ msgid "Import Markdown file"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/docs/new-doc-dialog.tsx
-#~ msgid "Import Markdown file…"
-#~ msgstr ""
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Import Markdown file…"
+msgstr ""
 
 #. placeholder {0}: name()
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
@@ -6418,12 +6433,18 @@ msgstr ""
 msgid "Import vault"
 msgstr ""
 
+#: ../../apps/web/src/docs/workspace.tsx
 #: ../web-core/src/actions/folders.ts
 msgid "Import vault here…"
 msgstr ""
 
 #: ../../apps/web/src/docs/vault/vault-menu.tsx
 msgid "Import vault…"
+msgstr ""
+
+#. placeholder {0}: doc.title
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Imported “{0}”"
 msgstr ""
 
 #. placeholder {0}: props.name
@@ -7295,6 +7316,10 @@ msgstr ""
 msgid "Left channel"
 msgstr ""
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Left out of its front matter: {left}"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "Left sidebar"
 #~ msgstr ""
@@ -7786,6 +7811,10 @@ msgstr ""
 
 #: ../web-core/src/actions/docs.ts
 msgid "Markdown"
+msgstr ""
+
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Markdown (.md)"
 msgstr ""
 
 #: ../../apps/web/src/docs/source/source-view.tsx
@@ -13292,9 +13321,9 @@ msgstr ""
 #~ msgid "Summary of unread messages"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
-#~ msgid "Swap panes"
-#~ msgstr ""
+#: ../../apps/web/src/docs/pane-bar.tsx
+msgid "Swap panes"
+msgstr ""
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Switch"
@@ -14030,6 +14059,10 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "The logo, accent colour and default theme shown to everyone in the workspace."
 #~ msgstr ""
+
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "The Markdown file could not be imported."
+msgstr ""
 
 #: ../web-core/src/actions/chat.ts
 msgid "The message is removed for everyone."
@@ -15506,8 +15539,8 @@ msgid "Vault downloaded."
 msgstr ""
 
 #: ../../apps/web/src/docs/vault/vault-menu.tsx
-msgid "Vault import and export"
-msgstr ""
+#~ msgid "Vault import and export"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Verified"

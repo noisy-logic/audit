@@ -45,8 +45,8 @@ descriptions and comments:
 Pasting text that reads as Markdown inserts it formatted; text copied from a web page or another
 editor keeps its formatting, and plain sentences stay plain. Images from other sites become links,
 since only uploaded files are shown as images. **Copy as Markdown** copies the selection (next to
-**Comment on selection**), the whole document (in the document header), or the selection or whole
-text of a description or comment (toolbar).
+**Comment on selection**), or the whole document (**Copy as Markdown** in its **…** menu). In a
+description or comment, select the text first (Ctrl/⌘ A for all of it).
 
 Links are underlined in the link colour. While editing, a click places the cursor in the link and
 Ctrl/⌘-click opens it; in reading mode and everywhere text is shown read-only, a click opens it.
@@ -211,10 +211,12 @@ holds anything. Folders and notes share one order inside their folder.
   **Collapse all** closes every folder.
 - The explorer's header has **New document**, **New folder**, **Change sort order**, **Collapse
   all** and **More file actions**: a new document from a template, in another project or as
-  today's daily note, **Reveal the open document**, and **Import vault…** and **Export**.
+  today's daily note, **Reveal the open document**, and **Import Markdown file…**, **Import vault…** and **Export**. An imported
+  Markdown file opens in a tab of its own; front matter it could not keep is named in a notice.
 - Right-click a row, or press its **…** button, for its menu: **Open in new tab** and **Open to the
   side** for a note, **New document** and **New folder** inside a folder, **Rename**, **Move to…**
-  (search any folder by its path), **Export** as a vault, and **Delete**. With several rows
+  (search any folder by its path), **Export** (a note as Markdown or HTML, or as a vault), and
+  **Delete**. With several rows
   selected, **Move to…** and **Delete** act on all of them. A folder link opens the explorer on
   that folder (`/docs?folder=<id>`, or `/p/<address>/docs?folder=<id>` in a project).
 - **Delete** moves the note, or the folder with everything inside it, to the trash, and the notice
@@ -227,6 +229,7 @@ holds anything. Folders and notes share one order inside their folder.
   tab adds the folders that tell them apart.
 - Daily notes live in a **Daily notes** folder: your own (private to you) for your daily notes, and
   one per project for its shared daily note. audit creates it with the first daily note.
+- A note opened to the side has **Swap panes** and **Close split** in its bar.
 
 ### Keyboard and dragging
 
@@ -308,9 +311,10 @@ the timer.
 
 ## Export
 
-Export a document as Markdown or HTML from its menu. Markdown export is portable by default, for
-Obsidian and other tools; `?mode=lossless` on the export URL keeps every link target and block id
-so a re-import gives back the same document. Its aliases and properties are written as YAML front
+Export a document as Markdown or HTML from its menu (**Export** in its **…** menu or its row's
+menu); **Copy as Markdown** in the same menu copies the whole document. Markdown export is portable
+by default, for Obsidian and other tools; `?mode=lossless` on the export URL keeps every link
+target and block id so a re-import gives back the same document. Its aliases and properties are written as YAML front
 matter, and a Markdown import reads them back; anything the import cannot carry over (an invalid
 value, a link to something you cannot see) is listed after the import. See
 [Markdown dialect](./markdown.md#front-matter) for the syntax.
