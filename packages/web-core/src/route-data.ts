@@ -8,7 +8,7 @@ import type { QueryClient } from "@tanstack/query-core"
 import type { SearchQuery } from "@audit/domain/search/schema"
 import type { BoardPage, ListTasksQuery } from "@audit/domain/tasks/schema"
 import { readSlug } from "@audit/domain/projects/refs"
-import type { ChannelId, MessageId } from "@audit/domain/ids"
+import type { BoardId, ChannelId, MessageId } from "@audit/domain/ids"
 import { callApi } from "./api.ts"
 import { chatLandingChannelId, readLastChannel } from "./chat/model.ts"
 import { channelQuery, channelsQuery } from "./chat/queries.ts"
@@ -119,17 +119,19 @@ const seedBoardPage = (queryClient: QueryClient, page: BoardPage, filters: ListT
  * project list it is found in. The first time a project's board is read on this page (its labels are
  * not in the cache), the board, its labels and saved filters come in one answer by address, with
  * the canonical slug: on a first load the page knows the address long before the ids. After that
- * each is read by its id, as the page reads them.
+ * each is read by its id, as the page reads them. `board` names another of the project's boards
+ * than the one it opens with; that one's view is read by its id alongside.
  */
 export const loadBoard = (
   queryClient: QueryClient,
   address: string,
   filters: ListTasksQuery,
+  board?: string,
 ): Promise<void> => {
   const project = queryClient
     .getQueryData(projectsQuery.queryKey)
     ?.find((candidate) => candidate.slug === readSlug(address))
-  const boardId = project?.defaultBoardId ?? null
+  const boardId = (board as BoardId | undefined) ?? project?.defaultBoardId ?? null
   const own =
     project !== undefined &&
     boardId !== null &&
@@ -143,6 +145,14 @@ export const loadBoard = (
           callApi((api) => api.tasks.boardPage({ params: { address }, query: filters })).then(
             (page) => seedBoardPage(queryClient, page, filters),
           ),
+          ...(board === undefined
+            ? []
+            : [
+                queryClient.ensureQueryData({
+                  ...boardViewQuery(board as BoardId, filters),
+                  retry: false,
+                }),
+              ]),
         ]
   return settled([
     ...own,

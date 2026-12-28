@@ -48,3 +48,87 @@ test("a label is added, and deleting asks for the project's name", async ({ page
   await expect(page).toHaveURL(/\/projects$/)
   await expect(page.getByRole("link", { name: projectName })).toHaveCount(0)
 })
+
+test("the lead and the role of everyone else apply at once", async ({ page }) => {
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Led project"),
+  })
+  await page.goto(`/p/${project.slug}/settings`)
+
+  await page.getByRole("combobox", { name: "Project lead" }).click()
+  // Whoever makes a project leads it at first.
+  await page.getByRole("option", { name: "No lead", exact: true }).click()
+  await expect(page.getByText("Lead changed")).toBeVisible()
+
+  await page.getByRole("combobox", { name: "Role of everyone else in the workspace" }).click()
+  await page.getByRole("option", { name: "Viewer", exact: true }).click()
+  await expect(page.getByText("Role changed")).toBeVisible()
+
+  const saved = await api<{ leadUserId: string | null; memberRole: string }>(
+    page.request,
+    "GET",
+    `/api/projects/${project.id}`,
+  )
+  expect(saved.leadUserId).toBeNull()
+  expect(saved.memberRole).toBe("viewer")
+})
+
+test("a second board is made, switched to from the board, renamed, restricted and deleted", async ({
+  page,
+}) => {
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Two boards"),
+  })
+  await page.goto(`/p/${project.slug}/settings`)
+  const boards = page.getByRole("table", { name: "Boards" })
+  await page.getByRole("button", { name: "New board", exact: true }).click()
+  const create = page.getByRole("dialog", { name: "New board" })
+  await create.getByLabel("Board name").fill("Roadmap")
+  await create.getByRole("button", { name: "Create board" }).click()
+  await expect(boards.getByText("Roadmap", { exact: true })).toBeVisible()
+
+  // The board's trail switches to it, and the address keeps it.
+  await page.goto(`/p/${project.slug}/board`)
+  await page.getByRole("button", { name: /Switch board/ }).click()
+  await page.getByRole("menuitemradio", { name: "Roadmap" }).click()
+  await expect(page).toHaveURL(/board=/)
+  await expect(page.getByRole("button", { name: /^Roadmap Switch board/ })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("button", { name: /^Roadmap Switch board/ })).toBeVisible()
+
+  // A phone shows no trail: the project's name in its top bar opens the boards.
+  await page.setViewportSize({ width: 375, height: 812 })
+  const phoneSwitch = page.getByRole("button", { name: /Switch board$/ })
+  await expect(phoneSwitch).toHaveCount(1)
+  await phoneSwitch.click()
+  await expect(page.getByRole("menuitemradio", { name: "Roadmap" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  )
+  await page.getByRole("menuitemradio").filter({ hasNotText: "Roadmap" }).click()
+  await expect(page).not.toHaveURL(/board=/)
+  await page.setViewportSize({ width: 1280, height: 720 })
+
+  await page.goto(`/p/${project.slug}/settings`)
+  await page.getByRole("button", { name: "More actions: Roadmap", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click()
+  const rename = page.getByRole("dialog", { name: "Rename Roadmap" })
+  await rename.getByLabel("Board name").fill("Later")
+  await rename.getByRole("button", { name: "Rename", exact: true }).click()
+  await expect(boards.getByText("Later", { exact: true })).toBeVisible()
+
+  await boards.getByRole("switch", { name: "Restrict Later" }).press("Space")
+  await expect(page.getByText("Board restricted")).toBeVisible()
+  await page.getByRole("button", { name: "More actions: Later", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Who may see it", exact: true }).click()
+  await expect(page.getByRole("dialog", { name: "Who may see Later" })).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "More actions: Later", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Delete board", exact: true }).click()
+  await page
+    .getByRole("alertdialog", { name: "Delete the board Later?" })
+    .getByRole("button", { name: "Delete board" })
+    .click()
+  await expect(boards.getByText("Later", { exact: true })).toHaveCount(0)
+})

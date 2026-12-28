@@ -9,8 +9,10 @@ export const Route = createFileRoute("/_app/p/$slug/board")({
   staticData: { screen: true, opens: ["project", "board"] },
   validateSearch: strictSearch<BoardSearch>(validateSearch),
   // The filters of the address it opens with; later changes are the page's own requests.
-  loader: ({ context, params, location }) =>
-    loadBoard(context.queryClient, params.slug, filtersOf(validateSearch(location.search))),
+  loader: ({ context, params, location }) => {
+    const search = validateSearch(location.search)
+    return loadBoard(context.queryClient, params.slug, filtersOf(search), search.board)
+  },
   // A slow first load shows the board's outline, not an empty frame.
   pendingComponent: ProjectSkeleton,
   component: () => {

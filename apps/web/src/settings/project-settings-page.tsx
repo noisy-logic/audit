@@ -1,3 +1,4 @@
+import type { UserId } from "@audit/domain/ids"
 import type { BoardColumn, ColumnCategory, Label } from "@audit/domain/projects/schema"
 import type { ResourceRole } from "@audit/domain/roles"
 import { slugify } from "@audit/domain/projects/slug"
@@ -32,13 +33,10 @@ import { ComponentSettingsPanel } from "../components/component-settings.tsx"
 import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { SchemaSettingsForm } from "../store/schema-form.tsx"
 import { Allowed, applyChange, SettingsScreen, usePending } from "./frame.tsx"
+import { BoardPicker, BoardsSection, roleOptions } from "./project-boards.tsx"
 
-const roleOptions = (): ReadonlyArray<{ value: ResourceRole; label: string }> => [
-  { value: "viewer", label: t`Viewer` },
-  { value: "commenter", label: t`Commenter` },
-  { value: "editor", label: t`Editor` },
-  { value: "manager", label: t`Manager` },
-]
+/** The lead's picker value for "no lead". */
+const NO_LEAD = "none"
 
 const categoryOptions = (): ReadonlyArray<{ value: ColumnCategory; label: string }> => [
   { value: "backlog", label: t`Backlog` },
@@ -91,7 +89,15 @@ export const ProjectSettingsPage = () => {
     })
   }
 
-  const update = (payload: { visibility?: "workspace" | "restricted" }, success: string) =>
+  const members = useQuery(() => membersQuery)
+  const update = (
+    payload: {
+      visibility?: "workspace" | "restricted"
+      memberRole?: ResourceRole
+      leadUserId?: UserId | null
+    },
+    success: string,
+  ) =>
     void applyChange(
       () =>
         callApi((api) =>
@@ -139,10 +145,39 @@ export const ProjectSettingsPage = () => {
         </form>
 
         <SettingsSection
+          title={t`Lead`}
+          description={t`The person who answers for the project. Shown on the projects list.`}
+        >
+          <div class="px-4 py-3">
+            <Combobox
+              label={t`Project lead`}
+              class="sm:w-72"
+              value={project().leadUserId ?? NO_LEAD}
+              options={[
+                { value: NO_LEAD, label: t`No lead` },
+                ...(members.data ?? [])
+                  .filter((member) => member.deactivatedAt === null)
+                  .map((member) => ({
+                    value: member.userId,
+                    label: member.displayName,
+                    description: member.email,
+                  })),
+              ]}
+              onChange={(value) =>
+                update(
+                  { leadUserId: value === NO_LEAD ? null : (value as UserId) },
+                  t`Lead changed`,
+                )
+              }
+            />
+          </div>
+        </SettingsSection>
+
+        <SettingsSection
           title={t`Visibility`}
           description={t`Applies at once. Admins always see that a restricted project exists, not what is inside.`}
         >
-          <div class="px-4 py-3">
+          <div class="flex flex-col gap-4 px-4 py-3">
             <RadioGroup
               label={t`Who can see it`}
               value={project().visibility}
@@ -154,10 +189,21 @@ export const ProjectSettingsPage = () => {
                 { value: "restricted", label: t`Only people added to it` },
               ]}
             />
+            <Show when={project().visibility === "workspace"}>
+              <Select
+                label={t`Role of everyone else in the workspace`}
+                help={t`What members not added below may do in the project.`}
+                class="sm:w-72"
+                value={project().memberRole}
+                options={roleOptions()}
+                onChange={(value) => update({ memberRole: value as ResourceRole }, t`Role changed`)}
+              />
+            </Show>
           </div>
         </SettingsSection>
 
         <PeopleSection />
+        <BoardsSection />
         <ColumnsSection />
         <LabelsSection />
 
@@ -426,8 +472,10 @@ const ColumnsSection = () => {
   const queryClient = useQueryClient()
   const boards = useQuery(() => boardsQuery(project().id))
   const [removing, setRemoving] = createSignal<BoardColumn | null>(null)
+  const [chosen, setChosen] = createSignal<string>()
   const board = () =>
-    boards.data?.find((entry) => entry.id === project().defaultBoardId) ?? boards.data?.[0]
+    boards.data?.find((entry) => entry.id === (chosen() ?? project().defaultBoardId)) ??
+    boards.data?.[0]
   const columns = () => board()?.columns ?? []
   const refresh = () =>
     Promise.all([
@@ -488,6 +536,7 @@ const ColumnsSection = () => {
         </Button>
       }
     >
+      <BoardPicker boards={boards.data ?? []} value={board()?.id} onChange={setChosen} />
       <For each={columns()}>
         {(column, index) => (
           <div class="flex flex-wrap items-center gap-2 px-4 py-2">
