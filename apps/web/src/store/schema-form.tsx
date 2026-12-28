@@ -95,7 +95,13 @@ export const SchemaSettingsForm = (props: {
       <form onSubmit={save}>
         <SettingsSection
           title={props.title ?? props.componentId}
-          description={t`Settings this component declares.`}
+          description={
+            props.scope === "project"
+              ? t`How it works in this project.`
+              : props.scope === "user"
+                ? t`How it works for you.`
+                : t`How it works in the workspace.`
+          }
           footer={
             <Button
               type="submit"

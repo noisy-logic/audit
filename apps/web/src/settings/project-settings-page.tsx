@@ -28,6 +28,7 @@ import Plus from "lucide-solid/icons/plus"
 import Trash from "lucide-solid/icons/trash"
 import { createSignal, createUniqueId, For, Show } from "solid-js"
 import { projectRights, useProject } from "../projects/project-context.tsx"
+import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { SchemaSettingsForm } from "../store/schema-form.tsx"
 import { Allowed, applyChange, SettingsScreen, usePending } from "./frame.tsx"
 
@@ -52,6 +53,7 @@ const categoryOptions = (): ReadonlyArray<{ value: ColumnCategory; label: string
  */
 export const ProjectSettingsPage = () => {
   const project = useProject()
+  useProjectTopBar({ project, page: () => t`Settings`, path: () => "settings" })
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const nameId = createUniqueId()
@@ -101,6 +103,7 @@ export const ProjectSettingsPage = () => {
     <Allowed when={projectRights(project()).manage} title={t`Project settings`}>
       <SettingsScreen
         title={t`Project settings`}
+        ownTopBar
         description={t`How ${project().name ?? ""} is named, who is in it and how its board is laid out.`}
       >
         <form onSubmit={rename}>
@@ -450,7 +453,6 @@ const ColumnsSection = () => {
       description={t`The board's columns, left to right. The kind says whether a task in it is open or done.`}
       action={
         <Button
-          size="sm"
           icon={Plus}
           disabled={board() === undefined}
           onClick={() => {
@@ -567,10 +569,9 @@ const LabelsSection = () => {
   return (
     <SettingsSection
       title={t`Labels`}
-      description={t`Tags for the project's tasks. Renaming one renames it on every task.`}
+      description={t`Coloured labels the project's tasks can carry, apart from #tags. Renaming one renames it on every task.`}
       action={
         <Button
-          size="sm"
           icon={Plus}
           onClick={() =>
             void applyChange(

@@ -102,10 +102,10 @@ export const BoardView = Schema.Struct({
 export type BoardView = typeof BoardView.Type
 
 /**
- * A due-date window relative to today: past due, due today, due in the next seven days; or no
- * due date at all (`none`).
+ * A due-date window relative to today: past due, due today, due in the next seven days, late or
+ * due in the next seven days (`soon`, what home lists as due); or no due date at all (`none`).
  */
-export const DuePreset = Schema.Literals(["overdue", "today", "week", "none"])
+export const DuePreset = Schema.Literals(["overdue", "today", "week", "soon", "none"])
 export type DuePreset = typeof DuePreset.Type
 
 /** `YYYY-MM-DD` of `date` in UTC, the calendar day due dates are stored on. */
@@ -128,6 +128,8 @@ export const dueWindow = (
       return { dueAfter: day(0), dueBefore: day(1) }
     case "week":
       return { dueAfter: day(0), dueBefore: day(7) }
+    case "soon":
+      return { dueBefore: day(7) }
     case "none":
       return {}
   }

@@ -28,8 +28,11 @@ with filters, an object page) to judge density.
 - The kit shows a few words of its own (Close, Clear, Showing N of M); pass translations with
   `<KitProvider strings={…}>`.
 - Tables: give the object key `kind: "key"` (its own narrow muted column) and let the first other
-  column be the title. With `phone="stack"` each row becomes two lines on phones: key and title,
-  then the other values; mark values that need their header with `phone: "labelled"`.
+  column be the title. With `phone="stack"` each row becomes two lines on phones, and wherever
+  the table itself is narrower than 640 px (a tablet with the sidebar open): key and title, then
+  the other values; mark values that need their header with `phone: "labelled"`.
+- Empty states (`EmptyState`) are a glyph, a title and a line with no box around them; inside a
+  section, a plain line says it instead.
 - The board is built from `Board`, `BoardColumn` (count, limit, add, menu, collapsed, empty),
   `BoardCard` (key, title, tags, due, priority, people, comments, subtasks, parent, selected, dragging)
   and `DropIndicator`.

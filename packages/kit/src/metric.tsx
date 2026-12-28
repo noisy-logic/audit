@@ -20,8 +20,11 @@ export type MetricTileProps = {
 export const MetricTile = (props: MetricTileProps) => (
   <div class={cx("flex min-w-0 flex-col gap-1 p-4", props.class)}>
     <p class="truncate text-xs text-fg-subtle">{props.label}</p>
-    <p class="flex items-baseline gap-1">
-      <span class="text-2xl font-semibold text-fg-strong tabular-nums">{props.value}</span>
+    {/* A value keeps its unit on its line ("65.1 kB"); short of room, the unit wraps under it. */}
+    <p class="flex flex-wrap items-baseline gap-x-1">
+      <span class="text-2xl font-semibold whitespace-nowrap text-fg-strong tabular-nums">
+        {props.value}
+      </span>
       <Show when={props.unit}>
         <span class="text-base text-fg-subtle">{props.unit}</span>
       </Show>

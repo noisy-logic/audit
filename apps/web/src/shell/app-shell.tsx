@@ -17,12 +17,7 @@ import { projectsQuery } from "@audit/web-core/queries"
 import { quickFindQuery } from "@audit/web-core/search"
 import { registerHelpShortcut, openShortcutsHelp } from "@audit/web-core/shortcuts/help-store"
 import { registerNavigationShortcuts } from "@audit/web-core/shortcuts/navigation"
-import {
-  rememberWorkspacePath,
-  sidebarBackPath,
-  sidebarCollapsed,
-  sidebarWidth,
-} from "@audit/web-core/sidebar"
+import { sidebarCollapsed, sidebarWidth } from "@audit/web-core/sidebar"
 import { signOut } from "@audit/web-core/sign-out-flow"
 import { resolveTheme } from "@audit/web-core/theme"
 import { t } from "@lingui/core/macro"
@@ -43,7 +38,6 @@ import {
   on,
   onCleanup,
   onMount,
-  untrack,
   type Accessor,
   type JSX,
 } from "solid-js"
@@ -133,15 +127,9 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
       if (previous !== undefined) setDirection(next === "workspace" ? "back" : "forward")
     }),
   )
-  // "Back" leads to the workspace page the project was entered from; a project opened by its
-  // address goes back to Projects, its parent in the breadcrumb.
-  createEffect(() => {
-    if (view() === "workspace") rememberWorkspacePath(location().href)
-  })
-  const backHref = createMemo(() => {
-    view()
-    return untrack(() => sidebarBackPath()) ?? "/projects"
-  })
+  // "Back" leads to the view's parent, named the same every time: a project's is Projects, as in
+  // its breadcrumb; the admin console's and the settings' is Home. The browser's Back keeps history.
+  const backHref = () => (view() === "project" ? "/projects" : "/")
   // A navigation closes the phone drawer.
   createEffect(on(pathname, () => setDrawer(false), { defer: true }))
 

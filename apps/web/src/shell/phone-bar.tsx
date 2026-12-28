@@ -11,42 +11,52 @@ const tab =
 
 /**
  * The phone's bottom bar: the main places, search, and More, which opens the sidebar as a
- * drawer (the project's views inside a project).
+ * drawer (the project's views inside a project). On a page none of the tabs holds (Mail, a
+ * project, Admin) More is the current tab: the page is one of those it opens.
  */
 export const PhoneBar = (props: {
   entries: Accessor<ReadonlyArray<NavEntry>>
   pathname: string
   onMore: () => void
-}) => (
-  <nav
-    aria-label={t`Primary`}
-    data-phone-bar=""
-    class="flex shrink-0 items-stretch gap-1 border-t border-line bg-surface px-2 pt-1 pb-(--safe-bottom) md:hidden"
-  >
-    <For each={props.entries()}>
-      {(entry) => {
-        const Glyph = navIcon(entry.icon)
-        return (
-          <a
-            href={entryPath(entry, undefined)}
-            class={tab}
-            aria-current={isEntryActive(entry, props.pathname, undefined) ? "page" : undefined}
-          >
-            <Glyph size={20} aria-hidden="true" />
-            <span class="max-w-full truncate short:sr-only">
-              {(entry.tabLabel ?? entry.label)()}
-            </span>
-          </a>
-        )
-      }}
-    </For>
-    <button type="button" class={tab} onClick={openCommandPalette}>
-      <Search size={20} aria-hidden="true" />
-      <span class="short:sr-only">{t`Search`}</span>
-    </button>
-    <button type="button" class={tab} onClick={() => props.onMore()}>
-      <Ellipsis size={20} aria-hidden="true" />
-      <span class="short:sr-only">{t`More`}</span>
-    </button>
-  </nav>
-)
+}) => {
+  const elsewhere = () =>
+    !props.entries().some((entry) => isEntryActive(entry, props.pathname, undefined))
+  return (
+    <nav
+      aria-label={t`Primary`}
+      data-phone-bar=""
+      class="flex shrink-0 items-stretch gap-1 border-t border-line bg-surface px-2 pt-1 pb-(--safe-bottom) md:hidden"
+    >
+      <For each={props.entries()}>
+        {(entry) => {
+          const Glyph = navIcon(entry.icon)
+          return (
+            <a
+              href={entryPath(entry, undefined)}
+              class={tab}
+              aria-current={isEntryActive(entry, props.pathname, undefined) ? "page" : undefined}
+            >
+              <Glyph size={20} aria-hidden="true" />
+              <span class="max-w-full truncate short:sr-only">
+                {(entry.tabLabel ?? entry.label)()}
+              </span>
+            </a>
+          )
+        }}
+      </For>
+      <button type="button" class={tab} onClick={openCommandPalette}>
+        <Search size={20} aria-hidden="true" />
+        <span class="short:sr-only">{t`Search`}</span>
+      </button>
+      <button
+        type="button"
+        class={tab}
+        aria-current={elsewhere() ? "page" : undefined}
+        onClick={() => props.onMore()}
+      >
+        <Ellipsis size={20} aria-hidden="true" />
+        <span class="short:sr-only">{t`More`}</span>
+      </button>
+    </nav>
+  )
+}

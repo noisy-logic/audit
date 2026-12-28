@@ -230,7 +230,8 @@ export const TaskTable = (props: {
                                       : "bg-surface ring-control",
                                     !selecting() &&
                                       !isSelected(id()) &&
-                                      "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
+                                      // A touch screen has no hover to bring the box up: it shows there always.
+                                      "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
                                   )}
                                   onClick={() => props.selection.toggle(id(), !isSelected(id()))}
                                 >

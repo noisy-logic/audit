@@ -568,10 +568,13 @@ const allEntries = createStore<ReadonlyArray<NavEntry>>(BUILT_IN_ENTRIES)
 /** Every entry: built-in and of the features. */
 export const navigationEntries: Readable<ReadonlyArray<NavEntry>> = allEntries
 
-/** The built-in entries with the features' placed among them. */
+/**
+ * The built-in entries with the features' placed among them. Placed in the order of their ids, not
+ * of registration, so the rows keep their order whichever component loads first.
+ */
 const withFeatures = (): ReadonlyArray<NavEntry> => {
   const entries: Array<NavEntry> = [...BUILT_IN_ENTRIES]
-  for (const entry of featureEntries) {
+  for (const entry of featureEntries.toSorted((a, b) => b.id.localeCompare(a.id))) {
     const { after, ...navEntry } = entry
     const anchor =
       after === undefined

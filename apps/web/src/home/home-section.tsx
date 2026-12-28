@@ -5,7 +5,8 @@ import { type JSX, Show } from "solid-js"
 /** A section: a quiet heading with an optional count and a link to the page that has it all. */
 export const Section = (props: {
   title: string
-  count?: number
+  /** A number, or a short count in words ("105 open") where a bare number would be unclear. */
+  count?: number | string
   countLabel?: string
   more?: { href: string; label: string }
   children: JSX.Element

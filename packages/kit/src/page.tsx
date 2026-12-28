@@ -2,7 +2,17 @@ import { Breadcrumbs as Base } from "@kobalte/core/breadcrumbs"
 import Check from "lucide-solid/icons/check"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Star from "lucide-solid/icons/star"
-import { createEffect, createMemo, createSignal, For, on, onMount, Show, type JSX } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+} from "solid-js"
 import type { Icon } from "./button.tsx"
 import { SearchField } from "./field.tsx"
 import { Popover } from "./popover.tsx"
@@ -48,11 +58,12 @@ export const PageHeader = (props: PageHeaderProps) => {
   const compact = () => props.size === "compact"
   let heading: HTMLHeadingElement | undefined
   // Compact, the title gives way to the toolbar down to 112 px, or its whole width when shorter
-  // (a fixed minimum would leave a gap after a short name), and no further. Measured again when
-  // the title changes and once the fonts are in.
-  const [titleKeeps, setTitleKeeps] = createSignal(0)
+  // (a fixed minimum would leave a gap after a short name), and no further. Measured whenever the
+  // heading's box changes: a page drawn before it is shown (a pending route) measures 0 at first,
+  // and the fonts or the title may change after.
+  const [titleKeeps, setTitleKeeps] = createSignal(TITLE_KEEPS)
   const keepTitle = () => {
-    if (heading === undefined || !compact()) return
+    if (heading === undefined || !compact() || heading.scrollWidth === 0) return
     setTitleKeeps(Math.min(TITLE_KEEPS, heading.scrollWidth))
   }
   createEffect(
@@ -61,15 +72,21 @@ export const PageHeader = (props: PageHeaderProps) => {
       () => requestAnimationFrame(keepTitle),
     ),
   )
-  onMount(() => void document.fonts?.ready.then(keepTitle))
+  onMount(() => {
+    if (heading === undefined || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(keepTitle)
+    observer.observe(heading)
+    onCleanup(() => observer.disconnect())
+  })
   return (
     <header class={cx("flex min-w-0 flex-col gap-1.5", compact() && "@container", props.class)}>
       <div
         class={cx(
           "flex min-h-9 min-w-0 items-center",
-          // One row when compact: the toolbar wraps inside itself, once the title has given way. On
-          // phones the toolbar takes a row of its own.
-          compact() ? "gap-3 max-md:flex-wrap" : "flex-wrap gap-x-4 gap-y-3",
+          // One row when compact: the toolbar wraps inside itself, once the title has given way.
+          // Where the header itself is narrow (a phone, a tablet with the sidebar open), the
+          // toolbar takes a row of its own under the title and the actions.
+          compact() ? "gap-3 @max-[37.5rem]:flex-wrap" : "flex-wrap gap-x-4 gap-y-3",
         )}
       >
         <div
@@ -121,7 +138,8 @@ export const PageHeader = (props: PageHeaderProps) => {
           <Show when={props.count ?? props.subtitle}>
             <span
               class={cx(
-                compact() ? "text-base @max-header:sr-only" : "text-lg",
+                // The count gives way to the toolbar beside the title; on a row of its own again.
+                compact() ? "text-base @min-[37.5rem]:@max-header:sr-only" : "text-lg",
                 "min-w-0 truncate text-fg-subtle",
                 props.count !== undefined && "shrink-0 tabular-nums",
               )}
@@ -131,7 +149,9 @@ export const PageHeader = (props: PageHeaderProps) => {
           </Show>
         </div>
         <Show when={compact() && props.toolbar}>
-          <div class="flex min-w-0 flex-auto items-center max-md:basis-full">{props.toolbar}</div>
+          <div class="flex min-w-0 flex-auto items-center @max-[37.5rem]:order-last @max-[37.5rem]:basis-full">
+            {props.toolbar}
+          </div>
         </Show>
         <Show when={props.actions}>
           <div class="ms-auto flex shrink-0 flex-wrap items-center gap-2">{props.actions}</div>
@@ -170,6 +190,10 @@ export type BreadcrumbsProps = {
   objectHref?: string
   /** A view of the object ("Board"), after it; it is then the current page. */
   page?: JSX.Element
+  /** The view's own page, when `after` goes deeper (a doc in a project's docs). */
+  pageHref?: string
+  /** Steps after the view (a doc's folders), as `<li>` items; the last is the current page. */
+  after?: JSX.Element
   /** Other objects of the type, offered by the ⌃⌄ switcher. */
   siblings?: ReadonlyArray<Sibling>
   /**
@@ -256,10 +280,15 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
               <Base.Separator />
             </li>
             <li class="flex shrink-0 items-center max-sm:hidden">
-              <Base.Link current class="px-1 text-fg-strong">
+              <Base.Link
+                current={props.pageHref === undefined}
+                href={props.pageHref}
+                class="rounded-md px-1 text-fg-subtle hover:text-fg data-current:text-fg-strong"
+              >
                 {props.page}
               </Base.Link>
             </li>
+            {props.after}
           </Show>
         </Show>
       </ol>

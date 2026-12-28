@@ -5,6 +5,7 @@ import { Dialog } from "@audit/kit/dialog"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { Input } from "@audit/kit/field"
 import { SkeletonText } from "@audit/kit/skeleton"
+import { button, cx } from "@audit/kit/recipes.ts"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { DataTable } from "@audit/kit/table"
 import { entityActions } from "@audit/web-core/actions/entity"
@@ -15,18 +16,21 @@ import { formatDate } from "@audit/web-core/format"
 import { membersQuery, sessionQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
-import { Link, useNavigate } from "@tanstack/solid-router"
+import { Link, useNavigate, useRouter } from "@tanstack/solid-router"
 import Hash from "lucide-solid/icons/hash"
+import UserPlus from "lucide-solid/icons/user-plus"
 import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js"
 import { actionEntries } from "../actions/entity-menu.tsx"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { Allowed, applyChange, SettingsScreen } from "../settings/frame.tsx"
+import { hasScreen } from "../shell/nav.ts"
 import { roleName, LinkField } from "./people-shared.tsx"
 
 /** Members and guests, with each one's actions; sign-ups waiting for approval above them. */
 export const AdminMembersPage = () => {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const router = useRouter()
   const session = useQuery(() => sessionQuery)
   const members = useQuery(() => membersQuery)
   const signups = useQuery(() => ({
@@ -82,6 +86,14 @@ export const AdminMembersPage = () => {
         title={t`Members`}
         description={t`Everyone in the workspace, their role and how they sign in.`}
         wide
+        actions={
+          <Show when={hasScreen(router, "/admin/invites")}>
+            <a href="/admin/invites" class={cx(button("primary"), "gap-2")}>
+              <UserPlus size={16} aria-hidden="true" />
+              {t`Invite people`}
+            </a>
+          </Show>
+        }
       >
         <Show when={(signups.data ?? []).length > 0}>
           <SettingsSection

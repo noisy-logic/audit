@@ -34,29 +34,66 @@ import { applyChange, Allowed, LoadFailed, SettingsScreen, usePending } from "..
 import { ComponentEventsDialog } from "./component-events.tsx"
 import { SchemaSettingsForm } from "./schema-form.tsx"
 
-/** What a component adds to the app, in a few words each. */
-const contributionList = (
+/** What a component adds to the app, grouped by kind: the kind in a word or two, then the names. */
+type Contribution = { readonly kind: string; readonly names: ReadonlyArray<string> }
+
+const contributionGroups = (
   contributes: ComponentContributions | undefined,
-): ReadonlyArray<string> => {
+): ReadonlyArray<Contribution> => {
   if (contributes === undefined) return []
   const text = (value: Parameters<typeof localized>[0]) => localized(value, i18n.locale)
-  const out: Array<string> = []
-  for (const entry of contributes.navigation ?? []) out.push(t`A page: ${text(entry.label)}`)
-  if (contributes.search !== undefined)
-    out.push(t`Search results: ${text(contributes.search.title)}`)
-  for (const entry of contributes.notifications ?? [])
-    out.push(t`Notifications: ${text(entry.title)}`)
-  for (const entry of contributes.slashCommands ?? [])
-    out.push(t`A slash command: ${text(entry.title)}`)
-  for (const entry of contributes.docBlocks ?? []) out.push(t`A doc block: ${text(entry.title)}`)
-  for (const entry of contributes.itemTypes ?? []) out.push(t`Items: ${text(entry.title)}`)
-  for (const entry of contributes.permissions ?? []) out.push(t`A permission: ${text(entry.title)}`)
   const settings = contributes.settings
-  if (settings?.workspace !== undefined) out.push(t`Workspace settings`)
-  if (settings?.user !== undefined) out.push(t`Personal settings`)
-  if (settings?.project !== undefined) out.push(t`Project settings`)
-  return out
+  const groups: ReadonlyArray<Contribution> = [
+    { kind: t`Pages`, names: (contributes.navigation ?? []).map((entry) => text(entry.label)) },
+    {
+      kind: t`Search results`,
+      names: contributes.search === undefined ? [] : [text(contributes.search.title)],
+    },
+    { kind: t`Items`, names: (contributes.itemTypes ?? []).map((entry) => text(entry.title)) },
+    {
+      kind: t`Notifications`,
+      names: (contributes.notifications ?? []).map((entry) => text(entry.title)),
+    },
+    {
+      kind: t`Slash commands`,
+      names: (contributes.slashCommands ?? []).map((entry) => text(entry.title)),
+    },
+    { kind: t`Doc blocks`, names: (contributes.docBlocks ?? []).map((entry) => text(entry.title)) },
+    {
+      kind: t`Permissions`,
+      names: (contributes.permissions ?? []).map((entry) => text(entry.title)),
+    },
+    {
+      kind: t`Settings`,
+      names: [
+        ...(settings?.workspace === undefined ? [] : [t`Workspace`]),
+        ...(settings?.user === undefined ? [] : [t`Personal`]),
+        ...(settings?.project === undefined ? [] : [t`Project`]),
+      ],
+    },
+  ]
+  return groups.filter((group) => group.names.length > 0)
 }
+
+/** One chip per kind: "Pages: Calendar", "Notifications: 4" with the names on hover and read out. */
+const ContributionChips = (props: { groups: ReadonlyArray<Contribution> }) => (
+  <ul aria-label={t`What it adds`} class="flex flex-wrap gap-1.5">
+    <For each={props.groups}>
+      {(group) => (
+        <li>
+          <Badge title={group.names.join(", ")}>
+            {group.names.length === 1
+              ? `${group.kind}: ${group.names[0]}`
+              : `${group.kind}: ${group.names.length}`}
+            <Show when={group.names.length > 1}>
+              <span class="sr-only"> ({group.names.join(", ")})</span>
+            </Show>
+          </Badge>
+        </li>
+      )}
+    </For>
+  </ul>
+)
 
 const statusText = (component: InstalledComponent) => {
   switch (component.status) {
@@ -234,10 +271,10 @@ export const StorePage = () => {
                           {component.permissions.map((entry) => text(entry.title)).join(" · ")}
                         </span>
                       </Show>
-                      <Show when={contributionList(contributesOf(component.id)).length > 0}>
-                        <span class="text-sm text-fg-subtle">
-                          {t`Adds: ${contributionList(contributesOf(component.id)).join(", ")}`}
-                        </span>
+                      <Show when={contributionGroups(contributesOf(component.id)).length > 0}>
+                        <ContributionChips
+                          groups={contributionGroups(contributesOf(component.id))}
+                        />
                       </Show>
                     </div>
                   ),
@@ -600,14 +637,19 @@ const InstallDialog = (props: {
                 </For>
               </ul>
             </section>
-            <Show when={contributionList(consent().manifest.contributes).length > 0}>
+            <Show when={contributionGroups(consent().manifest.contributes).length > 0}>
               <section class="flex flex-col gap-2">
                 <h3 class="text-base font-medium text-fg">{t`What it adds`}</h3>
-                <ul class="list-disc ps-5 text-sm text-fg">
-                  <For each={contributionList(consent().manifest.contributes)}>
-                    {(entry) => <li>{entry}</li>}
+                <dl class="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-sm">
+                  <For each={contributionGroups(consent().manifest.contributes)}>
+                    {(group) => (
+                      <>
+                        <dt class="text-fg-subtle">{group.kind}</dt>
+                        <dd class="text-fg">{group.names.join(", ")}</dd>
+                      </>
+                    )}
                   </For>
-                </ul>
+                </dl>
               </section>
             </Show>
             <p class="text-sm text-fg-subtle">

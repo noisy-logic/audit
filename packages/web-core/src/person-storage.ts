@@ -15,6 +15,7 @@ const SINGLE_KEYS = [
   "audit.sidebar.pins",
   "audit.myTasks.layout",
   "audit.chatStars",
+  "audit.sidebar.components",
 ] as const
 
 /** The last signed-in person, kept so an offline reload still opens the app (`sessionQuery`). */
@@ -34,11 +35,8 @@ const storage = (): Storage | undefined => {
   }
 }
 
-/**
- * The storage key of `base` for the signed-in person (`base` itself while nobody is known).
- * `audit.sidebar.back` lives in the tab's session storage, so nothing older needs adopting.
- */
-export const personKey = (base: (typeof SINGLE_KEYS)[number] | "audit.sidebar.back"): string =>
+/** The storage key of `base` for the signed-in person (`base` itself while nobody is known). */
+export const personKey = (base: (typeof SINGLE_KEYS)[number]): string =>
   person === null ? base : `${base}.${person}`
 
 /** Where the signed-in person's chat drafts start; a draft's own key follows it. */

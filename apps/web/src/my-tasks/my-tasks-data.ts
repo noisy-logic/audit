@@ -34,6 +34,8 @@ export const FOLDED_CATEGORIES: ReadonlyArray<ColumnCategory> = ["done", "cancel
 export interface MyTasksData extends GridData {
   readonly view: QuerySignal<MyTasksView>
   readonly shown: Accessor<number>
+  /** Of those, the ones still open: what home counts as the person's tasks. */
+  readonly open: Accessor<number>
   readonly bulk: (action: BulkAction) => Promise<unknown>
   /**
    * Moves cards to the first column of `category` on each one's board, and says so. Refused,
@@ -304,6 +306,11 @@ export const useMyTasksData = (
     memberNames,
     labelNames,
     shown: () => columns().reduce((sum, entry) => sum + entry.taskCount, 0),
+    open: () =>
+      columns().reduce(
+        (sum, entry) => (FOLDED_CATEGORIES.includes(entry.category) ? sum : sum + entry.taskCount),
+        0,
+      ),
     filtered,
     loading,
     loadNext,

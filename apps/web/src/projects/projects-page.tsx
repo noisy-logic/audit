@@ -1,6 +1,6 @@
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { Badge } from "@audit/kit/badge"
-import { Button } from "@audit/kit/button"
+import { Button, IconButton } from "@audit/kit/button"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { FilterBar, type ActiveFilters } from "@audit/kit/filter-bar"
 import { PageHeader } from "@audit/kit/page"
@@ -32,6 +32,7 @@ import { actionEntries } from "../actions/entity-menu.tsx"
 import { fromStore } from "../lib/reactive.ts"
 import { hasScreen } from "../shell/nav.ts"
 import { usePageTitle } from "../shell/page-title.ts"
+import { useTopBar } from "../shell/top-bar.tsx"
 import { NewProjectDialog } from "./new-project-dialog.tsx"
 
 /**
@@ -55,7 +56,22 @@ export const ProjectsPage = (props: {
   const canCreate = () => session.data?.permissions.workspace.includes("projects.create") === true
 
   usePageTitle(() => t`Projects`)
-  // No phone title in the top bar: the page's own heading is right under it.
+  // On phones the top bar names the page and holds "+", as on the board; the heading is read.
+  useTopBar({
+    actions: () => (
+      <Show when={canCreate()}>
+        <IconButton
+          class="md:hidden"
+          variant="primary"
+          label={t`New project`}
+          icon={Plus}
+          tooltip={false}
+          onClick={() => props.onCreatingChange(true)}
+        />
+      </Show>
+    ),
+    phone: { title: t`Projects` },
+  })
 
   const visible = () => (projects.data ?? []).filter((project) => !project.metadataOnly)
   const shared = createMemo(() => sharesName(visible()))
@@ -96,10 +112,12 @@ export const ProjectsPage = (props: {
     <div class={cx(page.frame, page.directory, "flex flex-col gap-6")}>
       <PageHeader
         title={t`Projects`}
+        phoneTitle={false}
         count={projects.isPending ? undefined : visible().length}
         actions={
           <Show when={canCreate()}>
             <Button
+              class="max-md:hidden"
               variant="primary"
               icon={Plus}
               collapse

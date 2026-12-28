@@ -22,16 +22,20 @@ export const SettingsScreen = (props: {
   actions?: JSX.Element
   badge?: JSX.Element
   wide?: boolean
+  /** The page puts its own content in the top bar (a project's crumb); the title stays here. */
+  ownTopBar?: boolean
   children: JSX.Element
 }) => {
   usePageTitle(() => props.title)
-  useTopBar({
-    phone: {
-      get title() {
-        return props.title
+  // On phones the top bar names the page, so the heading under it is read, not shown twice.
+  if (props.ownTopBar !== true)
+    useTopBar({
+      phone: {
+        get title() {
+          return props.title
+        },
       },
-    },
-  })
+    })
   return (
     <div class={cx(page.frame, props.wide ? page.directory : page.settings, "flex flex-col gap-6")}>
       <PageHeader
@@ -39,6 +43,7 @@ export const SettingsScreen = (props: {
         description={props.description}
         actions={props.actions}
         badge={props.badge}
+        phoneTitle={props.ownTopBar === true}
       />
       {props.children}
     </div>

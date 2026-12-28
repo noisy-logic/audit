@@ -34,9 +34,11 @@ export const InboxRow = (props: {
   const snippet = () => snippetOf(latest())
   const unread = () => props.group.unread > 0
   return (
+    // The row's link reaches over the whole row, so all of it takes a tap; the row clips what
+    // overflows it (the link's read-only text, absolutely placed, would widen the page).
     <div
       class={cx(
-        "group/row flex items-start gap-3 border-b border-hairline px-6 py-2.5 md:px-8 lg:px-10",
+        "group/row relative flex items-start gap-3 overflow-clip border-b border-hairline px-6 py-2.5 md:px-8 lg:px-10",
         props.active && "bg-tint",
       )}
     >
@@ -58,7 +60,9 @@ export const InboxRow = (props: {
           tabIndex={props.tabbable ? 0 : -1}
           aria-disabled={props.href === undefined ? "true" : undefined}
           class={cx(
-            "min-w-0 truncate rounded-sm text-base outline-none focus-visible:ring-2 focus-visible:ring-focus",
+            "min-w-0 rounded-sm text-base outline-none after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-focus",
+            // On a phone the subject may take two lines: it is what tells the rows apart.
+            "truncate max-sm:line-clamp-2 max-sm:whitespace-normal",
             unread() ? "font-medium text-fg-strong" : "text-fg",
           )}
           onFocus={() => props.onFocus()}
@@ -68,14 +72,18 @@ export const InboxRow = (props: {
             props.onOpen()
           }}
         >
-          <span class="text-fg-subtle">{kindLabel(latest())}</span>
-          <span class="text-fg-subtle"> · </span>
+          {/* What it is about first: the kind is the glyph's and the line under it. */}
           <NotificationSubject notification={latest()} />
-          <Show when={unread()}>
-            <span class="sr-only">, {t`unread`}</span>
-          </Show>
+          <span class="sr-only">
+            , {kindLabel(latest())}
+            <Show when={unread()}>, {t`unread`}</Show>
+          </span>
         </a>
         <p class="flex min-w-0 items-baseline gap-1.5 text-sm text-fg-subtle">
+          <span class="shrink-0" aria-hidden="true">
+            {kindLabel(latest())}
+          </span>
+          <span aria-hidden="true">·</span>
           <Show when={actor()}>
             {(name) => (
               <>
@@ -108,7 +116,7 @@ export const InboxRow = (props: {
           </Show>
         </p>
       </div>
-      <div class="flex shrink-0 items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover/row:opacity-100 md:group-focus-within/row:opacity-100 pointer-coarse:opacity-100">
+      <div class="relative flex shrink-0 items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover/row:opacity-100 md:group-focus-within/row:opacity-100 pointer-coarse:opacity-100">
         <IconButton
           size="sm"
           tabIndex={-1}

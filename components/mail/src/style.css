@@ -16,9 +16,16 @@
   color: var(--fg);
 }
 
+/* The page's side padding, as every page's header has it: 32 px, 40 px from 1024 px. */
 .mail-head {
   flex: none;
-  padding: 12px 16px;
+  padding: 12px 32px;
+}
+
+@media (min-width: 1024px) {
+  .mail-head {
+    padding-inline: 40px;
+  }
 }
 
 .mail-head-tools {

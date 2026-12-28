@@ -24,19 +24,22 @@ export type EmptyStateProps = {
 }
 
 const sizes = {
-  sm: "gap-4 px-8 py-6",
-  base: "gap-6 px-16 py-10",
-  lg: "gap-8 px-20 py-12",
+  sm: "gap-3 px-6 py-6",
+  base: "gap-4 px-8 py-10",
+  lg: "gap-5 px-10 py-12",
 }
 
-/** Nothing here yet: a white 12 px panel with a `fill` edge, never a dashed box. */
+/**
+ * Nothing here yet: a quiet glyph, a title and a line, centred in the room it has, with no box
+ * around them (the shape Mail's empty panes set). Inside a section, a plain line says it instead.
+ */
 export const EmptyState = (props: EmptyStateProps) => {
   const strings = useStrings()
   const [copied, setCopied] = createSignal(false)
   return (
     <div
       class={cx(
-        "flex flex-col items-center rounded-xl border border-fill bg-surface text-center max-sm:px-6",
+        "flex flex-col items-center text-center max-sm:px-6",
         sizes[props.size ?? "base"],
         props.class,
       )}
@@ -44,15 +47,18 @@ export const EmptyState = (props: EmptyStateProps) => {
       <Show when={props.icon}>
         {(icon) => {
           const Glyph = icon()
-          return <Glyph size={48} stroke-width={1.25} aria-hidden="true" class="text-fg-subtle" />
+          return <Glyph size={32} stroke-width={1.5} aria-hidden="true" class="text-fg-subtle" />
         }}
       </Show>
       <div class="flex max-w-prose flex-col gap-1.5">
         <Dynamic
-          component={props.page ? "h1" : "h3"}
+          component={props.page ? "h1" : "h2"}
           tabIndex={props.page ? -1 : undefined}
           data-route-focus={props.page ? "" : undefined}
-          class="text-lg font-semibold text-fg-strong text-balance outline-none"
+          class={cx(
+            "font-semibold text-fg-strong text-balance outline-none",
+            props.page ? "text-lg" : "text-base",
+          )}
         >
           {props.title}
         </Dynamic>

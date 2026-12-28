@@ -3,6 +3,7 @@ import { Button } from "@audit/kit/button"
 import { SegmentedControl } from "@audit/kit/choice"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { createMedia } from "@audit/kit/media.ts"
+import { Select } from "@audit/kit/select"
 import { PageHeader } from "@audit/kit/page"
 import { cx, page } from "@audit/kit/recipes.ts"
 import { createAttachedRef } from "@audit/kit/attached.ts"
@@ -24,6 +25,7 @@ import InboxIcon from "lucide-solid/icons/inbox"
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js"
 import { hasScreen } from "../shell/nav.ts"
 import { usePageTitle } from "../shell/page-title.ts"
+import { useTopBar } from "../shell/top-bar.tsx"
 import { createInboxKeyboard } from "./inbox-keyboard.ts"
 import { InboxPane } from "./inbox-pane.tsx"
 import { InboxRow } from "./inbox-row.tsx"
@@ -51,8 +53,10 @@ export const InboxPage = (props: {
   const members = useQuery(() => membersQuery)
   const session = useQuery(() => ({ ...sessionQuery, enabled: false }))
   const wide = createMedia(WIDE)
+  const phone = createMedia("(max-width: 39.99rem)")
 
   usePageTitle(() => t`Inbox`)
+  useTopBar({ phone: { title: t`Inbox` } })
 
   const names = createMemo(
     () => new Map((members.data ?? []).map((member) => [member.userId, member.displayName])),
@@ -160,11 +164,32 @@ export const InboxPage = (props: {
     { value: "archived", label: t`Archived` },
   ]
 
+  const chooseView = (next: string) =>
+    props.setSearch(next === "all" ? {} : { view: next as InboxSearch["view"] })
+
+  const closeItem = () => {
+    const key = props.search().item
+    props.setSearch({ ...props.search(), item: undefined })
+    if (key !== undefined) keyboard.focusRow(rows().findIndex((row) => row.key === key))
+  }
+
   return (
-    <div class="flex min-h-0 flex-1 flex-col short:flex-none">
+    <div
+      class="flex min-h-0 flex-1 flex-col short:flex-none"
+      // Escape closes the item beside the list, from the list or from inside it, as the board's
+      // panel closes; whatever inside handles Escape itself (a menu, an edit) goes first. Native,
+      // so an Escape in a menu drawn elsewhere (a portal) does not reach it.
+      on:keydown={(event) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return
+        if (props.search().item === undefined) return
+        event.preventDefault()
+        closeItem()
+      }}
+    >
       <div class={cx(page.frame, "flex flex-col gap-4 pb-4 md:pb-4 lg:pb-4")}>
         <PageHeader
           title={t`Inbox`}
+          phoneTitle={false}
           subtitle={
             unread() > 0 ? plural(unread(), { one: "# unread", other: "# unread" }) : undefined
           }
@@ -179,16 +204,29 @@ export const InboxPage = (props: {
             </Button>
           }
         />
-        <div class="-mx-1 overflow-x-auto px-1 pb-1">
-          <SegmentedControl
-            label={t`Show`}
-            options={views()}
-            value={view()}
-            onChange={(next) =>
-              props.setSearch(next === "all" ? {} : { view: next as InboxSearch["view"] })
-            }
-          />
-        </div>
+        {/* Six views do not fit a phone's row: there they are one picker. */}
+        <Show
+          when={!phone()}
+          fallback={
+            <Select
+              label={t`Show`}
+              hideLabel
+              class="w-48"
+              options={views()}
+              value={view()}
+              onChange={chooseView}
+            />
+          }
+        >
+          <div class="-mx-1 overflow-x-auto px-1 pb-1">
+            <SegmentedControl
+              label={t`Show`}
+              options={views()}
+              value={view()}
+              onChange={chooseView}
+            />
+          </div>
+        </Show>
       </div>
       <Show
         when={!inbox.isError}
@@ -207,7 +245,7 @@ export const InboxPage = (props: {
             ref={scrollerRef}
             class={cx(
               // A short window (zoomed in) scrolls the page instead: the list is as long as it is.
-              "min-h-0 min-w-0 flex-1 overflow-y-auto short:overflow-visible",
+              "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto short:overflow-visible",
               shownTask() !== undefined && "max-w-md border-e border-hairline xl:max-w-lg",
             )}
           >
@@ -277,13 +315,7 @@ export const InboxPage = (props: {
                 task={task()}
                 comment={commentOf(shown()?.latest)}
                 members={members.data ?? []}
-                onClose={() => {
-                  const key = props.search().item
-                  props.setSearch({ ...props.search(), item: undefined })
-                  if (key !== undefined) {
-                    keyboard.focusRow(rows().findIndex((row) => row.key === key))
-                  }
-                }}
+                onClose={closeItem}
               />
             )}
           </Show>

@@ -17,9 +17,10 @@ import { t } from "@lingui/core/macro"
 import type { FeatureMenuEntry } from "../actions/entity.ts"
 import type { ItemRoute } from "../entity-links.ts"
 import type { NotificationRoute } from "../inbox.ts"
-import type { FeatureNavEntry } from "../navigation.ts"
+import { type FeatureNavEntry, registerFeatureEntries } from "../navigation.ts"
 import type { FeatureCommand } from "../palette/commands.ts"
 import type { Shortcut } from "../shortcuts/keys.ts"
+import { personKey } from "../person-storage.ts"
 import { createStore, type Store } from "../store.ts"
 import { toast } from "../toast.ts"
 import { registerWebFeature, type WebFeature } from "../web-features.ts"
@@ -52,6 +53,32 @@ export interface HostDeps {
   readonly locale: () => string
   /** How long an entry module may take to load. */
   readonly timeoutMs?: number
+}
+
+/**
+ * The components whose places the person saw last time, on this device: while their code loads,
+ * their navigation entries hold their rows, so the sidebar does not shift when they arrive. A
+ * component never seen before reserves its rows too; one that was unavailable last time does not.
+ */
+const SHOWN_KEY = "audit.sidebar.components"
+const shownLastTime = (): ReadonlySet<string> | undefined => {
+  try {
+    const raw = localStorage.getItem(personKey(SHOWN_KEY))
+    return raw === null ? undefined : new Set(JSON.parse(raw) as ReadonlyArray<string>)
+  } catch {
+    return undefined
+  }
+}
+const rememberShown = (componentId: string, shown: boolean) => {
+  try {
+    const ids = new Set(shownLastTime() ?? [])
+    if (shown === ids.has(componentId)) return
+    if (shown) ids.add(componentId)
+    else ids.delete(componentId)
+    localStorage.setItem(personKey(SHOWN_KEY), JSON.stringify([...ids]))
+  } catch {
+    // Storage refused (private mode): rows are only not reserved next time.
+  }
 }
 
 const messageOf = (error: unknown): string =>
@@ -150,6 +177,52 @@ export const parseShortcut = (keys: string, run: () => void): Shortcut => {
 const ownName = (componentId: string, entry: { readonly bare?: boolean }, name: string) =>
   entry.bare === true ? name : `${componentId}:${name}`
 
+/**
+ * A component's places in the navigation, from its manifest alone: known from the list of enabled
+ * components, before its code loads. `badge` gives the count of a page that keeps one.
+ */
+export const navigationOf = (
+  component: EnabledComponent,
+  locale: () => string,
+  badge?: (page: string) => Readable<number> | undefined,
+): ReadonlyArray<FeatureNavEntry> => {
+  const id = component.id
+  const contributes = component.contributes
+  const text = (value: Parameters<typeof localized>[0]) => () => localized(value, locale())
+  const pages: ReadonlyArray<FeatureNavEntry> = (contributes.navigation ?? []).map((entry) => {
+    const count = entry.badge === true ? badge?.(entry.page) : undefined
+    return {
+      id: `component:${id}:${entry.page}`,
+      group: entry.group ?? "components",
+      ...(entry.after === undefined ? {} : { after: entry.after }),
+      label: text(entry.label),
+      icon: entry.icon,
+      path: componentHref(id, entry.page),
+      places: ["sidebar", "palette"],
+      ...(count === undefined
+        ? {}
+        : {
+            liveBadge: {
+              subscribe: count.subscribe,
+              count: count.get,
+              label: (count: number) => t`${count} new`,
+            },
+          }),
+    }
+  })
+  // Its views of a project are listed with the project's own, before Settings.
+  const views: ReadonlyArray<FeatureNavEntry> = (contributes.projectViews ?? []).map((view) => ({
+    id: `component:${id}:view:${view.id}`,
+    group: "project",
+    after: "project-docs",
+    label: text(view.title),
+    icon: view.icon,
+    path: `/p/$slug/x/${id}/${view.id}`,
+    places: ["sidebar", "palette"],
+  }))
+  return [...pages, ...views]
+}
+
 /** Everything a ready, available component adds, as one feature. */
 export const featureOf = (
   component: EnabledComponent,
@@ -170,39 +243,9 @@ export const featureOf = (
     ...(command.keywords === undefined ? {} : { keywords: command.keywords }),
     run: run(() => web.commands?.[command.id]?.(context)),
   }))
-  const pages: ReadonlyArray<FeatureNavEntry> = (contributes.navigation ?? []).map((entry) => {
-    const badge =
-      entry.badge === true ? guarded(id, () => web.badges?.[entry.page]?.(context)) : undefined
-    return {
-      id: `component:${id}:${entry.page}`,
-      group: entry.group ?? "components",
-      ...(entry.after === undefined ? {} : { after: entry.after }),
-      label: text(entry.label),
-      icon: entry.icon,
-      path: componentHref(id, entry.page),
-      places: ["sidebar", "palette"],
-      ...(badge === undefined
-        ? {}
-        : {
-            liveBadge: {
-              subscribe: badge.subscribe,
-              count: badge.get,
-              label: (count: number) => t`${count} new`,
-            },
-          }),
-    }
-  })
-  // Its views of a project are listed with the project's own, before Settings.
-  const views: ReadonlyArray<FeatureNavEntry> = (contributes.projectViews ?? []).map((view) => ({
-    id: `component:${id}:view:${view.id}`,
-    group: "project",
-    after: "project-docs",
-    label: text(view.title),
-    icon: view.icon,
-    path: `/p/$slug/x/${id}/${view.id}`,
-    places: ["sidebar", "palette"],
-  }))
-  const navigation = [...pages, ...views]
+  const navigation = navigationOf(component, locale, (page) =>
+    guarded(id, () => web.badges?.[page]?.(context)),
+  )
   const items: Record<string, ItemRoute> = {}
   for (const type of contributes.itemTypes ?? []) {
     const page = type.page
@@ -292,6 +335,8 @@ interface Entry {
   stop: () => void
   /** Set once the entry is dropped: a load still running for it then changes nothing. */
   dropped: boolean
+  /** Takes away the rows held for its navigation while it loads. */
+  reserved: (() => void) | undefined
 }
 
 export interface ComponentHost {
@@ -365,8 +410,15 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
     return web as ComponentWeb
   }
 
+  const releaseReserved = (entry: Entry) => {
+    entry.reserved?.()
+    entry.reserved = undefined
+  }
+
   const load = (entry: Entry) => {
     const { component } = entry
+    if (entry.reserved === undefined && (shownLastTime()?.has(component.id) ?? true))
+      entry.reserved = registerFeatureEntries(navigationOf(component, deps.locale))
     setState(component.id, { status: "loading", component })
     const attempt = entry.attempts
     entry.attempts += 1
@@ -378,6 +430,7 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
       (error: unknown) => {
         if (entry.dropped || entry.attempts !== attempt + 1) return
         console.error(`Component ${component.id} did not load`, error)
+        releaseReserved(entry)
         setState(component.id, { status: "failed", component, error: messageOf(error) })
       },
     )
@@ -388,6 +441,7 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
     const { component } = entry
     const fail = (error: unknown) => {
       entry.stop()
+      releaseReserved(entry)
       setState(component.id, { status: "failed", component, error: messageOf(error) })
     }
     const mismatch = webMismatch(component.contributes, web)
@@ -418,6 +472,9 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
         release()
         release = undefined
       }
+      // Its own entries are in (or it is not available): the held rows go.
+      releaseReserved(entry)
+      rememberShown(component.id, on)
       setState(component.id, {
         status: "ready",
         component: entry.component,
@@ -438,6 +495,7 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
   const drop = (entry: Entry) => {
     entry.dropped = true
     entry.stop()
+    releaseReserved(entry)
     deps.removeStyle(entry.component.id)
     entries.delete(entry.component.id)
   }
@@ -465,6 +523,7 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
           attempts: 0,
           stop: () => {},
           dropped: false,
+          reserved: undefined,
         }
         entries.set(component.id, entry)
         load(entry)
