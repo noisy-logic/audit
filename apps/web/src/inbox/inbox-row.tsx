@@ -1,8 +1,8 @@
 import type { Notification } from "@audit/domain/notifications/schema"
 import { IconButton } from "@audit/kit/button"
 import { cx } from "@audit/kit/recipes.ts"
-import { formatDateTime, relativeTime } from "@audit/web-core/time"
-import { type InboxGroup, snippetOf } from "@audit/web-core/inbox"
+import { dayOf, formatDateTime, formatTime, relativeTime, today } from "@audit/web-core/time"
+import { type InboxGroup, snippetOf, subjectParts } from "@audit/web-core/inbox"
 import { plural, t } from "@lingui/core/macro"
 import Archive from "lucide-solid/icons/archive"
 import ArchiveRestore from "lucide-solid/icons/archive-arrow-up"
@@ -23,6 +23,8 @@ export const InboxRow = (props: {
   active: boolean
   tabbable: boolean
   actor: (userId: NonNullable<Notification["actorId"]>) => string | undefined
+  /** A project's name, when the reader may see it. */
+  project: (projectId: string) => string | undefined
   href: string | undefined
   onFocus: () => void
   onOpen: () => void
@@ -33,6 +35,22 @@ export const InboxRow = (props: {
   const actor = () => (latest().actorId === null ? undefined : props.actor(latest().actorId!))
   const snippet = () => snippetOf(latest())
   const unread = () => props.group.unread > 0
+  /** Where it is, in the quiet line: the project's name and the task's number, else its ref. */
+  const place = () => {
+    const { ref, title } = subjectParts(latest())
+    const projectId = latest().payload["projectId"]
+    const project = typeof projectId === "string" ? props.project(projectId) : undefined
+    // Without a title the ref is the subject itself.
+    if (title === null) return project
+    const number = latest().payload["number"]
+    if (project !== undefined && typeof number === "number") return `${project} #${number}`
+    return ref ?? project
+  }
+  // Under Today the time is how long ago; under an earlier day's heading, the time of day.
+  const when = () =>
+    dayOf(latest().createdAt) === today()
+      ? relativeTime(latest().createdAt, new Date(), "short")
+      : formatTime(latest().createdAt)
   return (
     // The row's link reaches over the whole row, so all of it takes a tap; the row clips what
     // overflows it (the link's read-only text, absolutely placed, would widen the page).
@@ -72,8 +90,8 @@ export const InboxRow = (props: {
             props.onOpen()
           }}
         >
-          {/* What it is about first: the kind is the glyph's and the line under it. */}
-          <NotificationSubject notification={latest()} />
+          {/* What it is about first; its kind and where it is follow in the line under it. */}
+          <NotificationSubject notification={latest()} quietRef />
           <span class="sr-only">{`, ${kindLabel(latest())}`}</span>
           <Show when={unread()}>
             <span class="sr-only">{`, ${t`unread`}`}</span>
@@ -84,6 +102,16 @@ export const InboxRow = (props: {
             {kindLabel(latest())}
           </span>
           <span aria-hidden="true">·</span>
+          <Show when={place()}>
+            {(where) => (
+              <>
+                <bdi class="max-w-48 shrink-0 truncate" aria-hidden="true">
+                  {where()}
+                </bdi>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+          </Show>
           <Show when={actor()}>
             {(name) => (
               <>
@@ -97,7 +125,7 @@ export const InboxRow = (props: {
             datetime={latest().createdAt.toISOString()}
             title={formatDateTime(latest().createdAt)}
           >
-            {relativeTime(latest().createdAt, new Date(), "short")}
+            {when()}
           </time>
           <Show when={props.group.items.length > 1}>
             <span aria-hidden="true">·</span>
