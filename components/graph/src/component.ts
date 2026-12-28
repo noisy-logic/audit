@@ -5,7 +5,7 @@
  * core's links, so nothing it answers can be older or wider than what the person may read now.
  */
 import type { ComponentServer, ComponentUserRequest, ServerHost } from "@audit/component-sdk/server"
-import { type NodeTypes, nodeTypes, readGraph } from "./graph.ts"
+import { type NodeTypes, nodeTypes, readFolders, readGraph } from "./graph.ts"
 import { answering, invalid, isUuid, json, readJson } from "./http.ts"
 import { checkLayout, checkLayoutPatch, createLayouts } from "./layouts.ts"
 import { type GraphDefaults, parseGraphQuery } from "./query.ts"
@@ -41,6 +41,16 @@ const projectParam = (value: unknown) => {
   return value
 }
 
+/** Changes of a doc that can change what it links to, or how its node reads. */
+const LINKING_DOC_CHANGES: Readonly<Record<string, true>> = {
+  created: true,
+  renamed: true,
+  edited: true,
+  deleted: true,
+  restored: true,
+  moved: true,
+}
+
 /** A redirect to its page, keeping only the query it understands. */
 const redirect = (path: string, query: URLSearchParams) => {
   const kept = new URLSearchParams()
@@ -74,6 +84,22 @@ export const createGraphServer = (): ComponentServer => ({
       return json({ types: known.all, defaults })
     })
 
+    route("GET", "/folders", async ({ query, user }) => {
+      const projectId = projectParam(query.get("projectId"))
+      return json(await readFolders(host, user.id, projectId ?? undefined))
+    })
+
+    // An open graph follows its links: what links to an item changed, or a doc's own text (and so
+    // the links it makes) did. Only ids go out, to those who may read the item.
+    const linksChanged = (itemId: string) =>
+      host.realtime.publish({ to: "readers", itemId }, "links", { itemId })
+    host.events.on("BacklinksChanged", async (event) => {
+      if (event.entityId !== null) await linksChanged(event.entityId)
+    })
+    host.events.on("DocChanged", async (event) => {
+      if (LINKING_DOC_CHANGES[event.data.kind] === true) await linksChanged(event.data.docId)
+    })
+
     route("GET", "/layouts", async ({ query, user }) =>
       json(await layouts.list(user.id, projectParam(query.get("projectId")))),
     )
@@ -105,9 +131,10 @@ export const createGraphServer = (): ComponentServer => ({
     // The built-in graph's pages, kept in bookmarks, lead to its page with the same filters.
     host.http.hook("GET", "/graph", async ({ query }) => redirect(`/x/${host.id}/`, query))
     host.http.hook("GET", "/p/:slug/graph", async ({ params, query }) => {
-      const next = new URLSearchParams(query)
-      next.set("project", params["slug"] ?? "")
-      return redirect(`/x/${host.id}/`, next)
+      const slug = params["slug"] ?? ""
+      return /^[\p{L}\p{M}\p{N}-]{1,64}$/u.test(slug)
+        ? redirect(`/p/${slug}/x/${host.id}/graph`, query)
+        : redirect(`/x/${host.id}/`, query)
     })
   },
 })

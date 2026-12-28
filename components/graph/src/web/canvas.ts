@@ -1,126 +1,41 @@
 /**
- * The WebGL graph: Sigma over a Graphology graph, laid out by ForceAtlas2 in a web worker. Import
- * it lazily, so Sigma, Graphology and the layout stay out of the app shell. The interface owns the
- * element, its role and labels, the node menu and the live region; this draws, hovers, lays out
- * and moves the keyboard focus.
+ * The drawn graph: its nodes and links (`draw.ts`), laid out by ForceAtlas2 in a web worker, moved
+ * with the mouse, a finger or the keyboard. Import it lazily, so the drawing and the layout load
+ * only with a graph. The interface owns the element, its role and labels, the node menu and the
+ * live region; this draws, hovers, lays out, pins dragged nodes and moves the keyboard focus.
  *
- * Keyboard (`keyDown`): arrow keys move to the nearest node in that direction, Home goes back to
- * the root, Enter opens the focused node, + and - zoom, 0 resets the view and Escape clears the
- * focus.
+ * Keyboard (`keyDown`): arrow keys walk along links to the neighbour that lies that way, Home goes
+ * to the root (or the most linked node), Enter opens the focused node, + and - zoom, 0 shows the
+ * whole graph and Escape clears the focus. Pointer: drag the background to pan, the wheel or a
+ * pinch to zoom, drag a node to pin it, click to open (a first tap only shows it).
+ *
+ * Nothing runs once the layout has settled: the worker idles and a frame is drawn only when
+ * something changed. While the page is hidden the layout pauses.
  */
-import Graph from "graphology"
-import type { Attributes } from "graphology-types"
-import { DEFAULT_STYLES, Sigma } from "sigma"
 import type { Graph as GraphData, GraphNode } from "../graph.ts"
-import type { GraphWords } from "./i18n.ts"
+import { type Camera, createDrawing, type Marked, rgba, shapeId } from "./draw.ts"
 import { LayoutGate, STILL_AFTER_MS } from "./layout-gate.ts"
 import {
-  type LayoutControl,
+  type LayoutMessage,
   type LayoutTick,
   layoutIterations,
+  PIN_ITERATIONS,
   seedPositions,
-  startLayoutWorker,
 } from "./layout-protocol.ts"
-import { directionOf, nextInDirection } from "./nav.ts"
-import { nodeColor } from "./node-colors.ts"
-import { createGraphTrace } from "./trace.ts"
+import { neighbourIds, nodeDegrees, rankNodes } from "./model.ts"
+import { directionOf, nextAlongLinks, type ScreenPoint } from "./nav.ts"
+import { type GraphTheme, nodeColor, nodeShape } from "./node-colors.ts"
 
-export interface NodeAttributes {
-  x: number
-  y: number
-  readonly size: number
-  readonly color: string
-  readonly faded: string
-  readonly label: string
-  readonly index: number
-}
+const STYLE = {
+  light: { label: "#18181b", halo: "#ffffff", edge: "#a1a1aa", near: "#52525b", focus: "#4f46e5" },
+  dark: { label: "#f4f4f5", halo: "#18181b", edge: "#71717a", near: "#d4d4d8", focus: "#818cf8" },
+} as const
 
-/** Neighbours of the hovered node: labelled and drawn on top. */
-interface NodeState {
-  isNear: boolean
-  /** Another node is hovered and this one is not linked to it: drawn faint. */
-  isFaded: boolean
-}
-
-type GraphRenderer = Sigma<NodeAttributes, Attributes, Attributes, NodeState>
-
-export type GraphTheme = "light" | "dark"
-
-/** `#rrggbb` at `alpha`, the faded colour of a node while another one is hovered. */
-export const fadedColor = (hex: string, alpha: number): string => {
-  const value = Number.parseInt(hex.slice(1), 16)
-  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`
-}
-
-const EDGE = { light: "#c4c4cc", dark: "#52525b" }
-const EDGE_NEAR = { light: "#8b8b96", dark: "#a1a1aa" }
-const LABEL = { light: "#18181b", dark: "#f4f4f5" }
-
-/** Nodes a list without WebGL shows. */
-export const FALLBACK_ROWS = 500
-
-/** No WebGL 2 (old browser, GPU blocklisted): the graph is listed instead of drawn. */
-export const canDrawGraph = (): boolean =>
-  document.createElement("canvas").getContext("webgl2") !== null
-
-/** Links per node id. */
-export const nodeDegrees = (data: GraphData): ReadonlyMap<string, number> => {
-  const counts = new Map<string, number>()
-  for (const edge of data.edges) {
-    counts.set(edge.source, (counts.get(edge.source) ?? 0) + 1)
-    counts.set(edge.target, (counts.get(edge.target) ?? 0) + 1)
-  }
-  return counts
-}
-
-const TYPE_WORDS = ["doc", "task", "event", "user", "channel", "file", "folder", "tag"] as const
-type TypeWord = (typeof TYPE_WORDS)[number]
-
-/** A node type's name in `words`: core's types by name, any other (a component's) as an item. */
-export const nodeTypeLabel = (type: string, words: GraphWords): string =>
-  (TYPE_WORDS as ReadonlyArray<string>).includes(type) ? words[type as TypeWord] : words.item
-
-/** "Doc: Plan, 3 links": what a list row or the live region says about a node. */
-export const describeNode = (node: GraphNode, links: number, words: GraphWords): string =>
-  `${nodeTypeLabel(node.type, words)}: ${node.title}, ${(links === 1 ? words.link : words.links).replace("{count}", String(links))}`
-
-/**
- * The Graphology graph of `data`, seeded with the starting positions the layout worker gets, and
- * the edges as pairs of node indexes for the worker.
- */
-export const buildGraph = (
-  data: GraphData,
-  options: {
-    readonly rootId: string | undefined
-    readonly theme: GraphTheme
-    readonly degree: ReadonlyMap<string, number>
-  },
-) => {
-  const graph = new Graph<NodeAttributes>({ multi: true, type: "directed" })
-  const positions = seedPositions(data.nodes.length)
-  data.nodes.forEach((node, index) => {
-    const links = options.degree.get(node.id) ?? 0
-    graph.addNode(node.id, {
-      x: positions[index * 2] ?? 0,
-      y: positions[index * 2 + 1] ?? 0,
-      // Small dots that grow with their links, as in Obsidian's graph view.
-      size: (node.id === options.rootId ? 6 : 2.5) + Math.min(7, Math.sqrt(links) * 1.2),
-      color: nodeColor(node.type),
-      faded: fadedColor(nodeColor(node.type), 0.2),
-      label: node.title,
-      index,
-    })
-  })
-  const indexOf = new Map(data.nodes.map((node, index) => [node.id, index]))
-  const edges: number[] = []
-  for (const edge of data.edges) {
-    const source = indexOf.get(edge.source)
-    const target = indexOf.get(edge.target)
-    if (source === undefined || target === undefined) continue
-    graph.addEdge(edge.source, edge.target, { color: EDGE[options.theme], size: 0.6 })
-    edges.push(source, target)
-  }
-  return { graph, positions, edges }
+/** Where nodes are and which keep their place: a saved layout's, or the graph drawn before. */
+export interface Placement {
+  readonly positions: Readonly<Record<string, readonly [number, number]>>
+  /** Nodes that keep their place while the rest settle around them. */
+  readonly pinned: ReadonlySet<string>
 }
 
 export interface GraphCanvasOptions {
@@ -128,299 +43,553 @@ export interface GraphCanvasOptions {
   /** The local graph's root: drawn larger, and where Home goes. */
   readonly rootId?: string | undefined
   readonly theme: GraphTheme
-  /** A node was clicked, or Enter pressed on the focused one. */
-  readonly onOpen: (node: GraphNode) => void
+  /** Where nodes start; with every node placed the layout does not run. */
+  readonly placement?: Placement | undefined
+  /** The person asked for less motion: the graph shows once settled, the camera jumps. */
+  readonly reducedMotion: boolean
+  /** A node was clicked (a second tap on touch), or Enter pressed on the focused one. */
+  readonly onOpen: (node: GraphNode, newTab: boolean) => void
   /** The keyboard focus moved, for the live region. */
   readonly onFocus: (id: string | null) => void
   /** The layout finished. */
   readonly onSettled: () => void
+  /** A node was dragged and keeps its new place. */
+  readonly onPinned?: (() => void) | undefined
 }
 
 export interface GraphCanvas {
-  readonly focus: (id: string | null) => void
+  /** Focuses a node (or none); `reveal` brings it to the middle of the view. */
+  readonly focus: (id: string | null, reveal?: boolean) => void
   /** Handles a key pressed on the canvas; `true` when it was used and its default must stop. */
   readonly keyDown: (key: string) => boolean
   /** The node under the pointer at the last right click, for the canvas menu. */
   readonly rightClicked: () => string | null
+  /** Where every node is now, and which were pinned. */
+  readonly placement: () => Placement
   readonly destroy: () => void
 }
 
+/** Pointer travel under which a press is a click, not a drag. */
+const CLICK_SLOP = 5
+
 /** Draws `options.data` into `element` and lays it out. */
 export const drawGraph = (element: HTMLElement, options: GraphCanvasOptions): GraphCanvas => {
-  const { data, rootId } = options
-  const byId = new Map(data.nodes.map((node) => [node.id, node]))
-  const { graph, positions, edges } = buildGraph(data, {
-    rootId,
-    theme: options.theme,
-    degree: nodeDegrees(data),
+  const { data, rootId, theme, reducedMotion } = options
+  const count = data.nodes.length
+  const indexOf = new Map(data.nodes.map((node, index) => [node.id, index]))
+  const degree = nodeDegrees(data)
+  const nearIds = neighbourIds(data)
+  const ranked = rankNodes(data, degree)
+  const home = rootId ?? ranked[0]?.id ?? null
+  const large = count > 2000
+
+  // Nodes as arrays the drawing and the worker read.
+  const positions = seedPositions(count)
+  const fixed = new Uint8Array(count)
+  const sizes = new Float32Array(count)
+  const colors = new Float32Array(count * 4)
+  const shapes = new Float32Array(count)
+  let placed = 0
+  data.nodes.forEach((node, index) => {
+    const at = options.placement?.positions[node.id]
+    if (at !== undefined) {
+      positions[index * 2] = at[0]
+      positions[index * 2 + 1] = at[1]
+      placed++
+      if (options.placement?.pinned.has(node.id) === true) fixed[index] = 1
+    }
+    // Small dots that grow with their links, as in Obsidian's graph: the most linked are the
+    // largest, so their labels come first.
+    const links = degree.get(node.id) ?? 0
+    sizes[index] = (node.id === rootId ? 6 : 2.5) + Math.min(8, Math.sqrt(links) * 1.3)
+    colors.set(rgba(nodeColor(node.type, theme)), index * 4)
+    shapes[index] = shapeId(nodeShape(node.type))
   })
-  const theme = options.theme
-  const large = data.nodes.length > 2000
-  // Hover and focus are item states read by styles, never reducers: Sigma re-runs reducers over
-  // every node and edge whenever its graph state changes (each zoom step starts and ends
-  // `isZooming`, each pan `isPanning`), while item-state styles refresh only the items whose
-  // state changed.
-  const renderer: GraphRenderer = new Sigma<NodeAttributes, Attributes, Attributes, NodeState>(
-    graph,
+  const allPlaced = placed === count
+  const pinned = new Set(options.placement?.pinned ?? [])
+
+  // Links as index pairs (once each way they are drawn), and each node's links for marking.
+  const pairs: number[] = []
+  const linksOf: number[][] = Array.from({ length: count }, () => [])
+  for (const edge of data.edges) {
+    const source = indexOf.get(edge.source)
+    const target = indexOf.get(edge.target)
+    if (source === undefined || target === undefined || source === target) continue
+    linksOf[source]!.push(pairs.length)
+    linksOf[target]!.push(pairs.length)
+    pairs.push(source, target)
+  }
+  const edgeIndex = Uint32Array.from(pairs)
+  const near: Uint32Array[] = data.nodes.map((node) =>
+    Uint32Array.from([...(nearIds.get(node.id) ?? [])].flatMap((id) => indexOf.get(id) ?? [])),
+  )
+
+  const colorsOf = STYLE[theme]
+  const drawing = createDrawing(
     element,
     {
-      customNodeState: { isNear: false, isFaded: false },
-      // `then` below is Sigma's style-rule shape (`whenState` … `then`), not a thenable.
-      /* oxlint-disable unicorn/no-thenable */
-      styles: {
-        nodes: [
-          DEFAULT_STYLES.nodes,
-          { labelColor: LABEL[theme] },
-          { whenState: "isFaded", then: { color: { attribute: "faded" } } },
-          { whenState: "isNear", then: { labelVisibility: "visible", depth: "topNodes" } },
-          {
-            whenState: "isHighlighted",
-            then: { labelVisibility: "visible", depth: "topNodes", backdropVisibility: "visible" },
-          },
-        ],
-        edges: [
-          DEFAULT_STYLES.edges,
-          { whenState: "isHighlighted", then: { size: 1.5, color: EDGE_NEAR[theme] } },
-        ],
-      },
-      /* oxlint-enable unicorn/no-thenable */
-      settings: {
-        // While the camera moves only nodes are drawn on large graphs; edges and labels return
-        // when it stops.
-        hideEdgesOnMove: large,
-        hideLabelsOnMove: large,
-        // Sizes are screen pixels, so dots stay small whatever the graph's extent (sized in
-        // positions, a small graph drew a few huge discs); zooming in still grows them a little,
-        // which is when labels fade in.
-        itemSizesReference: "screen",
-        labelRenderedSizeThreshold: large ? 9 : 5,
-        labelDensity: large ? 0.5 : 1,
-        allowInvalidContainer: true,
-      },
+      count,
+      positions,
+      sizes,
+      colors,
+      shapes,
+      labels: data.nodes.map((node) => node.title),
+      byRank: Uint32Array.from(ranked.map((node) => indexOf.get(node.id) ?? 0)),
     },
+    edgeIndex,
+    {
+      edge: rgba(colorsOf.edge, pairs.length > 40_000 ? 0.12 : pairs.length > 4000 ? 0.25 : 0.5),
+      edgeNear: rgba(colorsOf.near, 0.9),
+      focus: rgba(colorsOf.focus),
+      label: colorsOf.label,
+      halo: colorsOf.halo,
+      font: getComputedStyle(element).fontFamily || "system-ui, sans-serif",
+    },
+    !large,
   )
-  const trace = createGraphTrace(renderer)
+  // With less motion the graph shows once it has settled, never while it moves.
+  if (reducedMotion && !allPlaced) element.style.visibility = "hidden"
 
-  // When a drag ends, Sigma's mouse captor calls a bare `refresh()` so edges and labels hidden
-  // while moving come back (sigma.esm.js, `handleUp`). A bare refresh re-indexes every node and
-  // edge; nothing changed but the camera, so one render is enough. Only that call, made in the
-  // task right after `mouseup`, is turned into a render; every other refresh is untouched.
-  let dragEnded = false
-  const refresh = renderer.refresh.bind(renderer)
-  renderer.refresh = (refreshOptions) => {
-    if (refreshOptions === undefined && dragEnded) {
-      dragEnded = false
-      trace.note("drag-end")
-      return renderer.scheduleRender()
+  // The camera: fitted to the graph until the person moves it.
+  const camera: Camera = { x: 0, y: 0, scale: 1 }
+  let fitted = 1
+  let userMoved = false
+  const fit = () => {
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    for (let index = 0; index < count; index++) {
+      const x = positions[index * 2]!
+      const y = positions[index * 2 + 1]!
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
     }
-    return refresh(refreshOptions)
+    const { width, height } = drawing.size()
+    const span = Math.max(maxX - minX, maxY - minY, 1)
+    const room = Math.min(width, height) || Math.max(width, height, 1)
+    fitted = count <= 1 ? 1 : (room * 0.82) / span
+    camera.x = count === 0 ? 0 : (minX + maxX) / 2
+    camera.y = count === 0 ? 0 : (minY + maxY) / 2
+    camera.scale = fitted
   }
-  const mouse = renderer.getMouseCaptor()
-  const onMouseUp = () => {
-    dragEnded = true
-    // Queued after the captor's own timeout, so the flag never outlives that call.
-    setTimeout(() => {
-      dragEnded = false
-    }, 0)
+  fit()
+
+  let hovered: number | null = null
+  let focused: number | null = null
+  let moving = false
+  let frame = 0
+  const marked = (): Marked | null => {
+    const node = hovered ?? focused
+    if (node === null) return null
+    const edges = new Uint32Array(linksOf[node]!.length * 2)
+    linksOf[node]!.forEach((at, slot) => {
+      edges[slot * 2] = edgeIndex[at]!
+      edges[slot * 2 + 1] = edgeIndex[at + 1]!
+    })
+    return { node, near: near[node]!, edges }
   }
-  mouse.on("mouseup", onMouseUp)
+  let mark: Marked | null = null
+  const remark = () => {
+    mark = marked()
+    render()
+  }
+  const paint = () => {
+    frame = 0
+    drawing.draw({
+      camera,
+      boost: Math.min(3, Math.max(0.7, Math.sqrt(camera.scale / fitted))),
+      marked: mark,
+      focused,
+      labels: !(large && moving),
+      labelThreshold: large ? 7.5 : 5,
+    })
+  }
+  function render() {
+    if (frame === 0) frame = requestAnimationFrame(paint)
+  }
 
   const gate = new LayoutGate()
-  /** The hovered node whose neighbours and edges are marked, so only those are reset. */
-  let marked: string | null = null
-  /** Nodes drawn faint while `marked` is hovered. */
-  let faded: string[] = []
-  const hover = (node: string | null) => {
-    if (marked === node) return
-    trace.note("hover")
-    if (marked !== null) {
-      renderer.setNodesState(graph.neighbors(marked), { isNear: false })
-      renderer.setEdgesState(graph.edges(marked), { isHighlighted: false })
-      renderer.setNodesState(faded, { isFaded: false })
-      faded = []
-    }
-    marked = node
-    if (node !== null) {
-      const near = new Set(graph.neighbors(node))
-      near.add(node)
-      // Item states, set once per hover: styles read them without any work per frame.
-      faded = graph.filterNodes((key) => !near.has(key))
-      renderer.setNodesState(faded, { isFaded: true })
-      renderer.setNodesState(
-        [...near].filter((key) => key !== node),
-        { isNear: true },
-      )
-      renderer.setEdgesState(graph.edges(node), { isHighlighted: true })
-    }
-  }
-  let rightClicked: string | null = null
-  // Nodes sliding under a still cursor during a pan or zoom are not hovers.
-  renderer.on("enterNode", ({ node }) => {
-    if (!gate.moving) hover(node)
-  })
-  renderer.on("leaveNode", () => {
-    if (!gate.moving) hover(null)
-  })
-  // Sigma listens on the container itself, so these run before a menu opens.
-  renderer.on("rightClickNode", ({ node }) => {
-    rightClicked = node
-  })
-  renderer.on("rightClickStage", () => {
-    rightClicked = null
-  })
-  renderer.on("clickNode", ({ node }) => {
-    const target = byId.get(node)
-    if (target !== undefined) options.onOpen(target)
-  })
+  const worker = new Worker(new URL("./layout.worker.ts", import.meta.url), { type: "module" })
+  const send = (message: LayoutMessage) => worker.postMessage(message)
 
-  const worker = startLayoutWorker()
-  const run = Date.now()
-  const control = (type: LayoutControl["type"]) => {
-    trace.note(`worker-${type}`)
-    worker.postMessage({ type })
+  let stillTimer: ReturnType<typeof setTimeout> | undefined
+  /** The camera moved: the layout waits and labels rest until it is still. */
+  const cameraMoved = () => {
+    userMoved = true
+    if (!moving) {
+      moving = true
+      hovered = null
+      mark = marked()
+      const change = gate.setMoving(true)
+      if (change !== null) send({ type: change })
+    }
+    clearTimeout(stillTimer)
+    stillTimer = setTimeout(() => {
+      moving = false
+      const resumed = gate.setMoving(false)
+      if (resumed !== null && !document.hidden) send({ type: resumed })
+      if (gate.waiting) scheduleLayout()
+      render()
+    }, STILL_AFTER_MS)
+    render()
   }
-  let frame = 0
+
+  let animation = 0
+  const moveCamera = (to: Partial<Camera>) => {
+    cancelAnimationFrame(animation)
+    const from = { ...camera }
+    const target = { ...camera, ...to }
+    // Less motion asked for, or a large graph whose every frame costs: the camera jumps, in the
+    // one frame that draws the change anyway.
+    if (reducedMotion || large) {
+      Object.assign(camera, target)
+      userMoved = true
+      render()
+      return
+    }
+    const began = performance.now()
+    const step = (now: number) => {
+      const t = Math.min(1, (now - began) / 250)
+      const ease = 1 - (1 - t) ** 3
+      camera.x = from.x + (target.x - from.x) * ease
+      camera.y = from.y + (target.y - from.y) * ease
+      camera.scale = from.scale * (target.scale / from.scale) ** ease
+      cameraMoved()
+      if (t < 1) animation = requestAnimationFrame(step)
+    }
+    animation = requestAnimationFrame(step)
+  }
+  const clampScale = (scale: number) => Math.min(fitted * 40, Math.max(fitted * 0.2, scale))
+  /** Zooms by `factor` keeping the graph point under `(x, y)` (view pixels) in place. */
+  const zoomAt = (factor: number, x: number, y: number) => {
+    const { width, height } = drawing.size()
+    const scale = clampScale(camera.scale * factor)
+    const gx = camera.x + (x - width / 2) / camera.scale
+    const gy = camera.y + (y - height / 2) / camera.scale
+    camera.x = gx - (x - width / 2) / scale
+    camera.y = gy - (y - height / 2) / scale
+    camera.scale = scale
+    cameraMoved()
+  }
+
   const applyLayout = () => {
-    frame = 0
+    layoutFrame = 0
     const tick = gate.take(performance.now())
     if (tick === null) {
       // Too soon after the last batch: try again next frame (nothing waits while moving).
       if (gate.waiting && !gate.moving) scheduleLayout()
       return
     }
-    // Positions are written into the existing attribute objects: a new object per node per
-    // batch would be 5,000 allocations a batch for the collector to reclaim mid-interaction.
-    trace.layoutApply(() =>
-      graph.updateEachNodeAttributes(
-        (_node, attributes) => {
-          attributes.x = tick.positions[attributes.index * 2] ?? attributes.x
-          attributes.y = tick.positions[attributes.index * 2 + 1] ?? attributes.y
-          return attributes
-        },
-        { attributes: ["x", "y"] },
-      ),
-    )
-    if (tick.done) options.onSettled()
+    // With less motion only the settled places are shown.
+    if (reducedMotion && !tick.done) return
+    for (let index = 0; index < count; index++) {
+      if (index === dragging) continue
+      positions[index * 2] = tick.positions[index * 2] ?? positions[index * 2]!
+      positions[index * 2 + 1] = tick.positions[index * 2 + 1] ?? positions[index * 2 + 1]!
+    }
+    drawing.positionsChanged()
+    if (!userMoved) fit()
+    render()
+    if (tick.done) {
+      element.style.visibility = ""
+      options.onSettled()
+    }
   }
+  let layoutFrame = 0
   function scheduleLayout() {
-    if (frame === 0) frame = requestAnimationFrame(applyLayout)
+    if (layoutFrame === 0) layoutFrame = requestAnimationFrame(applyLayout)
   }
-  worker.onmessage = (event: MessageEvent<LayoutTick>) => {
+  worker.addEventListener("message", (event: MessageEvent<LayoutTick>) => {
     if (event.data.run !== run) return
     gate.push(event.data)
     scheduleLayout()
-  }
-  let stillTimer: ReturnType<typeof setTimeout> | undefined
-  const onCamera = () => {
-    const starting = !gate.moving
-    const change = gate.setMoving(true)
-    if (change !== null) control(change)
-    if (starting) hover(null)
-    clearTimeout(stillTimer)
-    stillTimer = setTimeout(() => {
-      const resumed = gate.setMoving(false)
-      if (resumed !== null) control(resumed)
-      if (gate.waiting) scheduleLayout()
-    }, STILL_AFTER_MS)
-  }
-  const camera = renderer.getCamera()
-  camera.on("updated", onCamera)
-  // Sigma follows only window resizes. A panel that opens, a separator dragged or a drawer that
-  // slides in resizes the container alone: without this the canvas keeps the size it had at
-  // mount, which is nothing at all when the graph mounted in a closed or still-opening panel.
-  const resized = new ResizeObserver(() => {
-    renderer.resize()
-    renderer.scheduleRender()
   })
-  resized.observe(element)
-  worker.postMessage({
-    type: "start",
-    run,
-    count: data.nodes.length,
-    positions,
-    edges: Int32Array.from(edges),
-    iterations: layoutIterations(data.nodes.length),
-  })
+  const run = Date.now()
 
-  let focused: string | null = null
-  const focus = (id: string | null) => {
-    const previous = focused
-    focused = id
-    options.onFocus(id)
-    if (previous !== null) renderer.setNodeState(previous, { isHighlighted: false })
-    if (id === null) return
-    renderer.setNodeState(id, { isHighlighted: true })
-    const display = renderer.getNodeDisplayData(id)
-    const point = renderer.graphToViewport(graph.getNodeAttributes(id))
-    const { width, height } = renderer.getDimensions()
-    const inView = point.x >= 0 && point.y >= 0 && point.x <= width && point.y <= height
-    if (display !== undefined && !inView) {
-      // Without motion when the person asked for less of it.
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      void camera.animate({ x: display.x, y: display.y }, { duration: reduced ? 0 : 250 })
+  /** The node under `(x, y)` (view pixels), the nearest within its size and a few pixels. */
+  const pick = (x: number, y: number): number | null => {
+    const boost = Math.min(3, Math.max(0.7, Math.sqrt(camera.scale / fitted)))
+    let best: number | null = null
+    let bestDistance = Infinity
+    for (let index = 0; index < count; index++) {
+      const at = drawing.toScreen(camera, index)
+      const dx = at.x - x
+      const dy = at.y - y
+      const reach = sizes[index]! * boost + 4
+      const distance = dx * dx + dy * dy
+      if (distance <= reach * reach && distance < bestDistance) {
+        best = index
+        bestDistance = distance
+      }
+    }
+    return best
+  }
+
+  // Pointers: a press on a node drags it, on the background pans; two fingers pinch.
+  const pointers = new Map<number, { x: number; y: number }>()
+  let press: { x: number; y: number; node: number | null; moved: boolean; touch: boolean } | null =
+    null
+  let dragging: number | null = null
+  let pinch: number | null = null
+  let rightClicked: string | null = null
+  const local = (event: PointerEvent | MouseEvent) => {
+    const box = element.getBoundingClientRect()
+    return { x: event.clientX - box.left, y: event.clientY - box.top }
+  }
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0) return
+    element.setPointerCapture(event.pointerId)
+    const at = local(event)
+    pointers.set(event.pointerId, at)
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()]
+      pinch = Math.hypot(a!.x - b!.x, a!.y - b!.y)
+      press = null
+      dragging = null
+      return
+    }
+    press = { ...at, node: pick(at.x, at.y), moved: false, touch: event.pointerType === "touch" }
+  }
+  let hoverFrame = 0
+  let lastMove: { x: number; y: number } | null = null
+  const onPointerMove = (event: PointerEvent) => {
+    const at = local(event)
+    const before = pointers.get(event.pointerId)
+    if (before !== undefined) pointers.set(event.pointerId, at)
+    if (pinch !== null && pointers.size === 2) {
+      const [a, b] = [...pointers.values()]
+      const distance = Math.hypot(a!.x - b!.x, a!.y - b!.y)
+      zoomAt(distance / pinch, (a!.x + b!.x) / 2, (a!.y + b!.y) / 2)
+      if (before !== undefined) {
+        camera.x -= (at.x - before.x) / 2 / camera.scale
+        camera.y -= (at.y - before.y) / 2 / camera.scale
+      }
+      pinch = distance
+      return
+    }
+    if (press !== null && before !== undefined) {
+      if (!press.moved && Math.hypot(at.x - press.x, at.y - press.y) < CLICK_SLOP) return
+      press.moved = true
+      if (press.node !== null) {
+        dragging = press.node
+        const { width, height } = drawing.size()
+        positions[dragging * 2] = camera.x + (at.x - width / 2) / camera.scale
+        positions[dragging * 2 + 1] = camera.y + (at.y - height / 2) / camera.scale
+        drawing.positionsChanged()
+        render()
+      } else {
+        camera.x -= (at.x - before.x) / camera.scale
+        camera.y -= (at.y - before.y) / camera.scale
+        cameraMoved()
+      }
+      return
+    }
+    // Hovering, once a frame; nodes sliding under a still pointer while the camera moves are not.
+    if (event.pointerType === "touch" || moving) return
+    lastMove = at
+    if (hoverFrame === 0)
+      hoverFrame = requestAnimationFrame(() => {
+        hoverFrame = 0
+        const node = lastMove === null ? null : pick(lastMove.x, lastMove.y)
+        if (node !== hovered) {
+          hovered = node
+          element.style.cursor = node === null ? "" : "pointer"
+          remark()
+        }
+      })
+  }
+  const onPointerUp = (event: PointerEvent) => {
+    pointers.delete(event.pointerId)
+    if (pointers.size < 2) pinch = null
+    const current = press
+    press = null
+    if (current === null) return
+    if (dragging !== null) {
+      const index = dragging
+      dragging = null
+      const id = data.nodes[index]!.id
+      pinned.add(id)
+      send({
+        type: "pin",
+        index,
+        x: positions[index * 2]!,
+        y: positions[index * 2 + 1]!,
+        iterations: reducedMotion ? 0 : PIN_ITERATIONS,
+      })
+      options.onPinned?.()
+      return
+    }
+    if (current.moved) return
+    if (current.node === null) {
+      if (current.touch) setFocus(null)
+      return
+    }
+    const node = data.nodes[current.node]!
+    // A first tap shows a node (its name, its links); a second opens it.
+    if (current.touch && focused !== current.node) {
+      setFocus(current.node)
+      return
+    }
+    options.onOpen(node, event.ctrlKey || event.metaKey)
+  }
+  const onPointerLeave = () => {
+    if (hovered !== null && press === null) {
+      hovered = null
+      element.style.cursor = ""
+      remark()
     }
   }
+  const onWheel = (event: WheelEvent) => {
+    event.preventDefault()
+    const at = local(event)
+    const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+    zoomAt(Math.exp(-delta * 0.0015), at.x, at.y)
+  }
+  const onContextMenu = (event: MouseEvent) => {
+    const at = local(event)
+    const node = pick(at.x, at.y)
+    rightClicked = node === null ? null : data.nodes[node]!.id
+  }
+  element.addEventListener("pointerdown", onPointerDown)
+  element.addEventListener("pointermove", onPointerMove)
+  element.addEventListener("pointerup", onPointerUp)
+  element.addEventListener("pointercancel", onPointerUp)
+  element.addEventListener("pointerleave", onPointerLeave)
+  element.addEventListener("wheel", onWheel, { passive: false })
+  element.addEventListener("contextmenu", onContextMenu)
+
+  // A hidden page lays out nothing; it carries on where it stopped when shown again.
+  const onVisibility = () => {
+    if (document.hidden) send({ type: "pause" })
+    else if (!gate.moving) send({ type: "resume" })
+  }
+  document.addEventListener("visibilitychange", onVisibility)
+  // A panel that opens, a separator dragged or a drawer that slides in resizes the container
+  // alone: the drawing follows it.
+  const resized = new ResizeObserver(() => {
+    drawing.resize()
+    if (!userMoved) fit()
+    render()
+  })
+  resized.observe(element)
+  send({
+    type: "start",
+    run,
+    count,
+    positions: positions.slice(),
+    edges: Int32Array.from(pairs),
+    fixed,
+    iterations: allPlaced ? 0 : layoutIterations(count),
+  })
+  if (document.hidden) send({ type: "pause" })
+  render()
+
+  const setFocus = (index: number | null, reveal = false) => {
+    focused = index
+    options.onFocus(index === null ? null : data.nodes[index]!.id)
+    remark()
+    if (index === null) return
+    const at = drawing.toScreen(camera, index)
+    const { width, height } = drawing.size()
+    const inView = at.x >= 0 && at.y >= 0 && at.x <= width && at.y <= height
+    if (reveal || !inView) {
+      moveCamera({
+        x: positions[index * 2]!,
+        y: positions[index * 2 + 1]!,
+        ...(reveal ? { scale: Math.max(camera.scale, fitted * 1.6) } : {}),
+      })
+    }
+  }
+  const toPoint = (index: number): ScreenPoint => ({
+    id: String(index),
+    ...drawing.toScreen(camera, index),
+  })
 
   const keyDown = (key: string): boolean => {
-    if (data.nodes.length === 0) return false
+    if (count === 0) return false
     const direction = directionOf(key)
     if (direction !== null) {
       if (focused === null) {
-        focus(rootId ?? data.nodes[0]?.id ?? null)
+        setFocus(home === null ? null : (indexOf.get(home) ?? null))
         return true
       }
-      const points = graph.mapNodes((id, attributes) => ({
-        id,
-        ...renderer.graphToViewport(attributes),
-      }))
-      const from = points.find((point) => point.id === focused)
-      const next = from === undefined ? null : nextInDirection(from, points, direction)
-      if (next !== null) focus(next)
+      const next = nextAlongLinks(
+        toPoint(focused),
+        [...near[focused]!].map(toPoint),
+        () => Array.from({ length: count }, (_, index) => toPoint(index)),
+        direction,
+      )
+      if (next !== null) setFocus(Number(next))
       return true
     }
     switch (key) {
       case "Enter": {
-        const node = focused === null ? undefined : byId.get(focused)
-        if (node === undefined) return false
-        options.onOpen(node)
+        if (focused === null) return false
+        options.onOpen(data.nodes[focused]!, false)
         return true
       }
       case "Home":
-        focus(rootId ?? data.nodes[0]?.id ?? null)
+        setFocus(home === null ? null : (indexOf.get(home) ?? null))
         return true
       case "Escape":
         if (focused === null) return false
-        focus(null)
+        setFocus(null)
         return true
       case "+":
       case "=":
-        void camera.zoomIn()
+        moveCamera({ scale: clampScale(camera.scale * 1.5) })
         return true
       case "-":
-        void camera.zoomOut()
+        moveCamera({ scale: clampScale(camera.scale / 1.5) })
         return true
-      case "0":
-        void camera.reset()
+      case "0": {
+        const keep = { ...camera }
+        fit()
+        const target = { ...camera }
+        Object.assign(camera, keep)
+        moveCamera(target)
         return true
+      }
       default:
         return false
     }
   }
 
   return {
-    focus,
+    focus: (id, reveal = false) => setFocus(id === null ? null : (indexOf.get(id) ?? null), reveal),
     keyDown,
     rightClicked: () => rightClicked,
+    placement: () => {
+      const at: Record<string, readonly [number, number]> = {}
+      data.nodes.forEach((node, index) => {
+        at[node.id] = [
+          Math.round(positions[index * 2]! * 100) / 100,
+          Math.round(positions[index * 2 + 1]! * 100) / 100,
+        ]
+      })
+      return { positions: at, pinned: new Set(pinned) }
+    },
     destroy: () => {
-      control("stop")
-      resized.disconnect()
+      send({ type: "stop" })
       worker.terminate()
-      camera.off("updated", onCamera)
-      mouse.off("mouseup", onMouseUp)
+      resized.disconnect()
+      element.removeEventListener("pointerdown", onPointerDown)
+      element.removeEventListener("pointermove", onPointerMove)
+      element.removeEventListener("pointerup", onPointerUp)
+      element.removeEventListener("pointercancel", onPointerUp)
+      element.removeEventListener("pointerleave", onPointerLeave)
+      element.removeEventListener("wheel", onWheel)
+      element.removeEventListener("contextmenu", onContextMenu)
+      document.removeEventListener("visibilitychange", onVisibility)
       clearTimeout(stillTimer)
       cancelAnimationFrame(frame)
-      trace.stop()
-      renderer.kill()
+      cancelAnimationFrame(layoutFrame)
+      cancelAnimationFrame(hoverFrame)
+      cancelAnimationFrame(animation)
+      drawing.destroy()
     },
   }
 }

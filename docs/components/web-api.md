@@ -435,6 +435,20 @@ A bundle records the versions of Solid and TanStack Query it was built against. 
 compares them once with the app's: on another minor it refuses to run and says it needs a build for this version of
 Audit.
 
+## Workers
+
+A web worker is started by its address beside the module that starts it:
+
+```ts
+new Worker(new URL("./layout.worker.ts", import.meta.url), { type: "module" })
+```
+
+The builder bundles each `*.worker.ts` named so on its own into the package's `chunks` folder and
+points the address at it, so it is served like the bundle's other chunks, from the app's origin
+(the Content-Security-Policy allows no `blob:` worker). Start it from code that loads with `lazy`
+or `import()`: the build refuses a worker started from `web.js` itself, whose address would not
+reach the `chunks` folder. The graph's layout runs this way.
+
 ## Turning on, off and updating
 
 Enabling, disabling and updating take effect without a reload, in every open tab of every person.

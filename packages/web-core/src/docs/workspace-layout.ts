@@ -27,6 +27,8 @@ export interface DocsSideView {
   readonly id: string
   /** Translated when called. */
   readonly label: () => string
+  /** A navigation icon's name (`waypoints`), for the tab. */
+  readonly icon?: string
   /** Listed right after the view with this id; last without one. */
   readonly after?: string
 }

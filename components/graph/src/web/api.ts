@@ -89,6 +89,11 @@ export const graphApi = (host: GraphHost) => ({
       readonly types: ReadonlyArray<string>
       readonly defaults: { readonly depth: number; readonly types: ReadonlyArray<string> }
     }>(host, "/types"),
+  folders: (projectId: string | null) =>
+    request<ReadonlyArray<{ readonly id: string; readonly title: string }>>(
+      host,
+      `/folders${queryOf({ projectId: projectId ?? undefined })}`,
+    ),
   layouts: (projectId: string | null) =>
     request<ReadonlyArray<LayoutSummary>>(
       host,
@@ -111,3 +116,6 @@ export const graphApi = (host: GraphHost) => ({
   ) => request<Layout>(host, `/layouts/${id}`, sending("PUT", patch)),
   deleteLayout: (id: string) => request<void>(host, `/layouts/${id}`, { method: "DELETE" }),
 })
+
+/** The graph routes, as the interface calls them. */
+export type GraphApi = ReturnType<typeof graphApi>

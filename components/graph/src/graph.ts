@@ -63,7 +63,15 @@ export interface Graph {
   readonly edges: ReadonlyArray<GraphEdge>
   /** More nodes matched than the limit allowed. */
   readonly truncated: boolean
+  /**
+   * A cut workspace's or project's graph: how many items its filters matched, counted up to
+   * `MATCH_COUNT_CAP` (`exact` false beyond it).
+   */
+  readonly matched?: { readonly count: number; readonly exact: boolean }
 }
+
+/** Items counted for "2,000 of N" before the count stops. */
+export const MATCH_COUNT_CAP = 50_000
 
 /** The node types a graph knows now: `all` it may show, `scope` a project's graph starts from. */
 export interface NodeTypes {
@@ -276,19 +284,30 @@ const workspaceGraph = async (
   )
   const withTags = query.types.includes("tag")
   const set = new NodeSet(query.limit)
+  let matched: Graph["matched"]
   if (scopeTypes.length > 0) {
-    const { items, next } = await host.items.list(userId, {
+    const filter = {
       types: scopeTypes,
       ...(query.projectId === undefined ? {} : { projectId: query.projectId }),
       ...(query.folder === undefined ? {} : { under: query.folder }),
       ...(query.tag === undefined ? {} : { tag: query.tag }),
       ...(query.from === undefined ? {} : { updatedFrom: query.from }),
       ...(query.until === undefined ? {} : { updatedTo: query.until }),
-      limit: query.limit,
-    })
+    }
+    const { items, next } = await host.items.list(userId, { ...filter, limit: query.limit })
     for (const item of items) set.add(nodeOf(item))
-    // More matched than the cap: the next page holds them.
-    if (next !== null) set.truncated = true
+    // More matched than the cap: the next pages hold them, counted so the page can say how many.
+    if (next !== null) {
+      set.truncated = true
+      let count = items.length
+      let after: string | null = next
+      while (after !== null && count < MATCH_COUNT_CAP) {
+        const page = await host.items.list(userId, { ...filter, after, limit: GRAPH_MAX_NODES })
+        count += page.items.length
+        after = page.next
+      }
+      matched = { count: Math.min(count, MATCH_COUNT_CAP), exact: after === null }
+    }
   }
   const scopedIds = set.itemIds()
   if (scopedIds.length > 0 && satelliteTypes.size > 0) {
@@ -306,7 +325,7 @@ const workspaceGraph = async (
   if (withTags && scopedIds.length > 0) {
     for (const path of [...(await tagPaths(host, userId, scopedIds))].toSorted()) set.addTag(path)
   }
-  return set
+  return { set, matched }
 }
 
 /** Checks `types` against the node types known now. */
@@ -329,10 +348,30 @@ export const readGraph = async (
   known: NodeTypes,
 ): Promise<Graph> => {
   checkTypes(query.types, known.all)
-  const set =
+  const { set, matched } =
     query.root === undefined
       ? await workspaceGraph(host, userId, query, known.scope)
-      : await neighbourhood(host, userId, query.root, query.depth, query.types, query.limit)
+      : {
+          set: await neighbourhood(host, userId, query.root, query.depth, query.types, query.limit),
+          matched: undefined,
+        }
   const edges = await edgesAmong(host, userId, set, query.types.includes("tag"))
-  return { nodes: [...set.nodes.values()], edges, truncated: set.truncated }
+  return {
+    nodes: [...set.nodes.values()],
+    edges,
+    truncated: set.truncated,
+    ...(matched === undefined ? {} : { matched }),
+  }
+}
+
+/** Folders the person may read, in a project or the workspace, for the folder filter. */
+export const readFolders = async (host: ServerHost, userId: string, projectId?: string) => {
+  const { items } = await host.items.list(userId, {
+    types: ["folder"],
+    ...(projectId === undefined ? {} : { projectId }),
+    limit: 1000,
+  })
+  return items
+    .map((item) => ({ id: item.id, title: item.title }))
+    .toSorted((a, b) => a.title.localeCompare(b.title))
 }

@@ -14,8 +14,6 @@
     "../component-sdk/src/testing-web.ts",
     "../../apps/server/test/fixtures/components/probe/src/web.ts",
     "../../apps/server/test/fixtures/components/probe/src/note-page.ts",
-    "../../components/graph/src/web",
-    "../../components/graph/test/web",
     "../../components/mail/test/support/hoodiecrow.d.ts"
   ]
 }

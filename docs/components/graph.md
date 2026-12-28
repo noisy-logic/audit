@@ -19,7 +19,9 @@ components/graph/
     query.ts              a graph's address, checked
     layouts.ts            saved layouts
     http.ts               answers and errors
-    web/                  its browser logic, without any interface framework
+    web.tsx               the web module: the page, the project view and the side view
+    web/                  their screens, the drawing, its layout worker and its words
+    style.css             its own rules
   bench/graph.ts          the graph over 100,000 links, timed
   test/                   tests on a real server, and the browser modules'
 ```
@@ -28,11 +30,16 @@ components/graph/
 
 - `permissions`: `members.read` (people are nodes) and `content.read` (it reads items, links and
   tags as people may see them). It writes nothing of core's.
+- `web`, `style` and the places it draws: the workspace's graph as a page (`/x/graph/`, `layout:
+  "full"`) listed in the workspace's group after Docs, a project's graph as a project view
+  (`/p/<project>/x/graph/graph`) and a doc's as a side view of the docs workspace.
+- `contributes.events.subscribe`: `BacklinksChanged` and `DocChanged`, so open graphs follow their
+  links (below).
 - `contributes.settings.user`: each person's defaults: how far a doc's graph reaches (`depth`, its
   own links or links of links) and whether people and tags show (`people`, `tags`). The host draws
   and stores the form.
 - `contributes.aliases`: `/graph` and `/p/:slug/graph`, the built-in graph's pages, which now lead
-  to `/x/graph/` with the filters they named.
+  to the workspace's graph and to the project's.
 - `contributes.personalData`: a person's layouts are exported with them and deleted with them.
 
 ## How it reads core
@@ -69,6 +76,7 @@ Under `/api/components/graph`, for signed-in members; a refusal is
 | -------- | -------------------- | -------------------------------------------------------------- |
 | `GET`    | `/graph`             | The graph (below)                                              |
 | `GET`    | `/types`             | The node types known now, and the person's defaults            |
+| `GET`    | `/folders?projectId` | The folders the person may read, for the folder filter         |
 | `GET`    | `/layouts?projectId` | The person's layouts of a project's graph, or the workspace's  |
 | `POST`   | `/layouts`           | A new layout: `{ projectId?, name, filters, positions }`       |
 | `GET`    | `/layouts/:layoutId` | One layout, with the positions of what the person may read now |
@@ -78,7 +86,8 @@ Under `/api/components/graph`, for signed-in members; a refusal is
 `GET /graph` takes `root` (a doc's neighbourhood, `depth` 1 or 2) or `projectId` (a project's
 graph; neither: the workspace's), `types` (comma-separated node types, `tag` among them), `tag`,
 `folder`, `from` and `to` (days, `YYYY-MM-DD`, inclusive) and `limit` (1 to 5,000, 2,000 when not
-given). What it leaves out comes from the person's settings: the docs, tasks and components' items
+given). A cut workspace's or project's graph also says how many items its filters matched,
+`matched: { count, exact }`, counted up to 50,000. What it leaves out comes from the person's settings: the docs, tasks and components' items
 it starts from, the folders and files they link to, and people and tags unless the person turned
 them off. A node's `href` names its project by the project's address (`/p/engineering/t/34`) only
 for someone who may see that project; anyone else gets an address by id. It answers:
@@ -116,11 +125,34 @@ or deleting one tells the person's open tabs on the topic `layouts` (`{ layoutId
 
 ## The browser half
 
-`src/web` is plain TypeScript the graph's page builds on: `canvas.ts` draws a graph with Sigma
-and Graphology, laid out by ForceAtlas2 in a worker (`layout.worker.ts`, `layout-protocol.ts`,
-`layout-gate.ts`), with keyboard moves between nodes (`nav.ts`); `api.ts` calls the routes above
-through a `GraphHost` the interface gives it; `i18n.ts` has its words in English, Spanish and
-Brazilian Portuguese.
+`src/web.tsx` loads each place's code when it is first shown: `web/page.tsx` (the workspace's
+graph), `web/project-view.tsx` and `web/side.tsx`. The page and the project view share
+`web/screen.tsx` (header, filters, legend, layouts in `web/layouts.tsx`), all three
+`web/view.tsx`: the drawing, its legend and the same nodes as a list.
+
+- **The drawing** (`web/canvas.ts`) is Sigma over Graphology, imported only once a graph is drawn,
+  with each type's colour (one shade per theme, 3:1 against the page) and shape
+  (`web/node-colors.ts`). Hover and focus are item states, never reducers, so moving the camera
+  re-runs nothing per node. Labels appear by size (the most linked first) on Sigma's grid, one per
+  cell.
+- **The layout** runs in a worker (`web/layout.worker.ts`): ForceAtlas2's iteration over two typed
+  arrays, without Graphology, in batches of about 40 ms. `web/layout-gate.ts` holds batches while
+  the camera moves; the worker pauses while the page is hidden and idles once its iterations are
+  spent, so nothing runs once a graph has settled. A dragged node is pinned there
+  (`web/layout-protocol.ts`), and a saved layout's nodes start pinned in their places; with every
+  node placed the layout does not run. With reduced motion only the settled places are drawn.
+- **The keyboard** walks along links (`web/nav.ts`): to the neighbour that lies that way on screen,
+  else the nearest node that way. A live region names the focused node.
+- **The address** (`web/search.ts`) holds `types`, `folder`, `tag`, `days` (or `from`/`to`),
+  `limit`, `layout`, `view` and `q`.
+- **Live**: the server publishes `links` (`{ itemId }`) to an item's readers when what links to it
+  changed or when a doc's text did; an open graph holding that item asks again after a pause.
+- **Words** (`web/i18n.ts`, Spanish and Portuguese loaded on first use) and the model of an answer
+  (`web/model.ts`: links, neighbours, ranking, search) are plain modules with their tests in
+  `test/web`.
+
+The builder bundles the worker on its own into the package's `chunks` folder; it is started from
+`canvas.ts`, which loads with the first graph (see [the builder](web-api.md#workers)).
 
 ## Taking over a built-in feature
 

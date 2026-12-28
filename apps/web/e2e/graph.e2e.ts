@@ -29,14 +29,24 @@ test("the local graph shows the doc's neighbours and opens one from the keyboard
 }) => {
   const hub = await createDoc(page, SPACE_ID, unique("Graph hub"))
   const near = await importDoc(page, SPACE_ID, unique("Graph near"), `Back to [[${hub.title}]].`)
+  // The drawing and its layout worker load with the first graph drawn, not before.
+  const loaded: string[] = []
+  page.on("request", (request) => {
+    if (/\/(canvas|layout\.worker)-[\w-]+\.js$/.test(request.url())) loaded.push(request.url())
+  })
   await page.goto(`/docs/${hub.id}`)
   await requireWebGL2(page)
-  await page.getByRole("tab", { name: "Local graph" }).click()
+  await expect(page.getByRole("tab", { name: "Graph", exact: true })).toBeVisible()
+  expect(loaded).toEqual([])
+  await page.getByRole("tab", { name: "Graph", exact: true }).click()
 
   const graph = page.getByRole("application", { name: `Graph of ${hub.title}` })
   await expect(graph).toHaveAttribute("data-node-count", "2")
   await expect(graph).toHaveAttribute("data-edge-count", "1")
   await expect(page.getByRole("list", { name: "Legend" })).toContainText("Docs 2")
+  await expect(graph).toHaveAttribute("data-layout", "done")
+  expect(loaded.some((url) => url.includes("/canvas-"))).toBe(true)
+  expect(loaded.some((url) => url.includes("/layout.worker-"))).toBe(true)
 
   // Home focuses the root; an arrow key moves to the neighbour; Enter opens it.
   await graph.focus()
@@ -58,9 +68,12 @@ test("the local graph shows the doc's neighbours and opens one from the keyboard
   // Two steps out reaches the doc linking the neighbour.
   const far = await importDoc(page, SPACE_ID, unique("Graph far"), `See [[${near.title}]].`)
   await page.goto(`/docs/${hub.id}`)
-  await page.getByRole("tab", { name: "Local graph" }).click()
+  await page.getByRole("tab", { name: "Graph", exact: true }).click()
   await expect(graph).toHaveAttribute("data-node-count", "2")
-  await page.getByRole("radio", { name: "Links of links" }).click()
+  await page
+    .getByRole("radiogroup", { name: "Reach" })
+    .locator("label", { hasText: "Links of links" })
+    .click()
   await expect(graph).toHaveAttribute("data-node-count", "3")
   expect(far.id).not.toBe(near.id)
 })
@@ -73,7 +86,7 @@ test("the local graph follows its panel's size and gives a node's menu from the 
   await importDoc(page, SPACE_ID, unique("Graph sized near"), `Back to [[${hub.title}]].`)
   await page.goto(`/docs/${hub.id}`)
   await requireWebGL2(page)
-  await page.getByRole("tab", { name: "Local graph" }).click()
+  await page.getByRole("tab", { name: "Graph", exact: true }).click()
   const graph = page.getByRole("application", { name: `Graph of ${hub.title}` })
   await expect(graph).toHaveAttribute("data-node-count", "2")
   const canvasWidth = () =>
@@ -83,7 +96,7 @@ test("the local graph follows its panel's size and gives a node's menu from the 
   await expect.poll(canvasWidth).toBe(before)
 
   // Widening the side panel resizes the drawing, not only the window would.
-  const separator = page.getByRole("separator", { name: "Resize side panel" })
+  const separator = page.getByRole("separator", { name: "Side pane" })
   const box = await separator.boundingBox()
   if (box === null) throw new Error("no side panel separator")
   await page.mouse.move(box.x + box.width / 2, box.y + 100)
@@ -118,16 +131,76 @@ test("the project graph lists the project's docs and filters by type", async ({ 
     .getByRole("navigation", { name: "Project views" })
     .getByRole("link", { name: "Graph" })
     .click()
-  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/graph`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/x/graph/graph`))
   const graph = page.getByRole("application", { name: /^Graph of / })
   await expect(graph).toHaveAttribute("data-node-count", "2")
   await expect(graph).toHaveAttribute("data-edge-count", "1")
 
-  await page.getByRole("checkbox", { name: "Docs" }).click()
+  await page.getByRole("list", { name: "Legend" }).locator("label", { hasText: "Docs" }).click()
   await expect(page.getByText("Nothing to show.")).toBeVisible()
   await expect(page).toHaveURL(/types=/)
-  await page.getByRole("checkbox", { name: "Docs" }).click()
+  await page.getByRole("list", { name: "Legend" }).locator("label", { hasText: "Docs" }).click()
   await expect(graph).toHaveAttribute("data-node-count", "2")
+})
+
+test("the project graph lists the same nodes, finds one, and keeps a saved layout", async ({
+  page,
+}) => {
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Graph layouts"),
+  })
+  const hub = await createDoc(page, project.id, unique("Layout hub"))
+  const spoke = await importDoc(page, project.id, unique("Layout spoke"), `See [[${hub.title}]].`)
+  await importDoc(page, project.id, unique("Layout other"), `Also [[${hub.title}]].`)
+
+  await page.goto(`/p/${project.slug}/x/graph/graph`)
+  await requireWebGL2(page)
+  const graph = page.getByRole("application", { name: /^Graph of / })
+  await expect(graph).toHaveAttribute("data-node-count", "3")
+
+  // The same content as a list: each node, its type, its links and what it links to.
+  await page.getByRole("radiogroup", { name: "View" }).locator("label", { hasText: "List" }).click()
+  await expect(page).toHaveURL(/view=list/)
+  const list = page.getByRole("region", { name: "Nodes" })
+  await expect(list.getByRole("listitem")).toHaveCount(3)
+  await expect(list.getByRole("listitem").first()).toContainText(hub.title)
+  await expect(list.getByRole("listitem").first()).toContainText("2 links")
+  await expect(list.getByRole("listitem").first()).toContainText(spoke.title)
+  await page.getByRole("searchbox", { name: "Search the graph" }).fill(spoke.title)
+  await expect(list.getByRole("listitem")).toHaveCount(1)
+
+  // Drawn again, the search brings its node into view and focuses it.
+  await page
+    .getByRole("radiogroup", { name: "View" })
+    .locator("label", { hasText: "Graph" })
+    .click()
+  await expect(graph).toHaveAttribute("data-focused", spoke.id)
+  await expect(
+    page.getByRole("status").filter({ hasText: `Doc: ${spoke.title}, 1 link` }),
+  ).toHaveCount(1)
+
+  // A saved layout keeps the filters and the places; it is there after a reload.
+  await expect(graph).toHaveAttribute("data-layout", "done")
+  await page.getByRole("button", { name: "Layout" }).click()
+  await page.getByRole("menuitem", { name: "Save as new layout…" }).click()
+  await page.getByRole("dialog").getByLabel("Name").fill("Spokes")
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
+  await expect(page).toHaveURL(/layout=/)
+  await page.reload()
+  await expect(page.getByRole("button", { name: "Spokes" })).toBeVisible()
+  await expect(graph).toHaveAttribute("data-node-count", "3")
+  await expect(graph).toHaveAttribute("data-layout", "done")
+
+  await page.getByRole("button", { name: "Spokes" }).click()
+  await page.getByRole("menuitem", { name: "Rename…" }).click()
+  await page.getByRole("dialog").getByLabel("Name").fill("Hub and spokes")
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click()
+  await expect(page.getByRole("button", { name: "Hub and spokes" })).toBeVisible()
+  await page.getByRole("button", { name: "Hub and spokes" }).click()
+  await page.getByRole("menuitem", { name: "Delete…" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click()
+  await expect(page).not.toHaveURL(/layout=/)
+  await expect(page.getByRole("button", { name: "Layout" })).toBeVisible()
 })
 
 test("an unlinked mention becomes a wikilink in one click", async ({ page }) => {
@@ -139,6 +212,11 @@ test("an unlinked mention becomes a wikilink in one click", async ({ page }) => 
     `We went through the ${target.title.toLowerCase()} today.`,
   )
   await page.goto(`/docs/${target.id}`)
+  await requireWebGL2(page)
+  // Before the mention is linked, the doc's graph holds the doc alone.
+  await page.getByRole("tab", { name: "Graph", exact: true }).click()
+  const graph = page.getByRole("application", { name: `Graph of ${target.title}` })
+  await expect(graph).toHaveAttribute("data-node-count", "1")
   await page.getByRole("tab", { name: "Backlinks" }).click()
 
   const unlinked = page.getByRole("region", { name: "Unlinked mentions" })
@@ -149,6 +227,10 @@ test("an unlinked mention becomes a wikilink in one click", async ({ page }) => 
   await expect(unlinked.getByRole("link", { name: source.title })).toHaveCount(0)
   const linked = page.getByRole("region", { name: "Linked mentions" })
   await expect(linked.getByRole("link", { name: source.title })).toBeVisible()
+  // The one click links the two docs in the graph too.
+  await page.getByRole("tab", { name: "Graph", exact: true }).click()
+  await expect(graph).toHaveAttribute("data-node-count", "2")
+  await expect(graph).toHaveAttribute("data-edge-count", "1")
 
   const response = await page.request.get(`/api/docs/${source.id}/export/md?mode=lossless`)
   expect(await response.text()).toContain(

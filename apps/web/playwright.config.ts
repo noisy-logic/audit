@@ -16,6 +16,20 @@ const launchOptions =
 /** The specs that draw the graph view, which needs WebGL 2. */
 const GRAPH = "graph*.e2e.ts"
 
+/**
+ * SwiftShader for WebGL 2 without a GPU. Playwright's own Chromium (CI) has its GL backend; the
+ * Chromium of the nix shell (`PW_CHROMIUM`) has only its Vulkan one.
+ */
+const SOFTWARE_GL =
+  launchOptions.executablePath === undefined
+    ? ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
+    : [
+        "--enable-unsafe-swiftshader",
+        "--use-angle=vulkan",
+        "--enable-features=Vulkan",
+        "--use-vulkan=swiftshader",
+      ]
+
 const signedIn = {
   ...devices["Desktop Chrome"],
   // Relative to the working directory (`apps/web`), where the runner invokes Playwright.
@@ -61,7 +75,7 @@ export default defineConfig({
         ...signedIn,
         launchOptions: {
           ...launchOptions,
-          args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+          args: SOFTWARE_GL,
         },
       },
     },

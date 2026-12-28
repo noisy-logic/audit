@@ -15,7 +15,10 @@
  * the app runs the minor versions it was built against. An import of a module that keeps the
  * app's state, the rest of web-core, Kobalte or the router, fails the build and says what to use
  * instead (`refusedImport`). Its
- * `.tsx` files go through Solid's own JSX compiler. The stylesheet is Tailwind: the component's
+ * `.tsx` files go through Solid's own JSX compiler. A web worker started as
+ * `new Worker(new URL("./<name>.worker.ts", import.meta.url))` is bundled on its own into the
+ * `chunks` folder, and the address rewritten to it; it must be started from code that loads with
+ * `lazy` or `import()`, which lands in that folder too. The stylesheet is Tailwind: the component's
  * `x:`-prefixed classes found in `src/`, then `src/style.css`, all scoped to the component's own
  * elements (see `scopeStylesheet`).
  *
@@ -182,12 +185,53 @@ const compileSolid = async (source: string, path: string): Promise<string> => {
   return result.code
 }
 
+/** A worker's address in a web module: `new URL("./<name>.worker.ts", import.meta.url)`. */
+const WORKER_URL = /new URL\(\s*(["'])(\.{1,2}\/[^"']+\.worker\.ts)\1\s*,\s*import\.meta\.url\s*\)/g
+
+/** Workers bundled for one web bundle, by source path: their chunk file. */
+type Workers = ReadonlyMap<string, BundledFile>
+
+/**
+ * Bundles every worker the sources under `dir` start, each on its own, before the web bundle
+ * (Bun cannot build inside a build's plugin).
+ */
+const buildWorkers = async (
+  dir: string,
+  versions: Readonly<Record<string, string>>,
+): Promise<Workers> => {
+  const paths = new Set<string>()
+  for await (const file of new Bun.Glob("**/*.{ts,tsx}").scan({ cwd: dir, absolute: true })) {
+    for (const match of (await Bun.file(file).text()).matchAll(WORKER_URL)) {
+      paths.add(resolve(dirname(file), match[2] ?? ""))
+    }
+  }
+  const workers = new Map<string, BundledFile>()
+  for (const path of paths) {
+    const [output] = await bundleBrowser(path, versions, workers, false)
+    if (output === undefined) throw new Error(`Bundling the worker ${path} failed`)
+    const hash = createHash("sha256").update(output.content).digest("hex").slice(0, 8)
+    workers.set(path, {
+      path: `${WEB_CHUNKS}/${basename(path, ".ts")}-${hash}.js`,
+      content: output.content,
+    })
+  }
+  return workers
+}
+
+/** Points each worker address in `source` (a module at `path`) at its built chunk. */
+const linkWorkers = (source: string, path: string, workers: Workers): string =>
+  source.replace(WORKER_URL, (_match, _quote, relative: string) => {
+    const built = workers.get(resolve(dirname(path), relative))
+    if (built === undefined) throw new Error(`The worker ${relative} of ${path} was not built`)
+    return `new URL(${JSON.stringify(`./${basename(built.path)}`)}, import.meta.url)`
+  })
+
 /**
  * Replaces shared imports with shims, refuses modules that keep the app's state (also one a
  * bundled web-core helper imports by a relative path), takes the SDK's browser helpers from the
- * builder (a component needs no installed SDK) and compiles JSX.
+ * builder (a component needs no installed SDK), compiles JSX and points workers at their chunks.
  */
-const webPlugin = (versions: Readonly<Record<string, string>>): BunPlugin => ({
+const webPlugin = (versions: Readonly<Record<string, string>>, workers: Workers): BunPlugin => ({
   name: "audit-component-web",
   setup(build) {
     build.onResolve({ filter: /^audit-component-runtime$/ }, (args) => ({
@@ -225,7 +269,15 @@ const webPlugin = (versions: Readonly<Record<string, string>>): BunPlugin => ({
       return { contents: shimSource(spec, await sharedExportNames(spec)), loader: "js" }
     })
     build.onLoad({ filter: /\.tsx$/ }, async (args) => ({
-      contents: await compileSolid(await Bun.file(args.path).text(), args.path),
+      contents: linkWorkers(
+        await compileSolid(await Bun.file(args.path).text(), args.path),
+        args.path,
+        workers,
+      ),
+      loader: "ts",
+    }))
+    build.onLoad({ filter: /\.ts$/ }, async (args) => ({
+      contents: linkWorkers(await Bun.file(args.path).text(), args.path, workers),
       loader: "ts",
     }))
   },
@@ -270,23 +322,65 @@ export const bundle = async (
   entry: string,
   target: "bun" | "browser",
 ): Promise<ReadonlyArray<BundledFile>> => {
-  const result = await Bun.build({
-    // Bun throws on a failed build: the messages (a refused import, say) are in `errors`.
-    throw: false,
-    entrypoints: [entry],
+  if (target === "browser") {
+    const versions = await builtVersions()
+    const workers = await buildWorkers(dirname(entry), versions)
+    const files = await bundleBrowser(entry, versions, workers, true)
+    const [web] = files
+    const startedFromEntry = [...workers.values()].find(
+      (worker) =>
+        web !== undefined && new TextDecoder().decode(web.content).includes(basename(worker.path)),
+    )
+    if (startedFromEntry !== undefined) {
+      throw new Error(
+        `Bundling ${entry} failed: ${startedFromEntry.path} is started from the entry module; start a worker from code loaded with lazy() or import()`,
+      )
+    }
+    return [...files, ...workers.values()]
+  }
+  return collect(
+    entry,
     target,
-    format: "esm",
-    splitting: target === "browser",
-    naming: { entry: "[name].[ext]", chunk: `${WEB_CHUNKS}/[name]-[hash].[ext]` },
-    sourcemap: "none",
-    minify: target === "browser",
-    ...(target === "browser"
-      ? {
-          plugins: [webPlugin(await builtVersions())],
-          define: { "process.env.NODE_ENV": JSON.stringify("production") },
-        }
-      : {}),
-  })
+    await Bun.build({
+      // Bun throws on a failed build: the messages (a refused import, say) are in `errors`.
+      throw: false,
+      entrypoints: [entry],
+      target,
+      format: "esm",
+      sourcemap: "none",
+    }),
+  )
+}
+
+/** A browser bundle: with `splitting`, its entry and the chunks of its `import()`s. */
+const bundleBrowser = async (
+  entry: string,
+  versions: Readonly<Record<string, string>>,
+  workers: Workers,
+  splitting: boolean,
+) =>
+  collect(
+    entry,
+    "browser",
+    await Bun.build({
+      throw: false,
+      entrypoints: [entry],
+      target: "browser",
+      format: "esm",
+      splitting,
+      naming: { entry: "[name].[ext]", chunk: `${WEB_CHUNKS}/[name]-[hash].[ext]` },
+      sourcemap: "none",
+      minify: true,
+      plugins: [webPlugin(versions, workers)],
+      define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    }),
+  )
+
+const collect = async (
+  entry: string,
+  target: "bun" | "browser",
+  result: Bun.BuildOutput,
+): Promise<ReadonlyArray<BundledFile>> => {
   const entries = result.outputs.filter((output) => output.kind === "entry-point")
   const chunks = result.outputs.filter((output) => output.kind === "chunk")
   if (!result.success || entries.length !== 1 || (target === "bun" && chunks.length > 0)) {

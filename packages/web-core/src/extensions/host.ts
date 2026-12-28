@@ -262,6 +262,7 @@ export const featureOf = (
     docsSideViews: (contributes.sideViews ?? []).map((view) => ({
       id: `${id}:${view.id}`,
       label: text(view.title),
+      icon: view.icon,
     })),
     projectViews: (contributes.projectViews ?? []).map((view) => ({
       id: `x/${id}/${view.id}`,
