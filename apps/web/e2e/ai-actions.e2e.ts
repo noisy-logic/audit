@@ -19,7 +19,8 @@ import {
 } from "./helpers.ts"
 import { startMockOpenAi } from "./support/mock-openai.ts"
 
-const SHOTS = process.env["E2E_SHOTS"] ?? "/mnt/data/dev/repos/.worktrees/.shots/assistant-actions"
+/** Where pictures go, when they are wanted. */
+const SHOTS = process.env["E2E_SHOTS_DIR"]
 
 interface Settings {
   readonly features: Record<string, boolean>
@@ -32,6 +33,7 @@ const ACTIONS = `${ASSISTANT_API}/actions`
 
 /** Each picture at both widths, light and dark; back to the desktop width after. */
 const shoot = async (page: Page, name: string) => {
+  if (SHOTS === undefined || SHOTS === "") return
   mkdirSync(SHOTS, { recursive: true })
   for (const colorScheme of ["light", "dark"] as const) {
     for (const width of [1440, 375]) {
