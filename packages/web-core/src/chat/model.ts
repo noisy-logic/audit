@@ -19,10 +19,6 @@ export const orderChannels = (channels: ReadonlyArray<ChannelSummary>): ChannelS
   ...channels.filter((channel) => !isRoom(channel)),
 ]
 
-/** Unread messages across rooms and direct messages; drives the Chat badge in the shell. */
-export const chatUnreadTotal = (channels: ReadonlyArray<ChannelSummary>): number =>
-  channels.reduce((sum, channel) => sum + channel.unread, 0)
-
 /** Case-insensitive match on the display title. A blank query keeps everything. */
 export const filterChannels = (
   channels: ReadonlyArray<ChannelSummary>,

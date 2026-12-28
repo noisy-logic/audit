@@ -1,6 +1,8 @@
 # Chat
 
-Chat is under **Chat** in the sidebar. The conversation list holds **Threads** (the threads you
+Chat is under **Chat** in the sidebar, with the number of messages you have not read yet, kept
+current on every page as messages come and as you read them elsewhere. The
+conversation list holds **Threads** (the threads you
 follow) and **Saved** (messages you saved), then your starred conversations, channels and direct
 messages. Each row shows unread and mention counts, a mark when you left a draft there, and a mark
 when it is muted. Right-click a row (or press Shift+F10) for its actions. On a phone the list is

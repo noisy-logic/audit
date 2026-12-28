@@ -45,6 +45,8 @@ const GROUPS: {
   entities: () => import("@audit/contracts/docs/api").then((module) => module.EntitiesApi),
   notifications: () =>
     import("@audit/contracts/notifications/api").then((module) => module.NotificationsApi),
+  chatUnread: () =>
+    import("@audit/contracts/notifications/api").then((module) => module.ChatUnreadApi),
   chat: () => import("@audit/contracts/chat/api").then((module) => module.ChatApi),
   admin: () => import("@audit/contracts/admin/api").then((module) => module.AdminApi),
   signup: () => import("@audit/contracts/admin/api").then((module) => module.SignupApi),

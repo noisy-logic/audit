@@ -33,7 +33,8 @@ export interface RouteRequests {
 
 export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
   // The session, the sidebar's lists (`routes/_app.tsx`) and the installed components, whose
-  // entries the frame loads (`components/watch.ts`).
+  // entries the frame loads (`components/watch.ts`). Not Chat's unread count: chat's own pages
+  // never ask for it, and an answer nobody takes stays open until the page load is over.
   _app: { urls: ["/api/me", "/api/search/quick?q=", "/api/projects", "/api/components"] },
   "_app.projects.index": { urls: ["/api/members"] },
   // Home: the person's open tasks soonest due first (`homeTasksQuery`), their inbox, the people.
@@ -70,9 +71,9 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
     urls: ["/api/docs/$docId", "/api/docs/$docId/text"],
     search: ["split", "heading", "anchor", "comment", "template"],
   },
-  "_app._chat": { urls: ["/api/chat/channels"] },
   // Whether the workspace is set up yet, and how people sign in (`routes/sign-in.tsx`).
   "sign-in": { urls: ["/api/setup", "/api/auth/provider"], signedOut: true },
+  "_app._chat": { urls: ["/api/chat/channels"] },
   "_app._chat.c.$channelId": {
     urls: ["/api/chat/channels/$channelId", "/api/chat/channels/$channelId/messages?limit=50"],
     search: ["pane"],

@@ -139,6 +139,19 @@ export const sidebar = (viewerId: UserId) =>
     return yield* channelSummaries(channelIds, viewerId)
   })
 
+/**
+ * The unread messages across the channels and direct messages the viewer belongs to, as the
+ * channel list counts them: the Chat entry's badge, on every page, without the list itself. The
+ * channels are every one that counts (muted ones too, as in the list), for the badge to follow.
+ */
+export const unreadCount = (viewerId: UserId) =>
+  Effect.gen(function* () {
+    const reads = yield* ChatReads
+    const channels = yield* reads.listMemberChannelIds(yield* CurrentActor, viewerId)
+    const counts = channels.length === 0 ? [] : yield* reads.countUnread(viewerId, channels)
+    return { unread: counts.reduce((sum, row) => sum + row.unread, 0), channels }
+  })
+
 /** Public channels the viewer can see but may not be a member of yet. */
 export const browse = (viewerId: UserId) =>
   Effect.gen(function* () {
