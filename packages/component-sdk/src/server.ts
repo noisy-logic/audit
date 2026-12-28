@@ -118,6 +118,15 @@ export interface ComponentPeople {
   /** Whether the person may do `action` (such as `doc.read`) on an item. */
   readonly can: (userId: string, action: string, itemId: string) => Promise<boolean>
   /**
+   * The ids among `itemIds` (at most 1,000) the person may do `action` on: `can` for a list, in one
+   * query instead of one for each item.
+   */
+  readonly allowed: (
+    userId: string,
+    action: string,
+    itemIds: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<string>>
+  /**
    * Whether an active member holds one of the component's own permissions, by its declared name
    * (`book` for `rooms:book`), or one of core's workspace permissions by its name (`teams.manage`):
    * from their built-in role's defaults or a role assigned to them or their team. With

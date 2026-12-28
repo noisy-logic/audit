@@ -64,6 +64,14 @@ const server: ComponentServer = {
     host.http.route("GET", "/can/:entityId", async ({ params, user }) =>
       json({ can: await host.people.can(user.id, "entity.read", params.entityId!) }),
     )
+    host.http.route("GET", "/allowed/:action", async ({ params, query, user }) => {
+      const ids = (query.get("ids") ?? "").split(",")
+      const one = await Promise.all(ids.map((id) => host.people.can(user.id, params.action!, id)))
+      return json({
+        allowed: await host.people.allowed(user.id, params.action!, ids),
+        can: ids.filter((_, index) => one[index]),
+      })
+    })
     host.http.route("PUT", "/secrets/:name", async ({ params, request }) => {
       await host.secrets.set(params.name!, await request.text())
       return new Response(null, { status: 204 })

@@ -1601,6 +1601,7 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         io(async () => (isUserId(userId) ? (users.get(userId) ?? null) : null)),
       can: async (userId, _action, itemId) =>
         io(async () => (await items.readable(userId, [itemId])).length > 0),
+      allowed: async (userId, _action, itemIds) => io(() => items.readable(userId, itemIds)),
       // Built-in roles' defaults only: a test that needs an assigned role adds the member as admin.
       holds: async (userId, permission) => {
         const declared = (contributes.permissions ?? []).find((item) => item.name === permission)

@@ -88,7 +88,9 @@ answers as core asks it.
 - In a route, `person` acts for the signed-in person, until the route's `signal` fires. Keeping it
   for later does not work: a later call through it is refused.
 - `host.people.get(userId)`, `host.people.search(viewerId, text, limit)` and
-  `host.people.can(userId, action, itemId)` read members and their rights on an item.
+  `host.people.can(userId, action, itemId)` read members and their rights on an item. For a list ask
+  once, `host.people.allowed(userId, action, itemIds)` gives the ids (of at most 1,000) the person
+  may do it on, and load projects with `host.projects.list(userId)`.
   `host.people.holds(userId, permission, projectId?)` checks one of the component's own
   permissions (`book` for `rooms:book`).
 - Away from a request (a job), the person must have agreed first. `host.delegations.grant(person,

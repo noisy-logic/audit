@@ -9,6 +9,7 @@ import {
   componentJob,
   componentScheduleKey,
   findMember,
+  memberAllowed,
   memberCan,
   memberHolds,
   publishComponentRealtime,
@@ -959,6 +960,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     people: {
       get: (userId) => run(findMember(userId)),
       can: (userId, action, itemId) => run(memberCan(userId, action, itemId)),
+      allowed: (userId, action, itemIds) => run(memberAllowed(userId, action, itemIds)),
       holds: (userId, permission, projectId) =>
         (contributes.permissions ?? []).some((declared) => declared.name === permission)
           ? run(memberHolds(userId, `${id}:${permission}` as Permission, projectId ?? null))

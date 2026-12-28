@@ -14,7 +14,6 @@ import type {
   ComponentTransaction,
   ItemDetails,
   Person,
-  ProjectSummary,
   ServerHost,
 } from "@audit/component-sdk/server"
 import { HttpError, notFound } from "./http/respond.ts"
@@ -218,6 +217,16 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
     return found
   }
 
+  /** The ids the person may do `action` on, asked in the same pages. */
+  const allowedAmong = async (userId: string, action: string, ids: ReadonlyArray<string>) => {
+    const allowed = new Set<string>()
+    for (let at = 0; at < ids.length; at += DETAILS_PER_CALL) {
+      const page = ids.slice(at, at + DETAILS_PER_CALL)
+      for (const id of await host.people.allowed(userId, action, page)) allowed.add(id)
+    }
+    return allowed
+  }
+
   const liveCalendar = async (q: ComponentQueries, id: string) => {
     if (!isUuid(id)) return undefined
     const row = await store(q).calendar(id)
@@ -354,40 +363,32 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
 
   const listCalendars = async (userId: string): Promise<ReadonlyArray<CalendarListing>> => {
     const rows = await db.readableCalendars(host.items.readableSql(userId, "c.id"))
-    const details = await detailsOf(rows.map((row) => row.id))
-    const projects = new Map<string, Promise<ProjectSummary | null>>()
-    const projectOf = (projectId: string) => {
-      let known = projects.get(projectId)
-      if (known === undefined) {
-        known = host.projects.get(userId, projectId)
-        projects.set(projectId, known)
-      }
-      return known
-    }
+    if (rows.length === 0) return []
+    const ids = rows.map((row) => row.id)
     // Rights follow the roles of the verbs: an editor's `event.update`, a manager's `settings`.
-    return Promise.all(
-      rows.flatMap((row) => {
-        const found = details.get(row.id)
-        if (found === undefined) return []
-        return [
-          (async () => {
-            const project = row.projectId === null ? null : await projectOf(row.projectId)
-            const frozen = project?.archived === true
-            const [edit, manage] = frozen
-              ? [false, false]
-              : await Promise.all([
-                  host.people.can(userId, "event.update", row.id),
-                  host.people.can(userId, "calendar.settings", row.id),
-                ])
-            return {
-              ...summary(row, found),
-              access: { edit, manage },
-              projectSlug: project?.slug ?? null,
-            }
-          })(),
-        ]
-      }),
-    )
+    const [details, projects, editable, manageable] = await Promise.all([
+      detailsOf(ids),
+      host.projects.list(userId),
+      allowedAmong(userId, "event.update", ids),
+      allowedAmong(userId, "calendar.settings", ids),
+    ])
+    const projectOf = new Map(projects.map((project) => [project.id, project]))
+    return rows.flatMap((row) => {
+      const found = details.get(row.id)
+      if (found === undefined) return []
+      const project = row.projectId === null ? undefined : projectOf.get(row.projectId)
+      const frozen = project?.archived === true
+      return [
+        {
+          ...summary(row, found),
+          access: {
+            edit: !frozen && editable.has(row.id),
+            manage: !frozen && manageable.has(row.id),
+          },
+          projectSlug: project?.slug ?? null,
+        },
+      ]
+    })
   }
 
   const createCalendar = async (person: Person, input: CreateCalendarInput) => {

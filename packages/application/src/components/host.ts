@@ -22,8 +22,8 @@ import {
 import { Locale } from "@audit/domain/identity/schema"
 import { BareNotificationKind, ComponentNotificationKind } from "@audit/domain/notifications/schema"
 import { EntityId, UserId } from "@audit/domain/ids"
-import { isResourceAction, type Permission } from "@audit/domain/permissions"
-import type { WorkspaceRole } from "@audit/domain/roles"
+import { isResourceAction, minimumRole, type Permission } from "@audit/domain/permissions"
+import { roleAtLeast, type WorkspaceRole } from "@audit/domain/roles"
 import { Effect, Redacted, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
@@ -34,7 +34,7 @@ import { EventBus } from "../shared/event-bus.ts"
 import { defineJob } from "../shared/jobs.ts"
 import { Secrets } from "../shared/secrets.ts"
 import { record, writeTrail } from "../trail.ts"
-import { ComponentStore, type SecretSlot } from "./ports.ts"
+import { ComponentData, ComponentStore, type SecretSlot } from "./ports.ts"
 
 /**
  * Every component's jobs share one queue; the payload names the component, its job and the data.
@@ -226,6 +226,22 @@ export const memberCan = (userId: string, action: string, entityId: string) =>
     return yield* authz
       .can(action, entityId)
       .pipe(Effect.provideService(CurrentActor, { _tag: "user", userId, role }))
+  })
+
+/** At most this many ids per `memberAllowed` call. */
+const ALLOWED_MAX = 1_000
+
+/** The ids among `ids` an active member may do `action` on: `memberCan` for many, in one query. */
+export const memberAllowed = (userId: string, action: string, ids: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    if (!isResourceAction(action)) return yield* invalid(`Unknown action: ${action}`)
+    if (ids.length > ALLOWED_MAX) return yield* invalid(`At most ${ALLOWED_MAX} ids`)
+    if (!Schema.is(UserId)(userId)) return []
+    const required = minimumRole(action)
+    const held = yield* (yield* ComponentData).rolesOn(userId, ids.filter(Schema.is(EntityId)))
+    return held
+      .filter(({ role }) => roleAtLeast(role, required))
+      .map(({ id }) => id as string) as ReadonlyArray<string>
   })
 
 /**
