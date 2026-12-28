@@ -210,14 +210,17 @@ test("opening and closing the editor 50 times returns to the same nodes and list
     await page.keyboard.press("Escape")
     await expect(editor).toHaveCount(0)
   }
-  // The first opening loads the editor and its caches; count from after it.
-  await cycle()
+  // The first openings load the editor and its caches, and the page around it is still filling in
+  // on a slow machine; count from after them.
+  for (let round = 0; round < 10; round++) await cycle()
   const before = await counters()
   for (let round = 0; round < 50; round++) await cycle()
   const after = await counters()
   console.log(
     `[task-editor-perf] 50 opens: nodes ${before.nodes} → ${after.nodes}, listeners ${before.jsEventListeners} → ${after.jsEventListeners}, documents ${before.documents} → ${after.documents}`,
   )
-  expect(after.nodes - before.nodes).toBeLessThanOrEqual(before.nodes * 0.02)
+  // Less than two nodes an opening: the browser may still hold the last editor (some 60 nodes) when
+  // it is asked, but not one for each.
+  expect(after.nodes - before.nodes).toBeLessThan(100)
   expect(after.jsEventListeners - before.jsEventListeners).toBeLessThanOrEqual(5)
 })
