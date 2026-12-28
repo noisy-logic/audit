@@ -57,9 +57,11 @@ export const SearchApi = HttpApiGroup.make("search")
     }),
   )
   .add(
+    // Answers with the caller's recent items as `quick` with an empty query lists them, so the
+    // list in view follows without being asked for again.
     HttpApiEndpoint.post("recordRecent", "/api/search/recent", {
       payload: RecordRecentInput,
-      success: Schema.Void,
+      success: Schema.Array(SearchHit),
       error: CommandErrors,
     }),
   )

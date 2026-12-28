@@ -8,6 +8,7 @@ import {
 } from "@audit/domain/docs/schema"
 import type { DocId, DocVersionId, EntityId, FolderId, ProjectId } from "@audit/domain/ids"
 import { callApi } from "../api.ts"
+import { LOADED_STALE_TIME } from "../queries.ts"
 
 /** Keys for doc data. Realtime `DocChanged` events invalidate these by prefix (see `realtime.ts`). */
 export const docKeys = {
@@ -57,6 +58,7 @@ export const docQuery = (docId: DocId) =>
     queryKey: docKeys.doc(docId),
     queryFn: () => callApi((api) => api.docs.get({ params: { docId } })),
     retry: false,
+    staleTime: LOADED_STALE_TIME,
     // Each part of the page reading the doc would otherwise ask again after a refusal.
     retryOnMount: false,
   })

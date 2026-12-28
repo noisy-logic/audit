@@ -124,10 +124,13 @@ export const sessionQuery = queryOptions({
   staleTime: 30_000,
 })
 
+// The sign-in route reads it before the page draws, and the page reads it again on mount: once
+// is enough, and a workspace is set up only once.
 export const setupStatusQuery = queryOptions({
   queryKey: keys.setup,
   queryFn: () => callApi((api) => api.setup.status()),
   retry: false,
+  staleTime: 30_000,
 })
 
 export const workspaceQuery = queryOptions({
@@ -333,6 +336,7 @@ export const notificationsQuery = (archived: boolean) =>
       callApi((api) =>
         api.notifications.list({ query: { archived: archived ? "true" : "false" } }),
       ),
+    staleTime: LOADED_STALE_TIME,
   })
 
 /** The Inbox badge: a count, not the list. Realtime invalidates it with the notifications prefix. */

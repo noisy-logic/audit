@@ -8,10 +8,12 @@ import { Socket } from "effect/socket"
 import { checkServer, reportServerReachable } from "../connection.ts"
 import type { Readable } from "../store.ts"
 import { applyMessage, invalidateLiveKeys } from "./cache.ts"
-import { onPosition, type Position, takeOldestPosition } from "./position.ts"
+import { onPosition, type Position, positionOrIdle, takeOldestPosition } from "./position.ts"
 import { presenceScopes, subscriptions } from "./scopes.ts"
 
 const MAX_BACKOFF_MS = 30_000
+/** How long a first connection waits for an answer on its way to bring a position to resume from. */
+const FIRST_POSITION_WAIT_MS = 3_000
 /** Every connection follows the workspace; the rest come from the views and features. */
 const WORKSPACE_SCOPE = "workspace"
 
@@ -253,6 +255,11 @@ export const startRealtime = (
     while (!controller.signal.aborted) {
       restart = new AbortController()
       restartRequested = false
+      // The first connection resumes from the page's first answers, when they are on their way.
+      if (connectionId === undefined && resume === undefined) {
+        await positionOrIdle(FIRST_POSITION_WAIT_MS)
+        if (controller.signal.aborted) break
+      }
       const scopes = [WORKSPACE_SCOPE, ...subscriptions.list()]
       const next = resumeFrom(resume, takeOldestPosition())
       if (next === undefined && resume !== undefined) mustResync = true
