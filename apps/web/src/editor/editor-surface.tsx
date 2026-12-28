@@ -37,6 +37,7 @@ import { SlashCommand, type SlashItem, type SlashState } from "@audit/web-core/e
 import { docSlashItems, featureSlashItems } from "@audit/web-core/editor/slash-items"
 import { TagInput } from "@audit/web-core/editor/tag-input"
 import { featureSlashCommands } from "@audit/web-core/extensions/slash-commands"
+import { trackTextField } from "@audit/web-core/extensions/open-context"
 import { emptyDoc } from "@audit/web-core/tasks/rich-text"
 import { toast } from "@audit/web-core/toast"
 import type { HocuspocusProvider } from "@hocuspocus/provider"
@@ -138,6 +139,11 @@ export interface EditorSurfaceProps extends EditorContext {
   readonly header?: JSX.Element
   /** Hands over a way to open the file picker (the composer's Attach button); one picker per editor. */
   readonly filePicker?: (open: () => void) => void
+  /**
+   * What this text is, for components that write into the field last written in (`TextField`):
+   * by default a doc for `collab`, a message for `compact` and `text` otherwise.
+   */
+  readonly field?: "doc" | "task" | "comment" | "message" | "text"
 }
 
 /** Blocks moved by their grip; the shared schema does not make them draggable itself. */
@@ -458,6 +464,29 @@ const Surface = (props: EditorSurfaceProps) => {
       ready()
     })
     onCleanup(() => cancelAnimationFrame(frame))
+  })
+
+  // The field components may write into once it was written in; its code loads on that first focus.
+  let releaseField: (() => void) | undefined
+  let fieldGone = false
+  const fieldFocused = () => {
+    mountPoint.removeEventListener("focusin", fieldFocused)
+    void import("./text-field.ts").then(({ editorTextField }) => {
+      if (fieldGone || live.isDestroyed) return
+      const where =
+        props.field ?? (variant === "collab" ? "doc" : variant === "compact" ? "message" : "text")
+      const item =
+        props.docId === undefined || props.docId === null
+          ? null
+          : { kind: "doc", id: props.docId, title: props.docTitle ?? "" }
+      releaseField = trackTextField(mountPoint, editorTextField(live, where, item), true)
+    })
+  }
+  mountPoint.addEventListener("focusin", fieldFocused)
+  onCleanup(() => {
+    fieldGone = true
+    mountPoint.removeEventListener("focusin", fieldFocused)
+    releaseField?.()
   })
 
   return (

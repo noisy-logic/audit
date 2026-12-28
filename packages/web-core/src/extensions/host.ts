@@ -10,7 +10,13 @@
  * the other way round) or throws while answering is `failed` with a readable message, and only it:
  * the app goes on. `retry` loads it again.
  */
-import type { ComponentWeb, Readable, WebContext } from "@audit/component-sdk/web"
+import type {
+  ActionTarget,
+  Availability,
+  ComponentWeb,
+  Readable,
+  WebContext,
+} from "@audit/component-sdk/web"
 import type { ComponentContributions } from "@audit/domain/components/manifest"
 import type { EnabledComponent } from "@audit/domain/components/schema"
 import { t } from "@lingui/core/macro"
@@ -26,6 +32,7 @@ import { createStore, type Store } from "../store.ts"
 import { toast } from "../toast.ts"
 import { registerWebFeature, type WebFeature } from "../web-features.ts"
 import type { FeatureSlashCommand } from "./slash-commands.ts"
+import type { FeatureAction } from "./text-actions.ts"
 import { componentHref, localized } from "./text.ts"
 
 export type ComponentState =
@@ -39,6 +46,8 @@ export type ComponentState =
       readonly context: WebContext
       /** Whether it says its places apply to the person now. */
       readonly available: boolean
+      /** Whether the person's own settings show: available, or turned off by them alone. */
+      readonly ownSettings: boolean
     }
   | { readonly status: "failed"; readonly component: EnabledComponent; readonly error: string }
 
@@ -129,6 +138,8 @@ const declared = (
   commands: contributes.commands?.map((command) => command.id) ?? [],
   slashCommands: contributes.slashCommands?.map((command) => command.id) ?? [],
   menus: contributes.menus?.map((menu) => menu.id) ?? [],
+  panels: contributes.panels?.map((panel) => panel.id) ?? [],
+  actions: contributes.actions?.map((action) => action.id) ?? [],
 })
 
 /**
@@ -296,9 +307,35 @@ export const featureOf = (
       },
     }),
   )
+  const panels = (contributes.panels ?? []).map((panel) => ({
+    id: `${id}:${panel.id}`,
+    label: text(panel.title),
+    icon: panel.icon,
+  }))
+  const always: Readable<boolean> = { get: () => true, subscribe: () => () => {} }
+  const textActions: ReadonlyArray<FeatureAction> = (contributes.actions ?? []).map((action) => {
+    const own = web.actions?.[action.id]
+    const shown =
+      own === undefined || typeof own === "function" || own.shown === undefined
+        ? always
+        : (guarded(id, () => own.shown?.(context)) ?? always)
+    return {
+      id: `${id}:${action.id}`,
+      label: text(action.title),
+      icon: action.icon ?? contributes.navigation?.[0]?.icon ?? "puzzle",
+      on: action.on,
+      shown,
+      run: (target: ActionTarget) =>
+        void guarded(id, () =>
+          typeof own === "function" ? own(target, context) : own?.run(target, context),
+        ),
+    }
+  })
   return {
     id: `component:${id}`,
     navigation,
+    panels,
+    textActions,
     items,
     notifications,
     menuEntries,
@@ -326,10 +363,52 @@ export const featureOf = (
   }
 }
 
+/**
+ * Its settings pages, listed under Components in Admin and in Settings: the workspace's always
+ * (it is how a component is made to work), the person's own while `own` says so.
+ */
+export const settingsEntriesOf = (
+  component: EnabledComponent,
+  own: boolean,
+): ReadonlyArray<FeatureNavEntry> => {
+  const settings = component.contributes.settings
+  const has = (scope: "workspace" | "user") =>
+    settings?.[scope] !== undefined || settings?.panels?.includes(scope) === true
+  const icon = component.contributes.navigation?.[0]?.icon ?? "puzzle"
+  return [
+    ...(has("workspace")
+      ? [
+          {
+            id: `component:${component.id}:settings:workspace`,
+            group: "admin-components" as const,
+            label: () => component.name,
+            icon,
+            role: "admin" as const,
+            path: `/admin/x/${component.id}`,
+            places: ["sidebar", "palette"] as const,
+          },
+        ]
+      : []),
+    ...(own && has("user")
+      ? [
+          {
+            id: `component:${component.id}:settings:user`,
+            group: "account-components" as const,
+            label: () => component.name,
+            icon,
+            path: `/settings/x/${component.id}`,
+            places: ["sidebar", "palette"] as const,
+          },
+        ]
+      : []),
+  ]
+}
+
 /** A `Readable` of what `available` returned, or of `true` without it. */
-const availabilityOf = (web: ComponentWeb, context: WebContext): Readable<boolean> => {
+const availabilityOf = (web: ComponentWeb, context: WebContext): Readable<Availability> => {
   const answer = web.available?.(context) ?? true
-  if (typeof answer === "boolean") return { get: () => answer, subscribe: () => () => {} }
+  if (typeof answer === "boolean" || answer === "settings")
+    return { get: () => answer, subscribe: () => () => {} }
   return answer
 }
 
@@ -479,7 +558,7 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
     const mismatch = webMismatch(component.contributes, web)
     if (mismatch !== null) return fail(new Error(mismatch))
     let context: WebContext
-    let available: Readable<boolean>
+    let available: Readable<Availability>
     try {
       context = deps.context(component, entry.availability)
       available = availabilityOf(web, context)
@@ -487,12 +566,24 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
       return fail(error)
     }
     let release: (() => void) | undefined
+    let releaseSettings: (() => void) | undefined
+    let listedOwn: boolean | undefined
     const apply = () => {
-      let on: boolean
+      let answer: Availability
       try {
-        on = available.get()
+        answer = available.get()
       } catch (error) {
         return fail(error)
+      }
+      const on = answer === true
+      const own = answer !== false
+      if (own !== listedOwn) {
+        releaseSettings?.()
+        listedOwn = own
+        releaseSettings = registerWebFeature({
+          id: `component:${component.id}:settings`,
+          navigation: settingsEntriesOf(entry.component, own),
+        })
       }
       if (on && release === undefined) {
         try {
@@ -513,6 +604,7 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
         web,
         context,
         available: on,
+        ownSettings: own,
       })
     }
     const unsubscribe = available.subscribe(apply)
@@ -520,6 +612,9 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
       unsubscribe()
       release?.()
       release = undefined
+      releaseSettings?.()
+      releaseSettings = undefined
+      listedOwn = undefined
     }
     apply()
   }

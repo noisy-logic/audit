@@ -58,6 +58,7 @@ import { TaskFromMessageDialog } from "./chat-dialogs.tsx"
 import { DetailsPane } from "./details-pane.tsx"
 import { ThreadPanel } from "./thread-panel.tsx"
 import { Timeline } from "./timeline.tsx"
+import { useOpenItem } from "../lib/open-item.ts"
 
 /** How long after the last key typing counts as paused, for saying new messages. */
 const TYPING_PAUSE_MS = 2000
@@ -80,6 +81,11 @@ export const ChannelScreen = (props: ChannelScreenProps) => {
   useQuery(() => windowsSyncQuery)
   const title = () =>
     header.data === undefined ? t`Conversation` : channelTitle(header.data.channel)
+  useOpenItem(() =>
+    header.data === undefined
+      ? null
+      : { kind: "channel", id: props.channelId, title: channelTitle(header.data.channel) },
+  )
   usePageTitle(title)
   const channels = useChannels()
   const stars = fromStore(starredChannels)

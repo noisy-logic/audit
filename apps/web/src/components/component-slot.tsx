@@ -133,6 +133,11 @@ export interface ComponentSlotProps<P> {
   readonly class?: string
   /** `lg` on a page, `sm` in a panel or a card. */
   readonly size?: "sm" | "lg"
+  /**
+   * Draws it while the component is not available for the person too, when this says so: its
+   * workspace settings, its person's own settings after they turned it off.
+   */
+  readonly unavailable?: (state: Ready) => boolean
 }
 
 const Mount = <P,>(props: {
@@ -192,7 +197,8 @@ export const ComponentSlot = <P,>(props: ComponentSlotProps<P>) => {
   const current = useComponentState(() => props.componentId)
   const ready = () => {
     const { state } = current()
-    return state.status === "ready" && state.available ? state : undefined
+    if (state.status !== "ready") return undefined
+    return state.available || props.unavailable?.(state) === true ? state : undefined
   }
   return (
     <Switch>

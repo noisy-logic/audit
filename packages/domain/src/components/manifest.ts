@@ -319,6 +319,30 @@ export const ComponentContributions = Schema.Struct({
   sideViews: Schema.optionalKey(Schema.Array(TitledView).check(Schema.isMaxLength(5))),
   /** Views it adds to every project, under `/p/<project>/<id>`. */
   projectViews: Schema.optionalKey(Schema.Array(TitledView).check(Schema.isMaxLength(5))),
+  /** Panels of the whole app, opened from the top bar; one shows at a time. */
+  panels: Schema.optionalKey(Schema.Array(TitledView).check(Schema.isMaxLength(2))),
+  /** Actions on text, fields and items, offered where `on` says. */
+  actions: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        id: OwnName,
+        title: LocalizedText,
+        on: Schema.Array(
+          Schema.Literals([
+            "selection",
+            "text",
+            "composer",
+            "column",
+            "channel",
+            "task",
+            "doc",
+            "calendar",
+          ]),
+        ).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
+        icon: Schema.optionalKey(Text(64)),
+      }),
+    ).check(Schema.isMaxLength(30)),
+  ),
   /** Command palette entries; the web module runs them. */
   commands: Schema.optionalKey(
     Schema.Array(
@@ -679,6 +703,8 @@ const manifestProblem = (manifest: typeof ManifestFields.Type): string | undefin
     ["taskMarks", contributes.taskMarks?.map((mark) => mark.id) ?? []],
     ["sideViews", contributes.sideViews?.map((view) => view.id) ?? []],
     ["projectViews", contributes.projectViews?.map((view) => view.id) ?? []],
+    ["panels", contributes.panels?.map((panel) => panel.id) ?? []],
+    ["actions", contributes.actions?.map((action) => action.id) ?? []],
     ["shortcuts", contributes.shortcuts?.map((entry) => entry.keys) ?? []],
     ["events.subscribe", contributes.events?.subscribe?.map((event) => event.type) ?? []],
     ["events.emit", contributes.events?.emit ?? []],

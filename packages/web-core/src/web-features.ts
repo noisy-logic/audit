@@ -18,6 +18,8 @@ import { type ProjectView, registerProjectViews } from "./actions/projects.ts"
 import { type DocsSideView, registerDocsSideViews } from "./docs/workspace-layout.ts"
 import { type ItemRoute, registerItemRoutes } from "./entity-links.ts"
 import { type NotificationRoute, registerNotificationRoutes } from "./inbox.ts"
+import { type FeaturePanel, registerFeaturePanels } from "./extensions/panels.ts"
+import { type FeatureAction, registerFeatureTextActions } from "./extensions/text-actions.ts"
 import {
   type FeatureSlashCommand,
   registerFeatureSlashCommands,
@@ -56,6 +58,10 @@ export interface WebFeature {
   readonly slashCommands?: ReadonlyArray<FeatureSlashCommand>
   /** Signs on tasks' cards. */
   readonly taskMarks?: ReadonlyArray<FeatureTaskMarks>
+  /** Panels of the whole app. */
+  readonly panels?: ReadonlyArray<FeaturePanel>
+  /** Actions on text, fields and items. */
+  readonly textActions?: ReadonlyArray<FeatureAction>
 }
 
 const registered = new Map<string, () => void>()
@@ -77,6 +83,8 @@ export const registerWebFeature = (feature: WebFeature): (() => void) => {
     ...(feature.shortcuts ?? []).map(registerShortcut),
     registerFeatureSlashCommands(feature.slashCommands ?? []),
     registerTaskMarks(feature.taskMarks ?? []),
+    registerFeaturePanels(feature.panels ?? []),
+    registerFeatureTextActions(feature.textActions ?? []),
   ]
   let done = false
   const release = () => {

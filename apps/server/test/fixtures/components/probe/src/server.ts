@@ -97,6 +97,16 @@ const server: ComponentServer = {
       })
       return new Response(null, { status: 204 })
     })
+    // Whether its places apply, per person: `/away` turns them off for the caller, live.
+    const away = new Set<string>()
+    host.http.route("GET", "/available", async ({ user }) => json({ on: !away.has(user.id) }))
+    host.http.route("POST", "/away", async ({ request, user }) => {
+      const { on } = (await request.json()) as { on: boolean }
+      if (on) away.add(user.id)
+      else away.delete(user.id)
+      await host.realtime.publish({ to: "user", userId: user.id }, "available", { on: !on })
+      return new Response(null, { status: 204 })
+    })
     host.http.route("POST", "/realtime/:userId", async ({ params }) => {
       await host.realtime.publish({ to: "user", userId: params.userId! }, "notes", { count: 1 })
       return new Response(null, { status: 204 })

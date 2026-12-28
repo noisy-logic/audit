@@ -183,6 +183,18 @@ export interface ComponentContributions {
   readonly sideViews?: ReadonlyArray<ComponentView>
   /** Views it adds to every project, under `/p/<project>/<id>` (`projectViews`). */
   readonly projectViews?: ReadonlyArray<ComponentView>
+  /** Panels of the whole app, opened from the top bar (`panels`). */
+  readonly panels?: ReadonlyArray<ComponentView>
+  /** Actions on text, fields and items, by where they are offered (`actions`). */
+  readonly actions?: ReadonlyArray<{
+    readonly id: string
+    readonly title: LocalizedText
+    readonly on: ReadonlyArray<
+      "selection" | "text" | "composer" | "column" | "channel" | "task" | "doc" | "calendar"
+    >
+    /** A Lucide icon name. */
+    readonly icon?: string
+  }>
   readonly slashCommands?: ReadonlyArray<ComponentCommand>
   readonly docBlocks?: ReadonlyArray<ComponentDocBlock>
   /** Title of its group in search results; its server module provides the results. */

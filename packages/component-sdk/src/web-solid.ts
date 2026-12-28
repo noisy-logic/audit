@@ -18,7 +18,7 @@ import {
 import { createStore, reconcile } from "solid-js/store"
 import { insert, render } from "solid-js/web"
 import { COMPONENT_SCOPE_ATTRIBUTE } from "./shared.ts"
-import type { RichTextEditProps, RichTextValue, Slot, WebContext } from "./web.ts"
+import type { RichTextEditProps, RichTextViewProps, Slot, WebContext } from "./web.ts"
 
 const Context = createContext<WebContext>()
 
@@ -70,15 +70,20 @@ export const Scoped = (props: { readonly children: JSX.Element }): JSX.Element =
   return element
 }
 
-/** Saved rich text drawn read-only by the app (`context.richText.view`). */
-export const RichText = (props: { readonly value: RichTextValue }): JSX.Element => {
+/**
+ * Saved rich text (`value`), or Markdown in the app's dialect (`markdown`), drawn read-only by the
+ * app (`context.richText.view`): its links are the app's live links.
+ */
+export const RichText = (props: RichTextViewProps): JSX.Element => {
   const context = useComponent()
   const element = document.createElement("div")
-  const mounted = context.richText.view(element, { value: props.value })
+  const current = (): RichTextViewProps =>
+    props.markdown === undefined ? { value: props.value } : { markdown: props.markdown }
+  const mounted = context.richText.view(element, current())
   createEffect(
     on(
-      () => props.value,
-      (value) => mounted.update?.({ value }),
+      () => [props.value, props.markdown],
+      () => mounted.update?.(current()),
       { defer: true },
     ),
   )

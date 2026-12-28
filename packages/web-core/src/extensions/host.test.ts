@@ -365,4 +365,119 @@ describe("component host", () => {
     expect(fakePlaces()).toEqual(before)
     host.dispose()
   })
+
+  test("its panel and actions exist only while it is available; an open panel closes with them", async () => {
+    const { featurePanels, openPanel } = await import("./panels.ts")
+    const { actionsFor, featureActions } = await import("./text-actions.ts")
+    const enabled = component(
+      "helper",
+      {
+        panels: [{ id: "side", title: "Helper", icon: "sparkles" }],
+        actions: [
+          { id: "shout", title: "Shout", on: ["selection", "composer"] },
+          { id: "look", title: "Look", on: ["task"] },
+        ],
+      },
+      { on: true },
+    )
+    const shown = writable(true)
+    const runs: Array<string> = []
+    const web: ComponentWeb = {
+      available: (context) => {
+        const on = writable(true)
+        const follow = () =>
+          on.set((context.availability.get() as { on?: boolean } | null)?.on === true)
+        context.availability.subscribe(follow)
+        return on
+      },
+      panels: { side: () => ({ unmount: () => {} }) },
+      actions: {
+        shout: { run: (target) => void runs.push(`shout ${target.place}`), shown: () => shown },
+        look: (target, context) => context.panels.open("side", { item: target.item?.id }),
+      },
+    }
+    const { host } = hostWith({ [enabled.web!]: () => ({ default: web }) })
+    host.sync([enabled])
+    await settled()
+    expect(featurePanels.get().map((panel) => panel.id)).toEqual(["helper:side"])
+    expect(actionsFor(featureActions.get(), "composer").map((action) => action.label())).toEqual([
+      "Shout",
+    ])
+    // An action runs on its target, and may open its own panel with what it asks.
+    actionsFor(featureActions.get(), "composer")[0]!.run({
+      place: "composer",
+      item: null,
+      project: null,
+      field: null,
+    })
+    expect(runs).toEqual(["shout composer"])
+    actionsFor(featureActions.get(), "task")[0]!.run({
+      place: "task",
+      item: { kind: "task", id: "t1", title: "One" },
+      project: null,
+      field: null,
+    })
+    expect(openPanel.get()).toMatchObject({ id: "helper:side", request: { data: { item: "t1" } } })
+    // `shown` hides one action live, under `available`.
+    shown.set(false)
+    expect(actionsFor(featureActions.get(), "composer")).toEqual([])
+    shown.set(true)
+
+    host.sync([{ ...enabled, availability: { on: false } }])
+    expect(featurePanels.get()).toEqual([])
+    expect(featureActions.get()).toEqual([])
+    expect(openPanel.get()).toBeNull()
+    host.dispose()
+  })
+
+  test("`settings` keeps only the person's own settings; the workspace's stay while it is off for them", async () => {
+    const enabled = component(
+      "helper",
+      { ...everyPlace, settings: { panels: ["workspace", "user"] } },
+      { answer: false },
+    )
+    const web: ComponentWeb = {
+      available: (context) => {
+        const on = writable<boolean | "settings">(false)
+        const follow = () => {
+          const answer = (context.availability.get() as { answer?: boolean | "settings" } | null)
+            ?.answer
+          on.set(answer ?? false)
+        }
+        follow()
+        context.availability.subscribe(follow)
+        return on
+      },
+      settings: { workspace: () => ({ unmount: () => {} }), user: () => ({ unmount: () => {} }) },
+      pages: { "/": () => ({ unmount: () => {} }) },
+      commands: { ask: () => {} },
+      slashCommands: { summary: () => "text" },
+      menus: { explain: () => {} },
+    }
+    const settingsEntries = () =>
+      navigationEntries
+        .get()
+        .filter((entry) => entry.id.startsWith("component:helper:settings"))
+        .map((entry) => `${entry.group} ${entry.path}`)
+    const { host } = hostWith({ [enabled.web!]: () => ({ default: web }) })
+    const before = fakePlaces()
+    host.sync([enabled])
+    await settled()
+    expect(settingsEntries()).toEqual(["admin-components /admin/x/helper"])
+    expect(host.state("helper").get()).toMatchObject({ available: false, ownSettings: false })
+
+    host.sync([{ ...enabled, availability: { answer: "settings" } }])
+    expect(settingsEntries()).toEqual([
+      "admin-components /admin/x/helper",
+      "account-components /settings/x/helper",
+    ])
+    expect(host.state("helper").get()).toMatchObject({ available: false, ownSettings: true })
+    expect(fakePlaces().commands).toBe(before.commands)
+
+    host.sync([{ ...enabled, availability: { answer: true } }])
+    expect(host.state("helper").get()).toMatchObject({ available: true, ownSettings: true })
+    expect(fakePlaces().commands).toBe(before.commands + 1)
+    host.dispose()
+    expect(settingsEntries()).toEqual([])
+  })
 })

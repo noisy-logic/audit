@@ -7,11 +7,16 @@
 import { QueryClient } from "@tanstack/query-core"
 import {
   resolveSlot,
+  type ActionTarget,
+  type ComponentWeb,
   type ItemReference,
   type LinkCardData,
   type LinkView,
   type Mounted,
+  type OpenContext,
+  type OpenItem,
   type SlotSource,
+  type TextField,
   type ToastOptions,
   type WebContext,
   type WebUser,
@@ -58,6 +63,68 @@ export interface TestContext {
   readonly setAvailability: (answer: unknown) => void
   /** Realtime handlers still subscribed: a slot that leaks one keeps it after `unmount`. */
   readonly listeners: () => number
+  /** Every `panels.open` (and `toggle` that opened), in order, by its own panel id. */
+  readonly panelsOpened: Array<{ readonly id: string; readonly data: unknown }>
+  /** Its panel open now, by its own id. */
+  readonly openPanel: () => string | null
+  readonly setOpenContext: (open: Partial<OpenContext>) => void
+}
+
+/** A text field held in memory, for an action's target: what it was given is in `text`. */
+export interface TestTextField extends TextField {
+  /** The field's text now. */
+  readonly current: () => string
+  /** Every change, in order, to check what an action gave back. */
+  readonly changes: Array<{ readonly kind: "insert" | "replace"; readonly markdown: string }>
+}
+
+/** A field with `text`, `selected` its selected part (all of it when left out). */
+export const testTextField = (
+  text: string,
+  options: {
+    readonly selected?: string
+    readonly in?: TextField["in"]
+    readonly item?: OpenItem | null
+  } = {},
+): TestTextField => {
+  let current = text
+  let selected = options.selected ?? ""
+  const changes: Array<{ readonly kind: "insert" | "replace"; readonly markdown: string }> = []
+  return {
+    in: options.in ?? "doc",
+    item: options.item ?? null,
+    selection: () => selected,
+    text: () => current,
+    current: () => current,
+    changes,
+    insert: (markdown) => {
+      changes.push({ kind: "insert", markdown })
+      const at = selected === "" ? current.length : current.indexOf(selected) + selected.length
+      current = current.slice(0, at) + markdown + current.slice(at)
+      return true
+    },
+    replace: (markdown) => {
+      changes.push({ kind: "replace", markdown })
+      current = selected === "" ? markdown : current.replace(selected, markdown)
+      selected = ""
+      return true
+    },
+  }
+}
+
+/** Runs action `id` of a web module on `target`, as the app does when the person picks it. */
+export const runAction = async (
+  web: ComponentWeb,
+  id: string,
+  target: Partial<ActionTarget> & Pick<ActionTarget, "place">,
+  options: TestContextOptions = {},
+): Promise<TestContext> => {
+  const test = createTestContext(options)
+  const action = web.actions?.[id]
+  if (action === undefined) throw new Error(`The web module has no action ${id}`)
+  const full: ActionTarget = { item: null, project: null, field: null, ...target }
+  await (typeof action === "function" ? action(full, test.context) : action.run(full, test.context))
+  return test
 }
 
 const lookup = <K extends string>(
@@ -90,6 +157,19 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
   const theme = writable<"light" | "dark">("light")
   const availability = writable<unknown>(options.availability ?? null)
   const locale = options.locale ?? "en"
+  const panelsOpened: Array<{ readonly id: string; readonly data: unknown }> = []
+  const openPanel = writable<string | null>(null)
+  const openContext = writable<OpenContext>({
+    path: "/",
+    project: null,
+    item: null,
+    selection: [],
+    field: null,
+  })
+  const showPanel = (id: string, data?: unknown) => {
+    panelsOpened.push({ id, data })
+    openPanel.set(id)
+  }
   const answer = async (
     method: string,
     path: string,
@@ -167,6 +247,18 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
     },
     withProof: (_action, request) => request({ "reauth-proof": "test-proof" }),
     availability,
+    panels: {
+      open: showPanel,
+      close: (id) => {
+        if (openPanel.get() === id) openPanel.set(null)
+      },
+      toggle: (id) => (openPanel.get() === id ? openPanel.set(null) : showPanel(id)),
+      isOpen: (id) => ({
+        get: () => openPanel.get() === id,
+        subscribe: openPanel.subscribe,
+      }),
+    },
+    openContext,
     links: {
       preview: async (addresses) =>
         addresses.flatMap((url) => {
@@ -194,12 +286,15 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
           unmount: () => area.remove(),
         }
       },
+      // Markdown is shown as it is.
       view: (element, props) => {
         const text = document.createElement("p")
-        text.textContent = plainText(props.value)
+        const show = (next: typeof props) =>
+          (text.textContent = next.markdown ?? plainText(next.value))
+        show(props)
         element.append(text)
         return {
-          update: (next) => (text.textContent = plainText(next.value)),
+          update: show,
           unmount: () => text.remove(),
         }
       },
@@ -216,6 +311,9 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
     setTheme: theme.set,
     setAvailability: availability.set,
     listeners: () => [...handlers.values()].reduce((count, set) => count + set.size, 0),
+    panelsOpened,
+    openPanel: openPanel.get,
+    setOpenContext: (open) => openContext.set({ ...openContext.get(), ...open }),
   }
 }
 

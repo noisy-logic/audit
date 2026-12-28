@@ -78,6 +78,7 @@ import { useOnline } from "../lib/reactive.ts"
 import { Comments, Description } from "./task-text.tsx"
 import { TaskGoneContext, unsavedTitleNotice } from "./task-loader.tsx"
 import { TaskRef } from "./task-ref.tsx"
+import { useOpenItem } from "../lib/open-item.ts"
 
 export interface TaskDetailProps {
   readonly task: TaskDetail
@@ -163,6 +164,7 @@ export const TaskDetailView = (props: TaskDetailProps) => {
   // Wherever it shows (its page, the board's panel, beside the inbox), an open task counts as
   // recently opened for home, the sidebar and the palette, as it did in v2.1.0.
   createEffect(() => onCleanup(recordRecentLater(queryClient, props.task.id)))
+  useOpenItem(() => ({ kind: "task", id: props.task.id, title: props.task.title }))
 
   // A new status puts the task at the bottom of its column, as "Move to" and New task do.
   // Its own promise, not callbacks to `mutate`: those run only for the last of two quick changes.

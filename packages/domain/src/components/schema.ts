@@ -210,6 +210,8 @@ export const ComponentInterfacePlace = Schema.Struct({
     "section",
     "side-view",
     "project-view",
+    "panel",
+    "action",
     "item-page",
     "embed",
     "link-card",
@@ -251,6 +253,8 @@ export const interfacePlaces = (
     ),
     ...(contributes.sideViews ?? []).map((view) => place("side-view", view.id, view.title)),
     ...(contributes.projectViews ?? []).map((view) => place("project-view", view.id, view.title)),
+    ...(contributes.panels ?? []).map((panel) => place("panel", panel.id, panel.title)),
+    ...(contributes.actions ?? []).map((action) => place("action", action.id, action.title)),
     ...(contributes.itemTypes ?? []).flatMap((type) => [
       ...(type.page === undefined ? [] : [place("item-page", type.name, type.title)]),
       ...(type.embed === true ? [place("embed", type.name, type.title)] : []),

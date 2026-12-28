@@ -3223,7 +3223,9 @@ msgstr "Clique para editar a fórmula"
 msgid "Close"
 msgstr "Fechar"
 
+#. placeholder {0}: label()
 #. placeholder {0}: title()
+#: ../../apps/web/src/components/panel-frame.tsx
 #: ../../apps/web/src/docs/tab-bar.tsx
 msgid "Close {0}"
 msgstr "Fechar {0}"
@@ -13593,6 +13595,14 @@ msgstr "Texto"
 msgid "Text copied"
 msgstr "Texto copiado"
 
+#: ../../apps/web/src/editor/text-field.ts
+msgid "Text inserted"
+msgstr "Texto inserido"
+
+#: ../../apps/web/src/editor/text-field.ts
+msgid "Text replaced"
+msgstr "Texto substituído"
+
 #: ../../apps/web/src/sign-in.tsx
 msgid "That account is not linked to anyone in this workspace yet. Ask an administrator to add you."
 msgstr "Essa conta ainda não está vinculada a ninguém neste espaço de trabalho. Peça a um administrador para adicionar você."
@@ -15014,6 +15024,7 @@ msgstr "Doc indisponível"
 #~ msgid "Unavailable document"
 #~ msgstr "Documento indisponível"
 
+#: ../../apps/web/src/editor/text-field.ts
 #: ../web-core/src/board/delete-later.ts
 #: ../web-core/src/docs/explorer-mutations.ts
 msgid "Undo"

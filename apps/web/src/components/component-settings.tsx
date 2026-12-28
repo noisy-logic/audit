@@ -25,6 +25,11 @@ export const ComponentSettingsPanel = (props: {
     size="sm"
     pick={(state) => state.web.settings?.[props.scope]}
     props={{ scope: props.scope, projectId: props.projectId ?? null }}
+    // The workspace's settings make it work, so they stay while it does not; the person's own stay
+    // while they turned it off themselves.
+    unavailable={(state) =>
+      props.scope === "workspace" || (props.scope === "user" && state.ownSettings)
+    }
   />
 )
 
@@ -44,7 +49,9 @@ export const ComponentSettingsPage = (props: {
   const has = () => {
     const { state } = current()
     if (state.status === "off") return !current().listed
-    if (state.status === "ready" && !state.available) return false
+    if (state.status === "ready" && !state.available) {
+      if (props.scope === "user" && !state.ownSettings) return false
+    }
     const settings = state.component.contributes.settings
     return settings?.[props.scope] !== undefined || settings?.panels?.includes(props.scope) === true
   }
