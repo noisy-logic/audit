@@ -74,10 +74,10 @@ export const InboxRow = (props: {
         >
           {/* What it is about first: the kind is the glyph's and the line under it. */}
           <NotificationSubject notification={latest()} />
-          <span class="sr-only">
-            , {kindLabel(latest())}
-            <Show when={unread()}>, {t`unread`}</Show>
-          </span>
+          <span class="sr-only">{`, ${kindLabel(latest())}`}</span>
+          <Show when={unread()}>
+            <span class="sr-only">{`, ${t`unread`}`}</span>
+          </Show>
         </a>
         <p class="flex min-w-0 items-baseline gap-1.5 text-sm text-fg-subtle">
           <span class="shrink-0" aria-hidden="true">
