@@ -431,6 +431,11 @@ msgstr "{0} está ahora en la posición {position} de {total}."
 #~ msgid "{0} is over {column}, position {1} of {2}."
 #~ msgstr "{0} está sobre {column}, posición {1} de {2}."
 
+#. placeholder {0}: props.offer.title
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "{0} is ready."
+msgstr "{0} está listo."
+
 #. placeholder {0}: component.name
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "{0} is running"
@@ -2526,6 +2531,7 @@ msgstr "Bloqueada por"
 msgid "Blocks"
 msgstr "Bloquea"
 
+#: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
@@ -3700,6 +3706,7 @@ msgstr "Conversaciones"
 #~ msgid "Conversations unused for longer than this are deleted, with their messages."
 #~ msgstr "Las conversaciones sin uso durante más tiempo que esto se eliminan, junto con sus mensajes."
 
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/kit-strings.ts
 msgid "Copied"
 msgstr "Copiado"
@@ -3724,6 +3731,7 @@ msgid "Copies of the workspace's data. Keep them as safe as the server itself."
 msgstr "Copias de los datos del espacio de trabajo. Guárdalas con la misma seguridad que el propio servidor."
 
 #: ../../apps/web/src/admin/people-shared.tsx
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/kit-strings.ts
 msgid "Copy"
 msgstr "Copiar"
@@ -3821,6 +3829,7 @@ msgstr "No se pudo cambiar el idioma"
 msgid "Could not change your time zone. Try again."
 msgstr "No se pudo cambiar tu zona horaria. Inténtalo de nuevo."
 
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/actions/run.ts
 #: ../web-core/src/editor/restricted-clipboard.ts
@@ -4618,6 +4627,7 @@ msgstr "Mensajes directos"
 #: ../../apps/web/src/chat/timeline.tsx
 #: ../../apps/web/src/docs/source/unsaved-actions.tsx
 #: ../../apps/web/src/editor/rich-text-editor.tsx
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/kit-strings.ts
 msgid "Discard"
 msgstr "Descartar"
@@ -6557,6 +6567,10 @@ msgstr "Código en línea"
 #~ msgid "Insert"
 #~ msgstr "Insertar"
 
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "Insert below"
+msgstr "Insertar debajo"
+
 #: ../../apps/web/src/editor/pickers.tsx
 msgid "Insert block"
 msgstr "Insertar bloque"
@@ -7972,6 +7986,7 @@ msgid "More"
 msgstr "Más"
 
 #: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/editor/toolbar.tsx
 #: ../../apps/web/src/kit-strings.ts
 msgid "More actions"
 msgstr "Más acciones"
@@ -7984,6 +7999,12 @@ msgstr "Más acciones para {0}"
 #: ../../apps/web/src/docs/explorer-toolbar.tsx
 msgid "More file actions"
 msgstr "Más acciones de archivos"
+
+#. placeholder {0}: props.label
+#: ../../apps/web/src/editor/composer.tsx
+#: ../../apps/web/src/editor/rich-text-editor.tsx
+msgid "More for {0}"
+msgstr "Más para {0}"
 
 #: ../../apps/web/src/kit-strings.ts
 msgid "More options"
@@ -11398,6 +11419,7 @@ msgstr "Reabrir pestaña cerrada"
 #~ msgid "Repeats"
 #~ msgstr "Se repite"
 
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Replace"
 msgstr "Reemplazar"
@@ -12968,6 +12990,7 @@ msgstr "Algo salió mal"
 msgid "Something went wrong on our side. Try again in a moment."
 msgstr "Algo falló de nuestro lado. Vuelve a intentarlo en un momento."
 
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/inbox/inbox-page.tsx
 msgid "Something went wrong. Try again."
 msgstr "Algo salió mal. Inténtalo de nuevo."
@@ -13596,10 +13619,12 @@ msgid "Text copied"
 msgstr "Texto copiado"
 
 #: ../../apps/web/src/editor/text-field.ts
+#: ../../apps/web/src/editor/text-offer.tsx
 msgid "Text inserted"
 msgstr "Texto insertado"
 
 #: ../../apps/web/src/editor/text-field.ts
+#: ../../apps/web/src/editor/text-offer.tsx
 msgid "Text replaced"
 msgstr "Texto reemplazado"
 
@@ -14052,6 +14077,10 @@ msgstr "La configuración del proveedor cambió durante la prueba. Inténtalo de
 msgid "The search could not run"
 msgstr "No se pudo realizar la búsqueda"
 
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "The selected text changed since this was asked for, so it is not replaced. Insert it below or copy it."
+msgstr "El texto seleccionado cambió desde que se pidió esto, así que no se reemplaza. Insértalo debajo o cópialo."
+
 #: ../../apps/web/src/sign-in.tsx
 msgid "The server is in recovery mode"
 msgstr "El servidor está en modo de recuperación"
@@ -14137,6 +14166,10 @@ msgstr "La prueba volvió en otro navegador. Iníciala de nuevo aquí."
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "The test took too long or the sign-in settings changed meanwhile. Try again."
 msgstr "La prueba tardó demasiado o la configuración de inicio de sesión cambió mientras tanto. Inténtalo de nuevo."
+
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "The text changed since this was asked for, so it is not replaced. Insert it below or copy it."
+msgstr "El texto cambió desde que se pidió esto, así que no se reemplaza. Insértalo debajo o cópialo."
 
 #: ../../apps/web/src/docs/comments/comments-view.tsx
 msgid "The text this comment was on was removed."
@@ -14807,6 +14840,7 @@ msgstr "Confiar en este navegador durante 30 días"
 
 #: ../../apps/web/src/docs/explorer-states.tsx
 #: ../../apps/web/src/docs/history/history-view.tsx
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/sign-in.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
@@ -15024,7 +15058,7 @@ msgstr "Doc no disponible"
 #~ msgid "Unavailable document"
 #~ msgstr "Documento no disponible"
 
-#: ../../apps/web/src/editor/text-field.ts
+#: ../../apps/web/src/editor/text-span.ts
 #: ../web-core/src/board/delete-later.ts
 #: ../web-core/src/docs/explorer-mutations.ts
 msgid "Undo"
@@ -15707,6 +15741,8 @@ msgstr "Versión completa"
 #~ msgstr "Límite de WIP"
 
 #: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/docs/comments/comments-view.tsx
+#: ../../apps/web/src/tasks/task-text.tsx
 msgid "with the assistant"
 msgstr "con el asistente"
 
@@ -15846,6 +15882,10 @@ msgstr "Escribe, o teclea / para bloques y @ para mencionar"
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
 msgid "Writing notes"
 msgstr "Escribiendo notas"
+
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "Writing…"
+msgstr "Escribiendo…"
 
 #: ../../apps/web/src/components/calendar/recurrence-fields.tsx
 #~ msgid "Yearly"

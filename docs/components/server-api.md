@@ -252,7 +252,8 @@ Core's own data is reached the same way, as a person: `host.tasks` (`get`, `find
 `recent`, `post`, `edit`), `host.projects`
 (`get`, `list`, `channel`) and `host.files` (`get`). `host.chat.get` answers a message's channel
 and the root of the thread it replies in (`threadRootId`, `null` for a message that is not a
-reply).
+reply). `host.chat.recent(userId, channelId, limit, { threadRootId? })` reads a channel's latest
+messages, or a thread's root and latest replies.
 
 - `host.tasks.list(userId, query)` lists the live tasks the person sees that match every condition
   of `query`, most recently changed first: `assignee` (a person's id), `open` (not done),

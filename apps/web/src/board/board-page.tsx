@@ -264,6 +264,7 @@ const BoardScreen = (
             </Show>
             <BoardGrid
               data={data}
+              boardId={props.boardId}
               openKey={props.search().task}
               keyOf={(task) => task.number}
               onOpen={(task) => update({ task: task.number, comment: undefined })}

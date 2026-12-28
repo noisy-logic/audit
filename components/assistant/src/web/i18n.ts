@@ -30,6 +30,8 @@ export const en = {
   kind_doc: "Doc",
   kind_channel: "Channel",
   kind_column: "Column",
+  kind_event: "Event",
+  kind_period: "When",
   kind_item: "Item",
   messageAssistant: "Message the assistant",
   askPlaceholder: "Ask a question…",

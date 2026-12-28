@@ -15,7 +15,14 @@ import MessageSquarePlus from "lucide-solid/icons/message-square-plus"
 import PanelRight from "lucide-solid/icons/panel-right"
 import PencilLine from "lucide-solid/icons/pencil-line"
 import X from "lucide-solid/icons/x"
+import { openContext } from "@audit/web-core/extensions/open-context"
+import type { Editor } from "@tiptap/core"
 import { For, Show } from "solid-js"
+import {
+  actionEntries,
+  editorTarget,
+  useComponentActions,
+} from "../components/component-actions.tsx"
 import type { DocPaneProps } from "./doc-pane.tsx"
 
 export const PaneBar = (bar: {
@@ -26,8 +33,36 @@ export const PaneBar = (bar: {
   onComment?: () => void
   /** Starts loading the editor, on the hover or focus of the switch to editing. */
   onWarmEditor?: () => void
+  /** The doc's editor while it shows: components' actions on its whole text run on it. */
+  editor?: Editor
 }) => {
   const props = bar.props
+  const onText = useComponentActions("text")
+  const onDoc = useComponentActions("doc")
+  const componentEntries = (current: DocDetail): ReadonlyArray<MenuEntry> => {
+    const item = { kind: "doc", id: current.id, title: current.title }
+    const editor = bar.editor
+    const entries = [
+      ...(editor === undefined
+        ? []
+        : actionEntries(
+            onText,
+            "text",
+            editorTarget(
+              editor,
+              () => "doc",
+              () => item,
+              "whole",
+            ),
+          )),
+      ...actionEntries(onDoc, "doc", () => ({
+        item,
+        project: openContext.get().project,
+        field: null,
+      })),
+    ]
+    return entries.length === 0 ? [] : [{ type: "separator" as const }, ...entries]
+  }
   const canWrite = () => bar.doc !== undefined && roleAtLeast(bar.doc.myRole, "editor")
   const canDelete = () =>
     bar.doc !== undefined &&
@@ -69,6 +104,8 @@ export const PaneBar = (bar: {
             label: t`Only the creator or a manager can delete this doc`,
             entries: [remove],
           },
+      // Last: arriving while the menu is open, they move nothing the pointer is on.
+      ...componentEntries(current),
     ]
   }
   return (

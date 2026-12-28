@@ -27,6 +27,8 @@ export type BoardColumnProps = {
   limit?: number
   /** The column menu (rename, set a limit, collapse). */
   entries?: ReadonlyArray<MenuEntry>
+  /** The column menu opened or closed: entries asked for on demand may be asked for then. */
+  onMenuOpenChange?: (open: boolean) => void
   /** "+" in the header: add a card to this column. */
   onAdd?: () => void
   /** A collapsed column is a 40 px strip with its name and count; it expands on click. */
@@ -153,6 +155,7 @@ export const BoardColumn = (props: BoardColumnProps) => {
                 <Menu
                   placement="bottom-end"
                   entries={entries()}
+                  onOpenChange={props.onMenuOpenChange}
                   trigger={(trigger) => (
                     <IconButton
                       {...trigger}

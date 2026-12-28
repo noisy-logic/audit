@@ -11,6 +11,7 @@ import type {
   ItemReference,
   LinkCardData,
   LinkPreview,
+  OfferedAction,
   Readable,
   WebContext,
   WebUser,
@@ -174,6 +175,37 @@ const panelsOf = (componentId: string): WebContext["panels"] => {
   }
 }
 
+const NONE: ReadonlyArray<OfferedAction> = []
+
+/**
+ * `context.actionsFor`: none until its code, loaded with the first component that asks, is in;
+ * those following the list hear of them then.
+ */
+const actionsFor: WebContext["actionsFor"] = (place, on) => {
+  let offered: Readable<ReadonlyArray<OfferedAction>> | undefined
+  const loaded = import("./offered-actions.ts").then((module) => {
+    offered = module.offeredActions(place, on, () => openContext.get().project)
+    return offered
+  })
+  return {
+    get: () => offered?.get() ?? NONE,
+    subscribe: (listener) => {
+      if (offered !== undefined) return offered.subscribe(listener)
+      let stop: (() => void) | undefined
+      let following = true
+      void loaded.then((list) => {
+        if (!following) return
+        stop = list.subscribe(listener)
+        listener()
+      })
+      return () => {
+        following = false
+        stop?.()
+      }
+    },
+  }
+}
+
 /** The context of `component`; `availability` is its server's answer, kept current by the host. */
 export const createWebContext = (
   component: Pick<EnabledComponent, "id">,
@@ -237,6 +269,7 @@ export const createWebContext = (
   availability,
   panels: panelsOf(component.id),
   openContext,
+  actionsFor,
   richText: deps.richText,
   links: linksOf(component.id),
 })

@@ -53,6 +53,7 @@ import { EventMissing, useEvent } from "./cards.tsx"
 import { EventSheet } from "./event-details.tsx"
 import { type EventDraft, EventDialog, ScopeDialog } from "./event-form.tsx"
 import { formatDay, formatRange, formatTime } from "./format.ts"
+import { ItemActions } from "./item-actions.tsx"
 import { Board, type EntryShift } from "./grid.tsx"
 import type { TextKey } from "./i18n.ts"
 import {
@@ -741,6 +742,11 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
                 }
               />
             </Show>
+            <ItemActions
+              place="calendar"
+              on={{ item: null, period: window() }}
+              label={t("moreForPeriod")}
+            />
             <IconButton
               icon={listShown() ? PanelLeftClose : PanelLeftOpen}
               label={listShown() ? t("hideCalendars") : t("showCalendars")}

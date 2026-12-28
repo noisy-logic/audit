@@ -510,6 +510,7 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
         doc={live.doc()}
         people={others()}
         onWarmEditor={preloadEditor}
+        editor={view() === "source" ? undefined : editor()}
         onComment={
           canComment() && editor() !== undefined && view() !== "source"
             ? () => commentOnSelection(editor())

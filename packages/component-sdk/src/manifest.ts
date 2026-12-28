@@ -190,7 +190,15 @@ export interface ComponentContributions {
     readonly id: string
     readonly title: LocalizedText
     readonly on: ReadonlyArray<
-      "selection" | "text" | "composer" | "column" | "channel" | "task" | "doc" | "calendar"
+      | "selection"
+      | "text"
+      | "composer"
+      | "column"
+      | "channel"
+      | "task"
+      | "doc"
+      | "calendar"
+      | "event"
     >
     /** A Lucide icon name. */
     readonly icon?: string

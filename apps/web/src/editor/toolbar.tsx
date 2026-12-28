@@ -1,10 +1,12 @@
 /**
  * The bubble toolbar over selected text, and the find-and-replace bar. The toolbar is reached from
  * the text with Alt+F10 (the arrows move along it, Escape goes back to the text), and shows by
- * itself when text is selected with the pointer.
+ * itself when text is selected with the pointer. Components' actions on a selection close it, in
+ * one menu (`component-actions.tsx`).
  */
 import { isSafeHref } from "@audit/editor/href"
 import { Button, IconButton, type Icon } from "@audit/kit/button"
+import { Menu } from "@audit/kit/menu"
 import { cx, fieldInput, field, popup } from "@audit/kit/recipes.ts"
 import { findKey } from "@audit/web-core/editor/find-replace"
 import { selectionDoc, toMarkdown } from "@audit/web-core/editor/markdown-clipboard"
@@ -25,6 +27,12 @@ import Unlink from "lucide-solid/icons/link-broken"
 import X from "lucide-solid/icons/x"
 import { createEffect, createSignal, For, on, Show, untrack } from "solid-js"
 import { Portal } from "solid-js/web"
+import {
+  actionEntries,
+  type TargetSource,
+  useComponentActions,
+} from "../components/component-actions.tsx"
+import { navIcon } from "../shell/nav.ts"
 import { sameFlags, useEditorState } from "./binding.ts"
 
 interface Format {
@@ -115,8 +123,11 @@ export const copyAsMarkdown = (editor: Editor) =>
 export const BubbleToolbar = (props: {
   readonly editor: Editor
   readonly focusRequest: number
+  /** What components' actions on the selection run on. */
+  readonly target: TargetSource
 }) => {
   let element: HTMLDivElement | undefined
+  const actions = useComponentActions("selection")
   const [inside, setInside] = createSignal(false)
   const [linking, setLinking] = createSignal(false)
   const state = useEditorState<Shown>(
@@ -254,6 +265,20 @@ export const BubbleToolbar = (props: {
                 tabIndex={-1}
                 onClick={() => void copyAsMarkdown(props.editor)}
               />
+              <Show when={actions().length > 0}>
+                <Menu
+                  entries={actionEntries(actions, "selection", props.target)}
+                  trigger={(trigger) => (
+                    <IconButton
+                      {...trigger}
+                      size="sm"
+                      icon={navIcon(actions()[0]?.icon ?? "puzzle")}
+                      label={t`More actions`}
+                      tabIndex={-1}
+                    />
+                  )}
+                />
+              </Show>
             </>
           }
         >

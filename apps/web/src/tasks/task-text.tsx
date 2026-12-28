@@ -112,6 +112,7 @@ export const Description = (props: {
               value={props.task.description}
               version={props.task.version}
               label={t`Description`}
+              field="task"
               saveLabel={t`Save description`}
               placeholder={t`Write, or type / for blocks and @ to mention`}
               draftKey={`task:${props.task.id}:description`}
@@ -285,6 +286,7 @@ export const Comments = (props: {
               {...taskContext(props.task)}
               value={null}
               label={t`New comment`}
+              field="comment"
               saveLabel={t`Post comment`}
               placeholder={t`Write a comment; @ mentions someone`}
               draftKey={draftKey()}
@@ -379,6 +381,7 @@ const CommentThread = (
               {...taskContext(props.task)}
               value={null}
               label={t`Reply to ${props.author}`}
+              field="comment"
               saveLabel={t`Post reply`}
               placeholder={t`Write a reply; @ mentions someone`}
               draftKey={`comment:${props.comment.id}:reply`}
@@ -496,6 +499,9 @@ const CommentItem = (
           <span class="font-medium text-fg-strong" dir="auto">
             {props.author}
           </span>
+          <Show when={props.comment.assistedBy !== null}>
+            <span class="text-xs text-fg-subtle">{t`with the assistant`}</span>
+          </Show>
           <time class="text-xs text-fg-subtle" dateTime={props.comment.createdAt.toISOString()}>
             {formatDateTime(props.comment.createdAt)}
           </time>
@@ -528,6 +534,7 @@ const CommentItem = (
               value={props.comment.body}
               version={props.comment.version}
               label={t`Edit comment`}
+              field="comment"
               saveLabel={t`Save comment`}
               draftKey={`comment:${props.comment.id}`}
               compact

@@ -5,6 +5,7 @@
  */
 import { type Access, type Allowed, estimateTokens } from "./access.ts"
 import type { Feature } from "./config.ts"
+import { messageOf, Refused } from "./http.ts"
 import type { Models } from "./models.ts"
 
 /** The model's answer to `instructions` and `text`, trimmed; `null` when it said nothing. */
@@ -31,7 +32,8 @@ export const generateFor = async (
     ])
     .catch(async (error: unknown) => {
       await usage.settle({ inputTokens: estimate, outputTokens: 0 })
-      throw error
+      // The provider's failure, by its kind and status: the person is told to try again or ask an admin.
+      throw error instanceof Refused ? error : new Refused(502, "provider", messageOf(error))
     })
   await usage.settle(answer)
   const trimmed = answer.text.trim()

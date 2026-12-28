@@ -322,6 +322,12 @@ export interface WebContext {
   readonly panels: ComponentPanels
   /** What the person has open now, followed live. */
   readonly openContext: Readable<OpenContext>
+  /**
+   * The actions the app has for an item of its own on `place` (every component's, its own too),
+   * followed live, to draw where it shows the item (a menu of an event): a component offers
+   * others' actions without knowing them. Empty while none is offered.
+   */
+  readonly actionsFor: (place: ActionPlace, on: ActionOn) => Readable<ReadonlyArray<OfferedAction>>
   /** The app's rich text editor and reader, loaded when first drawn. */
   readonly richText: RichTextHost
   /** Its link providers' cards and search, as the person sees them. */
@@ -428,10 +434,15 @@ export type Availability = boolean | "settings"
 
 /** Something open on the page, as the app names it. Only what the person may see is ever here. */
 export interface OpenItem {
-  /** `project`, `task`, `doc`, `channel`, `column`, or a component's own type (`calendar:event`). */
+  /**
+   * `project`, `task`, `doc`, `channel`, `column`, `thread`, or a component's own type
+   * (`calendar:event`).
+   */
   readonly kind: string
   readonly id: string
   readonly title: string
+  /** What it belongs to, where its id alone does not say: a column's board, a thread's channel. */
+  readonly parent?: OpenItem
 }
 
 /**
@@ -454,6 +465,33 @@ export interface TextField {
   readonly insert: (markdown: string) => boolean
   /** Replaces the selection (the whole text when nothing is selected) with Markdown. */
   readonly replace: (markdown: string) => boolean
+  /**
+   * Shows text the component makes as a preview under the selection (or the whole text), which
+   * the person replaces it with, inserts below, copies, makes again or discards. Nothing in the
+   * field changes before they choose; the selection stays marked meanwhile, and a selection
+   * someone changed in between is never replaced. `false` when the field cannot show it (gone,
+   * read-only); the result is then not asked for.
+   */
+  readonly offer: (offer: TextOffer) => boolean
+}
+
+/** Text offered for a field (`TextField.offer`). */
+export interface TextOffer {
+  /** What it is, as the preview's heading: "Shorter". */
+  readonly title: string
+  /**
+   * Makes the text, in Markdown: at once, on Try again and when `choice` changes. A rejection
+   * shows its message, which says what to do; `signal` aborts when the person discards it.
+   */
+  readonly result: (signal: AbortSignal, choice: string | null) => Promise<string>
+  /** One choice the person may change, which makes the text again (the language of a translation). */
+  readonly choice?: {
+    readonly label: string
+    readonly options: ReadonlyArray<{ readonly value: string; readonly label: string }>
+    readonly value: string
+  }
+  /** `false`: the text goes beside the original only (a summary): no Replace. */
+  readonly replaces?: boolean
 }
 
 /**
@@ -498,7 +536,10 @@ export interface PanelProps {
  *   description, a comment);
  * - `composer`: a message being written;
  * - `column`: a column of a board; `channel`, `task`, `doc`: those items' menus;
- * - `calendar`: a calendar of the calendar component, or another component's own place.
+ * - `calendar`: a span of days a component shows (`period`), such as a calendar's week;
+ * - `event`: an event a component shows, such as a calendar's.
+ *
+ * `calendar` and `event` are drawn by the components that show them (`context.actionsFor`).
  */
 export const ACTION_PLACES = [
   "selection",
@@ -509,15 +550,42 @@ export const ACTION_PLACES = [
   "task",
   "doc",
   "calendar",
+  "event",
 ] as const
 export type ActionPlace = (typeof ACTION_PLACES)[number]
+
+/** From `from` to `to`, ISO 8601 instants, `to` excluded. */
+export interface Period {
+  readonly from: string
+  readonly to: string
+}
+
+/** What a component offering actions on its own item says about it (`context.actionsFor`). */
+export interface ActionOn {
+  readonly item: OpenItem | null
+  /** For `calendar`: the days shown; for `event`: when it is, an all-day event's whole days. */
+  readonly period?: Period
+}
+
+/** An action the app has for an item, as a component draws it (`context.actionsFor`). */
+export interface OfferedAction {
+  /** Unique among every action: `<component>:<action>`. */
+  readonly id: string
+  /** In the reader's language. */
+  readonly label: string
+  /** A Lucide icon name. */
+  readonly icon: string
+  readonly run: () => void
+}
 
 /** What an action runs on. */
 export interface ActionTarget {
   readonly place: ActionPlace
-  /** The item it is offered on (the doc of a selection, the column, the channel). */
+  /** The item it is offered on (the doc of a selection, the column, the channel, the event). */
   readonly item: OpenItem | null
   readonly project: OpenItem | null
+  /** For `calendar`: the days shown; for `event`: when it is, an all-day event's whole days. */
+  readonly period?: Period
   /**
    * For `selection`, `text` and `composer`: the field, to read its text and give text back with
    * `insert` or `replace`, also after the action has waited for an answer.

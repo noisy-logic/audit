@@ -57,6 +57,132 @@
         "icon": "sparkles"
       }
     ],
+    "actions": [
+      {
+        "id": "rewrite",
+        "title": { "en": "Rewrite", "es": "Reescribir", "pt-BR": "Reescrever" },
+        "on": ["selection", "text"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "shorten",
+        "title": { "en": "Make shorter", "es": "Acortar", "pt-BR": "Encurtar" },
+        "on": ["selection", "text"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "fix_grammar",
+        "title": {
+          "en": "Fix spelling and grammar",
+          "es": "Corregir ortografía y gramática",
+          "pt-BR": "Corrigir ortografia e gramática"
+        },
+        "on": ["selection", "text"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "translate",
+        "title": { "en": "Translate", "es": "Traducir", "pt-BR": "Traduzir" },
+        "on": ["selection", "text"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "summarize",
+        "title": { "en": "Summarize", "es": "Resumir", "pt-BR": "Resumir" },
+        "on": ["selection", "text"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "link_mentions",
+        "title": {
+          "en": "Link unlinked mentions",
+          "es": "Enlazar menciones sin enlace",
+          "pt-BR": "Vincular menções sem link"
+        },
+        "on": ["doc"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "summarize_chat",
+        "title": {
+          "en": "Summarize the conversation",
+          "es": "Resumir la conversación",
+          "pt-BR": "Resumir a conversa"
+        },
+        "on": ["channel", "composer"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "draft_reply",
+        "title": {
+          "en": "Draft a reply",
+          "es": "Redactar una respuesta",
+          "pt-BR": "Rascunhar uma resposta"
+        },
+        "on": ["composer"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "summarize_column",
+        "title": {
+          "en": "Summarize the column",
+          "es": "Resumir la columna",
+          "pt-BR": "Resumir a coluna"
+        },
+        "on": ["column"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "triage",
+        "title": {
+          "en": "Triage the column",
+          "es": "Clasificar la columna",
+          "pt-BR": "Fazer a triagem da coluna"
+        },
+        "on": ["column"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "break_down",
+        "title": {
+          "en": "Break down into subtasks",
+          "es": "Dividir en subtareas",
+          "pt-BR": "Dividir em subtarefas"
+        },
+        "on": ["task"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "agenda",
+        "title": {
+          "en": "Suggest an agenda",
+          "es": "Sugerir un orden del día",
+          "pt-BR": "Sugerir uma pauta"
+        },
+        "on": ["event"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "meeting_prep",
+        "title": {
+          "en": "Prepare for the meeting",
+          "es": "Preparar la reunión",
+          "pt-BR": "Preparar a reunião"
+        },
+        "on": ["event"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "summarize_week",
+        "title": {
+          "en": "Summarize the week",
+          "es": "Resumir la semana",
+          "pt-BR": "Resumir a semana"
+        },
+        "on": ["calendar"],
+        "icon": "sparkles"
+      }
+    ],
     "commands": [
       {
         "id": "ask",

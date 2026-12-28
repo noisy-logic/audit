@@ -18,8 +18,10 @@ import { modKey } from "@audit/web-core/platform"
 import { joinDocs, TextConflict, type TextBase } from "@audit/web-core/text-conflict"
 import { t } from "@lingui/core/macro"
 import type { Editor } from "@tiptap/core"
+import { openContext } from "@audit/web-core/extensions/open-context"
 import { createSignal, onCleanup, Show, untrack } from "solid-js"
 import { type ConflictChoice, TextConflictDialog } from "../lib/text-conflict-dialog.tsx"
+import { ComponentActionsMenu, editorTarget } from "../components/component-actions.tsx"
 import { EditorSurface, type EditorContext } from "./editor-surface.tsx"
 import { RichTextView } from "./rich-text-view.tsx"
 
@@ -47,6 +49,8 @@ export interface RichTextEditorProps extends EditorContext {
   readonly compact?: boolean
   /** A blank text may be saved (clearing a description); a comment may not. */
   readonly allowEmpty?: boolean
+  /** What this text is, for components' actions on it: a task's description or a comment. */
+  readonly field?: "task" | "comment"
   readonly autofocus?: boolean | "end"
 }
 
@@ -192,6 +196,20 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
         <span class="me-auto text-xs text-fg-subtle pointer-coarse:hidden">
           <Kbd keys={[modKey(), "Enter"]} /> {t`to save`}
         </span>
+        <ComponentActionsMenu
+          place="text"
+          label={t`More for ${props.label}`}
+          target={() =>
+            editor === undefined
+              ? { item: null, project: null, field: null }
+              : editorTarget(
+                  editor,
+                  () => props.field ?? "text",
+                  () => openContext.get().item,
+                  "whole",
+                )()
+          }
+        />
         <Button variant="ghost" size="sm" onClick={cancel}>
           {t`Cancel`}
         </Button>

@@ -364,7 +364,7 @@ test("its panel opens by shortcut beside the page, follows what is open and take
   // into the field last written in, undoably.
   await page.goto(`/t/${task.id}`)
   await expect(panel.getByText(new RegExp(`, task ${title}$`))).toBeVisible()
-  await page.getByRole("button", { name: "Write a comment…" }).click()
+  await page.getByRole("button", { name: "Write a comment…", exact: true }).click()
   const comment = page.getByRole("textbox", { name: "New comment" })
   await comment.click()
   await panel.getByRole("button", { name: "Write into the field" }).click()
@@ -399,6 +399,67 @@ test("its panel opens by shortcut beside the page, follows what is open and take
   await post(page, "/api/components/probe/away", { on: false })
   await expect(toggle).toBeVisible()
   await expect(sidebarEntry(page)).toBeVisible()
+})
+
+test("a component draws the app's actions on its own item, and offers text under a selection", async ({
+  page,
+}) => {
+  // Its note page lists the actions the app has for the note as an event: its own "look" here.
+  await page.goto("/x/probe/notes/7")
+  const offered = page.getByRole("group", { name: "Actions on this note", exact: true })
+  await offered.getByRole("button", { name: "Probe look", exact: true }).click()
+  const panel = page.getByRole("complementary", { name: "Probe panel", exact: true })
+  await expect(panel.getByText('Asked: {"looked":"Note 7"}')).toBeVisible()
+  await page.keyboard.press("Escape")
+  // Gone while it is not available, back after.
+  await post(page, "/api/components/probe/away", { on: true })
+  await expect(offered.getByRole("button")).toHaveCount(0)
+  await post(page, "/api/components/probe/away", { on: false })
+  await expect(offered.getByRole("button", { name: "Probe look", exact: true })).toBeVisible()
+
+  // Text offered under the selection changes nothing until Replace, which is one undo step.
+  const project = await api<{ defaultBoardId: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Probe offer project"),
+  })
+  const task = await api<{ id: string }>(
+    page.request,
+    "POST",
+    `/api/boards/${project.defaultBoardId}/tasks`,
+    { title: unique("Probe offer task") },
+  )
+  await page.goto(`/t/${task.id}`)
+  await page.getByRole("button", { name: "Write a comment…", exact: true }).click()
+  const comment = page.getByRole("textbox", { name: "New comment" })
+  await comment.click()
+  await page.keyboard.type("quiet words")
+  await page.keyboard.press("ControlOrMeta+a")
+  await page
+    .getByRole("toolbar", { name: "Formatting", exact: true })
+    .getByRole("button", { name: "More actions", exact: true })
+    .click()
+  await page.getByRole("menuitem", { name: "Probe shout", exact: true }).click()
+  const offer = page.getByRole("region", { name: "Probe shout", exact: true })
+  await expect(offer).toContainText("QUIET WORDS")
+  await expect(comment).toContainText("quiet words")
+  await offer.getByRole("button", { name: "Replace", exact: true }).click()
+  await expect(comment).toContainText("QUIET WORDS")
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(comment).toContainText("quiet words")
+
+  // A refusal is said, with Try again; Discard leaves the text as it was.
+  await comment.click()
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.type("fail loudly")
+  await page.keyboard.press("ControlOrMeta+a")
+  await page
+    .getByRole("toolbar", { name: "Formatting", exact: true })
+    .getByRole("button", { name: "More actions", exact: true })
+    .click()
+  await page.getByRole("menuitem", { name: "Probe shout", exact: true }).click()
+  await expect(offer.getByRole("alert")).toHaveText("The probe failed on purpose. Try again.")
+  await offer.getByRole("button", { name: "Discard", exact: true }).click()
+  await expect(offer).toHaveCount(0)
+  await expect(comment).toContainText("fail loudly")
 })
 
 test("turned off while its page is open, it says so, and its places are gone", async ({ page }) => {

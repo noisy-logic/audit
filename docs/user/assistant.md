@@ -107,23 +107,47 @@ document edit checks the links again with your permissions.
 
 ## One-shot actions
 
-- **Docs**: rewrite, summarize, translate, fix grammar. Output is text you can copy. **Link unlinked
-  mentions** finds other docs you can see and edit that name the doc (its title or an alias) in
-  plain text, lets the model drop the ones that mean something else, and proposes each remaining
-  one as a link. Approving a proposal links the first mention in that doc, exactly as the doc's
-  unlinked-mentions section does, and checks that you may still edit it. Docs you cannot see are
-  never read or sent to the model.
-- **Chat**: summarize a channel (last 40 messages); draft a reply, which is placed in the composer
-  without sending.
-- **Board**: backlog triage (suggested moves as proposals), summarize a column, break down a task
-  into subtasks.
+Each action is one request to the provider, made only when you pick it. They show only while AI
+works for you: a provider is set up, AI is on for the workspace and for you, and the action's
+feature (editor, chat, board) is on; they appear and disappear without a reload when an admin or
+you change that.
+
+- **Texts** (docs, task descriptions, comments): select text and open **More actions** in the
+  selection bar, or open the text's menu (a doc's **Actions** menu, the menu under a description
+  or comment being written) for the whole text. **Rewrite**, **Make shorter**, **Fix spelling and
+  grammar**, **Translate** (pick the language in the result) and **Summarize**. The result shows
+  under the text while the text you selected stays marked, and nothing changes until you choose:
+  **Replace**, **Insert below**, **Copy**, **Try again** or **Discard** (Escape also discards and
+  selects the text again). Replace and Insert below are one step of Undo. If the selected text
+  changed in the meantime, by you or someone else editing the doc, Replace is not offered, so
+  nobody's edit is written over. A summary is never put in place of the text.
+- **Link unlinked mentions** (a doc's menu) finds other docs you can see and edit that name the doc
+  (its title or an alias) in plain text, lets the model drop the ones that mean something else,
+  and proposes each remaining one as a link. Approving a proposal links the first mention in that
+  doc, exactly as the doc's unlinked-mentions section does, and checks that you may still edit it.
+  Docs you cannot see are never read or sent to the model.
+- **Chat**: **Summarize the conversation** (a channel's menu, or beside the message field of a
+  channel or a thread) reads the last 40 messages of the channel, or of the thread, and answers in
+  the assistant panel. **Draft a reply** (beside the message field) writes a reply into the field;
+  nothing is sent until you send it.
+- **Board** (a column's menu, a task's menu): **Summarize the column**, **Triage the column**
+  (suggested moves, as proposals) and **Break down into subtasks** (each subtask a proposal). They
+  answer in the panel, with the proposals to approve.
+- **Calendar**: an event's **More** menu has **Suggest an agenda** and **Prepare for the meeting**,
+  and the calendar's **More for these days** has **Summarize the week**. They ask the assistant in
+  the panel, as your own question; it reads the event or the week through the calendar and can
+  propose an event.
+
+When a request is refused, the result says what to do: the monthly budget is used up (an admin can
+raise it), the provider refused (try again, or ask an admin to test the provider), or you are
+offline.
 
 ## Digest
 
 Someone who may change a project's settings can turn on its weekly digest, and choose one of the
 project's channels for it (by default the project's own). It is posted on Monday at 09:00 UTC,
-covering the last seven days, written by the assistant for that person and marked as the
-assistant's. It holds only tasks every reader of the channel may read; a week where none of them
+covering the last seven days, written by the assistant for that person: it shows under their name, marked **with the
+assistant**. It holds only tasks every reader of the channel may read; a week where none of them
 changed posts nothing.
 
 Turning it on gives the assistant a delegation to post for you, listed with your other
@@ -136,8 +160,8 @@ is gone.
 Doc upkeep is yours to turn on, in your assistant settings; it is off until you do. While it is
 on, when a task or message one of your docs links to changes, the assistant reviews that doc (once
 things are quiet for a minute) and suggests fixes to text that no longer matches. Your docs are
-those you edited last, or own when nobody edited them since. Each suggestion shows as the
-assistant's comment on the quoted passage; one inside a single paragraph also reaches you as a
+those you edited last, or own when nobody edited them since. Each suggestion shows as your
+comment on the quoted passage, marked **with the assistant**; one inside a single paragraph also reaches you as a
 proposal, and accepting it changes only that paragraph. A passage is suggested once. Turning it on
 gives the assistant a delegation; turning it off or revoking the delegation stops it.
 

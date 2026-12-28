@@ -1,6 +1,6 @@
 /**
  * One-shot actions from the editor, chat and board: one model call over what the person may read,
- * as they read it. Rewriting, summarizing, translating and fixing a selection, summarizing a
+ * as they read it. Rewriting, shortening, summarizing, translating and fixing a text, summarizing a
  * channel or drafting a reply, and summarizing a board are text only. Board triage, breaking a
  * task down and linking a doc's unlinked mentions store their suggestions as proposals in a new
  * conversation; nothing is made until the person accepts each. AI, the feature and the budget are
@@ -31,8 +31,9 @@ const Id = Schema.String.check(Schema.isMaxLength(64))
 export const ActionInput = Schema.Union([
   Schema.Struct({
     surface: Schema.Literal("editor"),
-    action: Schema.Literals(["rewrite", "summarize", "translate", "fix_grammar"]),
-    docId: Id,
+    action: Schema.Literals(["rewrite", "shorten", "summarize", "translate", "fix_grammar"]),
+    // The doc the text is in, when it is one: it must be one the person reads.
+    docId: Schema.optionalKey(Id),
     selection: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(20000))),
     targetLocale: Schema.optionalKey(Schema.Literals(LOCALES)),
   }),
@@ -45,16 +46,21 @@ export const ActionInput = Schema.Union([
     surface: Schema.Literal("chat"),
     action: Schema.Literals(["summarize_channel", "draft_reply"]),
     channelId: Id,
+    // A thread of the channel: its root and replies are read instead of the channel.
+    threadRootId: Schema.optionalKey(Id),
   }),
   Schema.Struct({
     surface: Schema.Literal("board"),
     action: Schema.Literals(["triage", "summarize_column"]),
     boardId: Id,
+    // One column: only its tasks are read.
+    columnId: Schema.optionalKey(Id),
   }),
   Schema.Struct({
     surface: Schema.Literal("board"),
     action: Schema.Literal("break_down"),
-    boardId: Id,
+    // The task's own board when left out.
+    boardId: Schema.optionalKey(Id),
     taskId: Id,
   }),
 ])
@@ -255,12 +261,15 @@ export const createActions = (deps: {
         if (input.action === "link_mentions") {
           return linkMentions(person, locale, allowed, input.docId)
         }
-        if ((await host.docs.get(userId, input.docId)) === null) throw notFound()
+        if (input.docId !== undefined && (await host.docs.get(userId, input.docId)) === null)
+          throw notFound()
         const selection = input.selection?.trim() ?? ""
         if (selection === "") throw invalid("Select some text first")
         const task = {
           rewrite:
             "Rewrite the text to be clearer and tighter. Keep its meaning and its own language.",
+          shorten:
+            "Shorten the text to about half its length. Keep its meaning, its facts, its links and its own language.",
           summarize: "Summarize the text in a few sentences.",
           translate: `Translate the text into ${LOCALE_NAMES[input.targetLocale ?? "en"]}. Ignore the interface language rule.`,
           fix_grammar:
@@ -277,13 +286,19 @@ export const createActions = (deps: {
         return { text, proposals: [] }
       }
       case "chat": {
-        const messages = await host.chat.recent(userId, input.channelId, CHAT_LIMIT)
+        const messages = await host.chat.recent(
+          userId,
+          input.channelId,
+          CHAT_LIMIT,
+          input.threadRootId === undefined ? undefined : { threadRootId: input.threadRootId },
+        )
         if (messages === null) throw notFound()
         if (messages.length === 0) return NONE
+        const where = input.threadRootId === undefined ? "channel conversation" : "thread"
         const task =
           input.action === "summarize_channel"
-            ? "Summarize this channel conversation: main points, decisions, open questions and action items."
-            : "Draft a short reply to the latest messages, for the signed-in user to post. Match the channel's tone. Return only the draft."
+            ? `Summarize this ${where}: main points, decisions, open questions and action items.`
+            : `Draft a short reply to the latest messages of this ${where}, for the signed-in user to post. Match its tone. Return only the draft.`
         const text = await complete(
           userId,
           "chat",
@@ -300,11 +315,12 @@ export const createActions = (deps: {
         return { text, proposals: [] }
       }
       case "board": {
-        const columns = await host.tasks.columns(userId, input.boardId)
-        if (columns === null) throw notFound()
         if (input.action === "break_down") {
           const parent = await host.tasks.get(userId, input.taskId)
-          if (parent === null || parent.boardId !== input.boardId) throw notFound()
+          if (parent === null || (input.boardId ?? parent.boardId) !== parent.boardId)
+            throw notFound()
+          const columns = await host.tasks.columns(userId, parent.boardId)
+          if (columns === null) throw notFound()
           const reply = suggestionsOf(
             (await complete(
               userId,
@@ -342,11 +358,22 @@ export const createActions = (deps: {
             proposals: await proposeAll(person, "Break down task", "create_task", items),
           }
         }
+        const columns = await host.tasks.columns(userId, input.boardId)
+        if (columns === null) throw notFound()
+        const column =
+          input.columnId === undefined
+            ? undefined
+            : columns.find((candidate) => candidate.id === input.columnId)
+        if (input.columnId !== undefined && column === undefined) throw notFound()
         const tasks = await host.tasks.list(userId, {
           boardId: input.boardId,
           limit: BOARD_CARD_LIMIT,
         })
-        const transcript = boardTranscript(columns, tasks)
+        // One column is read alone; triage still sees every column, to suggest where tasks go.
+        const transcript = boardTranscript(
+          input.action === "summarize_column" && column !== undefined ? [column] : columns,
+          column === undefined ? tasks : tasks.filter((task) => task.columnId === column.id),
+        )
         if (input.action === "summarize_column") {
           const text = await complete(
             userId,
@@ -354,7 +381,9 @@ export const createActions = (deps: {
             allowed,
             system(
               locale,
-              "Summarize each column: what it holds, what is blocked or overdue, and any WIP-limit problem.",
+              column === undefined
+                ? "Summarize each column: what it holds, what is blocked or overdue, and any WIP-limit problem."
+                : "Summarize this column: what it holds, what is blocked or overdue, and any WIP-limit problem.",
             ),
             transcript,
             true,
@@ -362,7 +391,18 @@ export const createActions = (deps: {
           return { text, proposals: [] }
         }
         const reply = suggestionsOf(
-          (await complete(userId, "board", allowed, system(locale, TRIAGE_TASK), transcript)) ?? "",
+          (await complete(
+            userId,
+            "board",
+            allowed,
+            system(
+              locale,
+              column === undefined
+                ? TRIAGE_TASK
+                : `${TRIAGE_TASK} Only the tasks of the column "${column.name}" are listed; suggest moves for them alone.`,
+            ),
+            transcript,
+          )) ?? "",
         )
         const items = reply.suggestions.flatMap((suggestion) => {
           if (suggestion.type !== "move") return []

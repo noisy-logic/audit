@@ -15,3 +15,7 @@ const textOf = (node: unknown): string => {
 
 export const eventSearchText = (description: unknown, location: string): string =>
   `${textOf(description)} ${location}`.replace(/\s+/g, " ").trim()
+
+/** An event's description as plain words, for the assistant. */
+export const descriptionText = (description: unknown): string =>
+  textOf(description).replace(/\s+/g, " ").trim()
