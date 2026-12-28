@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
-import { api, unique } from "./helpers.ts"
+import { api, newMember, unique } from "./helpers.ts"
 
-// The task parts of `everyday-flows.e2e.ts`, which keeps the ones waiting for the calendar. The
+// Everyday things on tasks: the quick add by key, the date picker, and a task one may not open. The
 // quick-add field is a text area and the due date a field typed in or picked from its calendar.
 
 interface Project {
@@ -69,4 +69,31 @@ test("a task's due date is picked from the app's own date picker, weeks from Mon
   await expect(due).toHaveValue("")
   await expect(due).toBeFocused()
   await expect.poll(dueAt).toBeNull()
+})
+
+test("a task without access says so once, and never its title", async ({ page, browser }) => {
+  const hiddenProject = await api<Project>(page.request, "POST", "/api/projects", {
+    name: unique("Flows"),
+    visibility: "restricted",
+  })
+  const title = unique("Flows hidden task")
+  const hiddenTask = await createTask(page, hiddenProject.id, title)
+  const member = await newMember(page, browser, "Outsider")
+  try {
+    const reads: string[] = []
+    member.page.on("request", (request) => {
+      if (new URL(request.url()).pathname === `/api/tasks/${hiddenTask.id}`)
+        reads.push(request.url())
+    })
+    await member.page.goto(`/p/${hiddenProject.slug}/t/${hiddenTask.number}`)
+    await expect(member.page.locator("main")).toContainText(/not found|cannot see/)
+    expect(await member.page.locator("main").innerText()).not.toMatch(
+      /That item no longer exists[\s\S]*That item no longer exists/,
+    )
+    await expect(member.page.getByText(title)).toHaveCount(0)
+    await member.page.waitForTimeout(1500)
+    expect(reads.length).toBeLessThanOrEqual(1)
+  } finally {
+    await member.context.close()
+  }
 })
