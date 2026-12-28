@@ -197,13 +197,30 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
     Math.min(50, Math.max(10, (px / (workspace?.clientWidth ?? 1200)) * 100))
   const [draggingTab, setDraggingTab] = createSignal(false)
 
+  let tabStrip: HTMLDivElement | undefined
+  let panes: HTMLDivElement | undefined
+  /**
+   * Its button goes with the pane: focus moves to the doc left, its tab (with no tabs shown, focus
+   * mode, the first control of its pane).
+   */
+  const closeSplit = () => {
+    nav.closeSplit()
+    requestAnimationFrame(() => {
+      const target =
+        (tabStrip?.isConnected === true
+          ? tabStrip.querySelector<HTMLElement>('a[aria-current="page"]')
+          : null) ??
+        panes?.querySelector<HTMLElement>("button, a[href], textarea, [contenteditable='true']")
+      target?.focus()
+    })
+  }
   const paneActions = (pane: "main" | "side", id: () => DocId) => ({
     back: () => (pane === "main" ? nav.step(-1) : undefined),
     forward: () => (pane === "main" ? nav.step(1) : undefined),
     toggleReading: () => nav.toggleReading(id()),
     ...(pane === "main"
       ? { openToSide: () => nav.openSplit(id(), "right") }
-      : { closeSplit: nav.closeSplit, swap: nav.swap }),
+      : { closeSplit, swap: nav.swap }),
     rename: (title: string) => writes.rename({ kind: "doc", id: id(), title }),
     remove: (doc: { readonly id: DocId; readonly title: string }) =>
       writes.askDelete({ targets: [{ kind: "doc", id: doc.id, title: doc.title }] }),
@@ -385,7 +402,7 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
               aria-expanded={filesOpen()}
               onClick={() => sideToggle("files")}
             />
-            <div class="min-w-0 flex-1">
+            <div ref={(element) => (tabStrip = element)} class="min-w-0 flex-1">
               <TabBar
                 tabs={() => groupTabs(tabs(), "main")}
                 active={docId}
@@ -414,7 +431,10 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
             </Show>
           </div>
         </Show>
-        <div class={cx("relative flex min-h-0 flex-1", stacked() ? "flex-col" : "flex-row")}>
+        <div
+          ref={(element) => (panes = element)}
+          class={cx("relative flex min-h-0 flex-1", stacked() ? "flex-col" : "flex-row")}
+        >
           <Show
             when={docId()}
             keyed

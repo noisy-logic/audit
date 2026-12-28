@@ -56,6 +56,15 @@ export const DocReview = (props: { readonly doc: DocDetail }) => {
     const value = typedDays()
     return value === null || (Number.isInteger(value) && value >= 1 && value <= 3650)
   }
+  // A button busy is disabled and drops focus; Save goes once saved: focus comes back to the
+  // button, Save's to its field, unless the person moved it on meanwhile.
+  let daysInput: HTMLInputElement | undefined
+  let verifyButton: HTMLButtonElement | undefined
+  const refocus = (target: HTMLElement | undefined) =>
+    requestAnimationFrame(() => {
+      const active = document.activeElement
+      if (active === null || active === document.body) target?.focus()
+    })
   const save = (change: { reviewEveryDays?: number | null; ownerUserId?: UserId | null }) =>
     setReview.mutate(
       {
@@ -67,6 +76,9 @@ export const DocReview = (props: { readonly doc: DocDetail }) => {
       {
         onSuccess: () => toast({ tone: "success", title: t`Saved` }),
         onError: (error) => toast({ tone: "error", title: refusal(error) }),
+        onSettled: () => {
+          if (change.reviewEveryDays !== undefined) refocus(daysInput)
+        },
       },
     )
   const daysId = createUniqueId()
@@ -102,12 +114,14 @@ export const DocReview = (props: { readonly doc: DocDetail }) => {
             </Show>
             <Show when={state() !== "off" && editor()}>
               <Button
+                ref={(element: HTMLButtonElement) => (verifyButton = element)}
                 size="sm"
                 loading={verify.isPending}
                 onClick={() =>
                   verify.mutate(props.doc.id, {
                     onSuccess: () => toast({ tone: "success", title: t`Marked verified` }),
                     onError: (error) => toast({ tone: "error", title: refusal(error) }),
+                    onSettled: () => refocus(verifyButton),
                   })
                 }
               >
@@ -127,6 +141,7 @@ export const DocReview = (props: { readonly doc: DocDetail }) => {
                 {t`Review every (days)`}
               </label>
               <input
+                ref={(element) => (daysInput = element)}
                 id={daysId}
                 type="number"
                 inputMode="numeric"

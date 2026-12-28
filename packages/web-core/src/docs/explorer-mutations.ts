@@ -13,6 +13,7 @@ import { errorKind } from "../errors.ts"
 import { mutationOptions } from "../query.ts"
 import { toast } from "../toast.ts"
 import { docKeys } from "./queries.ts"
+import { type DocTab, docTabsNow, openTab } from "./tabs.ts"
 import {
   applyEdit,
   isFolderNode,
@@ -319,6 +320,8 @@ export interface DeletedItems {
   readonly items: ReadonlyArray<DeleteTarget>
   /** The nodes removed, what was inside the deleted folders included. */
   readonly nodes: ReadonlyArray<TreeNode>
+  /** The tabs of those that were open, which the delete closes and its undo opens again. */
+  readonly tabs: ReadonlyArray<DocTab>
 }
 
 const deleteOne = (target: DeleteTarget) => {
@@ -350,7 +353,18 @@ export const restoreItems = async (
     }
   } catch (error) {
     failed(queryClient, edited, error)
+    return
   }
+  for (const tab of deleted.tabs) openTab(tab)
+  // Undo's button left with its notice: focus goes to what came back, its tab, else its row.
+  const first = deleted.items[0]?.id
+  if (first !== undefined)
+    requestAnimationFrame(() =>
+      (
+        document.querySelector<HTMLElement>(`[data-tab-id="${first}"] a`) ??
+        document.querySelector<HTMLElement>(`[data-row-id="${first}"]`)
+      )?.focus(),
+    )
 }
 
 /**
@@ -366,8 +380,10 @@ export const deleteItemsMutation = (queryClient: QueryClient) =>
       await cancelTrees(queryClient)
       const ids = targets.map((target) => target.id)
       const nodes = [...nodesInCache(queryClient, ids).values()]
+      const gone = new Set<string>([...ids, ...nodes.map((node) => node.id)])
+      const tabs = docTabsNow().tabs.filter((tab) => gone.has(tab.id))
       const edited = editTrees(queryClient, { type: "delete", ids })
-      return { edited, deleted: { items: targets, nodes } satisfies DeletedItems }
+      return { edited, deleted: { items: targets, nodes, tabs } satisfies DeletedItems }
     },
     onSuccess: (_result, targets, context) => {
       for (const target of targets) {

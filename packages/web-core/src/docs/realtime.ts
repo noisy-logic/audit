@@ -73,13 +73,18 @@ export const docsRealtime: RealtimeFeature = {
   events: {
     DocChanged: {
       apply: (queryClient, event) => patchTrees(queryClient, event, event.docId),
-      invalidate: (event) => [
-        ["doc", event.docId],
-        ["doc-versions", event.docId],
-        ["doc-comments", event.docId],
-        ["backlinks"],
-        ["entity-refs"],
-      ],
+      // A deleted doc's versions and comments are gone with it: asked again, they answer 404. The
+      // doc itself is asked, for a pane that still shows it to learn it went.
+      invalidate: (event) =>
+        event.kind === "deleted"
+          ? [["doc", event.docId], ["backlinks"], ["entity-refs"]]
+          : [
+              ["doc", event.docId],
+              ["doc-versions", event.docId],
+              ["doc-comments", event.docId],
+              ["backlinks"],
+              ["entity-refs"],
+            ],
     },
     FolderChanged: {
       apply: (queryClient, event) => patchTrees(queryClient, event, event.folderId),

@@ -42,7 +42,26 @@ export const useVaultTools = (
 } => {
   const queryClient = useQueryClient()
   // The folder, project or space a vault import goes in while its dialog is open.
-  const [importing, setImporting] = createSignal<EntityId | null>(null)
+  const [importing, setImportingNow] = createSignal<EntityId | null>(null)
+  // The dialog's code loads after the menu has gone: what opened it is noted at the pick, the
+  // menu's button for a menu's item, and takes focus back when it closes.
+  let opener: HTMLElement | null = null
+  const setImporting = (folderId: EntityId | null) => {
+    if (folderId === null) {
+      const back = opener
+      opener = null
+      requestAnimationFrame(() => {
+        if (back?.isConnected === true) back.focus()
+      })
+    } else {
+      const active = document.activeElement
+      const trigger = active?.closest("[role=menu]")?.getAttribute("aria-labelledby")
+      opener =
+        (trigger === null || trigger === undefined ? null : document.getElementById(trigger)) ??
+        (active instanceof HTMLElement && active !== document.body ? active : null)
+    }
+    setImportingNow(folderId)
+  }
   const importMarkdown = useMutation(() => importMarkdownMutation(queryClient))
   let markdownInput: HTMLInputElement | undefined
   const importFile = (file: File) =>
