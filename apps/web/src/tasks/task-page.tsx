@@ -35,7 +35,8 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
         type={{ label: t`Projects`, href: "/projects", icon: FolderKanban }}
         object={project().name!}
         objectHref={`/p/${project().slug!}/board`}
-        page={<TaskRef slug={project().slug!} number={props.number} />}
+        // The project is the crumb before: inside it, the task is `#7`.
+        page={<TaskRef slug={project().slug!} number={props.number} within={project().slug!} />}
       />
     ),
     phone: {

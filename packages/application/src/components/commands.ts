@@ -770,6 +770,7 @@ export const enabledComponents = Effect.gen(function* () {
     id,
     version,
     name: manifest.name,
+    ...(manifest.icon === undefined ? {} : { icon: manifest.icon }),
     contributes: manifest.contributes ?? {},
     permissionsPolicy: manifest.permissionsPolicy ?? [],
     web: manifest.web === undefined ? null : `/components/${id}/${sha256}/${manifest.web}`,

@@ -280,7 +280,13 @@ export const TaskDetailView = (props: TaskDetailProps) => {
         />
         <Links task={props.task} editable={editable() && online()} />
         <LinkedFrom taskId={props.task.id} />
-        <ComponentSections on="task" id={props.task.id} projectId={props.task.projectId} />
+        {/* Under the task's own headings, a level below its title, as its other parts. */}
+        <ComponentSections
+          on="task"
+          id={props.task.id}
+          projectId={props.task.projectId}
+          frame={(section) => <Section title={section.title}>{section.children}</Section>}
+        />
         <Comments
           task={props.task}
           members={props.members}

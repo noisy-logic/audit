@@ -150,6 +150,8 @@ export const EnabledComponent = Schema.Struct({
   id: ComponentId,
   version: Schema.String,
   name: Schema.String,
+  /** A Lucide icon name: the mark of its pages when no navigation entry names one. */
+  icon: Schema.optionalKey(Schema.String),
   contributes: ComponentContributions,
   permissionsPolicy: Schema.Array(ComponentPermissionsPolicy),
   /**

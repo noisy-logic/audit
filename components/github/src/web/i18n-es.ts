@@ -109,6 +109,7 @@ export const table: Table = {
   readOnlyText:
     "La app pide permisos de solo lectura. Audit muestra tarjetas y mueve tareas aquí; nunca comenta, etiqueta, cierra ni cambia nada en GitHub.",
   registerTitle: "Registrar una GitHub App",
+  registerAnother: "Registrar otra app",
   setupWhat:
     "Una GitHub App es la forma en que GitHub deja que un servicio como Audit lea repositorios, con permisos que concedes y puedes retirar cuando quieras. Configurarla lleva tres pasos:",
   setupStep1:

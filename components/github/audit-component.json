@@ -10,7 +10,7 @@
   },
   "author": "audit",
   "license": "Apache-2.0",
-  "icon": "github",
+  "icon": "git-pull-request",
   "engines": {
     "audit": ">=2.1.0 <4"
   },

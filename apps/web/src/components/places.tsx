@@ -51,16 +51,20 @@ export const ComponentSections = (props: {
   readonly frame?: SectionFrame
 }) => {
   const ready = useReady()
+  // In a fixed order (by component), not the order they happened to load in: sections that
+  // swap places between two visits read as a different page.
   const sections = () =>
-    ready().flatMap((state) =>
-      (state.component.contributes.sections ?? [])
-        .filter((section) => section.on === props.on)
-        .map((section) => ({
-          componentId: state.component.id,
-          navigation: state.component.contributes.navigation ?? [],
-          section,
-        })),
-    )
+    [...ready()]
+      .sort((a, b) => a.component.id.localeCompare(b.component.id))
+      .flatMap((state) =>
+        (state.component.contributes.sections ?? [])
+          .filter((section) => section.on === props.on)
+          .map((section) => ({
+            componentId: state.component.id,
+            navigation: state.component.contributes.navigation ?? [],
+            section,
+          })),
+      )
   return (
     <For each={sections()}>
       {(entry) => {

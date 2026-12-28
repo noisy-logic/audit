@@ -116,6 +116,7 @@ const en = {
   readOnlyText:
     "The app asks for read-only permissions. Audit shows cards and moves tasks here; it never comments, labels, closes or changes anything on GitHub.",
   registerTitle: "Register a GitHub App",
+  registerAnother: "Register another app",
   setupWhat:
     "A GitHub App is how GitHub lets a service such as Audit read repositories, with permissions you grant and can take back at any time. Setting it up takes three steps:",
   setupStep1:
