@@ -17,8 +17,10 @@ import { Select } from "@audit/kit/select"
 import { SidePanel } from "@audit/kit/sheet"
 import { Skeleton } from "@audit/kit/skeleton"
 import { announce } from "@audit/web-core/announce"
+import { Calendar as MonthGrid } from "@audit/kit/date"
 import {
   CalendarCheck,
+  CalendarSearch,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -617,6 +619,7 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
     remember(LIST_KEY, next ? "open" : "closed")
     setListOpen(next)
   }
+  const [choosing, setChoosing] = createSignal(false)
   const nav = () => (
     <div class="cal-nav">
       <Button onClick={() => go({ date: undefined })}>{t("today")}</Button>
@@ -630,6 +633,23 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
         label={t("next")}
         onClick={() => go({ date: stepAnchor(view(), anchor(), 1) })}
       />
+      <Popover
+        open={choosing()}
+        onOpenChange={setChoosing}
+        label={t("chooseDate")}
+        trigger={(trigger) => (
+          <IconButton {...trigger} icon={CalendarSearch} label={t("chooseDate")} />
+        )}
+      >
+        <MonthGrid
+          value={anchor()}
+          locale={context.locale}
+          onSelect={(date) => {
+            setChoosing(false)
+            go({ date: date === today() ? undefined : date })
+          }}
+        />
+      </Popover>
       <h2 class="cal-range" aria-live="polite">
         <span class="cal-range-long">{title(false)}</span>
         <span class="cal-range-short">{title(true)}</span>

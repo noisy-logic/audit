@@ -35,6 +35,7 @@ and **Delete**. Deleting a calendar deletes its events with it.
 
 - **Views**: month, week, day and agenda; phones open on the agenda. The view and the day you look
   at are in the address, so a link shows the same, and the calendar remembers your view.
+- **Go to a date** (the calendar icon beside the arrows) opens a month to pick any day from.
 - **On a phone**, titles in the week are shortened with "…" rather than split in the middle of a
   word, and the month shows each event as a coloured mark. Tap a day's number to see its events.
 - **A project's calendar** is one of the project's views, with Board and List, in the sidebar and

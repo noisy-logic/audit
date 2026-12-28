@@ -393,6 +393,17 @@ test("the title and the agenda's toolbar fit on one row at 1440 px, with the cal
   expect(Math.abs((await middle(title)) - (await middle(today)))).toBeLessThan(4)
 })
 
+test("Go to a date moves the calendar to the day picked in its month", async ({ page }) => {
+  await page.goto("/x/calendar/?view=day&date=2026-12-24")
+  const go = page.getByRole("button", { name: "Go to a date", exact: true })
+  await go.click()
+  // The month opens on the day shown; the arrows move a day and Enter picks it.
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/[?&]date=2026-12-25(&|$)/)
+  await expect(go).toBeFocused()
+})
+
 test("a project's calendar keeps its view and its day in the address", async ({ page }) => {
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
     name: unique("Calendar address"),

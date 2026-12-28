@@ -3,6 +3,7 @@ import Check from "lucide-solid/icons/check"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Star from "lucide-solid/icons/star"
 import {
+  children,
   createEffect,
   createMemo,
   createSignal,
@@ -56,6 +57,10 @@ export type PageHeaderProps = {
  */
 export const PageHeader = (props: PageHeaderProps) => {
   const compact = () => props.size === "compact"
+  // Resolved once: read twice (whether to show, then what), a slot would be built twice, and a
+  // popover in the throwaway copy would open with the shown one, anchored to nothing.
+  const toolbar = children(() => props.toolbar)
+  const actions = children(() => props.actions)
   let heading: HTMLHeadingElement | undefined
   // Compact, the title gives way to the toolbar down to 112 px, or its whole width when shorter
   // (a fixed minimum would leave a gap after a short name), and no further. Measured whenever the
@@ -150,13 +155,13 @@ export const PageHeader = (props: PageHeaderProps) => {
             </span>
           </Show>
         </div>
-        <Show when={compact() && props.toolbar}>
+        <Show when={compact() && toolbar()}>
           <div class="flex min-w-0 flex-auto items-center @max-[37.5rem]:order-last @max-[37.5rem]:basis-full">
-            {props.toolbar}
+            {toolbar()}
           </div>
         </Show>
-        <Show when={props.actions}>
-          <div class="ms-auto flex shrink-0 flex-wrap items-center gap-2">{props.actions}</div>
+        <Show when={actions()}>
+          <div class="ms-auto flex shrink-0 flex-wrap items-center gap-2">{actions()}</div>
         </Show>
       </div>
       <Show when={!compact() && props.description}>

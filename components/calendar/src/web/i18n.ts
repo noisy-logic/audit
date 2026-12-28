@@ -138,6 +138,7 @@ const en = {
   times: "Times",
   title: "Title",
   today: "Today",
+  chooseDate: "Go to a date",
   tomorrow: "Tomorrow",
   invitations: "Invitations",
   answerFor: "Your answer to “{title}”",

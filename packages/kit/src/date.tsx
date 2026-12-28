@@ -488,10 +488,14 @@ export const Calendar = (props: CalendarProps) => {
                         aria-current={iso === todayIso() ? "date" : undefined}
                         class={cx(
                           "inline-flex size-9 items-center justify-center rounded-md text-base tabular-nums hover:bg-tint pointer-coarse:size-11",
-                          iso.slice(0, 7) !== month() ? "text-fg-subtle" : "text-fg",
-                          iso === todayIso() && "font-semibold text-link",
-                          iso === props.value &&
-                            "bg-checked font-medium text-checked-fg hover:bg-checked",
+                          // The chosen day's colours alone: `cx` does not merge, and the
+                          // stylesheet's order would let `text-fg` win over `text-checked-fg`.
+                          iso === props.value
+                            ? "bg-checked font-medium text-checked-fg hover:bg-checked"
+                            : cx(
+                                iso.slice(0, 7) !== month() ? "text-fg-subtle" : "text-fg",
+                                iso === todayIso() && "font-semibold text-link",
+                              ),
                         )}
                         onClick={() => props.onSelect(iso)}
                         onKeyDown={(event) => {

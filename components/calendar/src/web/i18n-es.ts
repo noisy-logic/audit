@@ -137,6 +137,7 @@ export const table: Table = {
   times: "Veces",
   title: "Título",
   today: "Hoy",
+  chooseDate: "Ir a una fecha",
   tomorrow: "Mañana",
   invitations: "Invitaciones",
   answerFor: "Tu respuesta a “{title}”",
