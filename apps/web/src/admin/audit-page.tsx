@@ -1,12 +1,14 @@
 import type { TrailEvent, TrailFilter } from "@audit/domain/trail/schema"
 import type { ProjectId, UserId } from "@audit/domain/ids"
 import { Button } from "@audit/kit/button"
+import { DateField } from "@audit/kit/date"
 import { Input } from "@audit/kit/field"
 import { Combobox, Select } from "@audit/kit/select"
 import { DataTable } from "@audit/kit/table"
 import { holds, saveBlob, trailCsv, trailQuery } from "@audit/web-core/admin"
 import { callApi } from "@audit/web-core/api"
-import { formatDateTime } from "@audit/web-core/time"
+import { i18n } from "@audit/web-core/i18n"
+import { formatDateTime, formatDay } from "@audit/web-core/time"
 import { membersQuery, projectsQuery, sessionQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
@@ -15,6 +17,7 @@ import ShieldCheck from "lucide-solid/icons/shield-check"
 import { createMemo, createSignal, Show } from "solid-js"
 import { Allowed, SettingsScreen, usePending } from "../settings/frame.tsx"
 import { toast } from "@audit/web-core/toast"
+import { actionWords, entityWords } from "./trail-words.ts"
 
 const actorName = (event: TrailEvent) =>
   event.actorName ??
@@ -37,6 +40,22 @@ export const AdminAuditPage = () => {
   const [before, setBefore] = createSignal<ReadonlyArray<number>>([])
   const [verified, setVerified] = createSignal<string>()
   const [verifying, verify] = usePending()
+  const people = createMemo(
+    () => new Map((members.data ?? []).map((member) => [member.userId as string, member.displayName])),
+  )
+  const projectNames = createMemo(
+    () =>
+      new Map(
+        (projects.data ?? []).flatMap((entry) =>
+          entry.name === null ? [] : [[entry.id as string, entry.name] as const],
+        ),
+      ),
+  )
+  const entityOf = (event: TrailEvent) =>
+    entityWords(event, {
+      person: (id) => people().get(id),
+      project: (id) => projectNames().get(id),
+    })
 
   const filter = createMemo((): TrailFilter => {
     const cursor = before().at(-1)
@@ -93,7 +112,6 @@ export const AdminAuditPage = () => {
             </Button>
           </>
         }
-        wide
       >
         <Show when={verified()}>
           <p class="text-base text-fg" role="status">
@@ -104,6 +122,7 @@ export const AdminAuditPage = () => {
           <Combobox
             label={t`Who`}
             class="w-full sm:w-56"
+            placeholder={t`Anyone`}
             value={actor()}
             options={(members.data ?? []).map((member) => ({
               value: member.userId,
@@ -131,28 +150,30 @@ export const AdminAuditPage = () => {
             ]}
             onChange={(value) => narrow(() => setProject(value))}
           />
-          <label class="flex flex-col gap-1.5">
-            <span class="text-base font-medium text-fg">{t`From`}</span>
-            <Input
-              type="date"
-              value={from()}
-              onChange={(event) => narrow(() => setFrom(event.currentTarget.value))}
-            />
-          </label>
-          <label class="flex flex-col gap-1.5">
-            <span class="text-base font-medium text-fg">{t`To`}</span>
-            <Input
-              type="date"
-              value={to()}
-              onChange={(event) => narrow(() => setTo(event.currentTarget.value))}
-            />
-          </label>
+          <DateField
+            label={t`From`}
+            class="w-full sm:w-44"
+            value={from()}
+            onChange={(value) => narrow(() => setFrom(value))}
+            placeholder={t`Any day`}
+            display={(day) => formatDay(day, { dateStyle: "medium" })}
+            locale={i18n.locale}
+          />
+          <DateField
+            label={t`To`}
+            class="w-full sm:w-44"
+            value={to()}
+            onChange={(value) => narrow(() => setTo(value))}
+            placeholder={t`Any day`}
+            display={(day) => formatDay(day, { dateStyle: "medium" })}
+            locale={i18n.locale}
+          />
         </section>
         <DataTable
           label={t`Audit log`}
           rows={page.isPending ? undefined : (page.data?.events ?? [])}
           rowId={(event) => event.id}
-          rowLabel={(event) => event.action}
+          rowLabel={(event) => actionWords(event.action)}
           phone="stack"
           empty={
             <p class="px-4 py-3 text-sm text-fg-subtle">{t`Nothing recorded matches these filters.`}</p>
@@ -161,17 +182,30 @@ export const AdminAuditPage = () => {
             {
               id: "action",
               header: t`Action`,
-              cell: (event) => <code class="font-mono text-sm break-all">{event.action}</code>,
+              cell: (event) => <span title={event.action}>{actionWords(event.action)}</span>,
             },
-            { id: "actor", header: t`Who`, width: "w-44", phone: "labelled", cell: actorName },
+            {
+              id: "actor",
+              header: t`Who`,
+              width: "w-52",
+              phone: "labelled",
+              cell: (event) => (
+                <span class="block truncate" dir="auto">
+                  {actorName(event)}
+                </span>
+              ),
+            },
             {
               id: "entity",
               header: t`Entity`,
               phone: "labelled",
               cell: (event) => (
-                <span class="block max-w-80 truncate text-sm text-fg-subtle max-md:whitespace-normal max-md:break-all">
-                  {event.entityType ?? "—"}{" "}
-                  <span class="font-mono text-xs">{event.entityId ?? ""}</span>
+                <span
+                  class="block truncate text-fg-subtle max-md:whitespace-normal"
+                  dir="auto"
+                  title={event.entityId ?? undefined}
+                >
+                  {entityOf(event) ?? "—"}
                 </span>
               ),
             },
