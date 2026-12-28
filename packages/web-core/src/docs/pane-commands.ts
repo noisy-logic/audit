@@ -24,18 +24,38 @@ export const sendPaneCommand = (docId: DocId, command: PaneCommand): boolean => 
 /** About two seconds of frames: long enough for a pane to mount and its editor to load. */
 const RETRY_FRAMES = 120
 
+/** Keys that go somewhere else; a letter typed while the note loads is meant for the note. */
+const movesOn = (event: KeyboardEvent) =>
+  !event.repeat &&
+  event.key.length > 1 &&
+  !["Enter", "Shift", "Control", "Alt", "Meta"].includes(event.key)
+
 /**
  * Sends `command` once a pane showing `docId` can take it, as for a doc just opened, whose pane
- * mounts on a later frame. Gives up after a while, or when `command` is requested for another doc.
+ * mounts on a later frame. Gives up after a while, when `command` is requested for another doc, or
+ * when the person has moved on (a press elsewhere, Tab, an arrow): focus coming late would take the
+ * next key into the note.
  */
 let pending = 0
 export const requestPaneCommand = (docId: DocId, command: PaneCommand): void => {
   const request = ++pending
   let frames = 0
-  const attempt = () => {
-    if (request !== pending || sendPaneCommand(docId, command)) return
-    if (++frames < RETRY_FRAMES) requestAnimationFrame(attempt)
+  const stop = () => {
+    document.removeEventListener("pointerdown", moved, true)
+    document.removeEventListener("keydown", moved, true)
   }
+  const moved = (event: Event) => {
+    if (event instanceof KeyboardEvent && !movesOn(event)) return
+    if (request === pending) pending += 1
+    stop()
+  }
+  const attempt = () => {
+    if (request !== pending || sendPaneCommand(docId, command)) return stop()
+    if (++frames < RETRY_FRAMES) requestAnimationFrame(attempt)
+    else stop()
+  }
+  document.addEventListener("pointerdown", moved, true)
+  document.addEventListener("keydown", moved, true)
   requestAnimationFrame(attempt)
 }
 

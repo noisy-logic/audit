@@ -75,6 +75,7 @@ test("opening a note from the tree or a tab focuses it, and docs shortcuts work 
     .getByRole("link", { name: first.title, exact: true })
     .click({ modifiers: ["ControlOrMeta"] })
   await expect(page).toHaveURL(new RegExp(first.id))
+  await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
   const tabs = page.getByRole("navigation", { name: "Open documents" })
   await tabs.getByRole("link", { name: second.title }).focus()
   await page.keyboard.press("Enter")
