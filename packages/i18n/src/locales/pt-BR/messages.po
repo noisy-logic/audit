@@ -3791,7 +3791,7 @@ msgstr "Não foi possível alterar o idioma"
 #~ msgid "Could not change the status."
 #~ msgstr "Não foi possível mudar o status."
 
-#: ../../apps/web/src/shell/zone-notice.tsx
+#: ../../apps/web/src/shell/zone-line.tsx
 msgid "Could not change your time zone. Try again."
 msgstr "Não foi possível mudar seu fuso horário. Tente de novo."
 
@@ -6927,7 +6927,7 @@ msgid "Jump to newest"
 msgstr "Ir para as mais recentes"
 
 #. placeholder {0}: zoneName(props.zone)
-#: ../../apps/web/src/shell/zone-notice.tsx
+#: ../../apps/web/src/shell/zone-line.tsx
 msgid "Keep {0}"
 msgstr "Manter {0}"
 
@@ -6939,11 +6939,11 @@ msgstr "Manter {0}"
 #~ msgid "Keep AI conversations for (days)"
 #~ msgstr "Manter conversas com a IA por (dias)"
 
-#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+#: ../../apps/web/src/lib/text-conflict-body.tsx
 msgid "Keep both"
 msgstr "Manter ambos"
 
-#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+#: ../../apps/web/src/lib/text-conflict-body.tsx
 msgid "Keep both puts their text first, then yours."
 msgstr "Manter ambos põe o texto da outra pessoa primeiro, depois o seu."
 
@@ -6951,7 +6951,7 @@ msgstr "Manter ambos põe o texto da outra pessoa primeiro, depois o seu."
 msgid "Keep editing"
 msgstr "Continuar editando"
 
-#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+#: ../../apps/web/src/lib/text-conflict-body.tsx
 msgid "Keep mine"
 msgstr "Manter o meu"
 
@@ -12797,7 +12797,7 @@ msgstr "Alguém"
 #~ msgid "Someone else saved a newer version. Choose which version to keep for each field."
 #~ msgstr "Outra pessoa salvou uma versão mais recente. Escolha qual versão manter em cada campo."
 
-#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+#: ../../apps/web/src/lib/text-conflict-body.tsx
 msgid "Someone saved another version meanwhile. Choose what to keep; your text stays here until you do."
 msgstr "Alguém salvou outra versão nesse meio-tempo. Escolha o que manter; seu texto fica aqui até você escolher."
 
@@ -13203,7 +13203,7 @@ msgstr "Etiquetas"
 msgid "Tags use letters, numbers, - and /, like area/topic."
 msgstr "Tags usam letras, números, - e /, como area/tema."
 
-#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+#: ../../apps/web/src/lib/text-conflict-body.tsx
 msgid "Take theirs"
 msgstr "Usar a outra"
 
@@ -14033,7 +14033,7 @@ msgstr "O armazenamento do espaço de trabalho está cheio."
 msgid "Their account and access are removed."
 msgstr "A conta e o acesso da pessoa são removidos."
 
-#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+#: ../../apps/web/src/lib/text-conflict-body.tsx
 msgid "Their version"
 msgstr "A outra versão"
 
@@ -14342,7 +14342,7 @@ msgstr "Esta tarefa foi excluída, ou você não tem mais acesso a ela."
 msgid "This task was deleted."
 msgstr "Esta tarefa foi excluída."
 
-#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+#: ../../apps/web/src/lib/text-conflict-body.tsx
 msgid "This text changed while you were editing"
 msgstr "Este texto mudou enquanto você editava"
 
@@ -14434,7 +14434,7 @@ msgstr "Por meio de uma equipe"
 #~ msgstr "Horário"
 
 #: ../../apps/web/src/settings/profile-page.tsx
-#: ../../apps/web/src/shell/zone-notice.tsx
+#: ../../apps/web/src/shell/zone-line.tsx
 msgid "Time zone"
 msgstr "Fuso horário"
 
@@ -14443,7 +14443,7 @@ msgid "Time zone changed"
 msgstr "Fuso horário alterado"
 
 #. placeholder {0}: zoneName(device)
-#: ../../apps/web/src/shell/zone-notice.tsx
+#: ../../apps/web/src/shell/zone-line.tsx
 msgid "Times are now shown in {0}."
 msgstr "Os horários agora aparecem em {0}."
 
@@ -14451,7 +14451,7 @@ msgstr "Os horários agora aparecem em {0}."
 #. placeholder {1}: formatTime(now, props.zone)
 #. placeholder {2}: zoneName(device)
 #. placeholder {3}: formatTime(now, device)
-#: ../../apps/web/src/shell/zone-notice.tsx
+#: ../../apps/web/src/shell/zone-line.tsx
 msgid "Times are shown in {0} ({1}), your profile's time zone. This device is in {2} ({3})."
 msgstr "Os horários aparecem em {0} ({1}), o fuso do seu perfil. Este dispositivo está em {2} ({3})."
 
@@ -15092,7 +15092,7 @@ msgstr "Urgente"
 #~ msgstr "Uso"
 
 #. placeholder {0}: zoneName(device)
-#: ../../apps/web/src/shell/zone-notice.tsx
+#: ../../apps/web/src/shell/zone-line.tsx
 msgid "Use {0}"
 msgstr "Usar {0}"
 
@@ -16082,6 +16082,6 @@ msgstr "Seu login de teste expirou: entre como teste de novo."
 msgid "Your unsaved text from before is back."
 msgstr "O texto que você não tinha salvado voltou."
 
-#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+#: ../../apps/web/src/lib/text-conflict-body.tsx
 msgid "Your version"
 msgstr "Sua versão"
