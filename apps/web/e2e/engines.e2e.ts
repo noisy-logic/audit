@@ -108,14 +108,17 @@ const CUT_OFF =
 /** Watches a page for errors; WebKit reports a benign ResizeObserver loop as one, which is not. */
 const watch = (page: Page) => {
   const errors: string[] = []
-  // From the request for the next page until that page is there, the old one is being left.
+  // From the call that opens the next page until that page is there, the old one is being left.
   let leaving = false
-  page.on("request", (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) leaving = true
-  })
-  page.on("domcontentloaded", () => {
-    leaving = false
-  })
+  const goto = page.goto.bind(page)
+  page.goto = async (...args) => {
+    leaving = true
+    try {
+      return await goto(...args)
+    } finally {
+      leaving = false
+    }
+  }
   page.on("pageerror", (error) => {
     if (/ResizeObserver loop/.test(error.message) || cancelledHere(error.message)) return
     if (leaving && CUT_OFF.test(error.message)) return
