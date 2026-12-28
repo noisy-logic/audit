@@ -94,10 +94,39 @@ const keyOf = (row: TimelineRow): string => {
   }
 }
 
-const estimate = (row: TimelineRow | undefined): number => {
+/** A line of a message's text, and the average width of one of its characters (px). */
+const TEXT_LINE = 21
+const TEXT_CHAR = 7.1
+/** Beside a message's text: the row's padding, the avatar's column and the gap (px). */
+const TEXT_ASIDE = 84
+/** Around it: the name line with the row's padding, or the padding of a message that continues. */
+const HEADED_ROW = 29
+const COMPACT_ROW = 4
+/** The reactions' row, the replies' link. */
+const ROW_EXTRA = 32
+
+/**
+ * A message row's height before it is drawn, from its text wrapped at `width` (the list's): close
+ * enough that putting the view at the bottom of a conversation that opens lands there, instead of
+ * moving again as each row drawn there turns out taller than guessed.
+ */
+const messageHeight = (row: Extract<Row, { kind: "message" }>, width: number): number => {
+  const perLine = Math.max(1, (width - TEXT_ASIDE) / TEXT_CHAR)
+  const lines = row.message.bodyText
+    .split("\n")
+    .reduce((sum, paragraph) => sum + Math.max(1, Math.ceil(paragraph.length / perLine)), 0)
+  return (
+    (row.compact ? COMPACT_ROW : HEADED_ROW) +
+    lines * TEXT_LINE +
+    (row.message.reactions.length > 0 ? ROW_EXTRA : 0) +
+    (row.message.replyCount > 0 ? ROW_EXTRA : 0)
+  )
+}
+
+const estimate = (row: TimelineRow | undefined, width: number): number => {
   switch (row?.kind) {
     case "message":
-      return row.compact ? 26 : 52
+      return messageHeight(row, width)
     case "day":
       return 40
     case "divider":
@@ -166,12 +195,15 @@ export const Timeline = (props: TimelineProps) => {
   })
   const indexOf = createMemo(() => new Map(keys().map((key, index) => [key, index])))
 
+  // Before the list is drawn, a phone's width: the narrowest it shows at.
+  const listWidth = createMemo(() => scroller()?.clientWidth ?? 375)
   const virtual = createVirtualRows<HTMLElement>({
     get count() {
       return keys().length
     },
     getScrollElement: () => scroller() ?? null,
-    estimateSize: (index) => estimate(rows()[index]),
+    // The list's width, read once it is drawn: what a message's text wraps at.
+    estimateSize: (index) => estimate(rows()[index], listWidth()),
     // A new function for each set of keys: the virtualizer lays its rows out again only when the
     // count or this function changes, and a full run that drops its newest page as it loads an
     // older one keeps its count while every row moves.
