@@ -6,7 +6,7 @@ import { startRealtime } from "@audit/web-core/realtime/connection"
 import { loadShell } from "@audit/web-core/route-data"
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/solid-router"
-import { createEffect, getOwner, onCleanup, onMount } from "solid-js"
+import { createEffect, getOwner, onCleanup, onMount, untrack } from "solid-js"
 import { followLocale } from "../lib/locale.ts"
 import { watchComponents } from "../components/watch.ts"
 import { AppShell } from "../shell/app-shell.tsx"
@@ -71,8 +71,10 @@ function AppLayout() {
     const stopRealtime = startRealtime(queryClient)
     const stopComponents = watchComponents({
       queryClient,
+      // Apart from an effect that calls it: navigating reads where the router is, and followed, the
+      // effect would run again for its own move.
       navigate: (path, options) =>
-        void router.navigate({ href: path, replace: options?.replace === true }),
+        untrack(() => void router.navigate({ href: path, replace: options?.replace === true })),
       owner,
     })
     onCleanup(() => {

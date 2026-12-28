@@ -68,3 +68,47 @@ test("files dropped anywhere on a channel are attached, and a drop elsewhere sta
   expect(await drag("nav", "drop")).toBe(true)
   await expect(page).toHaveURL(new RegExp(`/c/${channel.id}`))
 })
+
+test("the addresses that lead on open at once, by full load and by click", async ({ page }) => {
+  const failures: string[] = []
+  page.on("pageerror", (error) => failures.push(error.message))
+  page.on("console", (message) => {
+    if (message.type() === "error" && message.text().includes("call stack"))
+      failures.push(message.text())
+  })
+  const channel = await api<{ id: string }>(page.request, "POST", "/api/chat/channels", {
+    name: unique("lands-here").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  await page.goto(`/c/${channel.id}`)
+  await expect(page.getByRole("region", { name: /^Messages in / })).toBeVisible()
+
+  // `/chat` leads to the conversation last read.
+  await page.goto("/chat", { waitUntil: "commit" })
+  await expect(page).toHaveURL(new RegExp(`/c/${channel.id}$`))
+  await page.goto("/")
+  await page
+    .getByRole("navigation", { name: "Primary", exact: true })
+    .getByRole("link", { name: /^Chat/ })
+    .click()
+  await expect(page).toHaveURL(new RegExp(`/c/${channel.id}$`))
+
+  // A task's id leads to its address in its project.
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Leads on"),
+  })
+  const [board] = await api<ReadonlyArray<{ id: string }>>(
+    page.request,
+    "GET",
+    `/api/projects/${project.id}/boards`,
+  )
+  const task = await api<{ id: string; number: number }>(
+    page.request,
+    "POST",
+    `/api/boards/${board?.id}/tasks`,
+    { title: unique("Opened by id") },
+  )
+  await page.goto(`/t/${task.id}`, { waitUntil: "commit" })
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/t/${task.number}$`))
+  expect(failures).toEqual([])
+})

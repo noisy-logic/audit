@@ -9,7 +9,7 @@ import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
-import { createEffect, Match, Suspense, Switch } from "solid-js"
+import { createEffect, Match, Suspense, Switch, untrack } from "solid-js"
 import { boardColumnsQuery } from "../board/columns-query.ts"
 import { usePageTitle } from "../shell/page-title.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
@@ -33,7 +33,8 @@ export const TaskByIdPage = (props: { taskId: string; comment?: string }) => {
     const found = task.data
     if (found === undefined || found.projectSlug === null) return
     const comment = props.comment === undefined ? "" : `?comment=${props.comment}`
-    void navigate({ href: `${taskPageHref(found)}${comment}`, replace: true })
+    // Apart from this effect: navigating reads where the router is, which this changes.
+    untrack(() => void navigate({ href: `${taskPageHref(found)}${comment}`, replace: true }))
   })
   const members = useQuery(() => membersQuery)
   const labels = useQuery(() => ({

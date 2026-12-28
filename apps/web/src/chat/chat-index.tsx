@@ -5,7 +5,7 @@ import { channelHref } from "@audit/web-core/entity-links"
 import { t } from "@lingui/core/macro"
 import { useNavigate } from "@tanstack/solid-router"
 import MessagesSquare from "lucide-solid/icons/messages-square"
-import { createEffect, Show } from "solid-js"
+import { createEffect, Show, untrack } from "solid-js"
 import { usePageTitle } from "../shell/page-title.ts"
 import { useChannels } from "./chat-data.ts"
 
@@ -21,7 +21,8 @@ export const ChatIndex = () => {
       channels.data.filter((channel) => channel.archivedAt === null),
       readLastChannel(),
     )
-    if (id !== undefined) void navigate({ href: channelHref(id), replace: true })
+    // Navigating reads where the router is: followed, the effect would run again for its own move.
+    if (id !== undefined) untrack(() => void navigate({ href: channelHref(id), replace: true }))
   })
   return (
     <Show when={!phone() && channels.data !== undefined}>
