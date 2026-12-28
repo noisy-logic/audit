@@ -42,6 +42,7 @@ import {
   onCleanup,
   onMount,
   Show,
+  Suspense,
   type Accessor,
   type JSX,
 } from "solid-js"
@@ -61,7 +62,8 @@ import { createTopBarSlot, TopBar, TopBarProvider } from "./top-bar.tsx"
 import { ZoneNotice } from "./zone-notice.tsx"
 import { UserMenu } from "./user-menu.tsx"
 
-// Panels of the whole app come with a component: their code loads only once one is there.
+// Panels of the whole app come with a component: their code loads only once one is there, in a
+// Suspense of its own, or the boundary above the shell would take the page away while it loads.
 const PanelToggles = lazy(() =>
   import("../components/panels.tsx").then((module) => ({ default: module.PanelToggles })),
 )
@@ -324,7 +326,9 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
             end={
               <>
                 <Show when={panels().length > 0}>
-                  <PanelToggles />
+                  <Suspense>
+                    <PanelToggles />
+                  </Suspense>
                 </Show>
                 <UserMenu me={props.me()} theme={theme} />
               </>
@@ -349,7 +353,9 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
           />
         </div>
         <Show when={panels().length > 0}>
-          <PanelDock />
+          <Suspense>
+            <PanelDock />
+          </Suspense>
         </Show>
         <Palette commands={commands} places={places} projects={projectList} />
         <ShortcutsHelp
