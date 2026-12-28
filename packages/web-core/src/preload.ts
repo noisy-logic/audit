@@ -3,12 +3,15 @@
  * (`apps/web/route-preload.ts`), and how the app picks them up.
  *
  * `ROUTE_REQUESTS` lists, by route file, the URLs a route's loader asks for first; `$slug` stands for
- * the address's parameter of that name, `$me` for the person's id. The boot script requests them for the address it opens
- * (only when this browser remembers someone signed in, and never while a sign-out waits for the
- * server) and leaves the pending responses on `window.auditPreloaded`, by path and query. The
+ * the address's parameter of that name, `$me` for the person's id. The boot script requests them for
+ * the address it opens (only when this browser remembers someone signed in, or only when it does
+ * not for a route marked `signedOut`, and never while a sign-out waits for the server) and leaves
+ * the pending responses on `window.auditPreloaded`, by path and query. The
  * first API request for one of these URLs gets that response instead of going out again
- * (`takePreloaded`, called by `api.ts`), once. Whatever the first page load did not use is dropped
- * when it finishes (`discardPreloaded`), so no answer outlives the page load it was made for.
+ * (`takePreloaded`, called by `api.ts`), once. Whatever nobody took is dropped a moment after the
+ * first route resolved (`HELD_MS`; parts of the page read as they mount), and at once when the page
+ * writes or a realtime event arrives (`discardPreloaded`): no answer outlives the page load it was
+ * made for, and none is older than a change the page already knows of.
  *
  * A URL here must be exactly the one its query builds; `route-data.test.ts` checks each.
  */
@@ -21,11 +24,14 @@ export interface RouteRequests {
    * page asks itself. Without it, the requests do not depend on the address's search.
    */
   readonly search?: ReadonlyArray<string>
+  /** Started only for someone this browser does not remember signed in: the sign-in page's. */
+  readonly signedOut?: true
 }
 
 export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
-  // The session and the sidebar's lists (`routes/_app.tsx`).
-  _app: { urls: ["/api/me", "/api/search/quick?q=", "/api/projects"] },
+  // The session, the sidebar's lists (`routes/_app.tsx`) and the installed components, whose
+  // entries the frame loads (`components/watch.ts`).
+  _app: { urls: ["/api/me", "/api/search/quick?q=", "/api/projects", "/api/components"] },
   "_app.projects.index": { urls: ["/api/members"] },
   // Home: the person's open tasks soonest due first (`homeTasksQuery`), their inbox, the people.
   "_app.index": {
@@ -46,6 +52,11 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
   // My tasks and the task list ask for their tasks by ids the boot script does not know.
   "_app.my-tasks": { urls: ["/api/members", "/api/tags"] },
   "_app.p.$slug.list": { urls: ["/api/members", "/api/tags"] },
+  // A task's page: the task with its subtasks (`taskPageQuery`), and the people it names.
+  "_app.p.$slug.t.$number": {
+    urls: ["/api/projects/at/$slug/tasks/$number", "/api/members"],
+    search: ["comment"],
+  },
   "_app.docs.index": { urls: ["/api/docs/space"], search: ["folder"] },
   "_app.docs.$docId": {
     urls: ["/api/docs/$docId", "/api/docs/space"],
@@ -56,6 +67,8 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
     search: ["split", "heading", "anchor", "comment", "template"],
   },
   "_app._chat": { urls: ["/api/chat/channels"] },
+  // Whether the workspace is set up yet, and how people sign in (`routes/sign-in.tsx`).
+  "sign-in": { urls: ["/api/setup", "/api/auth/provider"], signedOut: true },
   "_app._chat.c.$channelId": {
     urls: ["/api/chat/channels/$channelId", "/api/chat/channels/$channelId/messages?limit=50"],
     search: ["pane"],
@@ -90,3 +103,6 @@ export const takePreloaded = (
 export const discardPreloaded = (): void => {
   globalThis.auditPreloaded = undefined
 }
+
+/** How long (ms) an answer of the boot script waits to be taken: its page draws within a moment, or not. */
+export const HELD_MS = 10_000

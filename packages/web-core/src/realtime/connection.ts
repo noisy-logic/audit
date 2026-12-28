@@ -7,6 +7,7 @@ import { RpcClient, RpcSerialization } from "effect/rpc"
 import { Socket } from "effect/socket"
 import { checkServer, reportServerReachable } from "../connection.ts"
 import type { Readable } from "../store.ts"
+import { discardPreloaded } from "../preload.ts"
 import { applyMessage, invalidateLiveKeys } from "./cache.ts"
 import { onPosition, type Position, positionOrIdle, takeOldestPosition } from "./position.ts"
 import { presenceScopes, subscriptions } from "./scopes.ts"
@@ -180,9 +181,16 @@ const connectOnce = (
           if (message._tag === "Hello") {
             onConnected(message.connectionId, message.seq)
             // A resumed connection has replayed what it missed, or the server sent a `Resync`.
-            if (resume === undefined) invalidateLiveKeys(queryClient)
+            if (resume === undefined) {
+              discardPreloaded()
+              invalidateLiveKeys(queryClient)
+            }
           }
-          if (message._tag === "Event") onSeq(message.seq)
+          if (message._tag === "Event") {
+            onSeq(message.seq)
+            // The boot script's answers may predate it; later reads ask the server.
+            discardPreloaded()
+          }
           if (message._tag !== "Hello") applyMessage(queryClient, message)
         }),
       ),

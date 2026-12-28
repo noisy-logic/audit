@@ -17,16 +17,30 @@ import type { Plugin } from "vite"
  * One API read: its URL (`$param` from the address) and the search parameters the address may
  * carry for it to be the page's read, `null` for any.
  */
-export type PreloadRequest = readonly [url: string, search: ReadonlyArray<string> | null]
-
-/** One route file: its URL segments (`$param`, `$` for the rest), its files and its reads. */
-export type PreloadRoute = readonly [
-  segments: ReadonlyArray<string>,
-  files: ReadonlyArray<string>,
-  requests: ReadonlyArray<PreloadRequest>,
+export type PreloadRequest = readonly [
+  url: string,
+  search: ReadonlyArray<string> | null,
+  /** 1: started only for someone this browser does not remember signed in (the sign-in page). */
+  signedOut?: 1,
 ]
 
+/**
+ * One route file: its URL segments (`$param`, `$` for the rest), and its files and reads as
+ * indexes into the table's `files` and `requests`.
+ */
+export type PreloadRoute = readonly [
+  segments: ReadonlyArray<string>,
+  files: ReadonlyArray<number>,
+  requests: ReadonlyArray<number>,
+]
+
+/**
+ * Each file and read is written once and routes point at it: a route repeats its layouts' files,
+ * and the table, run before the page's first paint, was mostly those repeats.
+ */
 export interface PreloadTable {
+  readonly files: ReadonlyArray<string>
+  readonly requests: ReadonlyArray<PreloadRequest>
   readonly routes: ReadonlyArray<PreloadRoute>
   /** Catalog file by locale. */
   readonly catalogs: Readonly<Record<string, string>>
@@ -93,11 +107,11 @@ export const preload = (
     seen[file] = true
     add(file)
   }
-  if (best !== undefined) for (const file of best[1]) addOnce(file)
+  if (best !== undefined) for (const file of best[1]) addOnce(table.files[file] ?? "")
   const catalog = table.catalogs[locale]
   if (catalog !== undefined) addOnce(catalog)
-  if (best === undefined || me === null) return
-  const params: Record<string, string> = { me }
+  if (best === undefined) return
+  const params: Record<string, string> = { me: me ?? "" }
   for (let index = 0; index < best[0].length; index++) {
     const segment = best[0][index] ?? ""
     if (segment.startsWith("$") && segment !== "$") params[segment.slice(1)] = parts[index] ?? ""
@@ -107,7 +121,9 @@ export const preload = (
     keys.push(key)
   })
   const requested: Record<string, true> = {}
-  for (const [url, allowed] of best[2]) {
+  for (const index of best[2]) {
+    const [url, allowed, signedOut] = table.requests[index] ?? ["", null]
+    if ((me === null) !== (signedOut === 1)) continue
     if (allowed !== null && keys.some((key) => allowed.indexOf(key) < 0)) continue
     const filled = url.replace(/\$(\w+)/g, (_match, name: string) =>
       encodeURIComponent(params[name] ?? ""),
@@ -150,8 +166,8 @@ const SCRIPT_ME = `(function () {
 
 /**
  * Shows the frame's outline in `index.html` at the sidebar's width on this device (`sidebar.ts`;
- * the kit's rail is 57 px wide). Only an app page that starts its reads shows it: a page where
- * nobody is signed in, the sign-in page among them, stays as it was until the app draws.
+ * the kit's rail is 57 px wide). Only an app page that starts its reads for someone signed in shows
+ * it; to anyone else every page shows the sign-in page's outline, where the app sends them.
  */
 const SCRIPT_SHOW_SHELL = `function () {
   var root = document.documentElement
@@ -174,14 +190,16 @@ const SCRIPT_SHOW_SHELL = `function () {
 export const preloadScript = (table: PreloadTable): string =>
   `(function () {
 var showShell = ${SCRIPT_SHOW_SHELL};
-(${preload.toString()})(${JSON.stringify(table)}, location.pathname, location.search, ${SCRIPT_LOCALE}, ${SCRIPT_ME}, function (file) {
+var me = ${SCRIPT_ME};
+if (me === null) document.documentElement.setAttribute("data-boot-auth", "");
+(${preload.toString()})(${JSON.stringify(table)}, location.pathname, location.search, ${SCRIPT_LOCALE}, me, function (file) {
   var link = document.createElement("link")
   link.rel = "modulepreload"
   link.crossOrigin = ""
   link.href = file
   document.head.appendChild(link)
 }, function (url) {
-  showShell()
+  if (me !== null) showShell()
   var waiting = window.auditPreloaded || (window.auditPreloaded = {})
   var response = fetch(url, { credentials: "same-origin" })
   // A failure is the app's to see when it takes the response, not an unhandled rejection.
@@ -236,19 +254,37 @@ export const preloadTable = (
     if (locale !== undefined) catalogs[locale] = `/${chunk.fileName}`
   }
   const names = [...ownFiles.keys()].toSorted((a, b) => a.split(".").length - b.split(".").length)
+  const fileIndex = new Map<string, number>()
+  const readIndex = new Map<string, number>()
+  const reads: Array<PreloadRequest> = []
   const routes = names.map((name): PreloadRoute => {
-    const files = new Set<string>()
-    const reads: Array<PreloadRequest> = []
+    const files = new Set<number>()
+    const own: Array<number> = []
     for (const layout of names) {
       if (layout === name || name.startsWith(`${layout}.`)) {
-        for (const file of ownFiles.get(layout) ?? []) files.add(`/${file}`)
-        const own = requests[layout]
-        for (const url of own?.urls ?? []) reads.push([url, own?.search ?? null])
+        for (const file of ownFiles.get(layout) ?? []) {
+          const path = `/${file}`
+          if (!fileIndex.has(path)) fileIndex.set(path, fileIndex.size)
+          files.add(fileIndex.get(path) ?? 0)
+        }
+        const layoutReads = requests[layout]
+        for (const url of layoutReads?.urls ?? []) {
+          const read: PreloadRequest =
+            layoutReads?.signedOut === true
+              ? [url, layoutReads.search ?? null, 1]
+              : [url, layoutReads?.search ?? null]
+          const key = JSON.stringify(read)
+          if (!readIndex.has(key)) {
+            readIndex.set(key, reads.length)
+            reads.push(read)
+          }
+          own.push(readIndex.get(key) ?? 0)
+        }
       }
     }
-    return [routeSegments(name), [...files], reads]
+    return [routeSegments(name), [...files], own]
   })
-  return { routes, catalogs }
+  return { files: [...fileIndex.keys()], requests: reads, routes, catalogs }
 }
 
 /** Writes the script and puts it first in `index.html`. */
