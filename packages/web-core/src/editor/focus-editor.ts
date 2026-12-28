@@ -1,4 +1,13 @@
-import type { Editor } from "@tiptap/core"
+import type { Editor, FocusPosition } from "@tiptap/core"
+
+/**
+ * Moves the caret and the keyboard to the editor at once. TipTap's own `focus` waits for the next
+ * frame, so letters typed right after the key that led here would still go where the focus was.
+ */
+export const focusNow = (editor: Editor, position: FocusPosition): void => {
+  editor.view.focus()
+  editor.commands.focus(position)
+}
 
 /**
  * Puts focus in the editor's text. A read-only editor (reading view, or locked) cannot take a
@@ -6,7 +15,7 @@ import type { Editor } from "@tiptap/core"
  */
 export const focusEditor = (editor: Editor): void => {
   if (editor.isEditable) {
-    editor.commands.focus()
+    focusNow(editor, null)
     return
   }
   const dom = editor.view.dom as HTMLElement
@@ -22,13 +31,7 @@ export const focusEditor = (editor: Editor): void => {
  */
 export const focusEnd = (editor: Editor): void => {
   const last = editor.state.doc.lastChild
-  if (last !== null && !last.isTextblock && last.type.name !== "footnotes") {
-    editor
-      .chain()
-      .insertContentAt(editor.state.doc.content.size, { type: "paragraph" })
-      .focus("end")
-      .run()
-    return
-  }
-  editor.commands.focus("end")
+  if (last !== null && !last.isTextblock && last.type.name !== "footnotes")
+    editor.commands.insertContentAt(editor.state.doc.content.size, { type: "paragraph" })
+  focusNow(editor, "end")
 }

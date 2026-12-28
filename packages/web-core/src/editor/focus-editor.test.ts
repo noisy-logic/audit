@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { Editor } from "@tiptap/core"
 import StarterKit from "@tiptap/starter-kit"
 import { extensions } from "@audit/editor/extensions"
-import { focusEditor, focusEnd } from "./focus-editor.ts"
+import { focusEditor, focusEnd, focusNow } from "./focus-editor.ts"
 
 test("a read-only editor takes focus as a whole, so keys still reach the note", () => {
   const element = document.createElement("div")
@@ -13,6 +13,20 @@ test("a read-only editor takes focus as a whole, so keys still reach the note", 
   focusEditor(editor)
   expect(document.activeElement).toBe(editor.view.dom)
   editor.destroy()
+  element.remove()
+})
+
+test("the editor has the focus and the caret at once, so the next letter is not typed elsewhere", () => {
+  const element = document.createElement("div")
+  const title = document.createElement("input")
+  document.body.append(title, element)
+  const editor = new Editor({ element, extensions: [StarterKit], content: "<p>Text</p>" })
+  title.focus()
+  focusNow(editor, "end")
+  expect(document.activeElement).toBe(editor.view.dom)
+  expect(editor.state.selection.head).toBe(5)
+  editor.destroy()
+  title.remove()
   element.remove()
 })
 
