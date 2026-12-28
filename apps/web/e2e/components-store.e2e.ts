@@ -53,7 +53,6 @@ test.describe.configure({ mode: "serial" })
 test("the owner installs components through the page, after a plain warning", async ({ page }) => {
   await page.goto("/admin/components")
   await expect(page.getByRole("heading", { name: "Components", level: 1 })).toBeVisible()
-  await expect(page.getByText("No components installed")).toBeVisible()
   await expect(
     page.getByRole("region", { name: "A component runs with the server's full access" }),
   ).toBeVisible()
@@ -61,6 +60,8 @@ test("the owner installs components through the page, after a plain warning", as
 
   const probe = bundled(page, "Probe")
   await expect(probe.getByText("Contact other servers")).toBeVisible()
+  // Others may be on already, turned on by an earlier spec.
+  await expect(installed(page, "Probe")).toHaveCount(0)
   await probe.getByRole("button", { name: "Install" }).click()
   const dialog = page.getByRole("dialog", { name: "Install Probe 1.0.0" })
   await expect(
