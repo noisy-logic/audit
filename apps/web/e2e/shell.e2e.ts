@@ -348,7 +348,7 @@ test("a toolbar gives up its search's width before it wraps, and Filter holds st
   const search = page.getByRole("searchbox", { name: "Search this board" })
   await search.fill("retry")
   // The views' button says so once the search is in the address; nothing moves after.
-  await expect(page.getByRole("button", { name: /^View: / })).toHaveText("Unsaved filters")
+  await expect(page.getByRole("button", { name: /^Views: / })).toHaveText("Unsaved filters")
   const filter = page.getByRole("button", { name: "Filter", exact: true })
   const filterAt = await filter.boundingBox()
   await filter.click()
@@ -358,7 +358,7 @@ test("a toolbar gives up its search's width before it wraps, and Filter holds st
   await expect(page.getByRole("button", { name: /^Remove Priority/ })).toBeVisible()
   expect((await filter.boundingBox())?.x).toBe(filterAt?.x)
   // The saved views' button is the toolbar's last item.
-  const end = page.getByRole("button", { name: /^View: / })
+  const end = page.getByRole("button", { name: /^Views: / })
 
   // Narrower and narrower: the row may wrap only once the search is down to its 160 px. Right
   // after a wrap the search grows into the room the moved items left, so it is read one step

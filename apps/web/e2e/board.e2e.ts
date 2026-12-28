@@ -1595,7 +1595,7 @@ test("on a board reached through the app, what closes gives focus back to what o
   await roundTrip(card(first), () => page.keyboard.press("Control+k"))
   const addColumn = page.getByRole("button", { name: "Add column", exact: true })
   await roundTrip(addColumn, () => addColumn.click())
-  const menu = page.getByRole("button", { name: /^View: / })
+  const menu = page.getByRole("button", { name: /^Views: / })
   await menu.click()
   await expect(page.getByRole("menu")).toBeVisible()
   await page.keyboard.press("Escape")
@@ -1654,7 +1654,7 @@ test("renaming a saved view keeps the view and gives it its new name", async ({ 
     { name: "Urgent", filter: { priority: "urgent" } },
   )
   await page.goto(`/p/${board.slug}/board?priority=urgent&view=${view.id}`)
-  const views = page.getByRole("button", { name: /^View: / })
+  const views = page.getByRole("button", { name: /^Views: / })
   await expect(views).toHaveText("Urgent")
   await views.click()
   await page.getByRole("menuitem", { name: "Rename view…", exact: true }).click()
@@ -1697,7 +1697,7 @@ test("saved views are one button: it switches, saves, deletes, and the header st
     })
   }
   await page.goto(`/p/${board.slug}/board`)
-  const views = page.getByRole("button", { name: /^View: / })
+  const views = page.getByRole("button", { name: /^Views: / })
   await expect(views).toHaveText("All tasks")
   // No row of view tabs: one button opens the list.
   await expect(page.getByRole("radio")).toHaveCount(0)
@@ -2090,4 +2090,54 @@ test("L on a card opens its labels, and the card menu has them too", async ({ pa
   await expect(
     page.getByRole("menuitemcheckbox", { name: label.name, exact: true }),
   ).toHaveAttribute("aria-checked", "false")
+})
+
+test("switching board names it in the heading, the tab and the trail, keeps the focus and says so", async ({
+  page,
+}) => {
+  const { id, slug } = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    name: unique("Switched"),
+  })
+  await api(page.request, "POST", `/api/projects/${id}/boards`, { name: "Board" })
+  await page.goto(`/p/${slug}/board`)
+  const trail = page.getByRole("navigation", { name: "Breadcrumb" })
+  // One crumb for the board: never "Board / Board".
+  await expect(trail.getByText("Board", { exact: true })).toHaveCount(1)
+  const switcher = page.getByRole("button", { name: /Switch board$/ })
+  await switcher.focus()
+  await page.keyboard.press("Enter")
+  await page.getByRole("menuitemradio", { name: "Board", exact: true }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/board=/)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(": Board")
+  await expect(page).toHaveTitle(/: Board/)
+  await expect(page.locator("[data-announcer]")).toContainText("Board board")
+  await expect(page.getByRole("button", { name: /^Board Switch board$/ })).toBeFocused()
+})
+
+test("a link to a board the reader cannot see says so and offers the project's board", async ({
+  page,
+  browser,
+}) => {
+  const { id, slug } = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    name: unique("Hidden board"),
+  })
+  const secret = await api<{ id: string }>(page.request, "POST", `/api/projects/${id}/boards`, {
+    name: "Secret",
+  })
+  await api(page.request, "POST", `/api/boards/${secret.id}/restricted`, { restricted: true })
+  const someone = await anotherMember(page, browser)
+  try {
+    await someone.page.goto(`/p/${slug}/board?board=${secret.id}`)
+    await expect(
+      someone.page.getByText("This board does not exist or you cannot see it"),
+    ).toBeVisible()
+    await expect(someone.page.getByText("Check your connection")).toHaveCount(0)
+    await expect(someone.page.getByRole("button", { name: "New task" })).toHaveCount(0)
+    await expect(
+      someone.page.getByRole("link", { name: "Open the project's board", exact: true }),
+    ).toBeVisible()
+  } finally {
+    await someone.context.close()
+  }
 })

@@ -1,17 +1,19 @@
 import { Banner } from "@audit/kit/banner"
-import { Button, IconButton } from "@audit/kit/button"
+import { Button, IconButton, LinkButton } from "@audit/kit/button"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { page } from "@audit/kit/recipes.ts"
+import { announce } from "@audit/web-core/announce"
 import { errorKind } from "@audit/web-core/errors"
+import { boardsQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import type { BoardId, ColumnId } from "@audit/domain/ids"
 import { deleteTasksLater } from "@audit/web-core/board/delete-later"
-import { useQueryClient } from "@tanstack/solid-query"
+import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
 import Columns3 from "lucide-solid/icons/columns-3"
 import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
-import { createSignal, Show, Suspense, type Accessor } from "solid-js"
+import { createEffect, createSignal, onCleanup, Show, Suspense, type Accessor } from "solid-js"
 import { lazy } from "../lib/lazy.ts"
 import { useOnline } from "../lib/reactive.ts"
 import { projectRights, ProjectSkeleton, useProject } from "../projects/project-context.tsx"
@@ -50,7 +52,11 @@ export const BoardPage = (props: BoardPageProps) => {
   const project = useProject()
   // With a task open, the tab names it, so two tabs of one board can be told apart.
   const [openTitle, setOpenTitle] = createSignal<string>()
-  usePageTitle(() => openTitle() ?? t`${project().name!} board`)
+  const [boardTitle, setBoardTitle] = createSignal<string>()
+  usePageTitle(() => openTitle() ?? boardTitle() ?? t`${project().name!} board`)
+  // A board picked in the switch: the next board's switch takes the focus, since the screen and
+  // its top bar are drawn again for it.
+  const switched = { focus: false }
   return (
     <Show
       when={props.search().board ?? project().defaultBoardId}
@@ -75,6 +81,8 @@ export const BoardPage = (props: BoardPageProps) => {
               project={project()}
               boardId={boardId as BoardId}
               onTitle={setOpenTitle}
+              onBoardTitle={setBoardTitle}
+              switched={switched}
             />
           </StayShown>
         </Suspense>
@@ -92,12 +100,35 @@ const BoardScreen = (
     BoardScope & {
       /** Names the open task for the tab, `undefined` when none is. */
       onTitle: (title: string | undefined) => void
+      /** Names the board for the tab and the heading, once the project has several. */
+      onBoardTitle: (title: string | undefined) => void
+      switched: { focus: boolean }
     },
 ) => {
   const online = useOnline()
   const queryClient = useQueryClient()
   const rights = () => projectRights(props.project)
-  const editable = () => rights().write && online()
+  const boards = useQuery(() => boardsQuery(props.project.id))
+  // The board's own name, once the project has more than one board and this one is among them.
+  const boardName = () => {
+    if (!boards.isSuccess || boards.data.length < 2) return undefined
+    return boards.data.find((board) => board.id === props.boardId)?.name
+  }
+  const label = () => {
+    const name = boardName()
+    return name === undefined
+      ? t`${props.project.name!} board`
+      : t`${props.project.name!} board: ${name}`
+  }
+  createEffect(() => props.onBoardTitle(boardName() === undefined ? undefined : label()))
+  onCleanup(() => props.onBoardTitle(undefined))
+  const data = useBoardData(props)
+  /** The board is gone, or restricted to others: the address cannot show it. */
+  const missing = () =>
+    data.view.isError &&
+    data.view.data === undefined &&
+    ["notFound", "forbidden"].includes(errorKind(data.view.error))
+  const editable = () => rights().write && online() && !missing()
   const manageable = () => rights().manage && props.project.status === "active" && online()
   const update = (patch: SearchPatch, replace = false) =>
     props.setSearch(patched(props.search(), patch), { replace })
@@ -107,8 +138,12 @@ const BoardScreen = (
     props.setSearch(board === undefined ? {} : { board })
   }
   const newTask = () => update({ new: "task" })
-
-  const data = useBoardData(props)
+  const switchTo = (board: string) => {
+    const name = boards.data?.find((candidate) => candidate.id === board)?.name
+    if (name !== undefined) announce(t`${name} board`)
+    props.switched.focus = true
+    props.setSearch(board === props.project.defaultBoardId ? {} : { board })
+  }
   const selection = createBoardSelection({ key: props.boardId }, data)
   const reorder = createBoardReorder(data, selection)
   const keyboard = createBoardKeyboard({ data, selection, reorder, editable, newTask })
@@ -152,21 +187,23 @@ const BoardScreen = (
       ? [{ id: "clear-filters", label: t`Clear filters`, icon: X, onSelect: clear }]
       : []),
   ])
+  // One crumb for the board: "Board" with a single board, the board's own name and its switch
+  // with several (never "Board / Board").
   useProjectTopBar({
     project: () => props.project,
-    page: () => t`Board`,
+    page: () => (boardName() === undefined ? t`Board` : undefined),
     path: () => "board",
-    after: () => (
-      <Suspense>
-        <BoardSwitch
-          projectId={props.project.id}
-          current={props.boardId}
-          onChange={(board) =>
-            props.setSearch(board === props.project.defaultBoardId ? {} : { board })
-          }
-        />
-      </Suspense>
-    ),
+    after: () =>
+      boardName() === undefined ? undefined : (
+        <Suspense>
+          <BoardSwitch
+            projectId={props.project.id}
+            current={props.boardId}
+            focus={props.switched}
+            onChange={switchTo}
+          />
+        </Suspense>
+      ),
     phoneTitle: () => (
       <Suspense
         fallback={
@@ -177,9 +214,8 @@ const BoardScreen = (
           projectId={props.project.id}
           current={props.boardId}
           title={props.project.name!}
-          onChange={(board) =>
-            props.setSearch(board === props.project.defaultBoardId ? {} : { board })
-          }
+          focus={props.switched}
+          onChange={switchTo}
         />
       </Suspense>
     ),
@@ -215,7 +251,7 @@ const BoardScreen = (
       <BoardHeader
         project={props.project}
         boardId={props.boardId}
-        label={t`${props.project.name!} board`}
+        label={label()}
         searchLabel={t`Search this board`}
         search={props.search()}
         setSearch={props.setSearch}
@@ -250,11 +286,29 @@ const BoardScreen = (
             <Show
               when={data.filtered() && errorKind(data.view.error) === "validation"}
               fallback={
-                <ErrorState
-                  title={t`The board could not load`}
-                  description={t`Check your connection and try again.`}
-                  onRetry={() => void data.view.refetch()}
-                />
+                <Show
+                  when={missing()}
+                  fallback={
+                    <ErrorState
+                      title={t`The board could not load`}
+                      description={t`Check your connection and try again.`}
+                      onRetry={() => void data.view.refetch()}
+                    />
+                  }
+                >
+                  <div role="alert">
+                    <EmptyState
+                      icon={CircleAlert}
+                      title={t`This board does not exist or you cannot see it`}
+                      description={t`It may have been deleted, or kept to some people of the project.`}
+                      actions={
+                        <LinkButton href={`/p/${props.project.slug!}/board`}>
+                          {t`Open the project's board`}
+                        </LinkButton>
+                      }
+                    />
+                  </div>
+                </Show>
               }
             >
               <div role="alert">

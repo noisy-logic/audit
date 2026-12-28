@@ -1,5 +1,6 @@
 import type { ProjectId } from "@audit/domain/ids"
 import { Menu, type MenuEntry } from "@audit/kit/menu"
+import type { TriggerProps } from "@audit/kit/polymorphic.ts"
 import { boardsQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
@@ -12,12 +13,29 @@ interface BoardSwitchProps {
   projectId: ProjectId
   current: string
   onChange: (boardId: string) => void
+  /** Set when a board was just picked here: the switch drawn for it takes the focus, once. */
+  focus: { focus: boolean }
 }
 
-/** The project's boards, and whether there is more than one to switch between. */
+/**
+ * The project's boards, and whether there is more than one to switch between (and the current one
+ * is among them: a board the reader cannot see offers no switch).
+ */
 const useBoards = (props: BoardSwitchProps) => {
   const boards = useQuery(() => boardsQuery(props.projectId))
-  const several = () => (boards.data?.length ?? 0) > 1
+  const several = () =>
+    (boards.data?.length ?? 0) > 1 && boards.data!.some((board) => board.id === props.current)
+  // The board's screen, its top bar with it, is drawn again for the board picked: its switch
+  // takes the focus the menu would have given back to the one that is gone.
+  // Once drawn: the phone's switch and the trail's are both there, one of them hidden.
+  const trigger = (element: HTMLElement) => {
+    if (!props.focus.focus) return
+    requestAnimationFrame(() => {
+      if (!props.focus.focus || element.getClientRects().length === 0) return
+      props.focus.focus = false
+      element.focus()
+    })
+  }
   const entries = (): MenuEntry[] => [
     {
       type: "radio",
@@ -27,16 +45,24 @@ const useBoards = (props: BoardSwitchProps) => {
       closeOnSelect: true,
     },
   ]
-  return { boards, several, entries }
+  return { boards, several, entries, trigger }
 }
 
+const withRef = (props: TriggerProps, own: (element: HTMLElement) => void): TriggerProps => ({
+  ...props,
+  ref: (element: HTMLElement) => {
+    props.ref?.(element)
+    own(element)
+  },
+})
+
 /**
- * The board's name after "Board" in the top bar, a menu of the project's other boards, once the
- * project has more than one; the palette offers them too. Loaded apart: most projects have one
- * board, and the board's page pays only for asking.
+ * The board's own name after the project in the top bar, a menu of the project's other boards,
+ * once the project has more than one; the palette offers them too. Loaded apart: most projects
+ * have one board, and the board's page pays only for asking.
  */
 const BoardSwitch = (props: BoardSwitchProps) => {
-  const { boards, several, entries } = useBoards(props)
+  const { boards, several, entries, trigger: focusTrigger } = useBoards(props)
   usePaletteCommands(() =>
     several()
       ? (boards.data ?? [])
@@ -59,7 +85,7 @@ const BoardSwitch = (props: BoardSwitchProps) => {
           entries={entries()}
           trigger={(trigger) => (
             <button
-              {...trigger}
+              {...withRef(trigger, focusTrigger)}
               type="button"
               class="flex min-w-0 items-center gap-1 rounded-md px-1 font-medium text-fg-strong hover:bg-fill pointer-coarse:min-h-11"
             >
@@ -78,7 +104,7 @@ const BoardSwitch = (props: BoardSwitchProps) => {
 
 /** The phone's top bar has no trail: with several boards, the project's name opens them. */
 export const PhoneBoardSwitch = (props: BoardSwitchProps & { title: string }) => {
-  const { several, entries } = useBoards(props)
+  const { several, entries, trigger: focusTrigger } = useBoards(props)
   const plain = (): JSX.Element => (
     <p class="min-w-0 truncate text-base font-medium text-fg-strong">{props.title}</p>
   )
@@ -88,7 +114,7 @@ export const PhoneBoardSwitch = (props: BoardSwitchProps & { title: string }) =>
         entries={entries()}
         trigger={(trigger) => (
           <button
-            {...trigger}
+            {...withRef(trigger, focusTrigger)}
             type="button"
             class="flex min-h-11 min-w-0 items-center gap-1 rounded-md px-1 text-base font-medium text-fg-strong hover:bg-fill"
           >

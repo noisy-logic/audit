@@ -7,6 +7,7 @@ import { PageHeader } from "@audit/kit/page"
 import { announce } from "@audit/web-core/announce"
 import { plural, t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
+import Bookmark from "lucide-solid/icons/bookmark"
 import BookmarkPlus from "lucide-solid/icons/bookmark-plus"
 import ChevronDown from "lucide-solid/icons/chevron-down"
 import Pencil from "lucide-solid/icons/pencil"
@@ -54,7 +55,7 @@ export const BoardHeader = (props: {
   phone: boolean
   /** The width the panel covers at the row's end. */
   cover: number | undefined
-  /** The page's own entries in the view menu, after the views (the list's grouping). */
+  /** The page's own entries in the view menu, under "Layout" (the list's grouping). */
   viewEntries?: ReadonlyArray<MenuEntry>
 }) => {
   const data = () => props.data
@@ -257,7 +258,12 @@ const ViewsMenu = (props: {
           onChange: (value) => props.onPick(value === ALL ? undefined : value),
           closeOnSelect: true,
         },
-        ...(props.extra.length > 0 ? [{ type: "separator" as const }, ...props.extra] : []),
+        ...(props.extra.length > 0
+          ? [
+              { type: "separator" as const },
+              { type: "group" as const, label: t`Layout`, entries: props.extra },
+            ]
+          : []),
         ...(props.online && actions().length > 0
           ? [{ type: "separator" as const }, ...actions()]
           : []),
@@ -266,9 +272,10 @@ const ViewsMenu = (props: {
         <Button
           {...trigger}
           variant="ghost"
+          icon={Bookmark}
           trailing={ChevronDown}
           class="max-w-48 min-w-0 shrink-0 @max-header:max-w-36 max-md:max-w-28 max-md:px-2"
-          aria-label={t`View: ${name()}`}
+          aria-label={t`Views: ${name()}`}
         >
           {name()}
         </Button>
