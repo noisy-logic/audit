@@ -27,7 +27,7 @@ import { type NodeShape, nodeColor, nodeShape } from "./node-colors.ts"
 
 /** Whether this browser draws WebGL 2; asked once. */
 let webgl: boolean | undefined
-const canDraw = () =>
+export const canDraw = () =>
   (webgl ??=
     typeof document !== "undefined" &&
     document.createElement("canvas").getContext("webgl2") !== null)
@@ -154,49 +154,86 @@ export const NodeList = (props: {
     [...(near().get(id) ?? [])]
       .flatMap((other) => byId().get(other) ?? [])
       .toSorted((a, b) => (rank().get(a.id) ?? 0) - (rank().get(b.id) ?? 0))
+  const items = () => props.only ?? ranked()
+  // One Tab stop, the list: the arrows, Home and End move between its rows (a row's link, or the
+  // row), as in the chat's timeline. A row next to one in view is always drawn.
+  const move = (event: KeyboardEvent) => {
+    const steps: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 }
+    if (!(event.key in steps) && event.key !== "Home" && event.key !== "End") return
+    const list = event.currentTarget as HTMLElement
+    const row = document.activeElement?.closest<HTMLElement>("li[data-index]")
+    const last = items().length - 1
+    const at = row === null || row === undefined ? -1 : Number(row.dataset["index"])
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? last
+          : Math.min(last, Math.max(0, at + (steps[event.key] ?? 0)))
+    event.preventDefault()
+    const focus = () =>
+      list.querySelector<HTMLElement>(`li[data-index="${next}"] [data-row-focus]`)?.focus()
+    if (list.querySelector(`li[data-index="${next}"]`) !== null) return focus()
+    // Far away (Home, End): scrolled there first, focused once drawn.
+    const scroller = list.querySelector("section")
+    if (scroller !== null) scroller.scrollTop = next === 0 ? 0 : scroller.scrollHeight
+    requestAnimationFrame(() => requestAnimationFrame(focus))
+  }
   return (
-    <VirtualList
-      items={props.only ?? ranked()}
-      label={app.t("list")}
-      estimate={52}
-      class={`graph-list ${props.class ?? ""}`}
-    >
-      {(node) => {
-        const href = nodeHref(node)
-        const links = degree().get(node.id) ?? 0
-        return (
-          <div class="graph-row">
-            <Swatch type={node.type} />
-            <div class="graph-row-main">
-              <Show when={href} fallback={<span class="graph-row-title">{node.title}</span>}>
-                {(target) => (
-                  <a
-                    class="graph-row-title"
-                    href={target()}
-                    dir="auto"
-                    onClick={(event) => {
-                      if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0)
-                        return
-                      event.preventDefault()
-                      app.open(target(), false)
-                    }}
-                  >
-                    {node.title}
-                  </a>
-                )}
-              </Show>
-              <span class="graph-row-near" dir="auto">
-                {neighbourText(app, neighboursOf(node.id))}
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the keys of the list inside, which is focusable
+    <div class="graph-list-keys" onKeyDown={move}>
+      <VirtualList
+        items={items()}
+        label={app.t("list")}
+        estimate={52}
+        class={`graph-list ${props.class ?? ""}`}
+      >
+        {(node) => {
+          const href = nodeHref(node)
+          const links = degree().get(node.id) ?? 0
+          return (
+            <div class="graph-row">
+              <Swatch type={node.type} />
+              <div class="graph-row-main">
+                <Show
+                  when={href}
+                  fallback={
+                    <span class="graph-row-title" tabIndex={-1} data-row-focus>
+                      {node.title}
+                    </span>
+                  }
+                >
+                  {(target) => (
+                    <a
+                      class="graph-row-title"
+                      href={target()}
+                      tabIndex={-1}
+                      data-row-focus
+                      dir="auto"
+                      onClick={(event) => {
+                        if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0)
+                          return
+                        event.preventDefault()
+                        app.open(target(), false)
+                      }}
+                    >
+                      {node.title}
+                    </a>
+                  )}
+                </Show>
+                <span class="graph-row-near" dir="auto">
+                  {neighbourText(app, neighboursOf(node.id))}
+                </span>
+              </div>
+              <span class="graph-row-type">{typeName(app.t, node.type)}</span>
+              <span class="graph-row-links">
+                {app.t(links === 1 ? "link" : "links", { count: app.count(links) })}
               </span>
             </div>
-            <span class="graph-row-type">{typeName(app.t, node.type)}</span>
-            <span class="graph-row-links">
-              {app.t(links === 1 ? "link" : "links", { count: app.count(links) })}
-            </span>
-          </div>
-        )
-      }}
-    </VirtualList>
+          )
+        }}
+      </VirtualList>
+    </div>
   )
 }
 
