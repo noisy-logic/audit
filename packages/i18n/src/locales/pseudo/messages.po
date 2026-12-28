@@ -292,6 +292,11 @@ msgstr ""
 msgid "{0, plural, one {Deleted # task} other {Deleted # tasks}}"
 msgstr ""
 
+#. placeholder {0}: props.doc.reviewEveryDays ?? 0
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "{0, plural, one {Every day} other {Every # days}}"
+msgstr ""
+
 #. placeholder {0}: event.attempts
 #. placeholder {1}: formatDateTime(event.failedAt)
 #. placeholder {2}: formatDateTime(event.failedAt)
@@ -4175,6 +4180,11 @@ msgstr ""
 #~ msgid "Created by"
 #~ msgstr ""
 
+#. placeholder {0}: name()
+#: ../../apps/web/src/docs/doc-properties.tsx
+msgid "Created by {0}"
+msgstr ""
+
 #: ../../apps/web/src/tasks/task-activity.tsx
 msgid "Created the task"
 msgstr ""
@@ -7229,6 +7239,11 @@ msgstr ""
 #~ msgid "Last edited"
 #~ msgstr ""
 
+#. placeholder {0}: relativeTime(at())
+#: ../../apps/web/src/docs/doc-properties.tsx
+msgid "Last edited {0}"
+msgstr ""
+
 #. placeholder {0}: component.lastError ?? ""
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Last error: {0}"
@@ -7302,6 +7317,10 @@ msgstr ""
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Leave empty to turn review off."
 #~ msgstr ""
+
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Leave empty to turn review off. The owner is notified when it is due."
+msgstr ""
 
 #: ../../apps/web/src/admin/retention-page.tsx
 msgid "Leave message retention empty to keep messages indefinitely."
@@ -7805,9 +7824,9 @@ msgstr ""
 #~ msgid "Mark unread"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/docs/properties-panel.tsx
-#~ msgid "Mark verified"
-#~ msgstr ""
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Mark verified"
+msgstr ""
 
 #: ../web-core/src/actions/docs.ts
 msgid "Markdown"
@@ -7827,6 +7846,10 @@ msgstr ""
 
 #: ../web-core/src/actions/notifications.ts
 msgid "Marked as unread"
+msgstr ""
+
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Marked verified"
 msgstr ""
 
 #: ../../apps/web/src/editor/toolbar.tsx
@@ -8393,6 +8416,8 @@ msgid "Needs linking by hand"
 msgstr ""
 
 #: ../../apps/web/src/admin/roles-page.tsx
+#: ../../apps/web/src/docs/doc-properties.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 msgid "Needs review"
 msgstr ""
 
@@ -9074,6 +9099,10 @@ msgstr ""
 #~ msgid "No outgoing links yet."
 #~ msgstr ""
 
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "No owner"
+msgstr ""
+
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "No passkeys yet."
 msgstr ""
@@ -9621,6 +9650,7 @@ msgid "of {0}"
 msgstr ""
 
 #: ../../apps/web/src/admin/members-page.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Off"
 msgstr ""
@@ -11796,13 +11826,21 @@ msgstr ""
 #~ msgid "Reveal the open document"
 #~ msgstr ""
 
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Review"
+msgstr ""
+
 #: ../../apps/web/src/components/inbox/kind.tsx
 #~ msgid "Review due"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/docs/properties-panel.tsx
-#~ msgid "Review every (days)"
-#~ msgstr ""
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Review every (days)"
+msgstr ""
+
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Review owner"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Review requests"
@@ -12006,6 +12044,7 @@ msgstr ""
 #: ../../apps/web/src/admin/workspace-page.tsx
 #: ../../apps/web/src/board/column-dialog.tsx
 #: ../../apps/web/src/chat/details-pane.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 #: ../../apps/web/src/store/schema-form.tsx
 #: ../web-core/src/actions/chat.ts
@@ -12085,6 +12124,7 @@ msgstr ""
 #: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
 msgstr ""
@@ -15446,6 +15486,10 @@ msgstr ""
 msgid "Use a new name of letters, numbers, spaces, - or _."
 msgstr ""
 
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Use a whole number of days from 1 to 3650."
+msgstr ""
+
 #: ../../apps/web/src/routes/forgot-password.tsx
 #~ msgid "Use another email"
 #~ msgstr ""
@@ -15545,6 +15589,11 @@ msgstr ""
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Verified"
 #~ msgstr ""
+
+#. placeholder {0}: formatDate(props.doc.verifiedAt!)
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Verified {0}"
+msgstr ""
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "Verify"

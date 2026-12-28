@@ -304,10 +304,12 @@ can go back.
 
 ## Freshness review
 
-A document can have a review interval of 1–3650 days in its settings. When the interval passes
-since the last verification, the document is marked due and its owner receives a
-"document review due" notification (at most once per interval). Select **Mark verified** to reset
-the timer.
+A document can have a review interval of 1–3650 days, set with its owner by the document's managers
+under **Review** in its properties. When the interval passes since the last verification, the
+document is marked due ("Needs review" beside **Properties**) and its owner receives a
+"document review due" notification (at most once per interval). Anyone who can edit it selects
+**Mark verified** to reset the timer. The last line of the properties says who created the document
+and who last edited it.
 
 ## Export
 

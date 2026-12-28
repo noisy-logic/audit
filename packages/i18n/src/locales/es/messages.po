@@ -292,6 +292,11 @@ msgstr "{0, plural, one {Eliminar # elemento} other {Eliminar # elementos}}"
 msgid "{0, plural, one {Deleted # task} other {Deleted # tasks}}"
 msgstr "{0, plural, one {Se eliminó # tarea} other {Se eliminaron # tareas}}"
 
+#. placeholder {0}: props.doc.reviewEveryDays ?? 0
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "{0, plural, one {Every day} other {Every # days}}"
+msgstr "{0, plural, one {Cada día} other {Cada # días}}"
+
 #. placeholder {0}: event.attempts
 #. placeholder {1}: formatDateTime(event.failedAt)
 #. placeholder {2}: formatDateTime(event.failedAt)
@@ -4235,6 +4240,11 @@ msgstr "Crea tu espacio de trabajo"
 #~ msgid "Created by"
 #~ msgstr "Creado por"
 
+#. placeholder {0}: name()
+#: ../../apps/web/src/docs/doc-properties.tsx
+msgid "Created by {0}"
+msgstr "Creado por {0}"
+
 #: ../../apps/web/src/tasks/task-activity.tsx
 msgid "Created the task"
 msgstr "Creó la tarea"
@@ -7310,6 +7320,11 @@ msgstr "Última actividad"
 #~ msgid "Last edited"
 #~ msgstr "Última edición"
 
+#. placeholder {0}: relativeTime(at())
+#: ../../apps/web/src/docs/doc-properties.tsx
+msgid "Last edited {0}"
+msgstr "Editado por última vez {0}"
+
 #. placeholder {0}: component.lastError ?? ""
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Last error: {0}"
@@ -7383,6 +7398,10 @@ msgstr "Salir del canal"
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Leave empty to turn review off."
 #~ msgstr "Déjalo vacío para desactivar la revisión."
+
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Leave empty to turn review off. The owner is notified when it is due."
+msgstr "Déjalo vacío para desactivar la revisión. Se avisa al responsable cuando toca."
 
 #: ../../apps/web/src/admin/retention-page.tsx
 msgid "Leave message retention empty to keep messages indefinitely."
@@ -7890,9 +7909,9 @@ msgstr "Marcar como no leída"
 #~ msgid "Mark unread"
 #~ msgstr "Marcar no leída"
 
-#: ../../apps/web/src/components/docs/properties-panel.tsx
-#~ msgid "Mark verified"
-#~ msgstr "Marcar como verificado"
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Mark verified"
+msgstr "Marcar como verificado"
 
 #: ../web-core/src/actions/docs.ts
 msgid "Markdown"
@@ -7913,6 +7932,10 @@ msgstr "Marcado como leído"
 #: ../web-core/src/actions/notifications.ts
 msgid "Marked as unread"
 msgstr "Marcado como no leído"
+
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Marked verified"
+msgstr "Marcado como verificado"
 
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Match case"
@@ -8482,6 +8505,8 @@ msgid "Needs linking by hand"
 msgstr "Requiere vinculación manual"
 
 #: ../../apps/web/src/admin/roles-page.tsx
+#: ../../apps/web/src/docs/doc-properties.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 msgid "Needs review"
 msgstr "Necesita revisión"
 
@@ -9175,6 +9200,10 @@ msgstr "No hay otros documentos aquí"
 #~ msgid "No outgoing links."
 #~ msgstr "No hay enlaces salientes."
 
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "No owner"
+msgstr "Sin responsable"
+
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "No passkeys yet."
 msgstr "Aún no hay claves de acceso."
@@ -9734,6 +9763,7 @@ msgid "of {0}"
 msgstr "de {0}"
 
 #: ../../apps/web/src/admin/members-page.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Off"
 msgstr "Desactivado"
@@ -11942,13 +11972,21 @@ msgstr "Mostrar el doc abierto"
 #~ msgid "Reveal the open document"
 #~ msgstr "Mostrar el documento abierto"
 
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Review"
+msgstr "Revisión"
+
 #: ../../apps/web/src/components/inbox/kind.tsx
 #~ msgid "Review due"
 #~ msgstr "Revisión pendiente"
 
-#: ../../apps/web/src/components/docs/properties-panel.tsx
-#~ msgid "Review every (days)"
-#~ msgstr "Revisar cada (días)"
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Review every (days)"
+msgstr "Revisar cada (días)"
+
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Review owner"
+msgstr "Responsable de la revisión"
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Review requests"
@@ -12152,6 +12190,7 @@ msgstr "Igual que su carpeta."
 #: ../../apps/web/src/admin/workspace-page.tsx
 #: ../../apps/web/src/board/column-dialog.tsx
 #: ../../apps/web/src/chat/details-pane.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 #: ../../apps/web/src/store/schema-form.tsx
 #: ../web-core/src/actions/chat.ts
@@ -12231,6 +12270,7 @@ msgstr "Guardar vista"
 #: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
 msgstr "Guardados"
@@ -15629,6 +15669,10 @@ msgstr "Usar un código de respaldo"
 msgid "Use a new name of letters, numbers, spaces, - or _."
 msgstr "Usa un nombre nuevo con letras, números, espacios, - o _."
 
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Use a whole number of days from 1 to 3650."
+msgstr "Usa un número entero de días entre 1 y 3650."
+
 #: ../../apps/web/src/routes/forgot-password.tsx
 #~ msgid "Use another email"
 #~ msgstr "Usar otro correo"
@@ -15728,6 +15772,11 @@ msgstr "Bóveda descargada."
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Verified"
 #~ msgstr "Verificado"
+
+#. placeholder {0}: formatDate(props.doc.verifiedAt!)
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Verified {0}"
+msgstr "Verificado el {0}"
 
 #. placeholder {0}: new Date(doc.verifiedAt).toLocaleDateString()
 #: ../../apps/web/src/components/docs/doc-view.tsx
