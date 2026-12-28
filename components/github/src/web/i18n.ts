@@ -41,7 +41,6 @@ const en = {
   stopTracking: "Stop tracking {name}",
   stopped: "No longer tracked",
   trackedToast: "Tracking {name}",
-  search: "Search",
   searching: "Searching…",
   noResults: "Nothing found among the repositories this workspace reads.",
   searchFailed: "Search did not work. Try again in a moment.",
@@ -158,6 +157,7 @@ const en = {
   confirm: "Confirm",
   remove: "Remove",
   removeInstallationTitle: "Remove the installation on {account}?",
+  removeInstallation: "Remove the installation on {account}",
   removeInstallationText:
     "Audit forgets it and drops the cards it fetched. To uninstall the app, do it on GitHub as well.",
   confirmed: "Confirmed",

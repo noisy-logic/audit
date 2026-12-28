@@ -36,7 +36,6 @@ export const table: Table = {
   stopTracking: "Dejar de seguir {name}",
   stopped: "Ya no se sigue",
   trackedToast: "Siguiendo {name}",
-  search: "Buscar",
   searching: "Buscando…",
   noResults: "No se encontró nada en los repositorios que lee este espacio de trabajo.",
   searchFailed: "La búsqueda no funcionó. Inténtalo de nuevo en un momento.",
@@ -151,6 +150,7 @@ export const table: Table = {
   confirm: "Confirmar",
   remove: "Quitar",
   removeInstallationTitle: "¿Quitar la instalación en {account}?",
+  removeInstallation: "Quitar la instalación en {account}",
   removeInstallationText:
     "Audit la olvida y descarta las tarjetas que obtuvo. Para desinstalar la app, hazlo también en GitHub.",
   confirmed: "Confirmada",

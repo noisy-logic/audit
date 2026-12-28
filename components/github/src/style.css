@@ -523,3 +523,20 @@
 .gh-banner-text {
   margin: 0 0 4px;
 }
+
+/*
+ * A task's tracked items and search results wrap, title and repository whole on narrow panes
+ * (375 px, the 1024 px side pane): the person reads which item they track.
+ */
+.gh-section .gh-inline {
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 0;
+}
+
+.gh-section .gh-inline .gh-title,
+.gh-section .gh-inline .gh-ref,
+.gh-section .gh-row > .gh-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
