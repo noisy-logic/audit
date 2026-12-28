@@ -15,6 +15,8 @@
     "audit": ">=2.1.0 <4"
   },
   "server": "dist/server.js",
+  "web": "web.js",
+  "style": "style.css",
   "migrations": "migrations",
   "permissions": [
     "members.read",
@@ -29,6 +31,44 @@
     "assistant.tools": "1.0.0"
   },
   "contributes": {
+    "pages": [
+      {
+        "path": "/proposals",
+        "title": {
+          "en": "Changes to review",
+          "es": "Cambios por revisar",
+          "pt-BR": "Mudanças para revisar"
+        }
+      },
+      {
+        "path": "/proposals/:id",
+        "title": {
+          "en": "Changes to review",
+          "es": "Cambios por revisar",
+          "pt-BR": "Mudanças para revisar"
+        }
+      }
+    ],
+    "settings": { "panels": ["workspace", "user", "project"] },
+    "panels": [
+      {
+        "id": "chat",
+        "title": { "en": "Assistant", "es": "Asistente", "pt-BR": "Assistente" },
+        "icon": "sparkles"
+      }
+    ],
+    "commands": [
+      {
+        "id": "ask",
+        "title": {
+          "en": "Ask the assistant",
+          "es": "Preguntar al asistente",
+          "pt-BR": "Perguntar ao assistente"
+        },
+        "keywords": ["ai", "chat", "assistant"]
+      }
+    ],
+    "shortcuts": [{ "command": "ask", "keys": "Mod+Shift+L" }],
     "permissions": [
       {
         "name": "configure",

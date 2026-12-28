@@ -17,6 +17,7 @@ import {
   steps,
 } from "@openuidev/lang-core"
 import { z } from "zod"
+import { type ComponentName, REFERENCE_KINDS, ROOT_COMPONENT } from "./names.ts"
 
 /** Copies `text` to the clipboard when the person clicks. */
 export const CopyAction = defineAction({
@@ -28,42 +29,6 @@ export const CopyAction = defineAction({
 const ActionProp = z.union([steps.ToAssistant.ref, steps.OpenUrl.ref, CopyAction.ref])
 
 const Tone = z.enum(["neutral", "positive", "negative", "warning"])
-
-/** Kinds of workspace item a `Reference` points at. */
-export const REFERENCE_KINDS = ["task", "doc", "project", "person", "event"] as const
-
-export const COMPONENT_NAMES = [
-  "Stack",
-  "Text",
-  "Heading",
-  "List",
-  "Table",
-  "Figures",
-  "Figure",
-  "BarChart",
-  "LineChart",
-  "Series",
-  "ShareChart",
-  "Tabs",
-  "Tab",
-  "Section",
-  "Callout",
-  "Badges",
-  "Badge",
-  "Progress",
-  "Buttons",
-  "Button",
-  "Form",
-  "TextField",
-  "SelectField",
-  "Checkbox",
-  "Reference",
-] as const
-
-export type ComponentName = (typeof COMPONENT_NAMES)[number]
-
-/** The root component every program's `root` statement calls. */
-export const ROOT_COMPONENT = "Stack" satisfies ComponentName
 
 const markdown = (what: string) =>
   z.string().describe(`${what}, Markdown: wikilinks, citations and math work as in prose`)
@@ -301,9 +266,3 @@ export const makeLibrary = <C>(render: (name: ComponentName) => C): Library<C> =
 
 /** The library without renderers: what the server prompts with and checks programs against. */
 export const library: Library<null> = makeLibrary(() => null)
-
-/** Each component's prop names in positional order, as programs pass them. */
-export const propOrder = (name: string): ReadonlyArray<string> | undefined => {
-  const component = library.components[name]
-  return component === undefined ? undefined : Object.keys(component.props.shape)
-}

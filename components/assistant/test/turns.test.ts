@@ -82,8 +82,9 @@ const stored = async (user: typeof ana, conversationId: string) =>
   (
     (await call(world, user, "GET", `/conversations/${conversationId}`)).body as {
       messages: ReadonlyArray<{
+        id: string
         role: string
-        parts: ReadonlyArray<{ type: string; callId?: string }>
+        parts: ReadonlyArray<{ type: string; callId?: string; text?: string }>
       }>
     }
   ).messages
@@ -185,6 +186,39 @@ describe("conversations are their person's", () => {
     expect((await send(ben, anas, "Hi")).status).toBe(404)
     expect(await stored(ana, anas)).toEqual([])
     expect(world.model.prompts.length).toBe(before)
+  })
+
+  test("asking again answers the last question in place of its failed answer, stored once", async () => {
+    const conversationId = await conversation()
+    world.model.script.push({ text: "First answer." }, { refuse: { status: 500, body: "down" } })
+    await eventsOf(await send(ana, conversationId, "First"))
+    const failed = await eventsOf(await send(ana, conversationId, "Second"))
+    expect(failed.at(-1)).toMatchObject({ type: "error" })
+    const asked = String(failed.find((event) => event.type === "question")?.id)
+    const retry = (messageId: string) =>
+      world.host.call(ana, "POST", `/conversations/${conversationId}/messages/${messageId}/retry`, {
+        body: {},
+      })
+
+    // Only the last question can be asked again.
+    const first = String(
+      (await stored(ana, conversationId)).find((message) => message.role === "user")?.id,
+    )
+    expect((await retry(first)).status).toBe(400)
+
+    world.model.script.push({ text: "Second answer." })
+    const events = await eventsOf(await retry(asked))
+    expect(events[0]).toEqual({ type: "question", id: asked })
+    expect(events.at(-1)).toEqual({ type: "done" })
+    const messages = await stored(ana, conversationId)
+    expect(messages.map((message) => [message.role, message.parts])).toEqual([
+      ["user", [{ type: "text", text: "First" }]],
+      ["assistant", [{ type: "text", text: "First answer." }]],
+      ["user", [{ type: "text", text: "Second" }]],
+      ["assistant", [{ type: "text", text: "Second answer." }]],
+    ])
+    // The model saw the question once.
+    expect(world.model.prompts.at(-1)?.match(/Second/g)).toHaveLength(1)
   })
 
   test("deleting a conversation deletes its proposals and what they hold", async () => {

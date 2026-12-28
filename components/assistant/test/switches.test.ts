@@ -61,6 +61,7 @@ describe("generated interfaces", () => {
       generativeUiWorkspace: true,
     })
     expect((await call(world, ana, "GET", "/preferences")).body).toEqual({
+      enabled: true,
       autoApproveTools: [],
       generativeUi: true,
     })

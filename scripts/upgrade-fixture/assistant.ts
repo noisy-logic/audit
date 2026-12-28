@@ -410,7 +410,7 @@ const readShape = async (tx: SQL, schema: string) => {
 }
 
 /**
- * A component's first migration, run into a scratch schema of `databaseUrl` and rolled back,
+ * A component's migrations, run into a scratch schema of `databaseUrl` and rolled back,
  * against the schema the move left (`schema`): the same tables, columns, constraints and indexes.
  */
 export const compareBaseline = (databaseUrl: string, schema: string, baselineSql: string) =>

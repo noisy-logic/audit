@@ -18,8 +18,11 @@ import { Refused, unavailable } from "./http.ts"
 /** What the interface asks before it shows anything of AI to a person. */
 export interface Availability {
   readonly available: boolean
-  /** Why not: the workspace has it off, no provider, or the person's role may not use it. */
-  readonly reason: "off" | "no_provider" | "not_allowed" | null
+  /**
+   * Why not: the workspace has it off, no provider, the person's role may not use it, or the
+   * person turned it off for themselves (`opted_out`: only their own switch shows then).
+   */
+  readonly reason: "off" | "no_provider" | "not_allowed" | "opted_out" | null
   /** Each feature, all off when `available` is false. */
   readonly features: Features
   /** Answers may include generated blocks: the workspace's switch and the person's own. */
@@ -125,10 +128,10 @@ export const createAccess = (host: ServerHost, config: Config): Access => {
   const availability = async (userId: string): Promise<Availability> => {
     const found = await check(userId)
     const preferences = await config.preferences(userId)
-    const available = found.reason === null
+    const available = found.reason === null && preferences.enabled
     return {
       available,
-      reason: found.reason,
+      reason: found.reason ?? (preferences.enabled ? null : "opted_out"),
       features: Object.fromEntries(
         FEATURES.map((feature) => [feature, available && found.settings.features[feature]]),
       ) as Features,
@@ -147,11 +150,12 @@ export const createAccess = (host: ServerHost, config: Config): Access => {
       throw unavailable("No AI provider is configured")
     }
     if (!found.settings.features[feature]) throw unavailable(`AI ${feature} is off`)
+    const preferences = await config.preferences(userId)
+    if (!preferences.enabled) throw unavailable("You turned AI off for yourself")
     const budget = found.settings.monthlyTokenBudget
     if (budget !== null && (await usedTokens(userId)) >= budget) {
       throw unavailable("Your monthly AI budget is used up")
     }
-    const preferences = await config.preferences(userId)
     return {
       settings: found.settings,
       provider: found.provider,
