@@ -488,8 +488,10 @@ export const LinkCards = (props: {
     enabled: props.addresses.length > 0,
   }))
   const components = fromStore(enabledComponents)
+  // Data read while on its way suspends the nearest `Suspense`: in a conversation that took the
+  // whole page out of the document while the cards were asked for, and the list lost its place.
   const shown = createMemo(() =>
-    (cards.data ?? []).flatMap((preview) => {
+    (cards.isPending ? [] : (cards.data ?? [])).flatMap((preview) => {
       const drawn = linkCardOwner(components(), preview.key)
       return drawn !== null || preview.view.state === "visible" ? [{ preview, drawn }] : []
     }),
