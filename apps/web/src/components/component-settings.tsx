@@ -6,10 +6,12 @@
  */
 import type { SettingsPanelProps } from "@audit/component-sdk/web"
 import { EmptyState } from "@audit/kit/empty"
-import { PageHeader } from "@audit/kit/page"
 import { page } from "@audit/kit/recipes.ts"
 import { t } from "@lingui/core/macro"
 import { Show } from "solid-js"
+import { localized } from "@audit/web-core/extensions/text"
+import { i18n } from "@audit/web-core/i18n"
+import { SettingsScreen } from "../settings/frame.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { SchemaSettingsForm } from "../store/schema-form.tsx"
 import { ComponentSlot, nameOf, useComponentState } from "./component-slot.tsx"
@@ -55,21 +57,34 @@ export const ComponentSettingsPage = (props: {
     const settings = state.component.contributes.settings
     return settings?.[props.scope] !== undefined || settings?.panels?.includes(props.scope) === true
   }
-  usePageTitle(() => (has() ? t`${name()} settings` : t`No such settings`))
+  const title = () => (has() ? t`${name()} settings` : t`No such settings`)
+  usePageTitle(title)
+  /** The manifest's line, else what the page is for. */
+  const description = () => {
+    const { state } = current()
+    const own =
+      state.status === "off" ? undefined : state.component.contributes.settings?.description
+    if (own !== undefined) return localized(own, i18n.locale)
+    return props.scope === "user"
+      ? t`How ${name()} works for you.`
+      : t`How ${name()} works in the workspace.`
+  }
   return (
-    <div class={page.frame}>
-      <Show
-        when={has()}
-        fallback={
+    <Show
+      when={has()}
+      fallback={
+        <div class={page.frame}>
           <EmptyState
             page
             title={t`No such settings`}
             description={t`This component is not turned on, or has nothing to set here.`}
           />
-        }
-      >
-        <PageHeader title={t`${name()} settings`} />
-        <div class="mt-6 flex flex-col gap-8">
+        </div>
+      }
+    >
+      {/* The frame of every settings page: its width, one line of what it changes, the phone's top bar. */}
+      <SettingsScreen title={title()} description={description()}>
+        <div class="flex flex-col gap-8">
           <SchemaSettingsForm
             componentId={props.componentId}
             scope={props.scope}
@@ -79,7 +94,7 @@ export const ComponentSettingsPage = (props: {
             <ComponentSettingsPanel componentId={props.componentId} scope={props.scope} />
           </Show>
         </div>
-      </Show>
-    </div>
+      </SettingsScreen>
+    </Show>
   )
 }
