@@ -19,6 +19,7 @@ import Ellipsis from "lucide-solid/icons/ellipsis"
 import MessageSquarePlus from "lucide-solid/icons/message-square-plus"
 import PanelRight from "lucide-solid/icons/panel-right"
 import PencilLine from "lucide-solid/icons/pencil-line"
+import Sparkles from "lucide-solid/icons/sparkles"
 import X from "lucide-solid/icons/x"
 import { openContext } from "@audit/web-core/extensions/open-context"
 import type { Editor } from "@tiptap/core"
@@ -67,7 +68,16 @@ export const PaneBar = (bar: {
         field: null,
       })),
     ]
-    return entries.length === 0 ? [] : [{ type: "separator" as const }, ...entries]
+    // Every action on a doc comes from the assistant: one submenu keeps the doc's own actions in
+    // sight; a lone action needs no submenu.
+    return entries.length === 0
+      ? []
+      : [
+          { type: "separator" as const },
+          ...(entries.length === 1
+            ? entries
+            : [{ type: "submenu" as const, label: t`Assistant`, icon: Sparkles, entries }]),
+        ]
   }
   const queryClient = useQueryClient()
   /**
@@ -128,6 +138,8 @@ export const PaneBar = (bar: {
       },
       { label: t`Copy as Markdown`, onSelect: () => void copyWhole(current) },
       ...exportEntries({ kind: "doc", id: current.id, title: current.title }),
+      ...componentEntries(current),
+      // Last, alone: never next to what the pointer reaches for.
       { type: "separator" },
       canDelete()
         ? remove
@@ -136,8 +148,6 @@ export const PaneBar = (bar: {
             label: t`Only the creator or a manager can delete this doc`,
             entries: [remove],
           },
-      // Last: arriving while the menu is open, they move nothing the pointer is on.
-      ...componentEntries(current),
     ]
   }
   return (

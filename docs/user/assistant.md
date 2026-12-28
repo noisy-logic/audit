@@ -113,21 +113,24 @@ feature (editor, chat, board) is on; they appear and disappear without a reload 
 you change that.
 
 - **Texts** (docs, task descriptions, comments): select text and open **More actions** in the
-  selection bar, or open the text's menu (a doc's **Actions** menu, the menu under a description
-  or comment being written) for the whole text. **Rewrite**, **Make shorter**, **Fix spelling and
-  grammar**, **Translate** (pick the language in the result) and **Summarize**. The result shows
+  selection bar, or open the text's menu (**Assistant** in a doc's **Actions** menu, the menu
+  under a description or comment being written) for the whole text. **Rewrite**, **Make
+  shorter**, **Fix spelling and grammar**, **Translate** (pick the language in the result) and
+  **Summarize**. The result shows
   under the text while the text you selected stays marked, and nothing changes until you choose:
   **Replace**, **Insert below**, **Copy**, **Try again** or **Discard** (Escape also discards and
   selects the text again). Replace and Insert below are one step of Undo. If the selected text
   changed in the meantime, by you or someone else editing the doc, Replace is not offered, so
   nobody's edit is written over. A summary is never put in place of the text.
-- **Link unlinked mentions** (a doc's menu) finds other docs you can see and edit that name the doc
-  (its title or an alias) in plain text, lets the model drop the ones that mean something else,
+- **Link unlinked mentions** (**Assistant** in a doc's menu) finds other docs you can see and edit
+  that name the doc (its title or an alias) in plain text, lets the model drop the ones that mean
+  something else,
   and proposes each remaining one as a link. Approving a proposal links the first mention in that
   doc, exactly as the doc's unlinked-mentions section does, and checks that you may still edit it.
   Docs you cannot see are never read or sent to the model.
-- **Continue writing** and **Extract tasks** (a doc's menu) ask the assistant in the panel, as your
-  own question, to write on from where the doc ends or to find its action items. The addition comes
+- **Continue writing** and **Extract tasks** (**Assistant** in a doc's menu) ask the assistant in
+  the panel, as your own question, to write on from where the doc ends or to find its action
+  items. The addition comes
   as a change to the doc, each action item as a task; nothing changes until you approve it.
 - **Chat**: **Summarize the conversation** (a channel's menu, or beside the message field of a
   channel or a thread) reads the last 40 messages of the channel, or of the thread, and answers in
