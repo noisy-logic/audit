@@ -44,7 +44,8 @@ and **Delete**. Deleting a calendar deletes its events with it.
 - **Offline**, a calendar you already looked at keeps showing its events. A calendar the browser
   has not stored yet says so, and opens by itself once you are back online.
 - **Busy days**: a day shows three rows of all-day events and tasks, then **+N more**; the tasks
-  due on one day share one chip ("12 due"). Both open that day's list, so the hours stay in view.
+  due on one day share one chip ("12 due"), always in the top row. Both open that day's list, so
+  the hours stay in view. Events at the same time overlap a little, each title where it starts.
   In the agenda, a day's events come first and its tasks are one row that opens. A task shows its
   title first, then its number: `#76` in its project's calendar, `engineering#76` where projects
   mix.

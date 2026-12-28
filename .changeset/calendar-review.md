@@ -5,7 +5,8 @@
 The calendar after its first review:
 
 - **Busy weeks keep their hours in view.** A day shows three rows of all-day events and tasks, then
-  **+N more**; tasks due on one day share one chip ("12 due"). Both open the day's list. The agenda
+  **+N more**; tasks due on one day share one chip ("12 due"), always in the top row. Both open
+  the day's list. Events at the same time overlap a little, so each title shows where it starts. The agenda
   lists a day's events first and its tasks as one row that opens.
 - **Tasks read by their title**, then their number: `#76` inside the project, `engineering#76`
   where projects mix.
@@ -20,7 +21,8 @@ The calendar after its first review:
   Alt+arrows move an event and focus stays on it, and the move is read out. After deleting an
   event, focus returns to the calendar. **Calendar keys** lists the keys. The date picker opens on
   the chosen day and keeps Tab inside it.
-- **Short of room**, the list of calendars opens as a sheet and the date arrows get a row of their
-  own, so nothing overlaps.
+- **Short of room**, the list of calendars opens as a sheet, the date arrows get a row of their
+  own, the dates are written shorter and the agenda puts each time over its title, so nothing
+  overlaps or is cut.
 - The line for now is in the accent colour, chips keep their edges in high-contrast mode, and
   **Schedule an event** in a task looks like the panel's other add rows.

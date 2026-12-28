@@ -59,15 +59,26 @@ export const formatDay = (
 }
 
 /** The title of what a view shows: a month, a week's range, a day. */
-export const formatRange = (first: string, last: string, locale: string): string => {
-  if (first === last) return formatDay(first, locale, "full")
+export const formatRange = (
+  first: string,
+  last: string,
+  locale: string,
+  /** For a phone's row: `Tue, Dec 29`, `Dec 28 – Jan 3`, `Dec 2026`. */
+  short = false,
+): string => {
+  if (first === last) return formatDay(first, locale, short ? "short" : "full")
   if (first.endsWith("-01") && last === addDays(addMonths(first, 1), -1)) {
-    return formatter(locale, "UTC", { month: "long", year: "numeric" }).format(dateOf(first))
+    return formatter(locale, "UTC", { month: short ? "short" : "long", year: "numeric" }).format(
+      dateOf(first),
+    )
   }
-  return formatter(locale, "UTC", { month: "short", day: "numeric", year: "numeric" }).formatRange(
-    dateOf(first),
-    dateOf(last),
-  )
+  return formatter(
+    locale,
+    "UTC",
+    short
+      ? { month: "short", day: "numeric" }
+      : { month: "short", day: "numeric", year: "numeric" },
+  ).formatRange(dateOf(first), dateOf(last))
 }
 
 /** `30 min`, `2 h`, `1 d`: how long before an event a reminder rings. */

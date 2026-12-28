@@ -40,6 +40,11 @@
   min-width: 0;
 }
 
+/* On a row of its own (short of room) it is a row of the page's column: it must not grow. */
+.cal-screen > .cal-nav {
+  flex: none;
+}
+
 .cal-nav > :not(.cal-range) {
   flex: none;
 }
@@ -56,6 +61,21 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* A phone's row says the range without the year and the weekday's whole name. */
+.cal-range-short {
+  display: none;
+}
+
+@container (max-width: 520px) {
+  .cal-range-long {
+    display: none;
+  }
+
+  .cal-range-short {
+    display: inline;
+  }
 }
 
 /* The four views side by side while the row has room, one picker when it has not. */
@@ -136,11 +156,22 @@
   margin-top: 4px;
 }
 
+/* The sidebar's group labels: 13 px, medium, subtle. */
 .cal-list-heading {
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  font-weight: var(--font-weight-semibold);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-medium);
   color: var(--fg-subtle);
+}
+
+/* The switch reads as one of the list's rows: their size, their inset. */
+.cal-list-switch {
+  padding-inline: 6px;
+}
+
+.cal-list-switch label {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
 }
 
 .cal-list-row {
@@ -267,12 +298,29 @@
   color: var(--fg);
 }
 
-/* A task's ref after its title: `#76`, or `engineering#76` where projects mix. */
+/*
+ * A task's ref after its title: `#76`, or `engineering#76` where projects mix. Short of room it
+ * gives way first, so the title still reads.
+ */
 .cal-chip-ref {
-  flex: none;
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--fg-subtle);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* A bar too narrow for title and ref keeps the title; the ref is still in its name. */
+.cal-bar {
+  container-type: inline-size;
+}
+
+@container (max-width: 160px) {
+  .cal-bar .cal-chip-ref {
+    display: none;
+  }
 }
 
 .cal-agenda-row .cal-chip-ref {
@@ -291,7 +339,7 @@
  */
 .cal-chip-text {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-content: flex-start;
   column-gap: 6px;
@@ -682,11 +730,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cal-cell[data-outside] .cal-daynum {
+.cal-cell[data-outside] .cal-daynum:not([aria-current="date"]) {
   color: var(--fg-subtle);
 }
 
-.cal-daynum:hover,
+.cal-daynum:not([aria-current="date"]):hover,
 .cal-more:hover {
   background: var(--tint);
 }
@@ -1312,14 +1360,8 @@
   color: var(--fg-subtle);
 }
 
-/* Phones: the list above the board, the agenda's time over its title, larger targets. */
-
-@media (max-width: 639px) {
-  .cal-range {
-    font-size: var(--text-base);
-    line-height: var(--text-base--line-height);
-  }
-
+/* Short of room (a phone, a tablet beside the list): the agenda's time over its title. */
+@container (max-width: 600px) {
   .cal-agenda-day {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
@@ -1348,6 +1390,19 @@
 
   .cal-agenda-place {
     display: none;
+  }
+
+  .cal-agenda-row .cal-chip-ref {
+    grid-column: 2;
+  }
+}
+
+/* Phones: larger targets, the hours narrower. */
+
+@media (max-width: 639px) {
+  .cal-range {
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
   }
 
   .cal-time-head,

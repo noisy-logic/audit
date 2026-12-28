@@ -146,6 +146,9 @@ const shiftKey = (event: KeyboardEvent, view: CalendarView): EntryShift | undefi
   }
 }
 
+/** How far a timed block reaches over the busy columns to its right, in its own widths. */
+const CASCADE = 1.7
+
 const TIMED_KEYS =
   "Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowUp Alt+Shift+ArrowDown"
 const DAY_KEYS = "Alt+ArrowLeft Alt+ArrowRight"
@@ -626,8 +629,9 @@ const TimeGrid = (props: BoardContext) => {
                           top: `${(placed.entry.startMinute / 60) * HOUR}px`,
                           height: `${height()}px`,
                           "inset-inline-start": `${(placed.column / placed.columns) * 100}%`,
-                          width: `${(placed.span / placed.columns) * 100}%`,
-                          // Later columns lie over the earlier ones they overlap.
+                          // Wider than its columns, under the later ones it overlaps: a crowded
+                          // hour still shows each title where its event starts, before the next.
+                          width: `${(Math.min(placed.columns - placed.column, placed.span * CASCADE) / placed.columns) * 100}%`,
                           "z-index": placed.column + 1,
                         }}
                       >

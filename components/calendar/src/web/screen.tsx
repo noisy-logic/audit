@@ -333,7 +333,12 @@ const CalendarList = (props: {
         )}
       </For>
       <div class="cal-list-group">
-        <Toggle label={t("showTasks")} checked={tasks()} onChange={setShowTasks} />
+        <Toggle
+          class="cal-list-switch"
+          label={t("showTasks")}
+          checked={tasks()}
+          onChange={setShowTasks}
+        />
       </div>
       <Show when={props.mayCreate}>
         <Button
@@ -647,7 +652,8 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
         onClick={() => go({ date: stepAnchor(view(), anchor(), 1) })}
       />
       <h2 class="cal-range" aria-live="polite">
-        {title()}
+        <span class="cal-range-long">{title(false)}</span>
+        <span class="cal-range-short">{title(true)}</span>
       </h2>
     </div>
   )
@@ -694,15 +700,16 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
     onCleanup(() => document.removeEventListener("keydown", keydown))
   })
 
-  const title = () => {
+  const title = (short: boolean) => {
     const first = range().first
     if (view() === "month")
       return formatRange(
         anchor().slice(0, 7) + "-01",
         addDays(addDays(anchor().slice(0, 7) + "-01", 32).slice(0, 7) + "-01", -1),
         context.locale,
+        short,
       )
-    return formatRange(first, addDays(first, range().count - 1), context.locale)
+    return formatRange(first, addDays(first, range().count - 1), context.locale, short)
   }
   const mayCreateCalendar = () => props.project === undefined
 
