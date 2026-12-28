@@ -7,12 +7,4 @@
  * Remove a spec from the list in the change that brings its screen. The list is empty once the
  * last screen of the rebuild is in, and then goes with its test.
  */
-export const PENDING_SPECS: ReadonlyArray<string> = [
-  "a11y.e2e.ts",
-  "ai-generative.e2e.ts",
-  "ai.e2e.ts",
-  "components-places.e2e.ts",
-  "cross-references.e2e.ts",
-  "daily-notes-screens.e2e.ts",
-  "reference-matrix.e2e.ts",
-]
+export const PENDING_SPECS: ReadonlyArray<string> = ["ai-generative.e2e.ts", "ai.e2e.ts"]

@@ -50,6 +50,8 @@ export interface TestContext {
   readonly toasts: Array<ToastOptions>
   /** Paths `navigate` and `open` went to. */
   readonly visited: Array<string>
+  /** The daily notes `openDailyNote` opened, in order. */
+  readonly dailyNotes: Array<{ readonly date: string; readonly projectId: string | null }>
   /** Delivers `data` on `topic` as the component's server would. */
   readonly publish: (topic: string, data: unknown) => void
   readonly setTheme: (theme: "light" | "dark") => void
@@ -83,6 +85,7 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
   const componentId = options.componentId ?? "test"
   const toasts: Array<ToastOptions> = []
   const visited: Array<string> = []
+  const dailyNotes: Array<{ readonly date: string; readonly projectId: string | null }> = []
   const handlers = new Map<string, Set<(data: unknown) => void>>()
   const theme = writable<"light" | "dark">("light")
   const availability = writable<unknown>(options.availability ?? null)
@@ -159,6 +162,9 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
       if (href !== undefined) visited.push(href)
     },
     itemHref,
+    openDailyNote: async (date, open) => {
+      dailyNotes.push({ date, projectId: open?.projectId ?? null })
+    },
     withProof: (_action, request) => request({ "reauth-proof": "test-proof" }),
     availability,
     links: {
@@ -203,6 +209,7 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
     context,
     toasts,
     visited,
+    dailyNotes,
     publish: (topic, data) => {
       for (const handler of handlers.get(topic) ?? []) handler(data)
     },

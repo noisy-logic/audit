@@ -11,7 +11,7 @@ import { SkeletonText } from "@audit/kit/skeleton"
 import { callApi } from "@audit/web-core/api"
 import { backlinksQuery, docQuery } from "@audit/web-core/docs/queries"
 import { docsSideView, rightViews } from "@audit/web-core/docs/workspace-layout"
-import { backlinkHref, docHref } from "@audit/web-core/entity-links"
+import { docHref } from "@audit/web-core/entity-links"
 import { queryOptions } from "@audit/web-core/query"
 import { plural, t } from "@lingui/core/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -21,8 +21,9 @@ import FileClock from "lucide-solid/icons/file-clock"
 import Link from "lucide-solid/icons/link"
 import ListTree from "lucide-solid/icons/list-tree"
 import MessageSquare from "lucide-solid/icons/message-square"
-import { createMemo, For, Show, Suspense, type Accessor, type JSX } from "solid-js"
+import { createMemo, createUniqueId, For, Show, Suspense, type Accessor, type JSX } from "solid-js"
 import { ComponentSideView } from "../components/places.tsx"
+import { BacklinkList } from "../editor/backlinks.tsx"
 import { fromStore } from "../lib/reactive.ts"
 import { navIcon } from "../shell/nav.ts"
 import { CommentsView } from "./comments/comments-view.tsx"
@@ -125,7 +126,6 @@ const Snippet = (props: { readonly snippet: string; readonly text: string }) => 
 }
 
 const Backlinks = (props: { docId: DocId }) => {
-  const links = useQuery(() => backlinksQuery(props.docId as EntityId))
   const unlinked = useQuery(() => unlinkedQuery(props.docId))
   const queryClient = useQueryClient()
   // One click turns the source's first mention into a `[[wikilink]]`; both lists follow.
@@ -141,46 +141,19 @@ const Backlinks = (props: { docId: DocId }) => {
       })
     },
   }))
+  const linkedId = createUniqueId()
+  const unlinkedId = createUniqueId()
   return (
     <div class="flex flex-col">
-      <section aria-label={t`Linked mentions`}>
-        <h3 class={sectionTitle}>{t`Linked mentions`}</h3>
-        <Show when={links.isSuccess} fallback={<Empty>{t`Loading…`}</Empty>}>
-          <Show
-            when={(links.data ?? []).some((group) => group.items.length > 0)}
-            fallback={<Empty>{t`Nothing links here yet.`}</Empty>}
-          >
-            <ul>
-              <For each={(links.data ?? []).flatMap((group) => group.items)}>
-                {(link) => {
-                  const href = backlinkHref(link)
-                  return (
-                    <li>
-                      <Show
-                        when={href}
-                        fallback={
-                          <div class={entry}>
-                            <span class="w-full truncate font-medium">{link.sourceTitle}</span>
-                          </div>
-                        }
-                      >
-                        {(path) => (
-                          <a href={path()} class={entry}>
-                            <span class="w-full truncate font-medium">{link.sourceTitle}</span>
-                            <span class="line-clamp-2 text-xs text-fg-subtle">{link.snippet}</span>
-                          </a>
-                        )}
-                      </Show>
-                    </li>
-                  )
-                }}
-              </For>
-            </ul>
-          </Show>
-        </Show>
+      <section aria-labelledby={linkedId}>
+        <h3 id={linkedId} class={sectionTitle}>{t`Linked mentions`}</h3>
+        <BacklinkList
+          entityId={props.docId as EntityId}
+          empty={(loading) => <Empty>{loading ? t`Loading…` : t`Nothing links here yet.`}</Empty>}
+        />
       </section>
-      <section aria-label={t`Unlinked mentions`}>
-        <h3 class={sectionTitle}>{t`Unlinked mentions`}</h3>
+      <section aria-labelledby={unlinkedId}>
+        <h3 id={unlinkedId} class={sectionTitle}>{t`Unlinked mentions`}</h3>
         <Show when={unlinked.isSuccess} fallback={<Empty>{t`Loading…`}</Empty>}>
           <Show
             when={(unlinked.data ?? []).length > 0}

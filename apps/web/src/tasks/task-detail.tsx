@@ -1,5 +1,5 @@
 import type { Member } from "@audit/domain/identity/schema"
-import type { ColumnId, LabelId, TaskId, UserId } from "@audit/domain/ids"
+import type { ColumnId, EntityId, LabelId, TaskId, UserId } from "@audit/domain/ids"
 import type { Label } from "@audit/domain/projects/schema"
 import { roleAtLeast } from "@audit/domain/roles"
 import { normalizeTag } from "@audit/domain/tags/schema"
@@ -49,6 +49,7 @@ import {
   type TaskPatch,
 } from "@audit/web-core/tasks/update"
 import { watchUnsentWrites } from "@audit/web-core/writes"
+import { backlinksQuery } from "@audit/web-core/docs/queries"
 import { errorKind } from "@audit/web-core/errors"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
@@ -63,9 +64,11 @@ import {
   createSignal,
   createUniqueId,
   For,
+  lazy,
   onCleanup,
   onMount,
   Show,
+  Suspense,
   useContext,
   type JSX,
 } from "solid-js"
@@ -110,6 +113,27 @@ const Section = (props: {
     {props.children}
   </section>
 )
+
+// Loaded once something links to the task: most tasks have no backlinks, and the board pays for none.
+const BacklinkList = lazy(() =>
+  import("../editor/backlinks.tsx").then((module) => ({ default: module.BacklinkList })),
+)
+
+/** Docs, messages, comments and events that link to the task; nothing while none does. */
+const LinkedFrom = (props: { taskId: TaskId }) => {
+  const links = useQuery(() => backlinksQuery(props.taskId as EntityId))
+  return (
+    // Not read while pending: that would take the task off the page until the answer is in.
+    <Show when={links.isSuccess && links.data.some((group) => group.items.length > 0)}>
+      <Section title={t`Linked from`}>
+        {/* A boundary of its own: its code comes late, and the task stays on the page meanwhile. */}
+        <Suspense>
+          <BacklinkList entityId={props.taskId as EntityId} empty={() => null} class="-mx-2" />
+        </Suspense>
+      </Section>
+    </Show>
+  )
+}
 
 /** Priority options with the bars the card shows. */
 const priorityOptions = () =>
@@ -255,6 +279,7 @@ export const TaskDetailView = (props: TaskDetailProps) => {
           online={online()}
         />
         <Links task={props.task} editable={editable() && online()} />
+        <LinkedFrom taskId={props.task.id} />
         <ComponentSections on="task" id={props.task.id} projectId={props.task.projectId} />
         <Comments
           task={props.task}

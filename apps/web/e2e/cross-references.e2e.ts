@@ -46,7 +46,7 @@ const importDoc = (page: Page, parentId: string, title: string, markdown: string
 const backlinksOf = (page: Page, id: string) =>
   api<ReadonlyArray<Backlink>>(page.request, "GET", `/api/entities/${id}/backlinks`)
 
-/** Opens one of the doc panel's views (Backlinks, Outgoing links, Versions…). */
+/** Opens one of the side pane's views (Backlinks, Links, History…). */
 const openPanel = async (page: Page, name: string) => {
   await page.getByRole("tab", { name, exact: true }).click()
 }
@@ -74,8 +74,8 @@ test("backlinks and outgoing links list each other, and hovering a link previews
   await chip.hover()
   await expect(page.getByText("Preview body of the target.")).toBeVisible()
 
-  await openPanel(page, "Outgoing links")
-  const outgoing = page.getByRole("region", { name: "Outgoing links" })
+  await openPanel(page, "Links")
+  const outgoing = page.getByRole("tabpanel", { name: "Links" })
   await expect(outgoing.getByRole("link", { name: target.title })).toBeVisible()
 
   await page.goto(`/p/${project.slug}/docs/${target.id}`)
@@ -88,7 +88,10 @@ test("a moved target keeps its links; a deleted one leaves its text without a li
   page,
 }) => {
   const project = await createProject(page)
-  const folder = await createDoc(page, project.id, unique("Folder"))
+  const folder = await api<CreatedDoc>(page.request, "POST", "/api/folders", {
+    parentId: project.id,
+    title: unique("Folder"),
+  })
   const target = await createDoc(page, project.id, unique("Moving target"))
   const source = await importDoc(
     page,
@@ -137,12 +140,19 @@ test("a task embedded from the slash menu shows as a card that opens the task", 
   await editor.click()
   await page.keyboard.type("/ticket")
   await page.keyboard.press("Enter")
-  await page.getByLabel("Task ref").fill(task.ref)
-  await page.getByRole("button", { name: "Embed", exact: true }).click()
+  // The command opens the embed picker, which finds the task by its reference.
+  await page.keyboard.type(task.ref)
+  await page
+    .getByRole("option", { name: new RegExp(taskTitle) })
+    .first()
+    .click()
 
-  const card = editor.getByRole("link", { name: task.ref, exact: true })
+  const card = editor
+    .locator("[data-block-card]")
+    .getByRole("link", { name: taskTitle, exact: true })
   await expect(card).toBeVisible()
-  await expect(editor).toContainText(taskTitle)
+  // Inside its own project the card names the task by its number.
+  await expect(editor.locator("[data-block-card]")).toContainText(`#${task.number}`)
   await card.click()
   await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/t/${task.number}$`))
 })
@@ -200,7 +210,8 @@ test("restoring a version brings its links back to the target's backlinks", asyn
   const editor = page.locator(".ProseMirror").first()
   await expect(editor.locator("a[data-link-chip]").first()).toBeVisible()
   await expect(editor).toHaveAttribute("contenteditable", "true")
-  await editor.click()
+  // At the line's start, away from the link, which a click would follow.
+  await editor.click({ position: { x: 2, y: 4 } })
   await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.press("Backspace")
   await page.keyboard.type("No links any more")
@@ -209,9 +220,10 @@ test("restoring a version brings its links back to the target's backlinks", asyn
     .toBe(0)
 
   // Restore the named version from the panel.
-  await openPanel(page, "Versions")
+  await openPanel(page, "History")
   await page.getByRole("button", { name: /With the link/ }).click()
   await page.getByRole("button", { name: "Restore this version" }).click()
+  await page.getByRole("button", { name: "Restore", exact: true }).click()
   await expect(editor.locator("a[data-link-chip]").first()).toHaveText(target.title, {
     timeout: 20_000,
   })

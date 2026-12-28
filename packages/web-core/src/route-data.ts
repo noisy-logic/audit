@@ -10,7 +10,9 @@ import type { BoardPage, ListTasksQuery } from "@audit/domain/tasks/schema"
 import { readSlug } from "@audit/domain/projects/refs"
 import type { ChannelId, MessageId } from "@audit/domain/ids"
 import { callApi } from "./api.ts"
+import { chatLandingChannelId, readLastChannel } from "./chat/model.ts"
 import { channelQuery, channelsQuery } from "./chat/queries.ts"
+import { channelHref } from "./entity-links.ts"
 import { homeTasksQuery } from "./home.ts"
 import {
   boardViewQuery,
@@ -238,6 +240,22 @@ export const loadDoc = (
 /** Chat's list of conversations, beside every chat page. */
 export const loadChat = (queryClient: QueryClient): Promise<void> =>
   settled([queryClient.ensureQueryData({ ...channelsQuery, retry: false })])
+
+/**
+ * Where `/chat` lands on a wide screen: the last conversation, else the first one listed;
+ * `undefined` without any, or when the list cannot be read (the page says so).
+ */
+export const chatLandingHref = async (queryClient: QueryClient): Promise<string | undefined> => {
+  const channels = await queryClient
+    .ensureQueryData({ ...channelsQuery, retry: false })
+    .catch(() => undefined)
+  if (channels === undefined) return undefined
+  const id = chatLandingChannelId(
+    channels.filter((channel) => channel.archivedAt === null),
+    readLastChannel(),
+  )
+  return id === undefined ? undefined : channelHref(id)
+}
 
 /**
  * A conversation: its header, the list beside it, and the newest page of its messages (or the run

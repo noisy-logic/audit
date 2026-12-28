@@ -10,6 +10,7 @@ import { attr, childrenOf, isJsonNode, stringAttr, type JsonNode } from "@audit/
 import { cx } from "@audit/kit/recipes.ts"
 import { externalAddresses } from "@audit/web-core/editor/link-cards"
 import { followLink, linkTarget } from "@audit/web-core/links"
+import { t } from "@lingui/core/macro"
 import { useNavigate } from "@tanstack/solid-router"
 import {
   createContext,
@@ -130,15 +131,28 @@ const renderText = (node: JsonNode): JSX.Element => {
   return parts
 }
 
-/** A checklist item in the editor's markup; its read-only box is named by the item's text. */
+const hasText = (node: JsonNode): boolean =>
+  node.text === undefined ? childrenOf(node).some(hasText) : node.text.trim() !== ""
+
+/**
+ * A checklist item in the editor's markup; its read-only box is named by the item's text, or says
+ * the item is empty (a template's blank line), so it is never nameless.
+ */
 const renderTaskItem = (node: JsonNode, variant: RichTextVariant): JSX.Element => {
   const id = createUniqueId()
   const checked = attr(node, "checked") === true
   const children = renderNodes(childrenOf(node), variant)
+  const named = hasText(node)
   return (
     <li data-type="taskItem" data-checked={checked ? "true" : "false"}>
       <span data-task-check="">
-        <input type="checkbox" checked={checked} disabled aria-labelledby={id} />
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled
+          aria-labelledby={named ? id : undefined}
+          aria-label={named ? undefined : t`Empty checklist item`}
+        />
       </span>
       <div id={id}>{children}</div>
     </li>

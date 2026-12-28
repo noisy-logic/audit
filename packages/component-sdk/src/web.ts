@@ -146,6 +146,11 @@ export interface ConfirmOptions {
   readonly danger?: boolean
 }
 
+/** Whose daily note `openDailyNote` opens: a project's, or the person's own without one. */
+export interface DailyNoteOptions {
+  readonly projectId?: string
+}
+
 /** What a reference to an item gives: enough to link to it without knowing its kind. */
 export interface ItemReference {
   readonly id: string
@@ -290,6 +295,13 @@ export interface WebContext {
   readonly open: (target: string | ItemReference) => void
   /** Where an item opens, `undefined` when it has no page or the person may not see it. */
   readonly itemHref: (item: ItemReference) => string | undefined
+  /**
+   * Opens the daily note of `date` (`YYYY-MM-DD`): the person's own, or with `projectId` the
+   * project's shared one. The first time, the app makes it from the daily template in the "Daily
+   * notes" folder. Rejects when the server refuses (the project's daily notes are off, or the
+   * person may not write there).
+   */
+  readonly openDailyNote: (date: string, options?: DailyNoteOptions) => Promise<void>
   /**
    * Runs `request` and, when the server asks the person to confirm it is them, asks, then runs it
    * once more with the `Reauth-Proof` header. Rejects when they cancel.

@@ -155,7 +155,8 @@ export const backlinkHref = (item: Backlink): string | undefined => {
       return undefined
     }
     default:
-      return itemRouteOf(item.sourceType)?.href({ id: item.sourceId })
+      // A feature whose web half has not registered yet: the path its server resolved.
+      return itemRouteOf(item.sourceType)?.href({ id: item.sourceId }) ?? item.href
   }
 }
 

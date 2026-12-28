@@ -18,8 +18,12 @@ import type {
 import { ComponentApiError } from "@audit/component-sdk/web"
 import { ReauthAction } from "@audit/domain/auth/schema"
 import type { EnabledComponent } from "@audit/domain/components/schema"
+import type { ProjectId } from "@audit/domain/ids"
 import type { QueryClient } from "@tanstack/query-core"
 import { Schema } from "effect"
+import { callApi } from "../api.ts"
+import { placeNewDoc } from "../docs/new-docs.ts"
+import { docHref } from "../entity-links.ts"
 import { takePreloaded } from "../preload.ts"
 import { withProof } from "../reauth.ts"
 import { toast } from "../toast.ts"
@@ -195,6 +199,20 @@ export const createWebContext = (
     if (href !== undefined && href.startsWith("/") && !href.startsWith("//")) deps.navigate(href)
   },
   itemHref: itemHrefOf,
+  openDailyNote: async (date, options) => {
+    const doc = await callApi((api) =>
+      api.docs.openDaily({
+        payload: {
+          date,
+          ...(options?.projectId === undefined
+            ? {}
+            : { projectId: options.projectId as ProjectId }),
+        },
+      }),
+    )
+    placeNewDoc(deps.queryClient, doc)
+    deps.navigate(docHref(doc.id, null))
+  },
   withProof: (action, request) => {
     if (!Schema.is(ReauthAction)(action))
       return Promise.reject(new Error(`${action} is not an action the server confirms`))

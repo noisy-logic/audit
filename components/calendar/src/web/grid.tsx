@@ -425,11 +425,11 @@ const DayHeading = (props: { readonly board: BoardContext; readonly day: string 
     data-today={props.day === props.board.today ? "" : undefined}
     data-weekend={isWeekend(props.day) ? "" : undefined}
     aria-current={props.day === props.board.today ? "date" : undefined}
-    aria-label={`${formatDay(props.day, props.board.locale, "weekday")} ${formatDay(props.day, props.board.locale, "number")}, ${formatDay(props.day, props.board.locale, "monthYear")}`}
     onClick={() => props.board.onDay(props.day)}
   >
-    <span class="cal-dayhead-name">{formatDay(props.day, props.board.locale, "weekday")}</span>
+    <span class="cal-dayhead-name">{formatDay(props.day, props.board.locale, "weekday")}</span>{" "}
     <span class="cal-dayhead-number">{formatDay(props.day, props.board.locale, "number")}</span>
+    <span class="cal-sr-only"> {formatDay(props.day, props.board.locale, "monthYear")}</span>
   </button>
 )
 
