@@ -105,7 +105,10 @@ test("an event's details link what the app's picker gives, open its items and re
 
   buttonNamed(shown.element, "Link a task or doc")!.click()
   await settle()
-  expect(shown.picks).toEqual([{ types: ["task", "doc"], title: "Link a task or doc" }])
+  // What is linked already is not offered again.
+  expect(shown.picks).toEqual([
+    { types: ["task", "doc"], title: "Link a task or doc", linked: [DOC] },
+  ])
   expect(writes).toEqual([
     { path: `/events/${EVENT}/links`, body: { kind: "task", targetId: TASK } },
   ])

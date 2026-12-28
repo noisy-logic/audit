@@ -16,9 +16,16 @@ const hrefOf = (link: EventLink): string | undefined =>
 /** The kinds the picker offers, by the item type the app's search names them. */
 const PICKED_KINDS: Readonly<Record<string, EventLinkKind>> = { task: "task", doc: "doc" }
 
-/** Asks the person for a task or doc to link; `null` when they closed the picker. */
-export const pickLink = async (context: WebContext, title: string): Promise<EventLink | null> => {
-  const picked = await context.pickItem({ types: Object.keys(PICKED_KINDS), title })
+/**
+ * Asks the person for a task or doc to link, of those not linked yet; `null` when they closed the
+ * picker.
+ */
+export const pickLink = async (
+  context: WebContext,
+  title: string,
+  linked: ReadonlyArray<string>,
+): Promise<EventLink | null> => {
+  const picked = await context.pickItem({ types: Object.keys(PICKED_KINDS), title, linked })
   const kind = picked === null ? undefined : PICKED_KINDS[picked.type]
   return picked === null || kind === undefined ? null : { kind, id: picked.id, title: picked.title }
 }
@@ -70,6 +77,8 @@ export const LinkedItems = (props: {
 /** The button that opens the picker; `onPick` gets the item, unless it is linked already. */
 export const LinkButton = (props: {
   readonly links: ReadonlyArray<EventLink>
+  /** Linked too, though not in `links` (the item a new event is scheduled for). */
+  readonly also?: ReadonlyArray<string>
   readonly onPick: (link: EventLink) => void
 }) => {
   const { context, t } = useCalendar()
@@ -79,7 +88,10 @@ export const LinkButton = (props: {
       icon={Link2}
       class="cal-link-add"
       onClick={async () => {
-        const link = await pickLink(context, t("linkItem"))
+        const link = await pickLink(context, t("linkItem"), [
+          ...props.links.map((kept) => kept.id),
+          ...(props.also ?? []),
+        ])
         if (link !== null && !props.links.some((kept) => kept.id === link.id)) props.onPick(link)
       }}
     >

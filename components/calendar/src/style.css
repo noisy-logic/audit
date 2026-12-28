@@ -73,6 +73,12 @@
     display: none;
   }
 
+  /* Never cut: short as it is, it wraps under the arrows sooner than it loses its end. */
+  .cal-range {
+    white-space: normal;
+    overflow: visible;
+  }
+
   .cal-range-short {
     display: inline;
   }
@@ -1453,4 +1459,41 @@
   .cal-list-toggle {
     min-height: 44px;
   }
+}
+
+/* Forced colours drop the accent's fill: today keeps an edge of the text's colour. */
+@media (forced-colors: active) {
+  .cal-dayhead[data-today] .cal-dayhead-number,
+  .cal-daynum[aria-current="date"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+
+  .cal-agenda-date[data-today] .cal-agenda-number {
+    text-decoration: underline;
+  }
+}
+
+/* Where an event's sheet starts reading; focus there draws nothing. */
+.cal-sheet-start {
+  outline: none;
+}
+
+/* The event's own times, in its own zone, under the reader's. */
+.cal-detail-also {
+  display: block;
+}
+
+/* "Task  engineering#12 Review data retention  Linked when saved" under Scheduled for. */
+.cal-scheduled-for {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+}
+
+/* Go to a date: the field above the month. */
+.cal-goto {
+  margin-bottom: 12px;
 }

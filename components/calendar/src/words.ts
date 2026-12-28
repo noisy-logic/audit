@@ -9,17 +9,17 @@ const WORDS: Readonly<
   Record<Locale, Readonly<Record<"invited" | "changed" | "reminder", string>>>
 > = {
   en: {
-    invited: "You were invited to an event",
+    invited: "You are invited: {title}",
     changed: "An event you were invited to changed",
     reminder: "Starts at {time} (UTC)",
   },
   es: {
-    invited: "Te invitaron a un evento",
+    invited: "Te invitaron: {title}",
     changed: "Cambió un evento al que te invitaron",
     reminder: "Empieza a las {time} (UTC)",
   },
   "pt-BR": {
-    invited: "Você foi convidado para um evento",
+    invited: "Você foi convidado: {title}",
     changed: "Um evento para o qual você foi convidado mudou",
     reminder: "Começa às {time} (UTC)",
   },
@@ -37,11 +37,14 @@ export const notificationBody = (
   locale: string | undefined,
   what: "invited" | "changed" | "reminder",
   startsAt?: Date,
+  title = "",
 ): string =>
-  WORDS[localeOf(locale)][what].replace(
-    "{time}",
-    startsAt === undefined ? "" : startsAt.toISOString().slice(0, 16).replace("T", " "),
-  )
+  WORDS[localeOf(locale)][what]
+    .replace(
+      "{time}",
+      startsAt === undefined ? "" : startsAt.toISOString().slice(0, 16).replace("T", " "),
+    )
+    .replace("{title}", title)
 
 /** A notification title as the host takes it: one line of at most 200 characters. */
 export const notificationTitle = (title: string): string =>

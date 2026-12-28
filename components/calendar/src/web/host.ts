@@ -9,7 +9,7 @@ export interface CalendarHost {
   /** Requests `/api/components/calendar<path>`, one of the calendar's own routes. */
   readonly fetch: (path: string, init?: RequestInit) => Promise<Response>
   /**
-   * The full address of one of the calendar's pages, such as `/?event=<id>` (the paths its items
+   * The full address of one of the calendar's pages, such as `/event/<id>` (the paths its items
    * and notifications open), for links people copy.
    */
   readonly pageUrl: (path: string) => string

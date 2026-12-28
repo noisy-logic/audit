@@ -636,10 +636,8 @@ describe("search, links and names", () => {
   const hits = async (q: string, types: string) =>
     (await searchAs(owner, q, types)).map((hit) => [hit.type, hit.url])
 
-  test("an event opens its details on its day, a calendar opens itself", async () => {
-    expect(await hits("Quokkaevent", "event")).toEqual([
-      ["event", `/x/calendar/?event=${eventId}&date=2026-03-01`],
-    ])
+  test("an event opens its own page, a calendar opens itself", async () => {
+    expect(await hits("Quokkaevent", "event")).toEqual([["event", `/x/calendar/event/${eventId}`]])
     expect(await hits("Quokkacal", "calendar")).toEqual([
       ["calendar", `/x/calendar/?calendar=${calendarId}`],
     ])

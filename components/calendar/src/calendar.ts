@@ -40,6 +40,7 @@ import type {
   DueTask,
   EventInput,
   EventLink,
+  ScheduleTarget,
   EventLinkKind,
   EventOccurrence,
   ImportResult,
@@ -132,6 +133,8 @@ export interface CalendarService {
   readonly eventOccurrence: (userId: string, eventId: string) => Promise<EventOccurrence>
   /** The events scheduled for an item (a task, a doc), each as `eventOccurrence` gives it. */
   readonly linkedEvents: (userId: string, itemId: string) => Promise<ReadonlyArray<EventOccurrence>>
+  /** A task or a doc an event may be scheduled for, as the person sees it; not found otherwise. */
+  readonly scheduleTarget: (userId: string, itemId: string) => Promise<ScheduleTarget>
   readonly createCalendar: (person: Person, input: CreateCalendarInput) => Promise<CalendarSummary>
   /** The calendar a new project gets, made by the component itself; idempotent. */
   readonly provisionProject: (
@@ -365,24 +368,34 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
     await syncGrants(tx, [seriesId, ...(await q.childIds(seriesId))], before, attendees)
   }
 
-  /** Tells the series' invited people (not the one acting) that it was made or changed. */
+  /**
+   * Tells the series' invited people (not the one acting) that it was made or changed: those
+   * invited by this change (every one, for a new event) that they are invited, the others that it
+   * changed.
+   */
   const notifyAttendees = async (
     seriesId: string,
-    kind: "event_invited" | "event_changed",
     actorId: string,
     title: string,
+    invitedBefore: ReadonlySet<string>,
   ) => {
     for (const attendee of await db.attendeesOf([seriesId])) {
       if (attendee.principalType !== "user" || attendee.principalId === actorId) continue
       const person = await host.people.get(attendee.principalId)
       if (person === null) continue
+      const kind = invitedBefore.has(attendee.principalId) ? "event_changed" : "event_invited"
       await host.notifications.send({
         userId: attendee.principalId,
         kind,
         itemId: seriesId,
         title: notificationTitle(title),
-        body: notificationBody(person.locale, kind === "event_invited" ? "invited" : "changed"),
-        path: `/?event=${seriesId}`,
+        body: notificationBody(
+          person.locale,
+          kind === "event_invited" ? "invited" : "changed",
+          undefined,
+          notificationTitle(title),
+        ),
+        path: `/event/${seriesId}`,
         groupKey: `${kind}:${seriesId}`,
       })
     }
@@ -619,6 +632,20 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
     return picked
   }
 
+  const scheduleTarget = async (userId: string, itemId: string): Promise<ScheduleTarget> => {
+    const item = isUuid(itemId) ? await host.items.get(userId, itemId) : null
+    const kind = item === null ? undefined : LINK_KINDS[item.type]
+    if (item === null || kind === undefined) throw notFound()
+    const task = kind === "task" ? await host.tasks.get(userId, itemId) : null
+    return {
+      kind,
+      id: itemId,
+      title: item.title,
+      ref: task?.ref ?? null,
+      projectId: item.projectId,
+    }
+  }
+
   const linkedEvents = async (userId: string, itemId: string) => {
     if (!isUuid(itemId)) return []
     const sources = (await host.references.to(userId, [itemId])).filter(
@@ -841,7 +868,7 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
       await tx.emit("event.changed", { kind: "created", calendarId, eventId })
       return eventId
     })
-    await notifyAttendees(id, "event_invited", person.userId, input.title)
+    await notifyAttendees(id, person.userId, input.title, new Set())
     await hooks.reschedule([id])
     await hooks.announce([
       { topic: "event", itemId: id, data: { kind: "created", calendarId, eventId: id } },
@@ -1116,7 +1143,16 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
       return { changedId, rescheduled, notify }
     })
     if (outcome.notify) {
-      await notifyAttendees(series.id, "event_changed", person.userId, patch.title ?? seriesTitle)
+      await notifyAttendees(
+        series.id,
+        person.userId,
+        patch.title ?? seriesTitle,
+        new Set(
+          keptAttendees
+            .filter((attendee) => attendee.principalType === "user")
+            .map((attendee) => attendee.principalId),
+        ),
+      )
     }
     await hooks.reschedule(outcome.rescheduled)
     await hooks.announce([
@@ -1423,6 +1459,7 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
     listCalendars,
     eventOccurrence,
     linkedEvents,
+    scheduleTarget,
     createCalendar,
     provisionProject,
     updateCalendar,

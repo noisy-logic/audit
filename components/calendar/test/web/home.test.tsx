@@ -124,7 +124,7 @@ test("home lists the next events under their day, no heading for a day without a
   expect(home.element.textContent).not.toContain("Yesterday's standup")
   const link = home.element.querySelector<HTMLAnchorElement>(".cal-home-row a")!
   link.click()
-  expect(home.visited).toEqual(["/x/calendar/?event=trip"])
+  expect(home.visited).toEqual(["/x/calendar/event/trip"])
   home.unmount()
 })
 

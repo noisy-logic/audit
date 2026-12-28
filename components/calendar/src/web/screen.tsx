@@ -17,7 +17,8 @@ import { Select } from "@audit/kit/select"
 import { SidePanel } from "@audit/kit/sheet"
 import { Skeleton } from "@audit/kit/skeleton"
 import { announce } from "@audit/web-core/announce"
-import { Calendar as MonthGrid } from "@audit/kit/date"
+import { Calendar as MonthGrid, dateExample, parseDate } from "@audit/kit/date"
+import { Field, Input } from "@audit/kit/field"
 import {
   CalendarCheck,
   CalendarSearch,
@@ -38,7 +39,7 @@ import {
   Trash2,
 } from "lucide-solid"
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js"
-import type { CalendarListing, EventLinkKind, EventOccurrence } from "../types.ts"
+import type { CalendarListing, EventOccurrence } from "../types.ts"
 import {
   type CalendarAction,
   type CalendarActionGroup,
@@ -73,6 +74,8 @@ import {
 } from "./model.ts"
 import { calendarPrefs, setCalendarVisible, setShowTasks } from "./prefs.ts"
 import { openingView, remember, remembered, VIEW_KEY } from "./opening.ts"
+import { calendarName } from "./names.ts"
+import { calendarFor, fetchScheduleTarget, parseLink, targetLabel } from "./schedule-target.ts"
 import { type CalendarView, parseCalendarSearch } from "./search.ts"
 
 const ICONS: Readonly<Record<CalendarActionIcon, typeof Plus>> = {
@@ -233,6 +236,7 @@ const CalendarRow = (props: {
   const [version, setVersion] = createSignal(0)
   onCleanup(calendarPrefs.subscribe(() => setVersion((value) => value + 1)))
   const shown = () => (version(), !hidden())
+  const name = () => calendarName(props.calendar, app.calendars() ?? [], t)
   const importer = importInto(props.calendar, () => {})
   const entries = () =>
     menuOf(
@@ -254,7 +258,7 @@ const CalendarRow = (props: {
         onClick={() => setCalendarVisible(props.calendar.id, !shown())}
       >
         <span class="cal-check" aria-hidden="true" />
-        <span class="cal-list-name">{props.calendar.name}</span>
+        <span class="cal-list-name">{name()}</span>
       </button>
       <Show when={props.calendar.access.manage}>
         <Menu
@@ -265,7 +269,7 @@ const CalendarRow = (props: {
               {...trigger}
               icon={MoreHorizontal}
               size="sm"
-              label={t("calendarActions", { name: props.calendar.name })}
+              label={t("calendarActions", { name: name() })}
             />
           )}
         />
@@ -447,12 +451,7 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
   const defaultCalendar = () =>
     writable().find((calendar) => calendar.id === search().calendar)?.id ?? writable()[0]?.id
 
-  const startNew = (
-    start?: Date,
-    end?: Date,
-    allDay = false,
-    link?: { kind: EventLinkKind; id: string },
-  ) => {
+  const startNew = (start?: Date, end?: Date, allDay = false) => {
     if (writable().length === 0) return
     const from = start ?? newEventStart(anchor(), Date.now(), context.timeZone)
     setDraft({
@@ -461,24 +460,34 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
       end: end ?? new Date(from.getTime() + 3_600_000),
       allDay,
       calendarId: defaultCalendar(),
-      link,
-      picked: start !== undefined,
     })
   }
 
-  // `?new=1` opens the form once, and the address forgets it so a reload opens nothing.
+  // `?new=1` opens the form once, and the address forgets it so a reload opens nothing. With
+  // `link=task:<id>` it starts from the task: its title, its project's calendar, the link named.
   createEffect(
     on(
       () => [search().new, app.calendars() !== undefined] as const,
       ([asked, loaded]) => {
         if (asked === undefined || !loaded) return
-        const [kind, id] = (query().get("link") ?? "").split(":")
-        const link =
-          (kind === "task" || kind === "doc" || kind === "thread") && id !== undefined && id !== ""
-            ? { kind: kind as EventLinkKind, id }
-            : undefined
-        startNew(undefined, undefined, false, link)
+        const link = parseLink(query().get("link"))
         go({ new: undefined, link: undefined })
+        if (link === undefined) return startNew()
+        if (writable().length === 0) return
+        const from = newEventStart(anchor(), Date.now(), context.timeZone)
+        void fetchScheduleTarget(host, link.id).then(
+          (target) =>
+            setDraft({
+              mode: "new",
+              start: from,
+              end: new Date(from.getTime() + 3_600_000),
+              allDay: false,
+              calendarId: calendarFor(target, app.calendars() ?? [], context.user?.id),
+              title: target.title,
+              link: { kind: target.kind, id: target.id, label: targetLabel(target) },
+            }),
+          (error: unknown) => host.toast.error(refusal(t, error)),
+        )
       },
     ),
   )
@@ -620,6 +629,8 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
     setListOpen(next)
   }
   const [choosing, setChoosing] = createSignal(false)
+  const [typedDate, setTypedDate] = createSignal("")
+  const [dateError, setDateError] = createSignal<string>()
   const nav = () => (
     <div class="cal-nav">
       <Button onClick={() => go({ date: undefined })}>{t("today")}</Button>
@@ -641,6 +652,32 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
           <IconButton {...trigger} icon={CalendarSearch} label={t("chooseDate")} />
         )}
       >
+        {/* A date typed ("Mar 3 2031", "tomorrow"), for one far away, or one picked in its month. */}
+        <form
+          class="cal-goto"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault()
+            const text = typedDate().trim()
+            const date = parseDate(text, context.locale, today())
+            if (date === null) return setDateError(t("notADate", { text }))
+            setChoosing(false)
+            go({ date: date === today() ? undefined : date })
+          }}
+        >
+          <Field label={t("dateField")} error={dateError()}>
+            <Input
+              value={typedDate()}
+              placeholder={dateExample(context.locale, today())}
+              invalid={dateError() !== undefined}
+              aria-invalid={dateError() !== undefined}
+              onInput={(event) => {
+                setTypedDate(event.currentTarget.value)
+                setDateError(undefined)
+              }}
+            />
+          </Field>
+        </form>
         <MonthGrid
           value={anchor()}
           locale={context.locale}

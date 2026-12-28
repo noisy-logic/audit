@@ -278,7 +278,7 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
       // Mouse: a click on a menu item used to reach the grid and open New event.
       await chip.click({ button: "right" })
       await page.getByRole("menuitem", { name: "Copy link", exact: true }).click()
-      await expect.poll(copied).toContain(`/x/calendar/?event=${event.eventId}`)
+      await expect.poll(copied).toContain(`/x/calendar/event/${event.eventId}`)
       await chip.click({ button: "right" })
       await page.getByRole("menuitem", { name: "Open", exact: true }).click()
       await expect(details).toBeVisible()
@@ -293,7 +293,7 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
       await expect(copyItem).toBeVisible()
       await expect(details).toHaveCount(0)
       await copyItem.tap()
-      await expect.poll(copied).toContain(`/x/calendar/?event=${event.eventId}`)
+      await expect.poll(copied).toContain(`/x/calendar/event/${event.eventId}`)
       await expect(newEvent).toHaveCount(0)
       await longPress(page, chip)
       await page.getByRole("menuitem", { name: "Open", exact: true }).tap()
@@ -393,14 +393,29 @@ test("the title and the agenda's toolbar fit on one row at 1440 px, with the cal
   expect(Math.abs((await middle(title)) - (await middle(today)))).toBeLessThan(4)
 })
 
-test("Go to a date moves the calendar to the day picked in its month", async ({ page }) => {
+test("Go to a date moves the calendar to a date typed, or to the day picked in its month", async ({
+  page,
+}) => {
   await page.goto("/x/calendar/?view=day&date=2026-12-24")
   const go = page.getByRole("button", { name: "Go to a date", exact: true })
   await go.click()
+  // Its field takes a date typed, for one far away; one that is not a date says so.
+  const field = page.getByRole("textbox", { name: "Date", exact: true })
+  await expect(field).toBeFocused()
+  await field.fill("someday")
+  await field.press("Enter")
+  await expect(page.getByText("“someday” is not a date.")).toBeVisible()
+  await field.fill("2031-03-03")
+  await field.press("Enter")
+  await expect(page).toHaveURL(/[?&]date=2031-03-03(&|$)/)
+  await expect(go).toBeFocused()
+
   // The month opens on the day shown; the arrows move a day and Enter picks it.
+  await go.click()
+  await page.keyboard.press("Tab")
   await page.keyboard.press("ArrowRight")
   await page.keyboard.press("Enter")
-  await expect(page).toHaveURL(/[?&]date=2026-12-25(&|$)/)
+  await expect(page).toHaveURL(/[?&]date=2031-03-04(&|$)/)
   await expect(go).toBeFocused()
 })
 
@@ -502,8 +517,8 @@ test("home lists the invitations waiting; an answer keeps the focus, says so and
   await expect(going).toHaveAttribute("aria-pressed", "false")
   // The answer can also be given on the event.
   await section.getByRole("link", { name: title }).click()
-  await expect(page).toHaveURL(/\/x\/calendar\/?\?event=/)
-  await expect(page.getByRole("dialog")).toContainText(title)
+  await expect(page).toHaveURL(/\/x\/calendar\/event\//)
+  await expect(page.getByRole("main")).toContainText(title)
 })
 
 // From everyday-flows.e2e.ts, whose other parts wait for their screens.
