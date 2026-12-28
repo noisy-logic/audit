@@ -217,6 +217,38 @@ const blockingViolations = async (page: Page) => {
     }))
 }
 
+/**
+ * The page has drawn what it loads: nothing busy, no skeleton, and two frames in a row without a
+ * change to the DOM. The network is no signal: a page may keep a request open for its own reasons.
+ */
+const settled = async (page: Page) => {
+  await expect(page.locator("main").first()).toBeVisible()
+  // A doc's editor comes in its own chunk and starts once the text is synced: it takes a while.
+  await expect(page.locator("[aria-busy=true], .skeleton")).toHaveCount(0, { timeout: 30_000 })
+  await page.waitForFunction(
+    () => {
+      const { promise, resolve } = Promise.withResolvers<boolean>()
+      let changed = false
+      const observer = new MutationObserver(() => (changed = true))
+      observer.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        characterData: true,
+      })
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          observer.disconnect()
+          resolve(!changed)
+        }),
+      )
+      return promise
+    },
+    undefined,
+    { polling: 100 },
+  )
+}
+
 /** Loads `path` in the light theme, then in the dark one, and checks each. */
 const expectNoBlockingViolations = async (
   browser: Browser,
@@ -237,8 +269,7 @@ const expectNoBlockingViolations = async (
         await page.reload()
         await expect(page.locator("html")).toHaveClass(/\bdark\b/)
       }
-      await expect(page.locator("main").first()).toBeVisible()
-      await page.waitForLoadState("networkidle")
+      await settled(page)
       expect(await blockingViolations(page), `${path} in the ${theme} theme`).toEqual([])
     }
   } finally {
