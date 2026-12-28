@@ -4,15 +4,7 @@ import type { BoardId, ColumnId, EntityId, ProjectId, TaskId } from "@audit/doma
 import type { BoardView, TaskCard } from "@audit/domain/tasks/schema"
 import { appendColumnPage } from "./view.ts"
 import { patchBoardView } from "../tasks/realtime.ts"
-import {
-  dropPosition,
-  keyboardTarget,
-  laneOf,
-  lanesOf,
-  optimisticMove,
-  placeCard,
-  validateBoardSearch,
-} from "./model.ts"
+import { laneOf, optimisticMove, placeCard, validateBoardSearch } from "./model.ts"
 
 const todo = "col-todo" as ColumnId
 const doing = "col-doing" as ColumnId
@@ -135,7 +127,7 @@ describe("board view cache", () => {
     const moved = placeCard(board, card("a", doing, "d"))
     expect(moved.columns[2]).toBe(third)
     expect(laneOf(moved.columns[2]!.tasks)).toBe(lane)
-    expect(lanesOf(moved)).toEqual({ [todo]: ["b"], [doing]: ["c", "a"], "col-done": ["x"] })
+    expect(moved.columns.map((column) => laneOf(column.tasks))).toEqual([["b"], ["c", "a"], ["x"]])
   })
 
   test("a card lands after the cards of its position, as a full sort would put it", () => {
@@ -160,36 +152,6 @@ describe("board view cache", () => {
     const loaded = appendColumnPage(moved, todo, page)
     expect(shape(loaded)).toEqual({ ids: ["b", "x", "c", "a"], counts: [3, 2] })
     expect(loaded.columns[0]!.nextCursor).toBeNull()
-  })
-})
-
-describe("keyboard drag", () => {
-  const lanes = { todo: ["a", "b"], doing: ["c"], done: [] }
-  const drop = (column: string) => `column:${column}`
-
-  test("Left and Right skip the card's own column, so the first step back is not swallowed", () => {
-    const keep = keyboardTarget(lanes, "b", true)
-    expect([drop("todo"), "a", "c", drop("doing"), drop("done"), "b"].filter(keep)).toEqual([
-      "c",
-      drop("doing"),
-      drop("done"),
-      "b",
-    ])
-  })
-
-  test("Up and Down stay among the cards of the card's column", () => {
-    const keep = keyboardTarget(lanes, "b", false)
-    expect([drop("todo"), "a", "c", drop("doing"), "b"].filter(keep)).toEqual(["a", "b"])
-  })
-
-  test("each step names a place in the column", () => {
-    expect(dropPosition(lanes, "b", "a")).toEqual({ column: "todo", position: 1, total: 2 })
-    expect(dropPosition(lanes, "b", "b")).toEqual({ column: "todo", position: 2, total: 2 })
-    expect(dropPosition(lanes, "b", drop("todo"))).toEqual({
-      column: "todo",
-      position: 2,
-      total: 2,
-    })
   })
 })
 

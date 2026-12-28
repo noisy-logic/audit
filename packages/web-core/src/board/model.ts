@@ -5,7 +5,7 @@ import type { ColumnCategory } from "@audit/domain/projects/schema"
 import type { BoardView, TaskCard } from "@audit/domain/tasks/schema"
 import { ListTasksQuery } from "@audit/domain/tasks/schema"
 
-/** columnId -> ordered task ids. Used for drag previews; derived from the board view. */
+/** columnId -> ordered task ids, derived from the board view. */
 export type Lanes = Readonly<Record<string, ReadonlyArray<string>>>
 
 export interface MoveRequest {
@@ -22,13 +22,6 @@ export interface MoveRequest {
 const byPosition = (a: TaskCard, b: TaskCard) =>
   a.position < b.position ? -1 : a.position > b.position ? 1 : 0
 
-const COLUMN_DROP_PREFIX = "column:"
-export const columnDropId = (columnId: string) => `${COLUMN_DROP_PREFIX}${columnId}`
-export const isColumnDrop = (id: string | number) => String(id).startsWith(COLUMN_DROP_PREFIX)
-export const columnFromDrop = (id: string | number) => String(id).slice(COLUMN_DROP_PREFIX.length)
-
-export const cardDomId = (taskId: string) => `board-card-${taskId}`
-
 /** Each cards array's ids in order, worked out once: a column a change left alone is not sorted again. */
 const lanesByCards = new WeakMap<ReadonlyArray<TaskCard>, ReadonlyArray<string>>()
 
@@ -40,9 +33,6 @@ export const laneOf = (tasks: ReadonlyArray<TaskCard>): ReadonlyArray<string> =>
   lanesByCards.set(tasks, ids)
   return ids
 }
-
-export const lanesOf = (view: BoardView): Lanes =>
-  Object.fromEntries(view.columns.map((column) => [column.id, laneOf(column.tasks)]))
 
 export const findTask = (view: BoardView, taskId: string): TaskCard | undefined => {
   for (const column of view.columns) {
@@ -123,7 +113,7 @@ const insertByPosition = (tasks: ReadonlyArray<TaskCard>, card: TaskCard) => {
  * loaded page), so it is left out; it appears when its page loads. A column no card leaves or
  * joins keeps its object, so the board lays out again only the columns that changed.
  */
-export const placeCards = (view: BoardView, cards: ReadonlyArray<TaskCard>): BoardView => {
+const placeCards = (view: BoardView, cards: ReadonlyArray<TaskCard>): BoardView => {
   const byId = new Map<string, TaskCard>(cards.map((card) => [card.id, card]))
   /** The column each shown card is in now. */
   const from = new Map<string, string>()
@@ -222,20 +212,6 @@ export const validateBoardSearch = (search: Record<string, unknown>): ListTasksQ
 }
 
 /**
- * Which droppables a keyboard step may land on. Left and Right go to another column: the card's
- * own column is left out, as its drop zone starts left of its cards and would swallow the first
- * step back. Up and Down stay among the cards of the card's column.
- */
-export const keyboardTarget = (lanes: Lanes, activeId: string, horizontal: boolean) => {
-  const column = locate(lanes, activeId)
-  return (id: string | number): boolean => {
-    if (String(id) === activeId) return true
-    const target = isColumnDrop(id) ? columnFromDrop(id) : locate(lanes, String(id))
-    return horizontal ? target !== column : target === column && !isColumnDrop(id)
-  }
-}
-
-/**
  * The card a navigation key moves focus to from `taskId`: Up and Down within its column, Home
  * and End to the column's ends, Left and Right to the nearest column with cards (skipping
  * `hidden` ones, collapsed), at the same place or that column's last card. `undefined` when
@@ -273,20 +249,6 @@ export const cardStep = (
     default:
       return undefined
   }
-}
-
-/**
- * Where a dragged card would land, for the announcement of each keyboard step: its column, and
- * its place there counting from 1 (the card it is over, or its own place over the column).
- */
-export const dropPosition = (lanes: Lanes, activeId: string, overId: string | null) => {
-  const column = locate(lanes, activeId)
-  const list = column === undefined ? [] : (lanes[column] ?? [])
-  const index =
-    overId !== null && overId !== activeId && list.includes(overId)
-      ? list.indexOf(overId)
-      : list.indexOf(activeId)
-  return { column, position: index + 1, total: list.length }
 }
 
 /**
