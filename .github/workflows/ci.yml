@@ -166,7 +166,8 @@ jobs:
           tags: audit:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - run: bunx --bun playwright install --with-deps chromium
+      # WebKit and Firefox for the engines spec (`e2e/engines.e2e.ts`), about a minute each.
+      - run: bunx --bun playwright install --with-deps chromium webkit firefox
         working-directory: apps/web
       - name: End-to-end tests against the image
         run: bun run e2e

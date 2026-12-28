@@ -1,23 +1,7 @@
-import { existsSync } from "node:fs"
-import { expect, test, webkit, type Locator, type Page } from "@playwright/test"
-import {
-  BASE_URL,
-  CALENDAR_API,
-  OWNER_STATE,
-  anotherMember,
-  api,
-  enableCalendar,
-  newMember,
-  unique,
-} from "./helpers.ts"
+import { expect, test, type Locator, type Page } from "@playwright/test"
+import { CALENDAR_API, anotherMember, api, enableCalendar, newMember, unique } from "./helpers.ts"
 import { createProject, createTask } from "./home-shared.ts"
-import {
-  calendarOf,
-  columnsHold,
-  columnsHoldThroughSwitchAndSave,
-  eventOn,
-  farDay,
-} from "./support/calendar.ts"
+import { calendarOf, columnsHold, eventOn, farDay } from "./support/calendar.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -819,21 +803,4 @@ test("a task's events: Schedule an event reads as the panel's other Add rows", a
   await expect(schedule.locator("svg")).toHaveCount(1)
   const box = await schedule.boundingBox()
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(32)
-})
-
-/**
- * WebKit (Safari's engine), here until `engines.e2e.ts` (with its `webkit` and `firefox` projects)
- * lands on this branch: then this block goes and that file calls the same scenario with its `page`.
- * Skipped, and says so, where WebKit is not installed.
- */
-test("in WebKit, events stay in their day's column after a view switch and a save", async () => {
-  const executable = `${process.env.PLAYWRIGHT_BROWSERS_PATH ?? ""}/webkit-2370/pw_run.sh`
-  test.skip(!existsSync(executable), "WebKit is not installed here")
-  const browser = await webkit.launch({ executablePath: executable })
-  try {
-    const context = await browser.newContext({ baseURL: BASE_URL, storageState: OWNER_STATE })
-    await columnsHoldThroughSwitchAndSave(await context.newPage())
-  } finally {
-    await browser.close()
-  }
 })
