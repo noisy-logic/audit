@@ -186,9 +186,14 @@ export const actionEntries = (
   keep: (action: EntityAction) => boolean = () => true,
 ): ReadonlyArray<MenuEntry> => {
   // `entityActions` lists the components' actions last: arriving, they move nothing above them.
+  // Destructive actions (Delete) come after all of them, in a group of their own.
   offeredChange()
-  return groups
-    .map((group) => group.filter(keep))
+  const kept = groups.map((group) => group.filter(keep))
+  const destructive = (action: EntityAction) => action.variant === "destructive"
+  return [
+    ...kept.map((group) => group.filter((action) => !destructive(action))),
+    kept.flatMap((group) => group.filter(destructive)),
+  ]
     .filter((group) => group.length > 0)
     .flatMap((group, index): ReadonlyArray<MenuEntry> => [
       ...(index === 0 ? [] : [{ type: "separator" } as const]),
