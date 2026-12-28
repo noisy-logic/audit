@@ -123,7 +123,7 @@ test("opening a doc from the explorer and the side pane's views keep the explore
     title: unique("Second"),
   })
   await page.goto(`/p/${project.slug}/docs/${first.id}`)
-  const tree = page.getByRole("tree", { name: "Documents", exact: true })
+  const tree = page.getByRole("tree", { name: "Docs", exact: true })
   await expect(tree.getByRole("treeitem", { name: second.title, exact: true })).toBeVisible()
   await staysWhile(page, answered, async () => {
     await tree.getByRole("treeitem", { name: second.title, exact: true }).click()
