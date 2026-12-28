@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { OWNER_STATE, anotherMember, api, enableCalendar, unique } from "./helpers.ts"
+import { createProject, createTask, userIdOf } from "./home-shared.ts"
 
 test.use({ storageState: OWNER_STATE })
 
@@ -37,6 +38,26 @@ test("Ctrl/Cmd+Shift+D opens today's private daily note", async ({ page, browser
   }
 })
 
+test("a daily note lists the reader's own tasks due that day, not everyone's", async ({ page }) => {
+  // A day of its own, within the year the tasks view answers for.
+  const day = new Date(Date.now() + (100 + Math.floor(Math.random() * 200)) * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+  const project = await createProject(page.request, "Daily tasks")
+  const mine = unique("Mine due")
+  const nobodys = unique("Nobody's due")
+  await createTask(page.request, project, mine, {
+    assignees: [await userIdOf(page.request)],
+    dueAt: `${day}T00:00:00.000Z`,
+  })
+  await createTask(page.request, project, nobodys, { dueAt: `${day}T00:00:00.000Z` })
+  const note = await api<CreatedDoc>(page.request, "POST", "/api/docs/daily", { date: day })
+  await page.goto(`/docs/${note.id}`)
+  const panel = page.getByRole("region", { name: "This day" })
+  await expect(panel.getByRole("link", { name: new RegExp(mine) })).toBeVisible()
+  await expect(panel.getByText(nobodys)).toHaveCount(0)
+})
+
 test("a project's manager turns its shared daily note on, and its docs then offer it", async ({
   page,
 }) => {
@@ -44,7 +65,7 @@ test("a project's manager turns its shared daily note on, and its docs then offe
     name: unique("Daily project"),
   })
   await page.goto(`/p/${project.slug}/docs`)
-  await page.getByRole("button", { name: "More file actions" }).click()
+  await page.getByRole("button", { name: "More doc actions" }).click()
   await expect(page.getByRole("menuitem", { name: "Today's daily note" })).toBeVisible()
   await expect(page.getByRole("menuitem", { name: "Today's project note" })).toHaveCount(0)
   await page.keyboard.press("Escape")
@@ -57,7 +78,7 @@ test("a project's manager turns its shared daily note on, and its docs then offe
   await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible()
 
   await page.goto(`/p/${project.slug}/docs`)
-  await page.getByRole("button", { name: "More file actions" }).click()
+  await page.getByRole("button", { name: "More doc actions" }).click()
   await page.getByRole("menuitem", { name: "Today's project note" }).click()
   await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/docs/[0-9a-f-]{36}`))
   const opened = /\/docs\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? ""

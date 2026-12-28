@@ -1,13 +1,20 @@
 /** On a daily note, under its title: the person's tasks due that day, as in v2.1.0. */
 import { taskName, taskPageHref } from "@audit/web-core/entity-links"
-import { myTasksViewQuery } from "@audit/web-core/tasks/mine"
+import { sessionQuery } from "@audit/web-core/queries"
+import { myTasksFilterOf, myTasksViewQuery } from "@audit/web-core/tasks/mine"
 import { dueDay } from "@audit/web-core/time"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import { createMemo, For, Show } from "solid-js"
 
 export const DailyNotePanel = (props: { date: string }) => {
-  const tasks = useQuery(() => myTasksViewQuery({}))
+  const session = useQuery(() => sessionQuery)
+  const me = () => session.data?.userId
+  // The reader's own: a project's shared note is read by many, each seeing their own tasks.
+  const tasks = useQuery(() => ({
+    ...myTasksViewQuery(myTasksFilterOf({}, me())),
+    enabled: me() !== undefined,
+  }))
   // Not read while pending: that would take the whole note off the screen until they are in.
   const due = createMemo(() =>
     ((tasks.isPending ? undefined : tasks.data)?.categories ?? [])
