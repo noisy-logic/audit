@@ -35,7 +35,7 @@ import type { BunPlugin } from "bun"
 import { Effect, Schema, Stream } from "effect"
 import { createHash } from "node:crypto"
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
-import { basename, dirname, join, resolve } from "node:path"
+import { basename, dirname, join, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 // @ts-expect-error: the preset ships without types.
@@ -193,7 +193,8 @@ type Workers = ReadonlyMap<string, BundledFile>
 
 /**
  * Bundles every worker the sources under `dir` start, each on its own, before the web bundle
- * (Bun cannot build inside a build's plugin).
+ * (Bun cannot build inside a build's plugin). A worker is one of those sources: an address that
+ * leaves `dir`, or names no file, fails the build.
  */
 const buildWorkers = async (
   dir: string,
@@ -202,7 +203,14 @@ const buildWorkers = async (
   const paths = new Set<string>()
   for await (const file of new Bun.Glob("**/*.{ts,tsx}").scan({ cwd: dir, absolute: true })) {
     for (const match of (await Bun.file(file).text()).matchAll(WORKER_URL)) {
-      paths.add(resolve(dirname(file), match[2] ?? ""))
+      const path = resolve(dirname(file), match[2] ?? "")
+      if (!path.startsWith(`${resolve(dir)}${sep}`)) {
+        throw new Error(`The worker ${match[2]} of ${file} is not among the component's sources`)
+      }
+      if (!(await Bun.file(path).exists())) {
+        throw new Error(`The worker ${match[2]} of ${file} does not exist`)
+      }
+      paths.add(path)
     }
   }
   const workers = new Map<string, BundledFile>()
