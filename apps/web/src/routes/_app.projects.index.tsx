@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_app/projects/")({
       <ProjectsPage
         creating={search().new === true}
         onCreatingChange={(open) =>
-          void navigate({ search: open ? { new: true } : {}, replace: true })
+          void navigate({ search: open ? { new: true } : {}, replace: true, resetScroll: false })
         }
       />
     )

@@ -18,6 +18,8 @@ export const Route = createFileRoute("/_app/p/$slug/x/$component/$view")({
           void router.navigate({
             href: `${location().pathname}${query === "" ? "" : `?${query}`}`,
             replace: options?.replace === true,
+            // Only the search changes: the view stays where it was scrolled.
+            resetScroll: false,
           })
         }}
       />

@@ -2,7 +2,7 @@ import { ContextMenu as ContextBase } from "@kobalte/core/context-menu"
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
 import Check from "lucide-solid/icons/check"
 import ChevronRight from "lucide-solid/icons/chevron-right"
-import { createSignal, Index, Match, Show, Switch, type JSX } from "solid-js"
+import { createSignal, Index, Match, onCleanup, Show, Switch, type JSX } from "solid-js"
 import type { Icon } from "./button.tsx"
 import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
@@ -197,31 +197,53 @@ export type MenuProps = {
   onOpenChange?: (open: boolean) => void
 }
 
+/**
+ * While a menu is open, a finger dragging outside it does not scroll the page away from under it.
+ * Menus are not modal: the modal lock hid the page from assistive technology, blocked its pointer
+ * events and its scrolling through the body's styles, which restyled the whole page on every open
+ * and close. A menu needs none of it; this keeps the one thing it was for on touch screens.
+ */
+const holdTouchScroll = (content: HTMLElement) => {
+  const hold = (event: TouchEvent) => {
+    if (!(event.target instanceof Node && content.contains(event.target))) event.preventDefault()
+  }
+  document.addEventListener("touchmove", hold, { passive: false })
+  onCleanup(() => document.removeEventListener("touchmove", hold))
+}
+
 /** A dropdown menu opened by a button. */
-export const Menu = (props: MenuProps) => (
-  <DropdownMenu
-    placement={props.placement ?? "bottom-start"}
-    gutter={4}
-    open={props.open}
-    onOpenChange={props.onOpenChange}
-  >
-    <DropdownMenu.Trigger as={(trigger: object) => props.trigger(trigger)} />
-    <DropdownMenu.Portal>
-      <DropdownMenu.Content
-        {...passEscapeWhenClosed()}
-        onCloseAutoFocus={leaveMovedFocus}
-        class={cx(
-          popup,
-          // Never wider than the room the screen leaves: long entries are cut, not off screen.
-          "max-w-(--kb-popper-content-available-width)",
-          props.matchTriggerWidth && "w-(--kb-popper-anchor-width)",
-        )}
-      >
-        <Entries parts={DropdownMenu} entries={props.entries} />
-      </DropdownMenu.Content>
-    </DropdownMenu.Portal>
-  </DropdownMenu>
-)
+export const Menu = (props: MenuProps) => {
+  const closed = passEscapeWhenClosed()
+  return (
+    <DropdownMenu
+      modal={false}
+      placement={props.placement ?? "bottom-start"}
+      gutter={4}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+    >
+      <DropdownMenu.Trigger as={(trigger: object) => props.trigger(trigger)} />
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          ref={(element) => {
+            closed.ref(element)
+            holdTouchScroll(element)
+          }}
+          onEscapeKeyDown={closed.onEscapeKeyDown}
+          onCloseAutoFocus={leaveMovedFocus}
+          class={cx(
+            popup,
+            // Never wider than the room the screen leaves: long entries are cut, not off screen.
+            "max-w-(--kb-popper-content-available-width)",
+            props.matchTriggerWidth && "w-(--kb-popper-anchor-width)",
+          )}
+        >
+          <Entries parts={DropdownMenu} entries={props.entries} />
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu>
+  )
+}
 
 export type ContextMenuProps = {
   /** The menu's name (`Actions for ENG-11`): one menu serves many items. */
@@ -274,7 +296,7 @@ export const ContextMenu = (props: ContextMenuProps) => {
   }
   props.opener?.(openAt)
   return (
-    <ContextBase onOpenChange={(open) => props.onOpenChange?.(open)}>
+    <ContextBase modal={false} onOpenChange={(open) => props.onOpenChange?.(open)}>
       <ContextBase.Trigger
         class={props.class}
         disabled={refused()}
@@ -301,6 +323,7 @@ export const ContextMenu = (props: ContextMenuProps) => {
           ref={(element) => {
             content = element
             closed.ref(element)
+            holdTouchScroll(element)
           }}
           onEscapeKeyDown={closed.onEscapeKeyDown}
           onCloseAutoFocus={leaveMovedFocus}
