@@ -49,6 +49,9 @@ test("history: named versions with who and when, a readable diff, and restore", 
   await expect(changes.getByRole("listitem").filter({ hasText: "Alpha line." })).not.toContainText(
     "Added:",
   )
+  // The doc behind the dialog keeps its text: the dialog only reads the versions.
+  await expect(editor).toContainText("Beta line.")
+  await expect(editor).toBeVisible()
   await dialog.getByText("Whole version", { exact: true }).click()
   await expect(dialog.getByRole("radio", { name: "Whole version" })).toBeChecked()
   await expect(dialog.getByText("Beta line.")).toBeVisible()
