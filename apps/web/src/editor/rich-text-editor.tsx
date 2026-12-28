@@ -81,6 +81,8 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
   const [error, setError] = createSignal<string | null>(null)
   const [asking, setAsking] = createSignal(false)
   let editor: Editor | undefined
+  /** The text as the editor opened with it. */
+  let startedAs = ""
   // The text is read for the draft once typing pauses, not on every key: a long text costs
   // milliseconds to serialise.
   let pending = 0
@@ -91,6 +93,20 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
   }
   // Leaving without saving or discarding (another page, a closed panel) keeps the draft.
   onCleanup(() => saver.close())
+  // So does the page going (a reload, the tab closed or hidden), with the words since the pause.
+  const leaving = () => {
+    if (pending !== 0) keepDraft()
+    saver.close()
+  }
+  const hidden = () => {
+    if (document.visibilityState === "hidden") leaving()
+  }
+  window.addEventListener("pagehide", leaving)
+  document.addEventListener("visibilitychange", hidden)
+  onCleanup(() => {
+    window.removeEventListener("pagehide", leaving)
+    document.removeEventListener("visibilitychange", hidden)
+  })
 
   const forget = () => {
     window.clearTimeout(pending)
@@ -123,9 +139,15 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
       setBusy(false)
     }
   }
+  // Typed and undone back to where it started (an assistant's Replace undone) is no change.
+  const changed = () =>
+    dirty() &&
+    (restored !== undefined ||
+      editor === undefined ||
+      JSON.stringify(editor.getJSON()) !== startedAs)
   const cancel = () => {
-    if (dirty()) setAsking(true)
-    else props.onCancel()
+    if (changed()) setAsking(true)
+    else discard()
   }
   const discard = () => {
     forget()
@@ -167,6 +189,7 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
           }}
           onReady={(created) => {
             editor = created
+            startedAs = JSON.stringify(created.getJSON())
             // Closed while typing: the last words go to the draft before the editor is gone.
             created.on("destroy", () => {
               if (pending !== 0) keepDraft()
@@ -234,14 +257,15 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
         onChoose={choose}
         onClose={() => {
           setConflict(undefined)
-          editor?.commands.focus()
+          if (editor?.isDestroyed === false) editor.commands.focus()
         }}
       />
       <ConfirmDialog
         open={asking()}
         onOpenChange={(open) => {
           setAsking(open)
-          if (!open) editor?.commands.focus()
+          // Discarded, the editor is gone with the form.
+          if (!open && editor?.isDestroyed === false) editor.commands.focus()
         }}
         title={t`Discard your changes?`}
         description={t`What you typed here will be lost.`}
