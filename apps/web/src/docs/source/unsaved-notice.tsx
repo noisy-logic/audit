@@ -39,7 +39,7 @@ export const UnsavedSourceNotice = (props: { readonly docId: DocId; readonly ydo
         >
           <p>
             {failed()
-              ? t`Your source-mode changes are still not saved: a version of the document could not be saved first, or the Markdown cannot be saved. They are kept here.`
+              ? t`Your source-mode changes are still not saved: a version of the doc could not be saved first, or the Markdown cannot be saved. They are kept here.`
               : t`Your source-mode changes are not saved yet. They are kept here until you retry or discard them.`}
           </p>
           <UnsavedSourceActions

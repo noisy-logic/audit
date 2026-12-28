@@ -136,8 +136,8 @@ export const DocPane = (props: DocPaneProps) => {
 
   return (
     <section
-      class="flex h-full min-h-0 min-w-0 flex-1 flex-col"
-      aria-label={detail()?.title ?? t`Document`}
+      class="flex h-full min-h-0 min-w-0 flex-1 flex-col short:h-auto"
+      aria-label={detail()?.title ?? t`Doc`}
       onFocusIn={() => props.onActivate()}
       onPointerDown={() => props.onActivate()}
     >
@@ -160,8 +160,8 @@ export const DocPane = (props: DocPaneProps) => {
             <ErrorState
               title={
                 errorKind(doc.error) === "notFound" || errorKind(doc.error) === "forbidden"
-                  ? t`You can’t open this document`
-                  : t`The document could not be loaded`
+                  ? t`You can’t open this doc`
+                  : t`The doc could not be loaded`
               }
               description={
                 errorKind(doc.error) === "notFound" || errorKind(doc.error) === "forbidden"
@@ -518,7 +518,7 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
           element.addEventListener("mousedown", writeBelow)
           element.addEventListener("click", showComment)
         }}
-        class="min-h-0 flex-1 overflow-y-auto outline-none"
+        class="min-h-0 flex-1 overflow-y-auto outline-none short:flex-none short:overflow-visible"
         tabIndex={-1}
         data-doc-scroll=""
       >
@@ -537,7 +537,7 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
               element.value = live.doc().title
               titleResize.observe(element)
             }}
-            aria-label={t`Document title`}
+            aria-label={t`Doc title`}
             readOnly={!canWrite()}
             dir="auto"
             rows={1}
@@ -569,7 +569,7 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
           <Show when={live.doc().dailyDate}>{(date) => <DailyNotePanel date={date()} />}</Show>
           <Show when={failed()}>
             <p class="mb-4 rounded-lg bg-danger-tint px-3 py-2 text-sm text-danger" role="alert">
-              {t`You can no longer open this document.`}
+              {t`You can no longer open this doc.`}
             </p>
           </Show>
           <Show when={view() !== "source" && keptSource()}>

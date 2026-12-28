@@ -12,7 +12,7 @@ interface CreatedDoc {
 test("Ctrl/Cmd+Shift+D opens today's private daily note", async ({ page, browser }) => {
   await enableCalendar(page.request)
   await page.goto("/docs")
-  await expect(page.getByRole("button", { name: "New document" }).first()).toBeVisible()
+  await expect(page.getByRole("button", { name: "New doc" }).first()).toBeVisible()
   await page.locator("body").press("ControlOrMeta+Shift+D")
   await expect(page).toHaveURL(/\/docs\/[0-9a-f-]{36}/)
   const id = /\/docs\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? ""

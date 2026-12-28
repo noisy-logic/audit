@@ -46,7 +46,7 @@ test("a vault zip imports with a report, its links open their docs, and a folder
   // Open the imported root (a folder now: docs nest only in folders), then A, then B through A's link.
   await dialog.getByRole("button", { name: "Open imported doc" }).click()
   await expect(dialog).toHaveCount(0)
-  const tree = page.getByRole("tree", { name: "Documents" })
+  const tree = page.getByRole("tree", { name: "Docs" })
   await expect(tree.getByRole("treeitem", { name: vault, exact: true })).toHaveAttribute(
     "aria-selected",
     "true",

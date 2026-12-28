@@ -179,12 +179,12 @@ export const QuickSwitcher = (props: QuickSwitcherProps) => {
       <div class="-mx-2 -mt-2 flex flex-col">
         <input
           role="combobox"
-          aria-label={t`Find a document`}
+          aria-label={t`Find a doc`}
           aria-expanded="true"
           aria-controls={id}
           aria-autocomplete="list"
           aria-activedescendant={rows().length > 0 ? `${id}-${active()}` : undefined}
-          placeholder={t`Find or create a document…`}
+          placeholder={t`Find or create a doc…`}
           class="h-11 w-full rounded-lg bg-transparent px-3 text-lg text-fg outline-none placeholder:text-fg-placeholder"
           value={query()}
           onInput={(event) => setQuery(event.currentTarget.value)}
@@ -195,7 +195,7 @@ export const QuickSwitcher = (props: QuickSwitcherProps) => {
         <div
           id={id}
           role="listbox"
-          aria-label={t`Documents`}
+          aria-label={t`Docs`}
           class="mt-1 max-h-96 overflow-y-auto border-t border-hairline pt-1"
         >
           <For each={rows()}>
@@ -258,7 +258,7 @@ export const QuickSwitcher = (props: QuickSwitcherProps) => {
           </For>
           <Show when={rows().length === 0}>
             <p class="px-3 py-6 text-center text-sm text-fg-subtle">
-              {hits.isFetching ? t`Searching…` : t`No documents found.`}
+              {hits.isFetching ? t`Searching…` : t`No docs found.`}
             </p>
           </Show>
         </div>

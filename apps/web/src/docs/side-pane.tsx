@@ -72,7 +72,8 @@ const Empty = (props: { children: JSX.Element }) => (
   <p class="px-1 py-2 text-sm text-fg-subtle">{props.children}</p>
 )
 
-const sectionTitle = "px-1 pt-3 pb-1 text-xs font-semibold text-fg-subtle"
+// The sidebar's group labels: 13 px, medium, subtle.
+const sectionTitle = "px-1 pt-3 pb-1 text-sm font-medium text-fg-subtle"
 const entry =
   "flex w-full min-w-0 flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-start text-sm text-fg hover:bg-tint focus-inset outline-none pointer-coarse:min-h-11"
 
@@ -87,7 +88,7 @@ const Outline = (props: SidePaneProps) => {
     <nav aria-label={t`Outline`} class="flex flex-col py-1">
       <Show
         when={headings().length > 0}
-        fallback={<Empty>{t`Headings of this document show here.`}</Empty>}
+        fallback={<Empty>{t`Headings of this doc show here.`}</Empty>}
       >
         <For each={headings()}>
           {(heading) => (
@@ -149,7 +150,7 @@ const Backlinks = (props: { docId: DocId }) => {
         <h3 id={linkedId} class={sectionTitle}>{t`Linked mentions`}</h3>
         <BacklinkList
           entityId={props.docId as EntityId}
-          empty={(loading) => <Empty>{loading ? t`Loading…` : t`Nothing links here yet.`}</Empty>}
+          empty={(loading) => <Empty>{loading ? t`Loading…` : t`No linked mentions yet.`}</Empty>}
         />
       </section>
       <section aria-labelledby={unlinkedId}>
@@ -157,7 +158,7 @@ const Backlinks = (props: { docId: DocId }) => {
         <Show when={unlinked.isSuccess} fallback={<Empty>{t`Loading…`}</Empty>}>
           <Show
             when={(unlinked.data ?? []).length > 0}
-            fallback={<Empty>{t`No unlinked mentions.`}</Empty>}
+            fallback={<Empty>{t`No unlinked mentions yet.`}</Empty>}
           >
             <ul>
               <For each={unlinked.data}>
@@ -219,7 +220,7 @@ const LinksOut = (props: SidePaneProps) => {
     return out
   })
   return (
-    <Show when={links().length > 0} fallback={<Empty>{t`This document links nowhere yet.`}</Empty>}>
+    <Show when={links().length > 0} fallback={<Empty>{t`This doc links nowhere yet.`}</Empty>}>
       <ul class="flex flex-col py-1">
         <For each={links()}>
           {(link) => (
@@ -311,20 +312,16 @@ export const SidePane = (props: SidePaneProps) => {
     }
   }
   return (
-    <Show
-      when={props.docId()}
-      keyed
-      fallback={<Empty>{t`Open a document to see its outline and links.`}</Empty>}
-    >
+    <Show when={props.docId()} keyed>
       {(docId) => {
         // A doc this person cannot open has nothing to list: its views would only fail.
         const doc = useQuery(() => docQuery(docId))
         return (
           <Show
             when={!doc.isError}
-            fallback={<Empty>{t`Open a document to see its outline and links.`}</Empty>}
+            fallback={<Empty>{t`Open a doc to see its outline and links.`}</Empty>}
           >
-            <div class="flex h-full min-h-0 flex-col px-2">
+            <div class="flex h-full min-h-0 flex-col px-3">
               {/* Icons, as in Obsidian's side panes: five labels do not fit its width. */}
               <Tabs
                 label={t`Side pane`}

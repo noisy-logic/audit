@@ -12,7 +12,6 @@ import { cx } from "@audit/kit/recipes.ts"
 import { ResizeHandle } from "@audit/kit/resizable"
 import { docFocus, setDocFocus } from "@audit/web-core/docs/focus"
 import { docQuery, docTreeQuery } from "@audit/web-core/docs/queries"
-import { setQuickSwitcherOpen } from "@audit/web-core/docs/quick-switcher"
 import { docTabs, groupTabs, setTabPinned } from "@audit/web-core/docs/tabs"
 import type { MovePlan } from "@audit/web-core/docs/tree-edits"
 import { childrenOf, explorerTree, parentKey, type ExplorerItem } from "@audit/web-core/docs/tree"
@@ -25,12 +24,22 @@ import { useNavigate, useParams, useSearch } from "@tanstack/solid-router"
 import type { Editor } from "@tiptap/core"
 import PanelLeft from "lucide-solid/icons/panel-left"
 import PanelRight from "lucide-solid/icons/panel-right"
-import { createEffect, createMemo, createSignal, on, onCleanup, Show, untrack } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  untrack,
+} from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
 import { usePageTitle } from "../shell/page-title.ts"
 import { DocPane } from "./doc-pane.tsx"
 import { useDocsTopBar } from "./docs-breadcrumb.tsx"
 import { EmptyPane } from "./empty-pane.tsx"
+import { ProjectDocs } from "./project-docs.tsx"
 import { Explorer } from "./explorer.tsx"
 import { QuickSwitcher } from "./quick-switcher.tsx"
 import type { DocsScope, DocsSearch } from "./scope.ts"
@@ -50,15 +59,13 @@ export interface DocsWorkspaceProps {
   readonly writable: boolean
 }
 
-/** A media query as a signal. */
-const media = (query: string) => {
-  const list = window.matchMedia(query)
-  const [matches, setMatches] = createSignal(list.matches)
-  const follow = () => setMatches(list.matches)
-  list.addEventListener("change", follow)
-  onCleanup(() => list.removeEventListener("change", follow))
-  return matches
-}
+/** The least width a doc is read in; a split needs it for each of its two panes. */
+const PANE_MIN = 360
+/** The panes' widths, as their styles set them: a share of the workspace, within these bounds. */
+const FILES = { min: 208, max: 480 }
+const SIDE = { min: 224, max: 512 }
+const paneWidth = (width: number, percent: number, bounds: { min: number; max: number }) =>
+  Math.min(bounds.max, Math.max(bounds.min, (width * percent) / 100))
 
 export const DocsWorkspace = (props: DocsWorkspaceProps) => {
   const navigate = useNavigate()
@@ -168,7 +175,8 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
   const [phonePanel, setPhonePanel] = createSignal<"files" | "side">()
   createEffect(on(docId, () => setPhonePanel(undefined), { defer: true }))
   const leftShown = () => !focus() && layout().leftOpen
-  const rightShown = () => !focus() && layout().rightOpen
+  // With no doc open there is nothing to outline: the middle's empty state is the screen's only.
+  const rightShown = () => !focus() && layout().rightOpen && docId() !== undefined
   let workspace: HTMLDivElement | undefined
   let left: HTMLElement | undefined
   let right: HTMLElement | undefined
@@ -197,11 +205,45 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
     },
   })
 
-  // Below these widths a pane slides over the doc instead of taking room beside it.
-  const narrowLeft = media("(max-width: 767px)")
-  const narrowRight = media("(max-width: 1279px)")
+  // The workspace's own width decides, not the window's: the files and the side pane stand
+  // beside the doc only while the doc (both docs, split) keeps room to be read, the side pane
+  // giving way first. Otherwise they slide over it, as on phones.
+  const [width, setWidth] = createSignal(window.innerWidth)
+  onMount(() => {
+    if (workspace === undefined) return
+    if (workspace.clientWidth > 0) setWidth(workspace.clientWidth)
+    // Zero is no width to decide by: the workspace leaves the page for a moment while the doc
+    // loads, and the panes it would take away hid what they were showing at that moment (the
+    // comment `?comment=` focuses).
+    const resized = new ResizeObserver(([entry]) => {
+      const next = entry?.contentBoxSize[0]?.inlineSize
+      if (next !== undefined && next > 0) setWidth(next)
+    })
+    resized.observe(workspace)
+    onCleanup(() => resized.disconnect())
+  })
+  // Two docs side by side need their room even with both panes over them; with less, the split
+  // stacks them, each at the full width.
+  const stacked = () => tabs().direction === "down" || width() < 2 * PANE_MIN
+  const needed = () =>
+    (docId() !== undefined && split() !== undefined && !stacked() ? 2 : 1) * PANE_MIN
+  const filesWidth = () => paneWidth(width(), layout().leftSize, FILES)
+  const narrowLeft = () => width() - filesWidth() < needed()
+  const narrowRight = () =>
+    width() -
+      (leftShown() && !narrowLeft() ? filesWidth() : 0) -
+      paneWidth(width(), layout().rightSize, SIDE) <
+    needed()
+  const filesInline = () => leftShown() && !narrowLeft()
+  const sideInline = () => rightShown() && !narrowRight()
   const filesOpen = () => (narrowLeft() ? phonePanel() === "files" : leftShown())
   const sideOpen = () => (narrowRight() ? phonePanel() === "side" : rightShown())
+  // A pane that now has room beside the doc stops sliding over it.
+  createEffect(() => {
+    const open = phonePanel()
+    if ((open === "files" && !narrowLeft()) || (open === "side" && !narrowRight()))
+      setPhonePanel(undefined)
+  })
   let filesButton: HTMLButtonElement | undefined
   let sideButton: HTMLButtonElement | undefined
   // An open overlay takes focus, as a dialog would; closing it gives focus back to its button.
@@ -242,31 +284,25 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
   return (
     <div
       ref={(element) => (workspace = element)}
-      class="relative flex min-h-0 flex-1 overflow-hidden"
+      class="relative flex min-h-0 flex-1 overflow-hidden short:flex-none short:overflow-visible"
     >
       {/* Above the app's sidebar too, which stacks at z-40; the panels come after it, so on top. */}
       <Show when={phonePanel() !== undefined}>
-        <div
-          class={cx(
-            "fixed inset-0 z-50 bg-backdrop",
-            phonePanel() === "files" ? "md:hidden" : "xl:hidden",
-          )}
-          aria-hidden="true"
-          onClick={closePanel}
-        />
+        <div class="fixed inset-0 z-50 bg-backdrop" aria-hidden="true" onClick={closePanel} />
       </Show>
       <aside
         ref={(element) => (left = element)}
-        aria-label={t`Files`}
+        aria-label={t`Docs`}
         tabIndex={-1}
         class={cx(
           "min-h-0 shrink-0 flex-col border-e border-hairline bg-surface outline-none",
-          leftShown() ? "md:flex" : "md:hidden",
-          phonePanel() === "files" && !focus()
-            ? "max-md:fixed max-md:inset-y-0 max-md:start-0 max-md:z-50 max-md:flex max-md:w-80"
-            : "max-md:hidden",
+          filesInline()
+            ? "flex"
+            : phonePanel() === "files" && !focus()
+              ? "fixed inset-y-0 start-0 z-50 flex w-80"
+              : "hidden",
         )}
-        style={{ width: `${layout().leftSize}%`, "min-width": "13rem", "max-width": "30rem" }}
+        style={filesInline() ? { width: `${filesWidth()}px` } : undefined}
       >
         <Explorer
           scope={props.scope}
@@ -283,6 +319,7 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
           writable={() => props.writable}
           toolEntries={vault.entries}
           itemEntries={(item) => exportEntries(item.id as EntityId)}
+          footer={slug === null ? <ProjectDocs /> : undefined}
           open={(id, mode) => nav.openDoc(id, mode)}
           create={async (kind, parentId) => {
             if (kind === "doc") {
@@ -307,14 +344,13 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
           }
         />
       </aside>
-      <Show when={leftShown()}>
+      <Show when={filesInline()}>
         <ResizeHandle
-          class="max-md:hidden"
           size={left?.offsetWidth ?? 240}
           min={208}
           max={480}
           edge="end"
-          label={t`Files`}
+          label={t`Docs`}
           onResize={(px) => setLayout((current) => ({ ...current, leftSize: percentOf(px) }))}
         />
       </Show>
@@ -326,7 +362,7 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
               class="mb-1 ms-1 shrink-0"
               size="sm"
               icon={PanelLeft}
-              label={filesOpen() ? t`Hide files` : t`Show files`}
+              label={filesOpen() ? t`Hide the Docs pane` : t`Show the Docs pane`}
               aria-expanded={filesOpen()}
               onClick={() => sideToggle("files")}
             />
@@ -346,23 +382,20 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
                 onDragging={setDraggingTab}
               />
             </div>
-            <IconButton
-              ref={(element: HTMLButtonElement) => (sideButton = element)}
-              class="mb-1 me-1 shrink-0"
-              size="sm"
-              icon={PanelRight}
-              label={sideOpen() ? t`Hide side pane` : t`Show side pane`}
-              aria-expanded={sideOpen()}
-              onClick={() => sideToggle("side")}
-            />
+            <Show when={docId() !== undefined}>
+              <IconButton
+                ref={(element: HTMLButtonElement) => (sideButton = element)}
+                class="mb-1 me-1 shrink-0"
+                size="sm"
+                icon={PanelRight}
+                label={sideOpen() ? t`Hide side pane` : t`Show side pane`}
+                aria-expanded={sideOpen()}
+                onClick={() => sideToggle("side")}
+              />
+            </Show>
           </div>
         </Show>
-        <div
-          class={cx(
-            "relative flex min-h-0 flex-1",
-            tabs().direction === "down" ? "flex-col" : "flex-row",
-          )}
-        >
+        <div class={cx("relative flex min-h-0 flex-1", stacked() ? "flex-col" : "flex-row")}>
           <Show
             when={docId()}
             keyed
@@ -370,8 +403,6 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
               <EmptyPane
                 writable={props.writable}
                 onCreate={() => void creation.newNote({ sameTab: true })}
-                onSwitch={() => setQuickSwitcherOpen(true)}
-                onDaily={creation.openDaily}
               />
             }
           >
@@ -398,10 +429,7 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
             {(side) => (
               <>
                 <div
-                  class={cx(
-                    "shrink-0 bg-hairline",
-                    tabs().direction === "down" ? "h-px w-full" : "h-full w-px",
-                  )}
+                  class={cx("shrink-0 bg-hairline", stacked() ? "h-px w-full" : "h-full w-px")}
                   aria-hidden="true"
                 />
                 <DocPane
@@ -428,9 +456,8 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
           </Show>
         </div>
       </div>
-      <Show when={rightShown()}>
+      <Show when={sideInline()}>
         <ResizeHandle
-          class="max-xl:hidden"
           size={right?.offsetWidth ?? 280}
           min={224}
           max={520}
@@ -445,12 +472,15 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
         tabIndex={-1}
         class={cx(
           "min-h-0 shrink-0 flex-col border-s border-hairline bg-surface pt-1 outline-none",
-          rightShown() ? "xl:flex" : "xl:hidden",
-          phonePanel() === "side" && !focus()
-            ? "max-xl:fixed max-xl:inset-y-0 max-xl:end-0 max-xl:z-50 max-xl:flex max-xl:w-80"
-            : "max-xl:hidden",
+          sideInline()
+            ? "flex"
+            : phonePanel() === "side" && !focus()
+              ? "fixed inset-y-0 end-0 z-50 flex w-80"
+              : "hidden",
         )}
-        style={{ width: `${layout().rightSize}%`, "min-width": "14rem", "max-width": "32rem" }}
+        style={
+          sideInline() ? { width: `${paneWidth(width(), layout().rightSize, SIDE)}px` } : undefined
+        }
       >
         <SidePane
           docId={nav.activeDocId}

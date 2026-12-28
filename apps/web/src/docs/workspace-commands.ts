@@ -93,7 +93,7 @@ export const useWorkspaceCommands = (commands: WorkspaceCommands) => {
       ? [
           {
             id: "docs-new",
-            label: t`New document`,
+            label: t`New doc`,
             icon: FilePlus,
             shortcut: "Ctrl Alt N",
             onSelect: () => commands.newNote(),
@@ -102,7 +102,7 @@ export const useWorkspaceCommands = (commands: WorkspaceCommands) => {
       : []),
     {
       id: "docs-switcher",
-      label: t`Open a document`,
+      label: t`Open a doc`,
       icon: Search,
       shortcut: "Ctrl O",
       keywords: [t`Quick switcher`],

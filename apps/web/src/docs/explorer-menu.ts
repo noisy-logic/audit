@@ -42,7 +42,7 @@ export const itemMenuEntries = (menu: ItemMenu): ReadonlyArray<MenuEntry> => {
     item.kind === "folder" && !many
       ? [
           {
-            label: t`New document`,
+            label: t`New doc`,
             icon: SquarePen,
             onSelect: () => void menu.create("doc", item.id as EntityId),
           },

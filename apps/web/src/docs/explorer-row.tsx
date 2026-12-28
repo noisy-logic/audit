@@ -16,6 +16,7 @@ import Lock from "lucide-solid/icons/lock"
 import { Show, type Accessor } from "solid-js"
 import { Dynamic } from "solid-js/web"
 import type { OpenMode } from "./explorer.tsx"
+import { KeptEnd } from "./kept-end.tsx"
 
 /** What every row shares: the tree's state and what a row may ask of it. */
 export interface RowContext {
@@ -111,7 +112,8 @@ export const ExplorerRow = (props: { index: number; context: RowContext }) => {
               tabIndex={-1}
               draggable={false}
               dir="auto"
-              class="min-w-0 flex-1 truncate outline-none"
+              title={title()}
+              class="flex min-w-0 flex-1 outline-none"
               onClick={(event) => context.onClick(event, current())}
               onAuxClick={(event) => {
                 if (event.button !== 1) return
@@ -119,12 +121,12 @@ export const ExplorerRow = (props: { index: number; context: RowContext }) => {
                 context.open(item(), "new-tab")
               }}
             >
-              {title()}
+              <KeptEnd text={title()} />
             </a>
           }
         >
           <input
-            aria-label={item().kind === "folder" ? t`Rename folder` : t`Rename document`}
+            aria-label={item().kind === "folder" ? t`Rename folder` : t`Rename doc`}
             value={title()}
             dir="auto"
             class="min-w-0 flex-1 rounded-sm bg-surface px-1 text-sm ring-1 ring-focus outline-none"
@@ -157,7 +159,7 @@ export const ExplorerRow = (props: { index: number; context: RowContext }) => {
           type="button"
           tabIndex={-1}
           aria-label={t`Actions for ${title()}`}
-          class="absolute end-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-tint text-fg-subtle opacity-0 group-hover/nav:opacity-100 hover:bg-fill focus-visible:opacity-100 pointer-coarse:static pointer-coarse:size-9 pointer-coarse:translate-y-0 pointer-coarse:opacity-100"
+          class="absolute end-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-tint text-fg-subtle opacity-0 group-hover/nav:opacity-100 hover:bg-fill focus-visible:opacity-100 pointer-coarse:static pointer-coarse:size-9 pointer-coarse:translate-y-0 pointer-coarse:bg-transparent pointer-coarse:opacity-100"
           onClick={(event) => context.openMenu(id(), event.currentTarget, event.detail === 0)}
         >
           <Ellipsis size={16} aria-hidden="true" />

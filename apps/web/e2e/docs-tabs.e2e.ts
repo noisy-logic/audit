@@ -17,7 +17,7 @@ const importDoc = (page: Page, title: string, markdown: string) =>
     markdown,
   })
 
-const tabs = (page: Page) => page.getByRole("navigation", { name: "Open documents", exact: true })
+const tabs = (page: Page) => page.getByRole("navigation", { name: "Open docs", exact: true })
 
 test("a link opens in the same tab, and Back and Forward walk the tab's history", async ({
   page,
@@ -73,9 +73,13 @@ test("+ opens a new tab that creates a note; a tab splits down from its menu", a
   await expect(editors).toHaveCount(1)
 
   await tabs(page).getByRole("button", { name: "New tab" }).click()
-  await expect(page.getByRole("button", { name: /Go to file/ })).toBeVisible()
-  await page.getByRole("button", { name: /Create new note/ }).click()
-  const title = page.getByRole("textbox", { name: "Document title" })
+  await expect(page.getByRole("heading", { name: "No doc open" })).toBeVisible()
+  await expect(tabs(page).locator("[aria-current=page]", { hasText: "New tab" })).toBeVisible()
+  await page
+    .getByRole("button", { name: "New doc", exact: true })
+    .filter({ hasText: "New doc" })
+    .click()
+  const title = page.getByRole("textbox", { name: "Doc title" })
   await expect(title).toHaveValue("Untitled")
   await expect(title).toBeFocused()
   await page.keyboard.type("Fresh note")

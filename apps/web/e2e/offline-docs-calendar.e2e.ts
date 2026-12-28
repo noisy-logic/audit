@@ -46,7 +46,7 @@ test("edits typed offline survive opening another doc and the calendar, and reac
     await page.keyboard.type(typed)
     // Another doc, in the app: the first one's edits wait, and the status bar says so.
     await page
-      .getByRole("tree", { name: "Documents", exact: true })
+      .getByRole("tree", { name: "Docs", exact: true })
       .getByRole("link", { name: second.title, exact: true })
       .click()
     await expect(page).toHaveURL(new RegExp(`/docs/${second.id}$`))
@@ -117,7 +117,7 @@ test("offline, opening a page the browser never stored keeps the tab and its edi
     await expect(page.getByRole("region", { name: "To do", exact: true })).toBeVisible()
     await views.getByRole("link", { name: "Docs", exact: true }).click()
     await page
-      .getByRole("tree", { name: "Documents", exact: true })
+      .getByRole("tree", { name: "Docs", exact: true })
       .getByRole("link", { name: doc.title, exact: true })
       .click()
     const status = page.getByRole("region", { name: "Status bar" }).getByRole("status")

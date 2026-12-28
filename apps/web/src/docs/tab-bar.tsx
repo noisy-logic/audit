@@ -18,6 +18,7 @@ import Pin from "lucide-solid/icons/pin"
 import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
 import { createEffect, createSignal, For, onCleanup, Show, type Accessor } from "solid-js"
+import { KeptEnd } from "./kept-end.tsx"
 
 export interface TabBarProps {
   readonly tabs: Accessor<ReadonlyArray<DocTab>>
@@ -57,7 +58,7 @@ const TabTitle = (props: {
   }
   return (
     <>
-      <span dir="auto">{title() ?? (doc.isError ? t`Unavailable document` : t`Loading…`)}</span>
+      <KeptEnd text={title() ?? (doc.isError ? t`Unavailable doc` : t`Loading…`)} />
       <Show when={folder()}>
         {(name) => (
           <span dir="auto" class="ms-1.5 font-normal text-fg-subtle" data-tab-folder="">
@@ -197,7 +198,10 @@ export const TabBar = (props: TabBarProps) => {
   }
 
   return (
-    <nav aria-label={t`Open documents`} class="flex h-10 min-w-0 shrink-0 items-end gap-1 px-2">
+    <nav
+      aria-label={t`Open docs`}
+      class="flex h-10 min-w-0 shrink-0 items-end gap-1 px-2 pointer-coarse:h-12"
+    >
       <ContextMenu
         label={t`Tab actions`}
         entries={entries()}
@@ -222,8 +226,9 @@ export const TabBar = (props: TabBarProps) => {
                     onCleanup(() => elements.delete(tab.id))
                   }}
                   data-tab-id={tab.id}
+                  title={titles()[tab.id]}
                   class={cx(
-                    "group relative flex h-9 w-44 min-w-28 items-center rounded-t-lg text-sm",
+                    "group relative flex h-9 w-44 min-w-28 items-center rounded-t-lg text-sm pointer-coarse:h-11",
                     dropBefore() === tab.id &&
                       "before:absolute before:inset-y-1.5 before:-start-0.5 before:w-0.5 before:rounded-full before:bg-focus",
                     active()
@@ -254,7 +259,7 @@ export const TabBar = (props: TabBarProps) => {
                       props.onClose(tab.id)
                     }}
                   >
-                    <span class="min-w-0 flex-1 truncate">
+                    <span class="flex min-w-0 flex-1">
                       <TabTitle id={tab.id} shared={shared} onTitle={titleOf(tab.id)} />
                     </span>
                   </a>
@@ -269,6 +274,15 @@ export const TabBar = (props: TabBarProps) => {
               )
             }}
           </For>
+          {/* No doc open (a new tab, or `/docs` with tabs kept): the strip says so, as Obsidian's. */}
+          <Show when={props.active() === undefined && props.tabs().length > 0}>
+            <li
+              aria-current="page"
+              class="flex h-9 w-44 min-w-28 items-center rounded-t-lg bg-surface ps-3 text-sm font-medium text-fg ring-1 ring-line [clip-path:inset(-1px_-1px_0_-1px)] pointer-coarse:h-11"
+            >
+              {t`New tab`}
+            </li>
+          </Show>
         </ul>
       </ContextMenu>
       <Show when={dropBefore() === null}>
@@ -306,7 +320,7 @@ const TabEnd = (props: {
           type="button"
           aria-label={t`Close ${title()}`}
           class={cx(
-            "me-1 flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-fill pointer-coarse:size-9",
+            "me-1 flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-fill pointer-coarse:size-11",
             props.active
               ? "opacity-100"
               : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
@@ -320,7 +334,7 @@ const TabEnd = (props: {
       <button
         type="button"
         aria-label={t`Unpin ${title()}`}
-        class="me-1 flex size-6 shrink-0 items-center justify-center rounded-md text-fg-subtle hover:bg-fill pointer-coarse:size-9"
+        class="me-1 flex size-6 shrink-0 items-center justify-center rounded-md text-fg-subtle hover:bg-fill pointer-coarse:size-11"
         onClick={() => props.onUnpin()}
       >
         <Pin size={14} aria-hidden="true" />
