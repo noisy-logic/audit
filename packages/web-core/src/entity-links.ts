@@ -1,5 +1,4 @@
 import type { Backlink, EntityRef } from "@audit/domain/docs/schema"
-import type { DocId } from "@audit/domain/ids"
 import { displayTaskRef } from "@audit/domain/projects/refs"
 
 /** Route for a task; `number` is the task number within its project. */
@@ -99,15 +98,6 @@ export const entityHref = (ref: EntityRef): string | undefined => {
     default:
       return itemRouteOf(ref.type)?.href(ref)
   }
-}
-
-/** The doc a route path shows (`/docs/<id>` or `/p/<slug>/docs/<id>`) and the project slug of any `/p/<slug>` path. */
-export const docLocation = (
-  pathname: string,
-): { readonly docId: DocId | null; readonly projectSlug: string | null } => {
-  const match = /^(?:\/p\/[^/]+)?\/docs\/([^/]+)\/?$/.exec(pathname)
-  const projectSlug = /^\/p\/([^/]+)/.exec(pathname)?.[1] ?? null
-  return { docId: (match?.[1] as DocId | undefined) ?? null, projectSlug }
 }
 
 /**

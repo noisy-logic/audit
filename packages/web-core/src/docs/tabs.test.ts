@@ -6,11 +6,9 @@ import {
   activateIn,
   closeTabIn,
   moveTabIn,
-  neighbourAfterClose,
   openTabIn,
   parseTabs,
   replaceTabIn,
-  requestReplaceIn,
   setSplitIn,
   setReadingIn,
   setSourceIn,
@@ -64,17 +62,6 @@ describe("doc tab reducers", () => {
       id(1),
     )
     expect(ids(state)).toEqual([id(2)])
-  })
-
-  test("closing the active tab picks the right neighbour, else the left, else null", () => {
-    const tabs = [
-      { id: id(1), projectSlug: null, reading: false, lastActive: 1 },
-      { id: id(2), projectSlug: null, reading: false, lastActive: 2 },
-      { id: id(3), projectSlug: null, reading: false, lastActive: 3 },
-    ]
-    expect(neighbourAfterClose(tabs, id(2))).toBe(id(3))
-    expect(neighbourAfterClose(tabs, id(3))).toBe(id(2))
-    expect(neighbourAfterClose(tabs.slice(0, 1), id(1))).toBeNull()
   })
 
   test("move reorders and clamps the index", () => {
@@ -170,27 +157,6 @@ describe("doc tab reducers", () => {
     expect(parseTabs(JSON.stringify({ tabs, split: "a" })).split).toBe("a" as DocId)
     expect(parseTabs(JSON.stringify({ tabs, split: "b" })).split).toBeNull()
     expect(parseTabs(JSON.stringify({ tabs })).split).toBeNull()
-  })
-
-  test("a requested replacement applies when the doc opens, whatever reopened the current tab before", () => {
-    let state = EMPTY_TABS
-    for (let n = 1; n <= 2; n++) state = openTabIn(state, { id: id(n), projectSlug: null }, n)
-    state = requestReplaceIn(state, id(2), id(9))
-    // The docs page re-opening the doc still on screen does not consume the replacement.
-    state = openTabIn(state, { id: id(2), projectSlug: null }, 3)
-    expect(ids(state)).toEqual([id(1), id(2)])
-    state = openTabIn(state, { id: id(9), projectSlug: "OPS" }, 4)
-    expect(ids(state)).toEqual([id(1), id(9)])
-    expect(state.tabs[1]).toEqual({ id: id(9), projectSlug: "OPS", reading: false, lastActive: 4 })
-    expect(state.pendingReplace).toBeNull()
-    // Consumed once: opening the replaced doc again is a plain open.
-    state = openTabIn(state, { id: id(2), projectSlug: null }, 5)
-    expect(ids(state)).toEqual([id(1), id(9), id(2)])
-  })
-
-  test("a requested replacement without a current tab opens the doc as a new tab", () => {
-    const state = requestReplaceIn(EMPTY_TABS, null, id(9))
-    expect(ids(openTabIn(state, { id: id(9), projectSlug: null }, 1))).toEqual([id(9)])
   })
 })
 

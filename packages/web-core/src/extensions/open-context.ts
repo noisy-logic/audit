@@ -79,10 +79,6 @@ export const publishOpenProject = (project: OpenItem): (() => void) =>
 /** The item the page (or the pane beside it) shows, until the returned function is called. */
 export const publishOpenItem = (item: OpenItem): (() => void) => add({ slot: "item", value: item })
 
-/** What is selected on the page; an empty selection withdraws it. */
-export const publishSelection = (items: ReadonlyArray<OpenItem>): (() => void) =>
-  items.length === 0 ? () => {} : add({ slot: "selection", value: items })
-
 /**
  * Follows a text field: it becomes the open field when focus enters `element` (at once with
  * `focused`), and stays so until another field takes focus or the returned function is called
@@ -106,11 +102,4 @@ export const trackTextField = (
     release?.()
     release = undefined
   }
-}
-
-/** Forgets everything (signing out, tests). */
-export const resetOpenContext = (): void => {
-  entries = []
-  path = "/"
-  store.set(EMPTY)
 }

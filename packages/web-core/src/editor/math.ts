@@ -39,15 +39,6 @@ export const loadKatex = (): Promise<Katex> => {
   return loading
 }
 
-/**
- * Forgets the loaded KaTeX so the next formula starts from a cold loader. Test files share one
- * module registry, so a test of the loading state cannot rely on running first.
- */
-export const resetKatexLoader = (): void => {
-  loaded = null
-  loading = null
-}
-
 /** KaTeX if it has loaded already, else `null`. */
 export const loadedKatex = (): Katex | null => loaded
 

@@ -2652,8 +2652,8 @@ msgid "Bold"
 msgstr "Bold"
 
 #: ../web-core/src/actions/docs.ts
-msgid "Bookmark"
-msgstr "Bookmark"
+#~ msgid "Bookmark"
+#~ msgstr "Bookmark"
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "Bookmarks"
@@ -11498,8 +11498,8 @@ msgid "permission.members.delete.description"
 msgstr "Remove a member for good and anonymise them."
 
 #: ../web-core/src/actions/docs.ts
-msgid "Remove bookmark"
-msgstr "Remove bookmark"
+#~ msgid "Remove bookmark"
+#~ msgstr "Remove bookmark"
 
 #. placeholder {0}: bookmark.title
 #: ../../apps/web/src/components/docs/side-panes.tsx

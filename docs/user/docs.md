@@ -49,7 +49,9 @@ since only uploaded files are shown as images. **Copy as Markdown** copies the s
 description or comment, select the text first (Ctrl/⌘ A for all of it).
 
 Links are underlined in the link colour. While editing, a click places the cursor in the link and
-Ctrl/⌘-click opens it; in reading mode and everywhere text is shown read-only, a click opens it.
+Ctrl/⌘-click opens it in a new browser tab; in reading mode and everywhere text is shown read-only,
+a click opens it. To open a linked document beside the one you are in, use **Open to the side** in
+the link's menu.
 Links to pages of audit open in the app; other sites open in a new tab.
 
 Formulas are TeX, rendered with KaTeX. Click a formula (or select it and press Enter) to edit its

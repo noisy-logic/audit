@@ -1,27 +1,4 @@
-import type { JSONContent } from "@tiptap/core"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
-
-export interface TagUse {
-  readonly path: string
-  readonly count: number
-}
-
-/** The tags of a document with how many times each is used, most used first. */
-export const tagsOfDoc = (json: JSONContent): ReadonlyArray<TagUse> => {
-  const counts = new Map<string, number>()
-  const walk = (node: JSONContent) => {
-    if (node.type === "tag") {
-      const path: unknown = node.attrs?.path
-      if (typeof path === "string" && path !== "") counts.set(path, (counts.get(path) ?? 0) + 1)
-      return
-    }
-    for (const child of node.content ?? []) walk(child)
-  }
-  walk(json)
-  return [...counts]
-    .map(([path, count]) => ({ path, count }))
-    .toSorted((a, b) => b.count - a.count || a.path.localeCompare(b.path))
-}
 
 export interface TextStats {
   readonly words: number

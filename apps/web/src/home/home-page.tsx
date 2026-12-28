@@ -6,8 +6,6 @@ import { ErrorState } from "@audit/kit/empty"
 import { PageHeader } from "@audit/kit/page"
 import { cx, link, page } from "@audit/kit/recipes.ts"
 import { SkeletonText } from "@audit/kit/skeleton"
-import { workspaceLayoutOf } from "@audit/web-core/docs/workspace-layout"
-import { docHref } from "@audit/web-core/entity-links"
 import {
   dueTasks,
   homeProjects,
@@ -58,7 +56,6 @@ export const HomePage = (props: { me: () => Me }) => {
   const members = useQuery(() => membersQuery)
   const recents = useQuery(() => quickFindQuery(""))
   const pinned = fromStore(pinnedProjects)
-  const layout = fromStore(workspaceLayoutOf(props.me().userId))
 
   usePageTitle(() => t`Home`)
   // On phones the bar names the page; the greeting under it is the page's own heading.
@@ -73,8 +70,6 @@ export const HomePage = (props: { me: () => Me }) => {
   const ordered = createMemo(() => homeProjects(projects.data ?? [], pinned()))
   const pinnedRows = () => ordered().filter((project) => pinned().includes(project.id))
   const others = () => ordered().filter((project) => !pinned().includes(project.id))
-  const bookmarks = () =>
-    layout().bookmarks.filter((doc) => hasScreen(router, docHref(doc.id, doc.projectSlug)))
   const recent = () => (recents.data ?? []).filter((hit) => hasScreen(router, hit.url))
   const names = createMemo(
     () => new Map((members.data ?? []).map((member) => [member.userId, member.displayName])),
@@ -231,7 +226,7 @@ export const HomePage = (props: { me: () => Me }) => {
           </div>
 
           <div class="flex min-w-0 flex-col gap-8">
-            <Show when={pinnedRows().length > 0 || bookmarks().length > 0}>
+            <Show when={pinnedRows().length > 0}>
               <Section title={t`Pinned`}>
                 <ul aria-label={t`Pinned`}>
                   <For each={pinnedRows()}>
@@ -240,15 +235,6 @@ export const HomePage = (props: { me: () => Me }) => {
                         project={project}
                         unread={unreadIn().get(project.id) ?? 0}
                         pinned
-                      />
-                    )}
-                  </For>
-                  <For each={bookmarks()}>
-                    {(doc) => (
-                      <PlainRow
-                        icon={FileText}
-                        href={docHref(doc.id, doc.projectSlug)}
-                        label={doc.title}
                       />
                     )}
                   </For>

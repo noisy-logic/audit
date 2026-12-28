@@ -5,7 +5,7 @@ import type * as Y from "yjs"
 import { CHANGES_NOT_SAVED } from "@audit/contracts/collab"
 import type { LiveDocHandlers } from "./live-docs.ts"
 import { setToaster, type Notice } from "../toast.ts"
-import { discardUnsynced, otherUnsyncedTitles, unsyncedDocCount } from "./unsynced-docs.ts"
+import { discardUnsynced, otherUnsyncedTitles } from "./unsynced-docs.ts"
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
 const { closeLiveDoc, openLiveDoc, setLiveDocTitle } = await import("./live-docs.ts")
 
@@ -87,11 +87,11 @@ describe("edits made offline outlive the editor", () => {
     const first = editor()
     const doc = openLiveDoc("a", first, connect)
     type(doc.ydoc, "offline words")
-    expect(unsyncedDocCount()).toBe(1)
+    expect(otherUnsyncedTitles(null)).toHaveLength(1)
     closeLiveDoc(doc, first)
     await settle()
     expect(created[0]?.destroyed).toBe(false)
-    expect(unsyncedDocCount()).toBe(1)
+    expect(otherUnsyncedTitles(null)).toHaveLength(1)
     expect(asks()).toBe(true)
 
     const again = editor()
@@ -104,7 +104,7 @@ describe("edits made offline outlive the editor", () => {
     created[0]?.confirm()
     await settle()
     expect(created[0]?.destroyed).toBe(true)
-    expect(unsyncedDocCount()).toBe(0)
+    expect(otherUnsyncedTitles(null)).toHaveLength(0)
     expect(asks()).toBe(false)
   })
 
@@ -150,7 +150,7 @@ describe("edits made offline outlive the editor", () => {
     created[0]?.emit("authenticationFailed", { reason: "permission-denied" })
     expect(notices[0]?.title).toContain("Budget")
     expect(created[0]?.destroyed).toBe(true)
-    expect(unsyncedDocCount()).toBe(0)
+    expect(otherUnsyncedTitles(null)).toHaveLength(0)
 
     const other = editor()
     const refused = openLiveDoc("e", other, connect)
@@ -168,7 +168,7 @@ describe("edits made offline outlive the editor", () => {
     type(doc.ydoc, "x")
     closeLiveDoc(doc, handlers)
     discardUnsynced()
-    expect(unsyncedDocCount()).toBe(0)
+    expect(otherUnsyncedTitles(null)).toHaveLength(0)
     expect(asks()).toBe(false)
     expect(created[0]?.destroyed).toBe(true)
   })
@@ -187,7 +187,7 @@ describe("what the tab keeps", () => {
     }
     await settle()
     expect(created.filter((provider) => !provider.destroyed)).toEqual([])
-    expect(unsyncedDocCount()).toBe(0)
+    expect(otherUnsyncedTitles(null)).toHaveLength(0)
   })
 
   test("a read-only reader's editor writes are never waited for", async () => {
@@ -211,7 +211,7 @@ describe("what the tab keeps", () => {
     created[0]?.emit("authenticationFailed", { reason: "permission-denied" })
     expect(failed).toBe(true)
     expect(notices[0]?.title).toContain("Salaries")
-    expect(unsyncedDocCount()).toBe(0)
+    expect(otherUnsyncedTitles(null)).toHaveLength(0)
     closeLiveDoc(doc, handlers)
     await settle()
     expect(created[0]?.destroyed).toBe(true)

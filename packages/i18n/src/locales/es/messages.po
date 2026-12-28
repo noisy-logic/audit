@@ -2652,8 +2652,8 @@ msgid "Bold"
 msgstr "Negrita"
 
 #: ../web-core/src/actions/docs.ts
-msgid "Bookmark"
-msgstr "Añadir a marcadores"
+#~ msgid "Bookmark"
+#~ msgstr "Añadir a marcadores"
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "Bookmarks"
@@ -11490,8 +11490,8 @@ msgid "permission.members.delete.description"
 msgstr "Quitar a un miembro para siempre y anonimizarlo."
 
 #: ../web-core/src/actions/docs.ts
-msgid "Remove bookmark"
-msgstr "Quitar de marcadores"
+#~ msgid "Remove bookmark"
+#~ msgstr "Quitar de marcadores"
 
 #. placeholder {0}: bookmark.title
 #: ../../apps/web/src/components/docs/side-panes.tsx

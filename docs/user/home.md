@@ -10,7 +10,7 @@ leads to. It shows what matters to you now:
   [inbox](inbox.md), and what components send you, under their own icon and saying what it is
   ("Invited to an event: Hiring sync"). Opening one marks it read.
 - **Pinned**: the projects you pinned (the pin beside a project's name, or its menu on the project
-  list), and the documents you bookmarked.
+  list).
 - **Projects**: the other projects you work in, the most recently changed first, each with its new
   notifications, late and open tasks, and when it last changed.
 - **Recently opened**: the tasks, documents and projects you opened last. The sidebar's **Recent**

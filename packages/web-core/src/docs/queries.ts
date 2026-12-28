@@ -33,12 +33,6 @@ export const docKeys = {
     ["doc", targetId, "embed", anchor ?? ""] as const,
 }
 
-/** Docs in the workspace space (no project). */
-export const spaceTreeQuery = queryOptions({
-  queryKey: docKeys.space,
-  queryFn: () => callApi((api) => api.docs.spaceTree()),
-})
-
 /** Doc tree for a project, or the workspace space when `projectId` is null. */
 export const docTreeQuery = (projectId: ProjectId | null) =>
   queryOptions({
@@ -49,12 +43,6 @@ export const docTreeQuery = (projectId: ProjectId | null) =>
         : callApi((api) => api.docs.projectTree({ params: { projectId } })),
     // The loader's read is what the explorer shows; realtime events keep it current after.
     staleTime: LOADED_STALE_TIME,
-  })
-
-export const projectTreeQuery = (projectId: ProjectId) =>
-  queryOptions({
-    queryKey: docKeys.project(projectId),
-    queryFn: () => callApi((api) => api.docs.projectTree({ params: { projectId } })),
   })
 
 export const docQuery = (docId: DocId) =>
