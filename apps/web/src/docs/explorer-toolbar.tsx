@@ -95,7 +95,7 @@ export const ExplorerToolbar = (props: ExplorerToolbarProps) => {
           if (open) props.onMoreOpen()
         }}
         trigger={(trigger) => (
-          <IconButton {...trigger} label={t`More file actions`} icon={Ellipsis} size="sm" />
+          <IconButton {...trigger} label={t`More doc actions`} icon={Ellipsis} size="sm" />
         )}
       />
     </div>

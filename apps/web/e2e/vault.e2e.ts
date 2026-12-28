@@ -29,7 +29,7 @@ test("a vault zip imports with a report, its links open their docs, and a folder
 
   // Import from the project's docs tree.
   await page.goto(`/p/${slug}/docs`)
-  await page.getByRole("button", { name: "More file actions" }).click()
+  await page.getByRole("button", { name: "More doc actions" }).click()
   await page.getByRole("menuitem", { name: "Import vault…" }).click()
   const dialog = page.getByRole("dialog", { name: "Import vault" })
   await dialog
