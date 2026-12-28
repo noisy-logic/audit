@@ -1,0 +1,676 @@
+/*
+ * The assistant's own rules, scoped to its places by the builder. Colours, radii and type come
+ * from the app's tokens, so light and dark follow the app; sides are logical, so a right-to-left
+ * page mirrors the panel.
+ */
+
+/* The panel fills its frame: the bar, the log that scrolls, the composer at the bottom. */
+.ai-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ai-panel-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ai-panel-pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-waiting {
+  display: block;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-medium);
+}
+
+.ai-waiting:focus-visible,
+.ai-log:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/*
+ * The log keeps the reader's place while an answer grows below it (scroll anchoring), and a turn
+ * out of view costs no layout: long conversations stay fast.
+ */
+.ai-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: auto;
+  padding: 12px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ai-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
+}
+
+/*
+ * The last turns always have their real height, so the end of the log is where it looks: scrolled
+ * there, turns above that are drawn late grow above what is read, which scroll anchoring keeps.
+ */
+.ai-turn:nth-last-child(-n + 2) {
+  content-visibility: visible;
+}
+
+.ai-question {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--tint);
+  color: var(--fg-strong);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ai-md {
+  min-width: 0;
+}
+
+.ai-quiet {
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.ai-tools {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+.ai-answer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-inline-start: -8px;
+}
+
+.ai-failure {
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--danger-tint);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+/* The composer: what of the page it uses, then the field and its button. */
+.ai-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.ai-context {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.ai-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 24px;
+  padding-inline: 8px 2px;
+  border-radius: var(--radius-sm);
+  background: var(--tint);
+  color: var(--fg);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+.ai-chip-off {
+  padding-inline: 8px;
+  background: transparent;
+  border: 1px dashed var(--line);
+  color: var(--fg-subtle);
+  cursor: pointer;
+}
+
+.ai-chip-kind {
+  color: var(--fg-subtle);
+}
+
+.ai-chip-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  color: var(--fg-subtle);
+}
+
+.ai-chip-remove:hover {
+  background: var(--fill);
+  color: var(--fg);
+}
+
+.ai-chip-remove:focus-visible,
+.ai-chip-off:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.ai-compose-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ai-compose-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-compose-hint {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+/* On touch screens the hint about keys says nothing; buttons are 44 px tall. */
+@media (pointer: coarse) {
+  .ai-compose-hint {
+    display: none;
+  }
+
+  .ai-chip-remove {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Generated blocks */
+.ai-block {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.ai-block-pending {
+  min-height: 96px;
+}
+
+.ai-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ai-heading {
+  color: var(--fg-strong);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ai-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ai-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.ai-table caption {
+  padding-bottom: 4px;
+  color: var(--fg-subtle);
+  text-align: start;
+}
+
+.ai-table th,
+.ai-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--hairline);
+  text-align: start;
+  vertical-align: top;
+}
+
+.ai-table thead th {
+  color: var(--fg-subtle);
+  font-weight: var(--font-weight-medium);
+}
+
+.ai-table tbody th {
+  font-weight: var(--font-weight-medium);
+}
+
+.ai-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.ai-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--tint);
+}
+
+.ai-figure dt {
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+.ai-figure dd {
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-figure-value {
+  color: var(--fg-strong);
+  font-size: var(--text-lg);
+  line-height: var(--text-lg--line-height);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-figure-note {
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+.ai-figure[data-tone="success"] .ai-figure-note {
+  color: var(--success);
+}
+
+.ai-figure[data-tone="danger"] .ai-figure-note {
+  color: var(--danger);
+}
+
+.ai-figure[data-tone="warning"] .ai-figure-note {
+  color: var(--warning);
+}
+
+.ai-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ai-chart-title {
+  color: var(--fg-strong);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-medium);
+}
+
+.ai-chart-svg {
+  width: 100%;
+  height: auto;
+}
+
+.ai-share-svg {
+  width: 100%;
+  height: 16px;
+  border-radius: var(--radius-sm);
+}
+
+.ai-chart-grid line {
+  stroke: var(--hairline);
+}
+
+.ai-chart-grid text,
+.ai-chart-label {
+  fill: var(--fg-subtle);
+  font-size: 11px;
+}
+
+.ai-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+.ai-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ai-chart-data summary,
+.ai-section summary {
+  cursor: pointer;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.ai-section summary {
+  color: var(--fg-strong);
+  font-weight: var(--font-weight-medium);
+}
+
+.ai-chart-data summary:focus-visible,
+.ai-section summary:focus-visible,
+.ai-link-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.ai-section[open] > summary {
+  margin-bottom: 8px;
+}
+
+.ai-badges,
+.ai-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding-inline: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-medium);
+}
+
+.ai-link-button:hover {
+  background: var(--tint);
+}
+
+.ai-host {
+  color: var(--fg-subtle);
+  font-weight: normal;
+}
+
+.ai-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.ai-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-progress-track {
+  display: block;
+  inline-size: 100%;
+  block-size: 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+  overflow: hidden;
+  appearance: none;
+}
+
+.ai-progress-track::-webkit-progress-bar {
+  background: var(--fill);
+}
+
+.ai-progress-track::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.ai-progress-track::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.ai-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Proposals */
+.ai-proposal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.ai-proposal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-proposal-title {
+  color: var(--fg-strong);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ai-proposal-summary {
+  color: var(--fg);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.ai-proposal-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.ai-proposal-fields div {
+  display: contents;
+}
+
+.ai-proposal-fields dt {
+  color: var(--fg-subtle);
+}
+
+.ai-proposal-fields dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ai-proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-proposal-refusal {
+  color: var(--danger);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.ai-diff {
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 0;
+  border-radius: var(--radius-md);
+  background: var(--tint);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  white-space: pre-wrap;
+}
+
+.ai-diff-line {
+  display: block;
+  padding-inline: 8px;
+}
+
+.ai-diff-line[data-kind="added"] {
+  background: var(--success-tint);
+}
+
+.ai-diff-line[data-kind="removed"] {
+  background: var(--danger-tint);
+  text-decoration: line-through;
+}
+
+.ai-diff-sign {
+  display: inline-block;
+  width: 1.5ch;
+  color: var(--fg-subtle);
+}
+
+/* Settings and pages */
+.ai-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.ai-provider-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.ai-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+
+.ai-save {
+  justify-content: flex-end;
+}
+
+.ai-provider-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-provider-error {
+  display: block;
+  color: var(--danger);
+}
+
+.ai-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ai-usage-total {
+  color: var(--fg-strong);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+}
+
+.ai-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 760px;
+}
+
+.ai-page-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-page-heading {
+  color: var(--fg-strong);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ai-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-log {
+    scroll-behavior: auto;
+  }
+}

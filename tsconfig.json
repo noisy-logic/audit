@@ -49,6 +49,9 @@
     "components/graph/src/web",
     "components/graph/src/web.tsx",
     "components/graph/test/web",
+    "components/assistant/src/web",
+    "components/assistant/src/web.tsx",
+    "components/assistant/test/web",
     // The probe's browser module: checked with packages/web-core.
     "apps/server/test/fixtures/components/probe/src/web.ts",
     "apps/server/test/fixtures/components/probe/src/note-page.ts",
