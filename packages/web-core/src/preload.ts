@@ -107,9 +107,16 @@ export const takePreloaded = (
   return early
 }
 
+/** Lets go of an answer nobody will read: left unread, it keeps its connection to the server open. */
+const release = (response: Promise<Response>): void => {
+  response.then((answer) => answer.body?.cancel()).catch(() => undefined)
+}
+
 /** Drops every response of the boot script nobody took: the page load they were made for is over. */
 export const discardPreloaded = (): void => {
+  const waiting = globalThis.auditPreloaded
   globalThis.auditPreloaded = undefined
+  for (const response of Object.values(waiting ?? {})) release(response)
 }
 
 /**
@@ -132,7 +139,9 @@ export const readAhead = (path: string): void => {
   response.catch(() => undefined)
   ahead.set(path, response)
   setTimeout(() => {
-    if (ahead.get(path) === response) ahead.delete(path)
+    if (ahead.get(path) !== response) return
+    ahead.delete(path)
+    release(response)
   }, HELD_MS)
 }
 
@@ -142,5 +151,6 @@ export const readAhead = (path: string): void => {
  */
 export const discardHeld = (): void => {
   discardPreloaded()
+  for (const response of ahead.values()) release(response)
   ahead.clear()
 }
