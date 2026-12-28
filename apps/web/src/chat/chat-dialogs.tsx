@@ -2,6 +2,7 @@
  * Chat's dialogs: a new channel, browsing and joining channels, a new direct or group
  * conversation, and a task made from a message.
  */
+import { slugPart } from "@audit/domain/projects/slug"
 import type { ChannelSummary, Message } from "@audit/domain/chat/schema"
 import type { BoardId, MessageId, ProjectId, UserId } from "@audit/domain/ids"
 import { Button } from "@audit/kit/button"
@@ -31,13 +32,11 @@ const refresh = (queryClient: QueryClient) =>
     queryClient.invalidateQueries({ queryKey: chatKeys.browse }),
   ])
 
-/** Names are lowercase words joined by dashes, as people type them into links (`#design-review`). */
-const channelName = (raw: string) =>
-  raw
-    .trim()
-    .toLowerCase()
-    .replaceAll(/\s+/g, "-")
-    .replaceAll(/[^\p{L}\p{N}_-]/gu, "")
+/**
+ * Names are lowercase words joined by dashes, as people type them into links (`#design-review`),
+ * made as the server makes them: letters of every script, Latin ones without accents.
+ */
+const channelName = slugPart
 
 export const NewChannelDialog = (props: {
   open: boolean

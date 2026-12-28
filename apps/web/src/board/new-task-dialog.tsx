@@ -14,6 +14,7 @@ import { i18n } from "@audit/web-core/i18n"
 import { fromDayString } from "@audit/web-core/tasks/dates"
 import { priorityNames } from "@audit/web-core/tasks/labels"
 import { PRIORITY_ORDER } from "@audit/web-core/tasks/search"
+import { serverMessage } from "@audit/web-core/errors"
 import { t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
 import type { TaskCard } from "@audit/domain/tasks/schema"
@@ -131,8 +132,8 @@ export const NewTaskDialog = (props: {
       await queryClient.invalidateQueries({ queryKey: ["board", props.boardId, "view"] })
       props.onOpenChange(false)
       props.onCreated?.(task)
-    } catch {
-      setError(t`Could not create the task. Try again.`)
+    } catch (caught) {
+      setError(serverMessage(caught) ?? t`Could not create the task. Try again.`)
     } finally {
       setPending(false)
     }

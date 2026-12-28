@@ -10,6 +10,7 @@ import { locate } from "@audit/web-core/board/model"
 import { shortTaskRef } from "@audit/domain/projects/refs"
 import { keys } from "@audit/web-core/queries"
 import { toast } from "@audit/web-core/toast"
+import { serverMessage } from "@audit/web-core/errors"
 import { t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
 import {
@@ -309,8 +310,8 @@ const SaveViewDialog = (props: {
       await props.onSave(value)
       setName("")
       props.onOpenChange(false)
-    } catch {
-      setError(t`Could not save the view. Try again.`)
+    } catch (caught) {
+      setError(serverMessage(caught) ?? t`Could not save the view. Try again.`)
     } finally {
       setPending(false)
     }
