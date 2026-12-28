@@ -1,4 +1,5 @@
-import type { TaskId, UserId } from "@audit/domain/ids"
+import type { LabelId, TaskId, UserId } from "@audit/domain/ids"
+import type { Label } from "@audit/domain/projects/schema"
 import { Button, IconButton } from "@audit/kit/button"
 import { Menu } from "@audit/kit/menu"
 import { announce } from "@audit/web-core/announce"
@@ -11,8 +12,8 @@ import type { BoardData } from "./board-data.ts"
 import type { BoardSelection } from "./board-selection.ts"
 
 /**
- * What can be done to the selected cards at once: move, assign, delete (with Undo). The board
- * moves them to a column, My tasks to a column category.
+ * What can be done to the selected cards at once: move, assign, label (one project's), delete
+ * (with Undo). The board moves them to a column, My tasks to a column category.
  */
 export const BulkBar = (props: {
   data: Pick<BoardData, "members" | "memberNames" | "taskName" | "tasks" | "bulk">
@@ -23,8 +24,23 @@ export const BulkBar = (props: {
   /** Deletes them with Undo, the first one named in the notice. */
   onDelete: (ids: ReadonlyArray<TaskId>, label: string) => void
   editable: boolean
+  /** The project's labels "Label" adds; none on My tasks, whose tasks come from many projects. */
+  labels?: ReadonlyArray<Label>
 }) => {
   const count = () => props.selection.selected().size
+  const label = (target: Label) => {
+    const ids = [...props.selection.selected()] as Array<TaskId>
+    const taskName = props.data.taskName
+    props.data.bulk({ _tag: "label", taskIds: ids, add: [target.id as LabelId] }).then(
+      () =>
+        announce(
+          ids.length === 1
+            ? t`Labelled ${taskName(ids[0] ?? "")} ${target.name}.`
+            : t`Labelled ${ids.length} tasks ${target.name}.`,
+        ),
+      () => undefined,
+    )
+  }
   const assign = (userId: string) => {
     const ids = [...props.selection.selected()] as Array<TaskId>
     const name = props.data.memberNames().get(userId) ?? ""
@@ -110,6 +126,20 @@ export const BulkBar = (props: {
               </Button>
             )}
           />
+          <Show when={(props.labels?.length ?? 0) > 0}>
+            <Menu
+              placement="top-start"
+              entries={(props.labels ?? []).map((target) => ({
+                label: target.name,
+                onSelect: () => label(target),
+              }))}
+              trigger={(trigger) => (
+                <Button {...trigger} size="sm" variant="ghost">
+                  {t`Label`}
+                </Button>
+              )}
+            />
+          </Show>
           {/* Only when the server lets this person delete every selected task. */}
           <Show when={deletable()}>
             <Button size="sm" variant="ghost" icon={Trash2} class="text-danger" onClick={remove}>

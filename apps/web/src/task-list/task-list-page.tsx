@@ -306,6 +306,7 @@ const ListScreen = (
         onMove={moveSelected}
         onDelete={(ids, label) => deleteTasksLater(queryClient, ids, label)}
         editable={editable()}
+        labels={labels.data}
       />
       {panel.element}
       {views.element}

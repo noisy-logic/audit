@@ -120,6 +120,9 @@ const BacklinkList = lazy(() =>
   import("../editor/backlinks.tsx").then((module) => ({ default: module.BacklinkList })),
 )
 
+// Folded under the comments and opened rarely: loaded after the task.
+const TaskActivity = lazy(() => import("./task-activity.tsx"))
+
 /** Docs, messages, comments and events that link to the task; nothing while none does. */
 const LinkedFrom = (props: { taskId: TaskId }) => {
   const links = useQuery(() => backlinksQuery(props.taskId as EntityId))
@@ -296,6 +299,9 @@ export const TaskDetailView = (props: TaskDetailProps) => {
           canComment={props.projectWritable && roleAtLeast(props.task.myRole, "commenter")}
           highlight={props.comment}
         />
+        <Suspense>
+          <TaskActivity entries={props.task.activity} members={props.members} />
+        </Suspense>
       </div>
     </div>
   )

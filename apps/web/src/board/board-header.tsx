@@ -161,7 +161,11 @@ export const BoardHeader = (props: {
                 single: true,
                 options: assigneeOptions(data().members.data ?? [], data().me()),
               },
-              ...taskFilters({ tags: data().tags.data ?? [], labels: data().labels.data ?? [] }),
+              ...taskFilters({
+                tags: data().tags.data ?? [],
+                labels: data().labels.data ?? [],
+                project: true,
+              }),
             ]}
             active={activeFilters()}
             onActiveChange={setFilters}

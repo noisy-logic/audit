@@ -42,6 +42,10 @@ const TaskDetailView = lazy(() =>
   loadDetail().then((module) => ({ default: module.TaskDetailView })),
 )
 
+const TaskViewers = lazy(() =>
+  import("./presence.tsx").then((module) => ({ default: module.TaskViewers })),
+)
+
 /** The task panel's width on this device. */
 const PANEL_WIDTH_KEY = "audit.taskPanel.width"
 const PANEL_WIDTH = 440
@@ -73,6 +77,8 @@ export interface BoardPanel {
   /** The width the panel covers at the board's end below 1280 px, when it is open there. */
   readonly cover: Accessor<number | undefined>
   readonly phone: Accessor<boolean>
+  /** The id of the open task, once the board shows it. */
+  readonly openId: Accessor<string | undefined>
 }
 
 export const createBoardPanel = (options: {
@@ -81,6 +87,8 @@ export const createBoardPanel = (options: {
   readonly selection: BoardSelection
   /** Names the open task for the tab, `undefined` when none is. */
   readonly onTitle: (title: string | undefined) => void
+  /** The project whose presence names who else has the open task open. */
+  readonly projectId?: string
 }): BoardPanel => {
   const { tasks: shown, data, selection } = options
   const open = () => shown.open() !== undefined
@@ -356,14 +364,23 @@ export const createBoardPanel = (options: {
         </span>
       }
       actions={
-        <LinkButton
-          variant="ghost"
-          size="sm"
-          icon={ArrowUpRight}
-          href={shown.href(panelTask() ?? 0, shownCard())}
-        >
-          {t`Open as page`}
-        </LinkButton>
+        <>
+          <Show when={options.projectId !== undefined && openId()}>
+            {(id) => (
+              <Suspense>
+                <TaskViewers projectId={options.projectId!} taskId={id()} />
+              </Suspense>
+            )}
+          </Show>
+          <LinkButton
+            variant="ghost"
+            size="sm"
+            icon={ArrowUpRight}
+            href={shown.href(panelTask() ?? 0, shownCard())}
+          >
+            {t`Open as page`}
+          </LinkButton>
+        </>
       }
     >
       {/* Solid Query suspends while a task first loads: the boundary is here, so the board
@@ -389,6 +406,7 @@ export const createBoardPanel = (options: {
     room,
     cover: () => (open() && !wide() && !phone() ? width() + 16 : undefined),
     phone,
+    openId,
   }
 }
 

@@ -170,10 +170,6 @@ const connectOnce = (
       },
     }
     live = handle
-    for (const scope of presence) {
-      const focusEntityId = presenceSlots.get(scope)?.focusEntityId ?? null
-      if (focusEntityId !== null) handle.updatePresence(scope, focusEntityId)
-    }
 
     const subscribed = client["realtime.subscribe"]({
       scopes: [...scopes],
@@ -198,11 +194,22 @@ const connectOnce = (
         }),
       ),
     )
-    const joins = presence.map((scope) =>
-      client["presence.join"]({ scope }).pipe(
-        Stream.runForEach((state) => Effect.sync(() => setViewers(state.scope, state.viewers))),
-      ),
-    )
+    const joins = presence.map((scope) => {
+      // What this viewer has open is told once the server has them in the scope: an update sent
+      // before the join answers is dropped.
+      let told = false
+      return client["presence.join"]({ scope }).pipe(
+        Stream.runForEach((state) =>
+          Effect.sync(() => {
+            setViewers(state.scope, state.viewers)
+            if (told) return
+            told = true
+            const focusEntityId = presenceSlots.get(scope)?.focusEntityId ?? null
+            if (focusEntityId !== null) handle.updatePresence(scope, focusEntityId)
+          }),
+        ),
+      )
+    })
     yield* Effect.all([subscribed, ...joins], { concurrency: "unbounded" }).pipe(
       Effect.ensuring(
         Effect.sync(() => {

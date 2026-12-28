@@ -236,3 +236,37 @@ test("at phone width the list fits; the project switcher keeps the list", async 
   await expect(page).toHaveURL(new RegExp(`/p/${other.slug}/list`))
   await expect(page.getByRole("link", { name: "List", exact: true }).first()).toBeVisible()
 })
+
+test("the bulk bar labels the selected rows; the filters find them by kind of column and state", async ({
+  page,
+}) => {
+  const where = await project(page.request, "List labels")
+  const label = await api<{ id: string; name: string }>(
+    page.request,
+    "POST",
+    `/api/projects/${where.id}/labels`,
+    { name: unique("Bug"), color: "#dc2626" },
+  )
+  await task(page.request, where, "Open one")
+  await task(page.request, where, "Finished one", { columnId: where.columns.get("Done") })
+  await page.goto(`/p/${where.slug}/list`)
+
+  await page.getByRole("button", { name: "Open one", exact: true }).focus()
+  await page.keyboard.press("x")
+  const bar = page.getByRole("toolbar", { name: "Selected tasks" })
+  await bar.getByRole("button", { name: "Label", exact: true }).click()
+  await page.getByRole("menuitem", { name: label.name, exact: true }).click()
+  await expect(row(page, where, "Open one")).toContainText(label.name)
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: "Filter", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Open or done" }).click()
+  await page.getByRole("menuitemradio", { name: "Done" }).click()
+  await expect(page).toHaveURL(/completed=true/)
+  await expect(row(page, where, "Finished one")).toBeVisible()
+  await expect(row(page, where, "Open one")).toHaveCount(0)
+
+  await page.goto(`/p/${where.slug}/list?category=todo`)
+  await expect(row(page, where, "Open one")).toBeVisible()
+  await expect(row(page, where, "Finished one")).toHaveCount(0)
+})
