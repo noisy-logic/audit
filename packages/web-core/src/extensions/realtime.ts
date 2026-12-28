@@ -12,6 +12,14 @@ const handlers = new Map<string, Set<Handler>>()
 
 const keyOf = (componentId: string, topic: string) => `${componentId} ${topic}`
 
+/**
+ * The components whose code has listened to a topic, and the last push of each topic to those that
+ * have not yet: a component's code comes a while after the page (when the browser is idle), and
+ * what its server said meanwhile (it can be used now, say) must reach it.
+ */
+const listening = new Set<string>()
+const early = new Map<string, Map<string, unknown>>()
+
 /** Calls `handler` for each `host.realtime.publish(…, topic, data)` of the component's server. */
 export const onComponentRealtime = (
   componentId: string,
@@ -22,24 +30,42 @@ export const onComponentRealtime = (
   const set = handlers.get(key) ?? new Set<Handler>()
   set.add(handler)
   handlers.set(key, set)
+  const held = early.get(componentId)
+  if (held !== undefined && held.has(topic)) {
+    const data = held.get(topic)
+    queueMicrotask(() => {
+      if (set.has(handler)) run(componentId, topic, handler, data)
+    })
+  }
+  if (!listening.has(componentId)) {
+    listening.add(componentId)
+    // For what it listens to as it starts; a panel opened later asks its server itself.
+    setTimeout(() => early.delete(componentId))
+  }
   return () => {
     set.delete(handler)
     if (set.size === 0) handlers.delete(key)
   }
 }
 
-/**
- * Hands a component push from the realtime connection to its handlers. A handler that throws is
- * the component's fault: it is reported, and the others still run.
- */
-export const dispatchComponentRealtime = (event: ComponentRealtimeEvent): void => {
-  for (const handler of handlers.get(keyOf(event.componentId, event.topic)) ?? []) {
-    try {
-      handler(event.data)
-    } catch (error) {
-      console.error(`Component ${event.componentId} failed on realtime topic ${event.topic}`, error)
-    }
+/** Runs a handler; one that throws is the component's fault, reported, and the others still run. */
+const run = (componentId: string, topic: string, handler: Handler, data: unknown) => {
+  try {
+    handler(data)
+  } catch (error) {
+    console.error(`Component ${componentId} failed on realtime topic ${topic}`, error)
   }
+}
+
+/** Hands a component push from the realtime connection to its handlers. */
+export const dispatchComponentRealtime = (event: ComponentRealtimeEvent): void => {
+  if (!listening.has(event.componentId)) {
+    const held = early.get(event.componentId) ?? new Map<string, unknown>()
+    held.set(event.topic, event.data)
+    early.set(event.componentId, held)
+  }
+  for (const handler of handlers.get(keyOf(event.componentId, event.topic)) ?? [])
+    run(event.componentId, event.topic, handler, event.data)
 }
 
 /**
