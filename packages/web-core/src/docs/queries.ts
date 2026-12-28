@@ -47,6 +47,8 @@ export const docTreeQuery = (projectId: ProjectId | null) =>
       projectId === null
         ? callApi((api) => api.docs.spaceTree())
         : callApi((api) => api.docs.projectTree({ params: { projectId } })),
+    // The loader's read is what the explorer shows; realtime events keep it current after.
+    staleTime: LOADED_STALE_TIME,
   })
 
 export const projectTreeQuery = (projectId: ProjectId) =>
