@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { expect, firefox, test, webkit, type Locator, type Page } from "@playwright/test"
+import { expect, test, webkit, type Locator, type Page } from "@playwright/test"
 import {
   BASE_URL,
   CALENDAR_API,
@@ -11,6 +11,13 @@ import {
   unique,
 } from "./helpers.ts"
 import { createProject, createTask } from "./home-shared.ts"
+import {
+  calendarOf,
+  columnsHold,
+  columnsHoldThroughSwitchAndSave,
+  eventOn,
+  farDay,
+} from "./support/calendar.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -564,67 +571,6 @@ test("the New event dialog creates the event", async ({ page }) => {
   await expect(page.getByText(eventTitle).first()).toBeVisible()
 })
 
-/** A day years ahead, its own: other specs' events and tasks land elsewhere. */
-const farDay = () =>
-  new Date(Date.now() + (5000 + Math.floor(Math.random() * 3000)) * 86_400_000)
-    .toISOString()
-    .slice(0, 10)
-
-/** The project's calendar, once the component has made it. */
-const calendarOf = async (page: Page, projectId: string) => {
-  const find = async () => {
-    const listed = await api<ReadonlyArray<CalendarSummary & { name: string }>>(
-      page.request,
-      "GET",
-      `${CALENDAR_API}/calendars`,
-    )
-    return listed.find((calendar) => calendar.projectId === projectId)
-  }
-  await expect.poll(find, { message: "project calendar was not created" }).toBeDefined()
-  return (await find())!
-}
-
-const eventOn = (page: Page, calendarId: string, fields: Record<string, unknown>) =>
-  api<{ readonly eventId: string }>(
-    page.request,
-    "POST",
-    `${CALENDAR_API}/calendars/${calendarId}/events`,
-    {
-      allDay: false,
-      timezone: "UTC",
-      rrule: null,
-      location: "",
-      description: null,
-      attendees: [],
-      reminders: [],
-      ...fields,
-    },
-  )
-
-/** Every day's column as wide as its heading, and every event inside its own day's column. */
-const columnsHold = (page: Page) =>
-  page.evaluate(() => {
-    const widths = (selector: string) =>
-      [...document.querySelectorAll(selector)].map((element) =>
-        Math.round(element.getBoundingClientRect().width),
-      )
-    const strays = [...document.querySelectorAll<HTMLElement>(".cal-column")].flatMap((column) => {
-      const box = column.getBoundingClientRect()
-      return [...column.querySelectorAll(".cal-block")]
-        .map((block) => block.getBoundingClientRect())
-        .filter((block) => block.right > box.right + 1 || block.left < box.left - 1)
-        .map((block) => Math.round(block.width))
-    })
-    const body = document.querySelector(".cal-time-body")
-    return {
-      heads: widths(".cal-dayhead"),
-      columns: widths(".cal-column"),
-      cells: widths(".cal-allday-cell"),
-      strays,
-      sideways: body === null ? 0 : body.scrollWidth - body.clientWidth,
-    }
-  })
-
 test("a crowded week keeps its hours in view: a day's tasks fold into one chip, title first", async ({
   page,
 }) => {
@@ -873,59 +819,18 @@ test("a task's events: Schedule an event reads as the panel's other Add rows", a
 })
 
 /**
- * WebKit (Safari's engine): the day columns stay as wide as their headings after a
- * switch from the day to the week and after an event is saved. CI installs Chromium only; there
- * these engines are skipped, and say so.
+ * WebKit (Safari's engine), here until `engines.e2e.ts` (with its `webkit` and `firefox` projects)
+ * lands on this branch: then this block goes and that file calls the same scenario with its `page`.
+ * Skipped, and says so, where WebKit is not installed.
  */
-for (const engine of ["webkit"] as const) {
-  test(`in ${engine}, events stay in their day's column after a view switch and a save`, async ({
-    page,
-  }) => {
-    const root = process.env.PLAYWRIGHT_BROWSERS_PATH ?? ""
-    const executable =
-      engine === "webkit" ? `${root}/webkit-2370/pw_run.sh` : `${root}/firefox-1555/firefox/firefox`
-    test.skip(!existsSync(executable), `${engine} is not installed here`)
-    const day = farDay()
-    const project = await createProject(page.request, `Columns ${engine}`)
-    const calendar = await calendarOf(page, project.id)
-    await eventOn(page, calendar.id, {
-      title: unique("Column check"),
-      startsAt: `${day}T08:00:00.000Z`,
-      endsAt: `${day}T09:00:00.000Z`,
-    })
-    const browser = await (engine === "webkit" ? webkit : firefox).launch({
-      executablePath: executable,
-    })
-    try {
-      const context = await browser.newContext({
-        baseURL: BASE_URL,
-        storageState: OWNER_STATE,
-        viewport: { width: 1440, height: 900 },
-      })
-      const other = await context.newPage()
-      await other.goto(`/p/${project.slug}/x/calendar/calendar?view=day&date=${day}`)
-      await expect(other.locator(".cal-column")).toHaveCount(1)
-      await other.getByText("Week", { exact: true }).click()
-      await expect(other.locator(".cal-column")).toHaveCount(7)
-      const held = async () => {
-        const seen = await columnsHold(other)
-        return (
-          seen.strays.length === 0 &&
-          seen.sideways === 0 &&
-          seen.columns.every((width, index) => Math.abs(width - (seen.heads[index] ?? 0)) <= 1) &&
-          seen.cells.every((width, index) => Math.abs(width - (seen.heads[index] ?? 0)) <= 1)
-        )
-      }
-      await expect.poll(held).toBe(true)
-      await other.getByRole("button", { name: "New event", exact: true }).click()
-      const dialog = other.getByRole("dialog", { name: "New event" })
-      await dialog.getByLabel("Title", { exact: true }).fill(unique("Saved in a week"))
-      await dialog.locator("button[type=submit][form=event-form]").click()
-      await expect(dialog).toHaveCount(0)
-      await expect.poll(held).toBe(true)
-      await context.close()
-    } finally {
-      await browser.close()
-    }
-  })
-}
+test("in WebKit, events stay in their day's column after a view switch and a save", async () => {
+  const executable = `${process.env.PLAYWRIGHT_BROWSERS_PATH ?? ""}/webkit-2370/pw_run.sh`
+  test.skip(!existsSync(executable), "WebKit is not installed here")
+  const browser = await webkit.launch({ executablePath: executable })
+  try {
+    const context = await browser.newContext({ baseURL: BASE_URL, storageState: OWNER_STATE })
+    await columnsHoldThroughSwitchAndSave(await context.newPage())
+  } finally {
+    await browser.close()
+  }
+})
