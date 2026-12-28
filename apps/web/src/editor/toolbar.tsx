@@ -9,9 +9,10 @@ import { Button, IconButton, type Icon } from "@audit/kit/button"
 import { Menu } from "@audit/kit/menu"
 import { cx, fieldInput, field, popup } from "@audit/kit/recipes.ts"
 import { findKey } from "@audit/web-core/editor/find-replace"
-import { selectionDoc, toMarkdown } from "@audit/web-core/editor/markdown-clipboard"
-import { toast } from "@audit/web-core/toast"
+import { selectionDoc } from "@audit/web-core/editor/markdown-clipboard"
+import { copyMarkdown } from "@audit/web-core/editor/restricted-clipboard"
 import { plural, t } from "@lingui/core/macro"
+import { useQueryClient } from "@tanstack/solid-query"
 import { posToDOMRect, type Editor } from "@tiptap/core"
 import ArrowDown from "lucide-solid/icons/arrow-down"
 import ArrowUp from "lucide-solid/icons/arrow-up"
@@ -109,13 +110,6 @@ const CLOSED: Shown = {
   link: false,
 }
 
-/** Copies the selection, or the whole text, as Markdown. */
-export const copyAsMarkdown = (editor: Editor) =>
-  navigator.clipboard.writeText(toMarkdown(selectionDoc(editor.state))).then(
-    () => toast({ title: t`Copied as Markdown` }),
-    () => toast({ tone: "error", title: t`Could not copy` }),
-  )
-
 /**
  * Formatting for the selected text, over it. `focusRequest` is bumped by Alt+F10 in the text,
  * which moves focus to the first button.
@@ -127,6 +121,7 @@ export const BubbleToolbar = (props: {
   readonly target: TargetSource
 }) => {
   let element: HTMLDivElement | undefined
+  const queryClient = useQueryClient()
   const actions = useComponentActions("selection")
   const [inside, setInside] = createSignal(false)
   const [linking, setLinking] = createSignal(false)
@@ -263,7 +258,8 @@ export const BubbleToolbar = (props: {
                 icon={ClipboardCopy}
                 label={t`Copy as Markdown`}
                 tabIndex={-1}
-                onClick={() => void copyAsMarkdown(props.editor)}
+                // Links to what the reader may not see copy as "Restricted item".
+                onClick={() => void copyMarkdown(queryClient, selectionDoc(props.editor.state))}
               />
               <Show when={actions().length > 0}>
                 <Menu

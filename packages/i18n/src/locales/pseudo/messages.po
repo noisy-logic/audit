@@ -3744,7 +3744,6 @@ msgid "Copied"
 msgstr ""
 
 #: ../../apps/web/src/docs/pane-bar.tsx
-#: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Copied as Markdown"
 msgstr ""
@@ -3865,7 +3864,6 @@ msgstr ""
 
 #: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/text-offer.tsx
-#: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/actions/run.ts
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Could not copy"
