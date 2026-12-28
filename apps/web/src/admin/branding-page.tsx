@@ -15,7 +15,10 @@ import { createSignal, createUniqueId, Show } from "solid-js"
 import { Allowed, applyChange, SettingsScreen, usePending } from "../settings/frame.tsx"
 import { useWorkspace } from "./workspace-shared.tsx"
 
-/** Branding: the workspace's name, logo, accent colour and default theme. Saved together. */
+/**
+ * Branding: the workspace's name, logo, accent colour and default theme. A picker and an upload
+ * apply at once; the name has its own Save.
+ */
 export const AdminBrandingPage = () => {
   const session = useQuery(() => sessionQuery)
   const { workspace, refresh } = useWorkspace()
@@ -29,31 +32,39 @@ export const AdminBrandingPage = () => {
   const [uploading, upload] = usePending()
 
   const current = () => workspace.data
-  const save = (event: SubmitEvent) => {
-    event.preventDefault()
+  type Branding = {
+    name: string
+    accentColor: string
+    defaultTheme: "light" | "dark" | "system"
+    logoFileId?: string
+  }
+  /** Saves one change over what is saved. */
+  const saveBranding = async (change: Partial<Branding>) => {
     const data = current()
     if (data === undefined) return
-    const logoFileId = logo() ?? data.logoFileId
+    const logoFileId = change.logoFileId ?? data.logoFileId
+    await callApi((api) =>
+      api.admin.updateBranding({
+        payload: {
+          name: (change.name ?? data.name).trim(),
+          accentColor: change.accentColor ?? data.settings.accentColor,
+          defaultTheme: change.defaultTheme ?? data.settings.defaultTheme,
+          ...(logoFileId === undefined || logoFileId === null
+            ? {}
+            : { logoFileId: logoFileId as never }),
+        },
+      }),
+    )
+    await refresh()
+  }
+  const apply = (change: Partial<Branding>, success: string) =>
+    applyChange(() => saveBranding(change), success)
+  const saveName = (event: SubmitEvent) => {
+    event.preventDefault()
+    const typed = name()
+    if (typed === undefined) return
     void run(async () => {
-      const ok = await applyChange(
-        () =>
-          callApi((api) =>
-            api.admin.updateBranding({
-              payload: {
-                name: (name() ?? data.name).trim(),
-                accentColor: accent() ?? data.settings.accentColor,
-                defaultTheme: theme() ?? data.settings.defaultTheme,
-                ...(logoFileId === undefined ? {} : { logoFileId: logoFileId as never }),
-              },
-            }),
-          ).then(refresh),
-        t`Branding saved`,
-      )
-      if (ok) {
-        setName(undefined)
-        setAccent(undefined)
-        setTheme(undefined)
-      }
+      if (await apply({ name: typed }, t`Name saved`)) setName(undefined)
     })
   }
 
@@ -65,17 +76,12 @@ export const AdminBrandingPage = () => {
       >
         <Show when={current()} fallback={<Skeleton class="h-64 w-full rounded-lg" />}>
           {(data) => (
-            <form onSubmit={save}>
-              <SettingsSection
-                title={t`Workspace appearance`}
-                description={t`How the workspace introduces itself to everyone who signs in.`}
-                footer={
-                  <Button type="submit" variant="primary" loading={pending()}>
-                    {t`Save`}
-                  </Button>
-                }
-              >
-                <SettingsRow label={t`Workspace name`} for={nameId}>
+            <SettingsSection
+              title={t`Workspace appearance`}
+              description={t`How the workspace introduces itself to everyone who signs in.`}
+            >
+              <SettingsRow label={t`Workspace name`} for={nameId}>
+                <form class="flex w-full gap-2 sm:w-auto" onSubmit={saveName}>
                   <Input
                     id={nameId}
                     class="sm:w-72"
@@ -84,69 +90,91 @@ export const AdminBrandingPage = () => {
                     value={name() ?? data().name}
                     onInput={(event) => setName(event.currentTarget.value)}
                   />
-                </SettingsRow>
-                <SettingsRow
-                  label={t`Logo`}
-                  description={t`PNG, JPEG, GIF or WebP, up to 2 MB. Shown in the app shell and on the sign-in page.`}
-                >
-                  <Show when={logo() ?? data().logoFileId}>
-                    {(id) => (
-                      <img src={`/files/${id()}`} alt="" class="size-9 rounded-md object-contain" />
-                    )}
-                  </Show>
-                  <label class="inline-flex">
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/gif,image/webp"
-                      class="sr-only"
-                      onChange={(event) => {
-                        const file = event.currentTarget.files?.[0]
-                        if (file === undefined) return
-                        void upload(() =>
-                          applyChange(
-                            async () => {
-                              setLogo((await uploadBrandingLogo(file)).id)
-                            },
-                            t`Logo uploaded. Save to use it.`,
-                          ),
-                        )
-                      }}
-                    />
-                    <Button
-                      icon={Upload}
-                      loading={uploading()}
-                      onClick={(event) =>
-                        (event.currentTarget.previousElementSibling as HTMLInputElement).click()
-                      }
-                    >
-                      {t`Upload logo`}
-                    </Button>
-                  </label>
-                </SettingsRow>
-                <SettingsRow label={t`Accent colour`} for={colorId}>
+                  <Button
+                    type="submit"
+                    loading={pending()}
+                    disabled={name() === undefined || name()!.trim() === data().name}
+                  >
+                    {t`Save`}
+                  </Button>
+                </form>
+              </SettingsRow>
+              <SettingsRow
+                label={t`Logo`}
+                description={t`PNG, JPEG, GIF or WebP, up to 2 MB. Shown in the app shell and on the sign-in page.`}
+              >
+                <Show when={logo() ?? data().logoFileId}>
+                  {(id) => (
+                    <img src={`/files/${id()}`} alt="" class="size-9 rounded-md object-contain" />
+                  )}
+                </Show>
+                <label class="inline-flex">
                   <input
-                    id={colorId}
-                    type="color"
-                    class="h-9 w-14 cursor-pointer rounded-md ring-1 ring-line"
-                    value={accent() ?? data().settings.accentColor}
-                    onInput={(event) => setAccent(event.currentTarget.value)}
+                    type="file"
+                    accept="image/png,image/jpeg,image/gif,image/webp"
+                    class="sr-only"
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0]
+                      if (file === undefined) return
+                      void upload(() =>
+                        applyChange(
+                          async () => {
+                            const id = (await uploadBrandingLogo(file)).id
+                            setLogo(id)
+                            await saveBranding({ logoFileId: id })
+                          },
+                          t`Logo saved`,
+                        ),
+                      )
+                    }}
                   />
-                  <Badge>{accent() ?? data().settings.accentColor}</Badge>
-                </SettingsRow>
-                <SettingsRow label={t`Default theme`}>
-                  <SegmentedControl
-                    label={t`Default theme`}
-                    value={theme() ?? data().settings.defaultTheme}
-                    onChange={(value) => setTheme(value as "light" | "dark" | "system")}
-                    options={[
-                      { value: "light", label: t`Light` },
-                      { value: "dark", label: t`Dark` },
-                      { value: "system", label: t`System` },
-                    ]}
-                  />
-                </SettingsRow>
-              </SettingsSection>
-            </form>
+                  <Button
+                    icon={Upload}
+                    loading={uploading()}
+                    onClick={(event) =>
+                      (event.currentTarget.previousElementSibling as HTMLInputElement).click()
+                    }
+                  >
+                    {t`Upload logo`}
+                  </Button>
+                </label>
+              </SettingsRow>
+              <SettingsRow label={t`Accent colour`} for={colorId}>
+                <input
+                  id={colorId}
+                  type="color"
+                  class="h-9 w-14 cursor-pointer rounded-md ring-1 ring-line"
+                  value={accent() ?? data().settings.accentColor}
+                  onInput={(event) => setAccent(event.currentTarget.value)}
+                  // Applied once the colour is chosen (the picker closes), not on every move.
+                  onChange={(event) => {
+                    const accentColor = event.currentTarget.value
+                    void apply({ accentColor }, t`Accent colour saved`).then(() =>
+                      setAccent(undefined),
+                    )
+                  }}
+                />
+                <Badge>{accent() ?? data().settings.accentColor}</Badge>
+              </SettingsRow>
+              <SettingsRow label={t`Default theme`}>
+                <SegmentedControl
+                  label={t`Default theme`}
+                  value={theme() ?? data().settings.defaultTheme}
+                  onChange={(value) => {
+                    const defaultTheme = value as "light" | "dark" | "system"
+                    setTheme(defaultTheme)
+                    void apply({ defaultTheme }, t`Default theme saved`).then(() =>
+                      setTheme(undefined),
+                    )
+                  }}
+                  options={[
+                    { value: "light", label: t`Light` },
+                    { value: "dark", label: t`Dark` },
+                    { value: "system", label: t`System` },
+                  ]}
+                />
+              </SettingsRow>
+            </SettingsSection>
           )}
         </Show>
       </SettingsScreen>
