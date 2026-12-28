@@ -36,6 +36,7 @@ const context = () =>
     navigate: () => {},
     confirm: async () => true,
     pickItem: async () => null,
+    overlay: async () => {},
     richText: createTestContext().context.richText,
   })
 

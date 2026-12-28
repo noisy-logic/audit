@@ -121,6 +121,7 @@ const context = (): WebContext =>
     navigate: () => {},
     confirm: () => Promise.resolve(true),
     pickItem: () => Promise.resolve(null),
+    overlay: () => Promise.resolve(),
     richText: richTextHost(() => null),
   })
 

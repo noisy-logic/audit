@@ -159,6 +159,8 @@ export interface ComponentContributions {
     readonly workspace?: ReadonlyArray<SettingField>
     readonly user?: ReadonlyArray<SettingField>
     readonly project?: ReadonlyArray<SettingField>
+    /** One line under the title of its settings pages: what they change. */
+    readonly description?: LocalizedText
     /** Scopes where its web module draws a panel of its own under the form (`settings`). */
     readonly panels?: ReadonlyArray<"workspace" | "user" | "project">
   }

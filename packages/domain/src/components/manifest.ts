@@ -281,6 +281,8 @@ export const ComponentContributions = Schema.Struct({
       workspace: Schema.optionalKey(SettingsSchema),
       user: Schema.optionalKey(SettingsSchema),
       project: Schema.optionalKey(SettingsSchema),
+      /** One line under the title of its settings pages: what they change. */
+      description: Schema.optionalKey(LocalizedText),
       /** Scopes where its web module draws a panel of its own under the form. */
       panels: Schema.optionalKey(Schema.Array(SettingsScope).check(Schema.isMaxLength(3))),
     }),

@@ -105,6 +105,8 @@ export const componentHost = createComponentHost({
       // The picker's search and dialog load the first time a component asks for one.
       pickItem: (options) =>
         import("./pick-item.tsx").then((module) => module.pickItem(options, appDeps().owner)),
+      overlay: (slot, context) =>
+        import("./overlay.ts").then((module) => module.showOverlay(slot, context, appDeps().owner)),
       richText: richTextHost(() => appDeps().owner),
     }),
 })
