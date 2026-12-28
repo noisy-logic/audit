@@ -39,7 +39,8 @@ shown") and **Show up to 5,000** draws more.
 
 In a doc's side pane, the **Graph** tab shows the doc and what links to it or from it. Choose whether
 it reaches **Its links** or **Links of links**; your settings decide which it starts with. It
-changes as links are added or removed, by you or anyone else.
+changes as links are added or removed, by you or anyone else. **Open graph** under it opens the
+whole graph of the doc's project, or the workspace's for a doc outside projects.
 
 ## Opening things
 

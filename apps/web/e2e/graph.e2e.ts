@@ -44,6 +44,11 @@ test("the local graph shows the doc's neighbours and opens one from the keyboard
   await expect(graph).toHaveAttribute("data-node-count", "2")
   await expect(graph).toHaveAttribute("data-edge-count", "1")
   await expect(page.getByRole("list", { name: "Legend" })).toContainText("Docs 2")
+  // A doc outside projects widens to the workspace's graph.
+  await expect(page.getByRole("link", { name: "Open graph", exact: true })).toHaveAttribute(
+    "href",
+    "/x/graph",
+  )
   await expect(graph).toHaveAttribute("data-layout", "done")
   expect(loaded.some((url) => url.includes("/canvas-"))).toBe(true)
   expect(loaded.some((url) => url.includes("/layout.worker-"))).toBe(true)

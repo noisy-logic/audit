@@ -54,6 +54,7 @@ const en = {
   reach: "Reach",
   depth1: "Its links",
   depth2: "Links of links",
+  openGraph: "Open graph",
   changed: "Changed",
   lastDays: "Last {count} days",
   lastYear: "Last year",

@@ -340,6 +340,33 @@ a.graph-row-title:focus-visible {
   min-height: 240px;
 }
 
+/* Where the doc's graph widens to its project's or the workspace's. */
+.graph-side-open {
+  align-self: flex-start;
+  border-radius: var(--radius-sm);
+  color: var(--link);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  text-underline-offset: 2px;
+}
+
+.graph-side-open:hover {
+  text-decoration: underline;
+}
+
+.graph-side-open:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .graph-side-open {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
 .graph-side .graph-legend {
   grid-template-columns: repeat(var(--legend-columns-narrow), minmax(0, max-content));
   padding-inline: 4px;

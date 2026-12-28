@@ -49,6 +49,7 @@ export const table: Table = {
   reach: "Alcance",
   depth1: "As ligações dele",
   depth2: "Ligações das ligações",
+  openGraph: "Abrir o grafo",
   changed: "Alterado",
   lastDays: "Últimos {count} dias",
   lastYear: "Último ano",
