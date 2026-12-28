@@ -33,6 +33,7 @@ export const identityLinkSources = [
   "admin",
   "switch",
   "cli",
+  "reset",
 ] as const
 
 /** Who confirmed a link made by hand: the person from their own session, or the owner with a proof. */

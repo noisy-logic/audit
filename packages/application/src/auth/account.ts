@@ -6,6 +6,7 @@
 import { CurrentActor } from "@audit/domain/actor"
 import {
   BUILTIN_ISSUER,
+  BUILTIN_PROVIDER,
   type OwnSecurity,
   type PasswordResetInput,
   type ReauthMethod,
@@ -249,13 +250,42 @@ export const ownSecurity = Effect.gen(function* () {
 })
 
 const passwordWasReset = Command.make("auth.password_reset", {
-  input: Schema.String,
+  input: Schema.Struct({ userId: Schema.String, builtinIssuer: Schema.NullOr(Schema.String) }),
   output: Schema.Void,
   idempotent: false,
   authorize: () => Effect.void,
-  run: (userId) =>
+  run: ({ userId, builtinIssuer }) =>
     Effect.gen(function* () {
       const store = yield* AuthStore
+      // The link went to the account's address and the password is set: an account whose
+      // password sign-in was removed has it again, or the new password would sign nobody in.
+      if (
+        builtinIssuer !== null &&
+        (yield* store.findLinkByUser(BUILTIN_PROVIDER, builtinIssuer, userId as UserId)) ===
+          undefined
+      ) {
+        yield* store
+          .insertLink({
+            provider: BUILTIN_PROVIDER,
+            issuer: builtinIssuer,
+            subject: userId,
+            userId: userId as UserId,
+            linkedBy: "reset",
+            linkedByUser: null,
+          })
+          .pipe(Effect.orDie)
+        yield* record({
+          action: "auth.identity_linked",
+          entityId: userId as UserId,
+          entityType: "user",
+          details: {
+            provider: BUILTIN_PROVIDER,
+            issuer: builtinIssuer,
+            subject: userId,
+            reason: "password_reset",
+          },
+        })
+      }
       yield* store.revokeUserSessions(userId as UserId, new Date())
       yield* store.forgetTrustedDevices(userId as UserId)
       yield* record({
@@ -285,10 +315,14 @@ export const resetPassword = (input: PasswordResetInput, request: SignInRequest)
         field: "token",
       })
     }
-    const link = yield* (yield* AuthStore).findLinkBySubject(provider.id, state.issuer, subject)
-    if (link !== undefined) {
+    // The built-in provider's subject is the account itself, linked or not.
+    const builtin = provider.id === BUILTIN_PROVIDER
+    const userId = builtin
+      ? subject
+      : (yield* (yield* AuthStore).findLinkBySubject(provider.id, state.issuer, subject))?.userId
+    if (userId !== undefined) {
       yield* passwordWasReset
-        .execute(link.userId)
+        .execute({ userId, builtinIssuer: builtin ? state.issuer : null })
         .pipe(Effect.provideService(CurrentActor, { _tag: "system", reason: "auth" }), Effect.orDie)
     }
   })

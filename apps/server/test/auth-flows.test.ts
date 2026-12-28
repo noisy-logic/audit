@@ -109,11 +109,21 @@ describe("an older instance on the same database", () => {
     const fromOld = await addPerson(db, owner, "Olaf Older", "member")
     await db.superuser`delete from identity_links where user_id = ${fromOld.userId}`
     expect((await new Browser(origin).signIn(fromOld.email, PASSWORD)).status).toBe(401)
-    // Someone an admin unlinked from the built-in provider on purpose.
+    // Someone an admin unlinked from the built-in provider on purpose, once they had another.
     const unlinked = await addPerson(db, owner, "Una Unlinked", "member")
     const ownerBrowser = await signedIn(owner)
     const [builtinLink] =
       await db.superuser`select id from identity_links where user_id = ${unlinked.userId}`
+    expect(
+      (
+        await ownerBrowser.send(
+          "POST",
+          `/api/members/${unlinked.userId}/identities`,
+          { provider: "fake", issuer: ISSUER, subject: "s-una" },
+          await ownerBrowser.proof("identity.link", { password: PASSWORD }),
+        )
+      ).status,
+    ).toBe(204)
     expect(
       (
         await ownerBrowser.send(
@@ -236,6 +246,74 @@ describe("the audit log", () => {
     expect((await browser.signIn(person.email, "a fresh long passphrase")).status).toBe(200)
     expect((await browser.send("POST", "/api/auth/sign-out")).ok).toBe(true)
     expect(await recorded("auth.signed_out")).toBe(1)
+  })
+})
+
+describe("a member's sign-ins", () => {
+  type Link = { id: string; provider: string }
+  const linksOf = async (browser: Browser, userId: string) =>
+    (await browser.json<Array<Link>>("GET", `/api/members/${userId}/identities`)).body
+
+  test("the last one cannot be removed, by an admin or by the person", async () => {
+    const person = await addPerson(db, owner, "Lena Last", "member")
+    const ownerBrowser = await signedIn(owner)
+    const [only] = await linksOf(ownerBrowser, person.userId)
+    const refused = await ownerBrowser.json<{ message: string }>(
+      "DELETE",
+      `/api/members/${person.userId}/identities/${only!.id}`,
+    )
+    expect(refused.status).toBe(409)
+    expect(refused.body.message).toContain("Deactivate the member instead")
+
+    const personBrowser = await signedIn(person)
+    expect((await personBrowser.send("DELETE", `/api/auth/identities/${only!.id}`)).status).toBe(
+      409,
+    )
+    expect(await personBrowser.me()).toBe(200)
+    expect((await linksOf(ownerBrowser, person.userId)).map((link) => link.provider)).toEqual([
+      "builtin",
+    ])
+  })
+
+  test("a reset link gives back the password sign-in an admin removed", async () => {
+    const person = await addPerson(db, owner, "Rob Removed", "member")
+    const ownerBrowser = await signedIn(owner)
+    const linked = await ownerBrowser.send(
+      "POST",
+      `/api/members/${person.userId}/identities`,
+      { provider: "fake", issuer: ISSUER, subject: "s-rob" },
+      await ownerBrowser.proof("identity.link", { password: PASSWORD }),
+    )
+    expect(linked.status).toBe(204)
+    const builtin = (await linksOf(ownerBrowser, person.userId)).find(
+      (link) => link.provider === "builtin",
+    )!
+    expect(
+      (await ownerBrowser.send("DELETE", `/api/members/${person.userId}/identities/${builtin.id}`))
+        .status,
+    ).toBe(204)
+    expect((await new Browser(origin).signIn(person.email, PASSWORD)).status).toBe(401)
+
+    const created = await ownerBrowser.json<{ url: string }>(
+      "POST",
+      `/api/members/${person.userId}/password-reset-link`,
+    )
+    expect(created.status).toBe(200)
+    const token = new URL(created.body.url).searchParams.get("token")!
+    expect(
+      (
+        await new Browser(origin).send("POST", "/api/auth/password-reset", {
+          token,
+          password: "a password set again",
+        })
+      ).status,
+    ).toBe(204)
+    expect(
+      (await new Browser(origin).signIn(person.email, "a password set again")).status,
+    ).toBe(200)
+    const [restored] =
+      await db.superuser`select linked_by from identity_links where user_id = ${person.userId} and provider = 'builtin'`
+    expect(restored.linked_by).toBe("reset")
   })
 })
 

@@ -561,6 +561,8 @@ const linkSource = (link: IdentityLink) => {
       return t`During an upgrade`
     case "cli":
       return t`On the server`
+    case "reset":
+      return t`With a password reset`
   }
 }
 

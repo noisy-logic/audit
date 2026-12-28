@@ -165,6 +165,23 @@ export const linkIdentity = Command.make("auth.identity_linked", {
     }),
 })
 
+/**
+ * An account keeps at least one sign-in that works: without one nobody can ever sign in to it
+ * again, and a password reset cannot tell whose it is. Deactivating is the way to shut someone out.
+ */
+const requireAnotherSignIn = (link: LinkRecord, self: boolean) =>
+  Effect.gen(function* () {
+    const others = (yield* (yield* AuthStore).listLinks(link.userId)).filter(
+      (other) => other.id !== link.id && other.confirmedAt !== null,
+    )
+    if (others.length > 0) return
+    return yield* new Conflict({
+      message: self
+        ? "This is your only sign-in, so it cannot be removed"
+        : "This is the member's only sign-in. Deactivate the member instead",
+    })
+  })
+
 const findOwnLink = (userId: UserId, linkId: string) =>
   Effect.gen(function* () {
     const link = yield* (yield* AuthStore).findLink(linkId)
@@ -230,6 +247,7 @@ export const unlinkIdentity = Command.make("auth.identity_unlinked", {
       const store = yield* AuthStore
       const link = yield* findOwnLink(userId, linkId)
       yield* guardTarget(link.userId, "auth.identity_unlinked", proof, false)
+      yield* requireAnotherSignIn(link, false)
       yield* store.removeLink(link, new Date())
       // The built-in subject is the account: without its link its password, passkeys and second
       // factor are dead weight, and nothing may link it again from them.
@@ -302,6 +320,7 @@ export const removeOwnIdentityLink = Command.make("auth.identity_unlinked", {
       const store = yield* AuthStore
       const userId = yield* self("auth.identity_unlinked")
       const link = yield* findOwnLink(userId, linkId)
+      yield* requireAnotherSignIn(link, true)
       yield* store.removeLink(link, new Date())
       if (link.provider === BUILTIN_PROVIDER) {
         yield* store.revokeCredentials(userId)
