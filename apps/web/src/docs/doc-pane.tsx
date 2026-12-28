@@ -29,7 +29,6 @@ import { sessionQuery } from "@audit/web-core/queries"
 import { subscribeScopes } from "@audit/web-core/realtime/scopes"
 import { sourceModeAvailable, vimKeysEnabled } from "@audit/web-core/source-mode"
 import type { CollabUser } from "@audit/web-core/editor/collab-extensions"
-import { focusEnd, focusNow } from "@audit/web-core/editor/focus-editor"
 import { errorKind } from "@audit/web-core/errors"
 import { toast } from "@audit/web-core/toast"
 import { uploadFile } from "@audit/web-core/upload"
@@ -425,7 +424,9 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
   const focusText = (): boolean => {
     const current = editor()
     if (current?.isEditable === true) {
-      focusNow(current, "start")
+      // At once: TipTap's own focus waits a frame, and letters typed until then stay in the title.
+      current.view.focus()
+      current.commands.setTextSelection(0)
       return true
     }
     // A writer's editor may still be loading or becoming editable: the request waits for it.
@@ -482,7 +483,11 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
     if (!(event.target instanceof Element) || event.target.closest(".ProseMirror") !== null) return
     if (event.clientY < current.view.dom.getBoundingClientRect().bottom) return
     event.preventDefault()
-    focusEnd(current)
+    const last = current.state.doc.lastChild
+    const chain = current.chain()
+    if (last !== null && !last.isTextblock)
+      chain.insertContentAt(current.state.doc.content.size, { type: "paragraph" })
+    chain.focus("end").run()
   }
 
   return (

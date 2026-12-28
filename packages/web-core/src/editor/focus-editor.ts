@@ -1,12 +1,15 @@
-import type { Editor, FocusPosition } from "@tiptap/core"
+import type { Editor } from "@tiptap/core"
 
 /**
- * Moves the caret and the keyboard to the editor at once. TipTap's own `focus` waits for the next
- * frame, so letters typed right after the key that led here would still go where the focus was.
+ * Moves the keyboard and the caret to the editor at once (`null` leaves the caret where it was).
+ * TipTap's own `focus` waits for the next frame: letters typed until then go where the focus was,
+ * and a field opened in between loses it again.
  */
-export const focusNow = (editor: Editor, position: FocusPosition): void => {
+export const focusNow = (editor: Editor, position: "end" | number | null): void => {
   editor.view.focus()
-  editor.commands.focus(position)
+  if (position === null) return
+  const at = position === "end" ? editor.state.doc.content.size : position
+  editor.chain().setTextSelection(at).scrollIntoView().run()
 }
 
 /**

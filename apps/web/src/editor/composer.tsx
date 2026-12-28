@@ -13,6 +13,7 @@ import {
 } from "@audit/web-core/chat/composer"
 import { readDraft } from "@audit/web-core/chat/drafts"
 import { toast } from "@audit/web-core/toast"
+import { focusNow } from "@audit/web-core/editor/focus-editor"
 import { t } from "@lingui/core/macro"
 import type { Editor } from "@tiptap/core"
 import Paperclip from "lucide-solid/icons/paperclip"
@@ -46,8 +47,10 @@ export interface ComposerProps extends EditorContext {
   readonly keys?: Readonly<Record<string, (editor: Editor) => boolean>>
 }
 
-/** What the composer does on its own buttons: Send, and Attach with files already picked. */
+/** What the composer does on its own buttons (Send, Attach with files already picked), and focus. */
 export interface ComposerControls {
+  /** Takes the keyboard at once, with the caret at the end or at a place in the text. */
+  readonly focus: (position: "end" | number) => void
   readonly send: () => void
   readonly attach: (files: ReadonlyArray<File>) => void
 }
@@ -156,7 +159,11 @@ export const Composer = (props: ComposerProps) => {
           onReady={(created) => {
             editor = created
             setBlank(created.isEmpty)
-            props.onReady?.(created, { send: () => void send(), attach })
+            props.onReady?.(created, {
+              focus: (position) => focusNow(created, position),
+              send: () => void send(),
+              attach,
+            })
           }}
           onChange={(changed) => {
             setBlank(changed.isEmpty)

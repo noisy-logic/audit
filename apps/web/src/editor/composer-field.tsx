@@ -9,7 +9,6 @@
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import { IconButton } from "@audit/kit/button"
 import { readDraft } from "@audit/web-core/chat/drafts"
-import { focusNow } from "@audit/web-core/editor/focus-editor"
 import { t } from "@lingui/core/macro"
 import type { Editor } from "@tiptap/core"
 import Paperclip from "lucide-solid/icons/paperclip"
@@ -71,8 +70,8 @@ const StandInComposer = (props: ComposerProps) => {
     if (focused) {
       // Each line is a paragraph: a line break in the field is two positions in the document.
       const lines = text.slice(0, caret).split("\n").length - 1
-      if (text === initial && draft !== undefined) focusNow(editor, "end")
-      else focusNow(editor, caret + 1 + lines)
+      if (text === initial && draft !== undefined) controls.focus("end")
+      else controls.focus(caret + 1 + lines)
     }
     if (picked.length > 0) controls.attach(picked.splice(0))
     if (sendAsked) controls.send()
