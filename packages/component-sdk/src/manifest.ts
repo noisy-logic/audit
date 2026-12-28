@@ -62,6 +62,12 @@ export interface ComponentPage {
    * content area, its height too, and draws its own header (the kit's `PageHeader`).
    */
   readonly layout?: "page" | "full"
+  /**
+   * The GETs below the component's API the page makes first (`/calendars`, `/events/:id`, `:id`
+   * being the page's parameter), 8 at most: the app starts them with the page's code, so they
+   * are on their way before the page asks. Each must be exactly what the page then requests.
+   */
+  readonly reads?: ReadonlyArray<string>
 }
 
 export interface ComponentCommand {

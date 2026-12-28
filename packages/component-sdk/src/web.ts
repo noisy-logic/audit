@@ -409,6 +409,14 @@ export interface ComponentWeb {
   readonly available?: (context: WebContext) => boolean | Readable<boolean>
   /** By page path (`contributes.pages`). */
   readonly pages?: Readonly<Record<string, SlotSource<PageProps>>>
+  /**
+   * By page path: the GETs below the component's API the page makes first that depend on its
+   * address or the person (a range of dates), when the manifest's `reads` cannot name them. The
+   * app starts them as soon as the module is loaded, with the page's own code.
+   */
+  readonly reads?: Readonly<
+    Record<string, (page: PageAddress, context: WebContext) => ReadonlyArray<string>>
+  >
   /** Panels beside the host-rendered settings forms (`contributes.settings.panels`). */
   readonly settings?: Readonly<
     Partial<Record<"workspace" | "user" | "project", SlotSource<SettingsPanelProps>>>
@@ -443,6 +451,13 @@ export interface ComponentWeb {
   >
   /** Where its notification kinds open, by kind: an app path, or `null` for nowhere. */
   readonly notifications?: Readonly<Record<string, (target: NotificationTarget) => string | null>>
+}
+
+/** The address a page opens at, for the reads it names ahead (`ComponentWeb.reads`). */
+export interface PageAddress {
+  /** The page's parameters (`:id`). */
+  readonly params: Readonly<Record<string, string>>
+  readonly search: URLSearchParams
 }
 
 /** Types a component's web module; returns it unchanged. */

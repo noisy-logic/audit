@@ -68,7 +68,8 @@ import {
   viewDays,
 } from "./model.ts"
 import { calendarPrefs, setCalendarVisible, setShowTasks } from "./prefs.ts"
-import { type CalendarView, isCalendarView, parseCalendarSearch } from "./search.ts"
+import { openingView, remember, remembered, VIEW_KEY } from "./opening.ts"
+import { type CalendarView, parseCalendarSearch } from "./search.ts"
 
 const ICONS: Readonly<Record<CalendarActionIcon, typeof Plus>> = {
   "calendar-check": CalendarCheck,
@@ -81,26 +82,7 @@ const ICONS: Readonly<Record<CalendarActionIcon, typeof Plus>> = {
   "trash-2": Trash2,
 }
 
-const VIEW_KEY = "audit.calendar.view"
 const LIST_KEY = "audit.calendar.list"
-
-const remembered = (key: string): string | null => {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-const remember = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    // Storage blocked: the choice holds for this visit.
-  }
-}
-
-const isPhone = () => matchMedia("(max-width: 639px)").matches
 
 /** Below this much room the list of calendars leaves the board its room: a sheet. */
 const LIST_BESIDE = 900
@@ -377,12 +359,7 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
   const query = () => props.search
   const search = createMemo(() => parseCalendarSearch(Object.fromEntries(query())))
   const today = () => todayIn(context.timeZone)
-  const view = (): CalendarView => {
-    const asked = search().view
-    if (asked !== undefined) return asked
-    const kept = remembered(VIEW_KEY)
-    return isCalendarView(kept) ? kept : isPhone() ? "agenda" : "week"
-  }
+  const view = (): CalendarView => openingView(search().view)
   const anchor = () => search().date ?? today()
   const range = createMemo(() => viewDays(view(), anchor()))
   const days = createMemo(() => daysFrom(range().first, range().count))

@@ -5,6 +5,7 @@
  * none of the calendar's page or forms. Its words come with each place, in the reader's language.
  */
 import { defineWeb, lazy } from "@audit/component-sdk/web"
+import { openingReads } from "./web/opening.ts"
 
 const section = lazy(() => import("./web/section.tsx"))
 const settings = lazy(() => import("./web/settings.tsx"))
@@ -16,6 +17,9 @@ export default defineWeb({
     "/": lazy(() => import("./web/page.tsx")),
     "/event/:id": lazy(() => import("./web/event-page.tsx")),
   },
+  // The days the page opens on depend on the address and the reader's time zone; the calendars
+  // and an event's page are named in the manifest.
+  reads: { "/": (page, context) => openingReads(page.search, context.timeZone) },
   projectViews: { calendar: lazy(() => import("./web/project-view.tsx")) },
   sections: {
     task_events: section,

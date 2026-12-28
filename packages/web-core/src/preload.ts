@@ -10,10 +10,13 @@
  * first API request for one of these URLs gets that response instead of going out again
  * (`takePreloaded`, called by `api.ts`), once. Whatever nobody took is dropped a moment after the
  * first route resolved (`HELD_MS`; parts of the page read as they mount), and at once when the page
- * writes or a realtime event arrives (`discardPreloaded`): no answer outlives the page load it was
- * made for, and none is older than a change the page already knows of.
+ * writes or a realtime event arrives (`discardHeld`): no answer outlives the page load it was made
+ * for, and none is older than a change the page already knows of.
  *
  * A URL here must be exactly the one its query builds; `route-data.test.ts` checks each.
+ *
+ * The app starts reads ahead the same way once it runs (`readAhead`): the first reads an installed
+ * component names for its page go out with the page's code instead of after it.
  */
 
 export interface RouteRequests {
@@ -58,12 +61,13 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
     search: ["comment"],
   },
   "_app.docs.index": { urls: ["/api/docs/space"], search: ["folder"] },
+  // A doc: its node, its saved text drawn until the live copy syncs (`docTextQuery`), the explorer.
   "_app.docs.$docId": {
-    urls: ["/api/docs/$docId", "/api/docs/space"],
+    urls: ["/api/docs/$docId", "/api/docs/$docId/text", "/api/docs/space"],
     search: ["split", "heading", "anchor", "comment", "template"],
   },
   "_app.p.$slug.docs.$docId": {
-    urls: ["/api/docs/$docId"],
+    urls: ["/api/docs/$docId", "/api/docs/$docId/text"],
     search: ["split", "heading", "anchor", "comment", "template"],
   },
   "_app._chat": { urls: ["/api/chat/channels"] },
@@ -81,28 +85,62 @@ declare global {
 }
 
 /**
- * The boot script's response for this request, taken so nothing else gets it; `undefined` when
- * there is none (any method but GET, another origin, another URL, or already taken).
+ * The response the boot script, or a read ahead, has for this request, taken so nothing else gets
+ * it; `undefined` when there is none (any method but GET, another origin, another URL, or already
+ * taken).
  */
 export const takePreloaded = (
   input: RequestInfo | URL,
   init: RequestInit | undefined,
 ): Promise<Response> | undefined => {
-  const waiting = globalThis.auditPreloaded
-  if (waiting === undefined || !(input instanceof URL) || (init?.method ?? "GET") !== "GET") {
-    return undefined
-  }
+  if (!(input instanceof URL) || (init?.method ?? "GET") !== "GET") return undefined
   if (input.origin !== location.origin) return undefined
   const path = input.pathname + input.search
-  const response = waiting[path]
-  if (response !== undefined) delete waiting[path]
-  return response
+  const waiting = globalThis.auditPreloaded
+  const response = waiting?.[path]
+  if (waiting !== undefined && response !== undefined) {
+    delete waiting[path]
+    return response
+  }
+  const early = ahead.get(path)
+  ahead.delete(path)
+  return early
 }
 
-/** Drops every response nobody took: the page load they were made for is over. */
+/** Drops every response of the boot script nobody took: the page load they were made for is over. */
 export const discardPreloaded = (): void => {
   globalThis.auditPreloaded = undefined
 }
 
-/** How long (ms) an answer of the boot script waits to be taken: its page draws within a moment, or not. */
+/**
+ * How long (ms) an answer read ahead (by the boot script, or `readAhead`) waits to be taken: its
+ * page draws within a moment, or not.
+ */
 export const HELD_MS = 10_000
+
+/** Reads started ahead of the code that makes them, by path and query (`readAhead`). */
+const ahead = new Map<string, Promise<Response>>()
+
+/**
+ * Starts the GET of `path` (and query) on this origin for the first API request of the same URL
+ * to take (`takePreloaded`), unless one is already waiting. Untaken, it is dropped after a moment.
+ */
+export const readAhead = (path: string): void => {
+  if (ahead.has(path)) return
+  const response = fetch(path, { credentials: "same-origin" })
+  // A failure is the request's that takes it; untaken, nobody waits for it.
+  response.catch(() => undefined)
+  ahead.set(path, response)
+  setTimeout(() => {
+    if (ahead.get(path) === response) ahead.delete(path)
+  }, HELD_MS)
+}
+
+/**
+ * Drops every answer read ahead and not taken yet, the boot script's too: the page wrote, or a
+ * realtime event says something changed, and they may be older than that.
+ */
+export const discardHeld = (): void => {
+  discardPreloaded()
+  ahead.clear()
+}

@@ -20,6 +20,7 @@ import { ReauthAction } from "@audit/domain/auth/schema"
 import type { EnabledComponent } from "@audit/domain/components/schema"
 import type { QueryClient } from "@tanstack/query-core"
 import { Schema } from "effect"
+import { takePreloaded } from "../preload.ts"
 import { withProof } from "../reauth.ts"
 import { toast } from "../toast.ts"
 import { sendRequest } from "../writes.ts"
@@ -83,7 +84,9 @@ const failureOf = async (response: Response): Promise<ComponentApiError> => {
 const apiOf = (componentId: string): ComponentApi => {
   const url = (path: string) =>
     `/api/components/${componentId}${path.startsWith("/") ? path : `/${path}`}`
+  // A read its page named ahead (`readAhead`) is answered with what is already on its way.
   const send = (path: string, init?: RequestInit) =>
+    takePreloaded(new URL(url(path), location.origin), init) ??
     sendRequest(globalThis.fetch, url(path), { credentials: "same-origin", ...init })
   return {
     fetch: send,

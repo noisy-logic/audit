@@ -7,7 +7,7 @@
  * warning up until it is done.
  */
 
-import { discardPreloaded } from "./preload.ts"
+import { discardHeld } from "./preload.ts"
 
 /** What the browser lets `keepalive` requests carry at once, bodies counted together. */
 const KEEPALIVE_BYTES = 64 * 1024
@@ -63,8 +63,8 @@ export const sendRequest = (
   init?: RequestInit,
 ): Promise<Response> => {
   if (!isWrite(input, init)) return send(input, init)
-  // What the boot script read may predate this write; a later read must ask the server.
-  discardPreloaded()
+  // What was read ahead may predate this write; a later read must ask the server.
+  discardHeld()
   const size = input instanceof Request ? undefined : keepaliveSize(init?.body)
   if (size !== undefined && keptAlive + size <= KEEPALIVE_BYTES) {
     keptAlive += size

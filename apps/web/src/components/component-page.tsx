@@ -7,10 +7,11 @@
 import type { PageProps } from "@audit/component-sdk/web"
 import { Breadcrumbs, PageHeader } from "@audit/kit/page"
 import { page as pageRecipe } from "@audit/kit/recipes.ts"
+import { manifestReads, moduleReads, readPageAhead } from "@audit/web-core/extensions/page-reads"
 import { localized, matchPage, componentHref } from "@audit/web-core/extensions/text"
 import { i18n } from "@audit/web-core/i18n"
 import { t } from "@lingui/core/macro"
-import { createMemo, createSignal, Show } from "solid-js"
+import { createComputed, createMemo, createSignal, Show, untrack } from "solid-js"
 import { usePageTitle } from "../shell/page-title.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { NotFoundPage } from "../shell/route-states.tsx"
@@ -29,6 +30,30 @@ export const ComponentPage = (props: {
     return state.status === "off" ? [] : (state.component.contributes.pages ?? [])
   }
   const match = createMemo(() => matchPage(pages(), props.path))
+  // The first time a component's page opens in this tab its code is not here yet: the reads the
+  // page names go out with that code instead of after it, the manifest's as soon as the page is
+  // known, the web module's as soon as it is loaded (before the page's own code). Later, the page
+  // asks at once itself. Before the slot below is drawn, so ahead of the page's requests.
+  if (untrack(() => current().state.status) !== "ready") {
+    let manifestRead = false
+    let moduleRead = false
+    createComputed(() => {
+      const found = match()
+      if (found === null || moduleRead) return
+      if (!manifestRead) {
+        manifestRead = true
+        readPageAhead(props.componentId, manifestReads(found.page, found.params))
+      }
+      const { state } = current()
+      if (state.status !== "ready") return
+      moduleRead = true
+      const address = { params: found.params, search: new URLSearchParams(props.search) }
+      readPageAhead(
+        props.componentId,
+        moduleReads(state.web, found.page.path, address, state.context),
+      )
+    })
+  }
   const name = () => nameOf(current().state, props.componentId)
   const [title, setTitle] = createSignal<string | null>(null)
   const pageTitle = () => {

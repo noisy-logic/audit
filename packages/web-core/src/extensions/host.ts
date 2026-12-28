@@ -153,6 +153,10 @@ export const webMismatch = (
   const foreign = Object.keys(web.notifications ?? {}).find((kind) => !kinds.includes(kind))
   if (foreign !== undefined)
     return t`Its web module opens notifications of kind "${foreign}", which its manifest does not declare.`
+  const paths = contributes.pages?.map((page) => page.path) ?? []
+  const unknownPage = Object.keys(web.reads ?? {}).find((path) => !paths.includes(path))
+  if (unknownPage !== undefined)
+    return t`Its web module names first reads of page "${unknownPage}", which its manifest does not declare.`
   if (web.signIn !== undefined && contributes.signIn !== true)
     return t`Its web module has a sign-in screen, but its manifest is not a sign-in provider.`
   return null
