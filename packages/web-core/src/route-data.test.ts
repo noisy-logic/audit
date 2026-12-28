@@ -65,7 +65,6 @@ const answers: Record<string, unknown> = {
   "/api/components": [],
   "/api/members": [],
   "/api/projects/at/engineering/board": page,
-  "/api/tags": [],
   [`/api/me/tasks/list?assigneeId=${me.userId}&completed=false&sort=due&sortDir=asc&limit=100`]: {
     groups: [],
     nextCursor: null,

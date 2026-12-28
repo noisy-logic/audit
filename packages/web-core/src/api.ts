@@ -42,7 +42,7 @@ const GROUPS: {
   tasks: () => import("@audit/contracts/tasks/api").then((module) => module.TasksApi),
   docs: () => import("@audit/contracts/docs/api").then((module) => module.DocsApi),
   folders: () => import("@audit/contracts/docs/api").then((module) => module.FoldersApi),
-  entities: () => import("@audit/contracts/docs/api").then((module) => module.EntitiesApi),
+  entities: () => import("@audit/contracts/search/api").then((module) => module.EntitiesApi),
   notifications: () =>
     import("@audit/contracts/notifications/api").then((module) => module.NotificationsApi),
   chatUnread: () =>

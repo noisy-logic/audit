@@ -164,11 +164,12 @@ export const BoardHeader = (props: {
                 options: assigneeOptions(data().members.data ?? [], data().me()),
               },
               ...taskFilters({
-                tags: data().tags.data ?? [],
+                tags: data().tags.tags.data ?? [],
                 labels: data().labels.data ?? [],
                 project: true,
               }),
             ]}
+            onMenuOpen={data().tags.want}
             active={activeFilters()}
             onActiveChange={setFilters}
             searchWidth="fixed"

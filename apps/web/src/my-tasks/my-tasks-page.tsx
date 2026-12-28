@@ -12,7 +12,6 @@ import { locate } from "@audit/web-core/board/model"
 import { bulkActionMutation } from "@audit/web-core/board/mutations"
 import { labelsQuery, membersQuery, projectsQuery, sessionQuery } from "@audit/web-core/queries"
 import { subscribeScopes } from "@audit/web-core/realtime/scopes"
-import { tagTreeQuery } from "@audit/web-core/tags/queries"
 import { categoryNames } from "@audit/web-core/tasks/labels"
 import {
   ANYONE,
@@ -59,6 +58,7 @@ import {
   createSearchText,
   taskFilters,
   taskFiltersPatch,
+  useFilterTags,
 } from "../board/task-filters.ts"
 import { useOnline } from "../lib/reactive.ts"
 import { projectRights } from "../projects/project-context.tsx"
@@ -90,7 +90,7 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
   const me = () => session.data?.userId
   const projects = useQuery(() => projectsQuery)
   const members = useQuery(() => membersQuery)
-  const tags = useQuery(() => tagTreeQuery)
+  const tags = useFilterTags(() => props.search().tag !== undefined)
 
   const update = (patch: Patch, replace = false) => {
     const next: Record<string, unknown> = { ...props.search() }
@@ -298,7 +298,7 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
                   options: assigneeOptions(members.data ?? [], me()),
                 },
                 ...taskFilters({
-                  tags: tags.data ?? [],
+                  tags: tags.tags.data ?? [],
                   labels:
                     props.search().projectId === undefined
                       ? []
@@ -307,6 +307,7 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
               ]}
               active={activeFilters()}
               onActiveChange={setFilters}
+              onMenuOpen={tags.want}
               searchWidth="fixed"
               size="base"
               end={

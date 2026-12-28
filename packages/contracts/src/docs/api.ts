@@ -3,21 +3,12 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
 import { RichDoc } from "@audit/domain/tasks/schema"
 import { CommandErrors } from "../errors.ts"
 import { Authentication } from "../http.ts"
-import {
-  CommentId,
-  DocId,
-  DocVersionId,
-  EntityId,
-  FolderId,
-  ProjectId,
-  UserId,
-} from "@audit/domain/ids"
+import { CommentId, DocId, DocVersionId, FolderId, ProjectId, UserId } from "@audit/domain/ids"
 import {
   AdminDocRead,
   AdminPersonalDocListing,
   DailyNoteSetting,
   OpenDailyNoteInput,
-  BacklinkGroup,
   CreateDocCommentInput,
   CreateDocInput,
   CreateFolderInput,
@@ -39,8 +30,6 @@ import {
   FolderNode,
   DocVersion,
   DocVersionContent,
-  EmbedContent,
-  EntityRef,
   ImportedDoc,
   ImportMarkdownInput,
   MarkdownMode,
@@ -50,10 +39,8 @@ import {
   MoveItemsInput,
   RenameDocInput,
   RenameFolderInput,
-  ReadEmbedsInput,
   ResolveDocLinkInput,
   ResolvedDocLink,
-  ResolveEntitiesInput,
   SetDocIconInput,
   SetDocRestrictedInput,
   SetDocReviewInput,
@@ -488,35 +475,6 @@ export const FoldersApi = HttpApiGroup.make("folders")
       ...folderParams,
       payload: DocRevokeInput,
       success: Schema.Void,
-      error: CommandErrors,
-    }),
-  )
-  .middleware(Authentication)
-
-/** Entity lookups shared by every rich-text chip and the backlinks panel. */
-export const EntitiesApi = HttpApiGroup.make("entities")
-  .add(
-    HttpApiEndpoint.post("resolve", "/api/entities/resolve", {
-      payload: ResolveEntitiesInput,
-      success: Schema.Record(Schema.String, EntityRef),
-      error: CommandErrors,
-    }),
-  )
-  .add(
-    /**
-     * What each `![[…]]` embed shows the caller, in order: a doc's section or block, or a card.
-     * Hidden, missing and deleted targets all answer `EmbedUnavailable`.
-     */
-    HttpApiEndpoint.post("embeds", "/api/entities/embeds", {
-      payload: ReadEmbedsInput,
-      success: Schema.Array(EmbedContent),
-      error: CommandErrors,
-    }),
-  )
-  .add(
-    HttpApiEndpoint.get("backlinks", "/api/entities/:entityId/backlinks", {
-      params: { entityId: EntityId },
-      success: Schema.Array(BacklinkGroup),
       error: CommandErrors,
     }),
   )

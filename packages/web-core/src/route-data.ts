@@ -28,7 +28,6 @@ import type { DocId, ProjectId } from "@audit/domain/ids"
 import { docQuery, docTextQuery, docTreeQuery } from "./docs/queries.ts"
 import { quickFindQuery } from "./search.ts"
 import { componentSearchQuery, searchPagesQuery } from "./search-page.ts"
-import { tagTreeQuery } from "./tags/queries.ts"
 import {
   type ListSort,
   type MyTasksSearch,
@@ -159,13 +158,12 @@ export const loadBoard = (
     // The project scope the board renders in.
     queryClient.ensureQueryData({ ...projectsQuery, retry: false }),
     queryClient.ensureQueryData({ ...membersQuery, retry: false }),
-    queryClient.ensureQueryData({ ...tagTreeQuery, retry: false }),
   ])
 }
 
 /**
  * My tasks for the person signed in, in the layout the address names (else the one they last
- * chose), with the people, projects and tags its filters offer.
+ * chose), with the people and projects its filters offer. Tags wait for the filter menu.
  */
 export const loadMyTasks = async (
   queryClient: QueryClient,
@@ -181,7 +179,6 @@ export const loadMyTasks = async (
       : queryClient.ensureInfiniteQueryData({ ...myTasksListQuery(filter, order), retry: false }),
     queryClient.ensureQueryData({ ...projectsQuery, retry: false }),
     queryClient.ensureQueryData({ ...membersQuery, retry: false }),
-    queryClient.ensureQueryData({ ...tagTreeQuery, retry: false }),
   ])
 }
 
@@ -208,7 +205,6 @@ export const loadTaskList = async (
           queryClient.ensureQueryData({ ...savedFiltersQuery(project.id), retry: false }),
         ]),
     queryClient.ensureQueryData({ ...membersQuery, retry: false }),
-    queryClient.ensureQueryData({ ...tagTreeQuery, retry: false }),
   ])
 }
 

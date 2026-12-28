@@ -6,9 +6,11 @@ import type { TagPath } from "@audit/domain/tags/schema"
 import type { ColumnCategory } from "@audit/domain/projects/schema"
 import type { DuePreset, ListTasksQuery, Priority } from "@audit/domain/tasks/schema"
 import type { ActiveFilters, FilterDefinition } from "@audit/kit/filter-bar"
+import { tagTreeQuery } from "@audit/web-core/tags/queries"
 import { categoryNames, priorityNames } from "@audit/web-core/tasks/labels"
 import { PRIORITY_ORDER } from "@audit/web-core/tasks/search"
 import { t } from "@lingui/core/macro"
+import { useQuery, type UseQueryResult } from "@tanstack/solid-query"
 import { createEffect, createSignal, on, onCleanup, type Accessor } from "solid-js"
 import { duePresetOf } from "./board-search.ts"
 
@@ -30,6 +32,23 @@ export const createSearchText = (
   }
   onCleanup(() => window.clearTimeout(typing))
   return { text, type }
+}
+
+/** The workspace's tags the tag filter offers, and what asks for them. */
+export interface FilterTags {
+  readonly tags: UseQueryResult<ReadonlyArray<TagCount>>
+  /** The filter menu opened: its tag filter needs them. */
+  readonly want: () => void
+}
+
+/**
+ * The tags only the tag filter offers, asked for once the filter menu opens or a tag filter is on
+ * (its pill needs them): a screen's first load neither waits on them nor loads the tags' API.
+ */
+export const useFilterTags = (tagOn: Accessor<boolean>): FilterTags => {
+  const [wanted, setWanted] = createSignal(false)
+  const tags = useQuery(() => ({ ...tagTreeQuery, enabled: wanted() || tagOn() }))
+  return { tags, want: () => setWanted(true) }
 }
 
 /** The people an assignee filter offers: the person first as "Me", then the active members. */

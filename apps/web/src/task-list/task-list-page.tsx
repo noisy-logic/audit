@@ -9,7 +9,6 @@ import { announce } from "@audit/web-core/announce"
 import { deleteTasksLater } from "@audit/web-core/board/delete-later"
 import { bulkActionMutation } from "@audit/web-core/board/mutations"
 import { labelsQuery, membersQuery, savedFiltersQuery, sessionQuery } from "@audit/web-core/queries"
-import { tagTreeQuery } from "@audit/web-core/tags/queries"
 import { projectTaskListQuery, syncProjectListRow } from "@audit/web-core/tasks/mine"
 import { priorityNames } from "@audit/web-core/tasks/labels"
 import { countActiveFilters, PRIORITY_ORDER } from "@audit/web-core/tasks/search"
@@ -38,6 +37,7 @@ import { createBoardSelection } from "../board/board-selection.ts"
 import { BulkBar } from "../board/bulk-bar.tsx"
 import { boardColumnsQuery } from "../board/columns-query.ts"
 import { NewTaskDialog } from "../board/new-task-dialog.tsx"
+import { useFilterTags } from "../board/task-filters.ts"
 import { createTaskMenu } from "../board/task-menu.tsx"
 import { useOnline } from "../lib/reactive.ts"
 import { projectRights, useProject } from "../projects/project-context.tsx"
@@ -112,7 +112,7 @@ const ListScreen = (
   const members = useQuery(() => membersQuery)
   const labels = useQuery(() => labelsQuery(props.project.id))
   const savedViews = useQuery(() => savedFiltersQuery(props.project.id))
-  const tags = useQuery(() => tagTreeQuery)
+  const tags = useFilterTags(() => filters().tag !== undefined)
   const columns = useQuery(() => boardColumnsQuery(props.boardId))
   const groupBy = () => {
     const by = props.search().groupBy

@@ -50,12 +50,12 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
   // The hits' request depends on the types this interface opens, known once the app runs.
   "_app.search": { urls: ["/api/members"] },
   "_app.p.$slug.board": {
-    urls: ["/api/projects/at/$slug/board", "/api/members", "/api/tags"],
+    urls: ["/api/projects/at/$slug/board", "/api/members"],
     search: ["task", "comment", "new"],
   },
   // My tasks and the task list ask for their tasks by ids the boot script does not know.
-  "_app.my-tasks": { urls: ["/api/members", "/api/tags"] },
-  "_app.p.$slug.list": { urls: ["/api/members", "/api/tags"] },
+  "_app.my-tasks": { urls: ["/api/members"] },
+  "_app.p.$slug.list": { urls: ["/api/members"] },
   // A task's page: the task with its subtasks (`taskPageQuery`), and the people it names.
   "_app.p.$slug.t.$number": {
     urls: ["/api/projects/at/$slug/tasks/$number", "/api/members"],

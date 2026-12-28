@@ -10,14 +10,14 @@ import {
   WorkspaceApi,
 } from "./identity/api.ts"
 import { BoardsApi, ProjectsApi } from "./projects/api.ts"
-import { DocsApi, EntitiesApi, FoldersApi } from "./docs/api.ts"
+import { DocsApi, FoldersApi } from "./docs/api.ts"
 import { ChatUnreadApi, NotificationsApi } from "./notifications/api.ts"
 import { TasksApi } from "./tasks/api.ts"
 import { TrailApi } from "./trail/api.ts"
 import { ChatApi } from "./chat/api.ts"
 import { AdminApi, SignupApi } from "./admin/api.ts"
 import { PeopleApi } from "./people/api.ts"
-import { SearchApi } from "./search/api.ts"
+import { EntitiesApi, SearchApi } from "./search/api.ts"
 import { TagsApi } from "./tags/api.ts"
 import {
   ComponentSettingsApi,
