@@ -1,18 +1,27 @@
 /**
  * A tiny OpenAI-compatible server for the e2e suite. The assistant's first chat turn calls
  * `create_task` with arguments taken from the script; the turn after a tool result answers with
- * text. `POST /__script` sets the script (the spec calls it before chatting) and `GET /__prompts`
- * lists the system prompts it was sent. Speaks just enough of
- * `POST /v1/chat/completions` (streamed and not), `POST /v1/embeddings` and `GET /v1/models`.
+ * text. `POST /__script` sets the script (the spec calls it before chatting), `GET /__prompts`
+ * lists the system prompts it was sent and `GET /__requests` counts what reached its API.
+ * Speaks just enough of `POST /v1/chat/completions` (streamed and not), `POST /v1/embeddings`
+ * and `GET /v1/models`.
  */
 
 interface Script {
-  readonly columnId: string
+  readonly boardId: string
   readonly title: string
   readonly description?: string
   readonly reply: string
-  /** Answer with `reply` at once instead of calling create_task first. */
+  /** Answer with `reply` at once instead of calling the tool first. */
   readonly noTool?: boolean
+  /** The tool the first turn calls: `create_task` unless named. */
+  readonly tool?: string
+  /** Its arguments as given, instead of filled from its schema. */
+  readonly args?: Readonly<Record<string, unknown>>
+  /** Milliseconds between the streamed pieces of a reply, so a spec can act while it streams. */
+  readonly pauseMs?: number
+  /** Refuse chat requests with this HTTP status, as a provider that rejects the key would. */
+  readonly refuse?: number
 }
 
 interface ChatMessage {
@@ -49,13 +58,13 @@ const TOOL_NAME = "create_task"
 
 const usage = { prompt_tokens: 12, completion_tokens: 8, total_tokens: 20 }
 
-const defaultScript: Script = { columnId: "", title: "Untitled", reply: "Done." }
+const defaultScript: Script = { boardId: "", title: "Untitled", reply: "Done." }
 
 /** Fills the create_task arguments from its tool schema: script values where names match. */
 const toolArguments = (schema: JsonSchema | undefined, script: Script): Record<string, unknown> => {
   const args: Record<string, unknown> = {}
   for (const [name, property] of Object.entries(schema?.properties ?? {})) {
-    if (name === "columnId") args[name] = script.columnId
+    if (name === "boardId") args[name] = script.boardId
     else if (name === "title") args[name] = script.title
     else if (name === "description") {
       if (script.description !== undefined) args[name] = script.description
@@ -73,21 +82,35 @@ const completionId = () => `chatcmpl-mock-${crypto.randomUUID()}`
 const planReply = (request: ChatRequest, script: Script) => {
   const last = request.messages.at(-1)
   if (last?.role === "tool" || script.noTool === true) return { text: script.reply, toolCall: null }
-  const tool = request.tools?.find((candidate) => candidate.function.name === TOOL_NAME)
+  const name = script.tool ?? TOOL_NAME
+  const tool = request.tools?.find((candidate) => candidate.function.name === name)
   if (tool === undefined) return { text: script.reply, toolCall: null }
   return {
     text: null,
     toolCall: {
       id: `call_${crypto.randomUUID().slice(0, 8)}`,
-      name: TOOL_NAME,
-      arguments: JSON.stringify(toolArguments(tool.function.parameters, script)),
+      name,
+      arguments: JSON.stringify(script.args ?? toolArguments(tool.function.parameters, script)),
     },
   }
 }
 
-const sse = (chunks: ReadonlyArray<unknown>) => {
-  const body =
-    chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join("") + "data: [DONE]\n\n"
+const sse = (chunks: ReadonlyArray<unknown>, pauseMs = 0) => {
+  const events = [
+    ...chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`),
+    "data: [DONE]\n\n",
+  ]
+  if (pauseMs === 0)
+    return new Response(events.join(""), { headers: { "content-type": "text/event-stream" } })
+  const encoder = new TextEncoder()
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = events.shift()
+      if (next === undefined) return controller.close()
+      controller.enqueue(encoder.encode(next))
+      await Bun.sleep(pauseMs)
+    },
+  })
   return new Response(body, { headers: { "content-type": "text/event-stream" } })
 }
 
@@ -143,7 +166,7 @@ const streamChat = (request: ChatRequest, script: Script): Response => {
     chunks.push({ ...base, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })
   }
   chunks.push({ ...base, choices: [], usage })
-  return sse(chunks)
+  return sse(chunks, script.pauseMs)
 }
 
 const completeChat = (request: ChatRequest, script: Script): Response => {
@@ -212,12 +235,16 @@ export const startMockOpenAi = () => {
   let script: Script = defaultScript
   /** The system prompt of every chat request, oldest first (`GET /__prompts`). */
   const prompts: Array<string> = []
+  /** How many requests reached the provider's API (`GET /__requests`). */
+  let requests = 0
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: Number(process.env["E2E_MODEL_PORT"] ?? 0),
     async fetch(req) {
       const { pathname } = new URL(req.url)
       if (req.method === "GET" && pathname === "/__prompts") return Response.json(prompts)
+      if (req.method === "GET" && pathname === "/__requests") return Response.json(requests)
+      if (pathname.startsWith("/v1/")) requests += 1
       if (req.method === "POST" && pathname === "/__script") {
         script = { ...defaultScript, ...((await req.json()) as Partial<Script>) }
         return Response.json(script)
@@ -230,6 +257,11 @@ export const startMockOpenAi = () => {
             ? system.content
             : JSON.stringify(system?.content ?? ""),
         )
+        if (script.refuse !== undefined)
+          return Response.json(
+            { error: { message: "Refused by the mock", type: "invalid_request_error" } },
+            { status: script.refuse },
+          )
         return request.stream === true ? streamChat(request, script) : completeChat(request, script)
       }
       if (req.method === "POST" && pathname === "/v1/embeddings") {
