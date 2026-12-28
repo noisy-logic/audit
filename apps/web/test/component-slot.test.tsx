@@ -1,13 +1,23 @@
 /**
  * A component's slot that throws, while mounting or later from an effect of its own, fails its
- * place only: the page around it, and its error boundary, stay as they were.
+ * place only: the page around it, and its error boundary, stay as they were. So does one that waits.
  */
 import "../../../packages/web-core/test/dom.ts"
 import { expect, test } from "bun:test"
 import type { Slot } from "@audit/component-sdk/web"
 import { createTestContext } from "@audit/component-sdk/testing/web"
+import { solid } from "@audit/component-sdk/web/solid"
 import { mountSlot, type SlotStatus } from "@audit/web-core/extensions/slots"
-import { createEffect, createSignal, ErrorBoundary, getOwner, onCleanup, onMount } from "solid-js"
+import {
+  createEffect,
+  createResource,
+  createSignal,
+  ErrorBoundary,
+  getOwner,
+  onCleanup,
+  onMount,
+  Suspense,
+} from "solid-js"
 import { render, settle } from "../../../packages/kit/test/dom.ts"
 import { createSlotOwner } from "../src/components/component-slot.tsx"
 
@@ -34,8 +44,11 @@ const page = (slot: Slot<object>) => {
   }
   const { container } = render(() => (
     <ErrorBoundary fallback={<p>This page could not load</p>}>
-      <p>The page</p>
-      <Place />
+      <Suspense fallback={<p>The page waits</p>}>
+        <p>The page</p>
+        <input aria-label="Typing here" />
+        <Place />
+      </Suspense>
     </ErrorBoundary>
   ))
   return { container, statuses }
@@ -67,4 +80,25 @@ test("a slot whose effect throws later fails its place, not the page", async () 
   expect(container.textContent).toContain("The page")
   expect(container.textContent).not.toContain("could not load")
   expect(statuses.at(-1)).toEqual({ status: "failed", error: "Broke later" })
+})
+
+test("a slot that waits for its own data leaves the page on screen, and the focus where it is", async () => {
+  let arrive = (_text: string) => {}
+  const texts = new Promise<string>((resolve) => (arrive = resolve))
+  const { container, statuses } = page(
+    solid(() => {
+      const [text] = createResource(() => texts)
+      return <p>{text()}</p>
+    }),
+  )
+  const input = container.querySelector("input")
+  input?.focus()
+  await settle()
+  expect(container.textContent).not.toContain("The page waits")
+  expect(document.activeElement).toBe(input)
+  arrive("Loaded")
+  await settle()
+  expect(container.textContent).toContain("Loaded")
+  expect(document.activeElement).toBe(input)
+  expect(statuses.at(-1)).toEqual({ status: "mounted" })
 })

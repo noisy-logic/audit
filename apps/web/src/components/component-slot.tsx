@@ -14,6 +14,7 @@ import { mountSlot, type SlotHandle, type SlotStatus } from "@audit/web-core/ext
 import { t } from "@lingui/core/macro"
 import {
   catchError,
+  createComponent,
   createEffect,
   createSignal,
   getOwner,
@@ -23,6 +24,7 @@ import {
   onCleanup,
   type Owner,
   runWithOwner,
+  Suspense,
   Switch,
 } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
@@ -48,7 +50,9 @@ type Ready = Extract<ComponentState, { status: "ready" }>
  * The `wrap` of `mountSlot` for one place: a slot runs under `owner`, the place's, so a Solid
  * component gets the app's contexts. Solid sends what throws under an owner to the nearest error
  * boundary, the page's, which would replace the whole page: an owner of the place's own catches it
- * instead. A throw while mounting or updating goes back to `mountSlot`, one later (from an effect of
+ * instead. The same goes for waiting: a component that reads what is still loading (its texts, its
+ * code) would suspend the page, which takes the page off the screen for a moment and the focus with
+ * it, so the place is a `Suspense` of its own. A throw while mounting or updating goes back to `mountSlot`, one later (from an effect of
  * the component) fails the place alone.
  */
 export const createSlotOwner = (owner: Owner | null) => {
@@ -60,7 +64,12 @@ export const createSlotOwner = (owner: Owner | null) => {
   runWithOwner(owner, () =>
     catchError(
       () => {
-        boundary = getOwner()
+        createComponent(Suspense, {
+          get children() {
+            boundary = getOwner()
+            return null
+          },
+        })
       },
       (error) => {
         if (running) thrown.push(error)
