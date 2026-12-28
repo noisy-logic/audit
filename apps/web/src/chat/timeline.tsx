@@ -40,7 +40,7 @@ const LOAD_AHEAD = 800
 /** How close to the bottom (px) still counts as reading the newest. */
 const AT_BOTTOM = 48
 /** How long (ms) new rows may take to draw in one frame; the rest come in the next frames. */
-const ROWS_PER_FRAME_MS = 16
+const ROWS_PER_FRAME_MS = 8
 
 /**
  * New rows a frame may take. A turn of the wheel, End or a page that lands brings a screenful of
