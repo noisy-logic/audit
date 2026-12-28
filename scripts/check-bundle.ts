@@ -22,7 +22,7 @@ import { gzipSync } from "node:zlib"
 export const SHELL_BUDGET = 240 * 1024
 
 /** The budget for each language's catalog, in gzipped bytes. */
-export const CATALOG_BUDGET = 45 * 1024
+export const CATALOG_BUDGET = 38 * 1024
 
 /**
  * Pages with a budget for all their scripts, by the start of their chunk's file name; `framed`
@@ -34,7 +34,7 @@ export const PAGE_BUDGETS: ReadonlyArray<{
   readonly framed: boolean
   readonly budget: number
 }> = [
-  { page: "Sign-in", chunk: "sign-in-", framed: false, budget: 260 * 1024 },
+  { page: "Sign-in", chunk: "sign-in-", framed: false, budget: 246 * 1024 },
   { page: "Projects", chunk: "_app.projects.index-", framed: true, budget: 345 * 1024 },
   { page: "Board", chunk: "_app.p._slug.board-", framed: true, budget: 410 * 1024 },
 ]
