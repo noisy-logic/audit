@@ -723,7 +723,7 @@ test("the board is one Tab stop: arrows move, Alt+arrows move the event and focu
     .toBe(true)
 })
 
-test("a new event starts on the hour, keeps what was typed when closed, its date picker by keyboard", async ({
+test("a new event starts on the hour, asks before what was typed goes, its date picker by keyboard", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -751,11 +751,19 @@ test("a new event starts on the hour, keeps what was typed when closed, its date
   await page.keyboard.press("Escape")
   await expect(startDate).toBeFocused()
 
-  // Escape closes the dialog; New event opens it again with what was typed.
+  // Escape with something typed asks first; Cancel keeps the form as it was.
   await page.keyboard.press("Escape")
+  const ask = page.getByRole("alertdialog", { name: "Discard changes?" })
+  await expect(ask).toBeVisible()
+  await ask.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(title)
+  // Discarded, the next New event starts empty.
+  await page.keyboard.press("Escape")
+  await ask.getByRole("button", { name: "Discard", exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await page.getByRole("button", { name: "New event", exact: true }).click()
-  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(title)
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("")
+  await dialog.getByLabel("Title", { exact: true }).fill(title)
   await dialog.locator("button[type=submit][form=event-form]").click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText(/^Event added, /)).toBeVisible()
