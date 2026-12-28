@@ -1275,6 +1275,10 @@ msgstr "Enviamos um link para concluir a entrada. Abra-o neste dispositivo."
 msgid "notify.hiddenLink"
 msgstr "um item vinculado"
 
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "A message's buttons, then the message field"
+msgstr "Os botões de uma mensagem e depois o campo da mensagem"
+
 #: ../web-core/src/app-update.ts
 msgid "A new version of the app is available."
 msgstr "Há uma nova versão do aplicativo."
@@ -1635,6 +1639,10 @@ msgstr "Adicionar reação"
 msgid "Add your authenticator app"
 msgstr "Adicione seu app autenticador"
 
+#: ../../apps/web/src/docs/history/history-view.tsx
+msgid "added"
+msgstr "adicionado"
+
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Added"
 msgstr "Adicionado"
@@ -1946,6 +1954,10 @@ msgstr "e abra o link exibido em até 15 minutos."
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #~ msgid "Any label"
 #~ msgstr "Qualquer rótulo"
+
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "Any letter"
+msgstr "Qualquer letra"
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #~ msgid "Any priority"
@@ -2589,6 +2601,7 @@ msgstr "Identidade visual salva"
 #: ../../apps/web/src/admin/admin-doc.tsx
 #: ../../apps/web/src/chat/admin-channel.tsx
 #: ../../apps/web/src/chat/channel-screen.tsx
+#: ../../apps/web/src/chat/chat-layout.tsx
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/components/component-page.tsx
 #: ../../apps/web/src/docs/docs-breadcrumb.tsx
@@ -2847,6 +2860,10 @@ msgstr "Alterado em outro lugar para “{0}”."
 #~ msgstr "alterou o evento"
 
 #: ../../apps/web/src/docs/history/history-view.tsx
+msgid "Changed:"
+msgstr "Alterado:"
+
+#: ../../apps/web/src/docs/history/history-view.tsx
 msgid "Changes"
 msgstr "Alterações"
 
@@ -2867,8 +2884,12 @@ msgstr "Mudanças no espaço de trabalho às quais o componente reage. Uma que f
 #~ msgstr "Alterações desde a versão anterior"
 
 #: ../../apps/web/src/docs/history/history-view.tsx
-msgid "Changes since the version before. Added lines are marked +, removed lines −."
-msgstr "Alterações desde a versão anterior. Linhas adicionadas são marcadas com +, removidas com −."
+msgid "Changes since the version before: added lines are marked +, removed lines −, and changed lines ~ with their words marked."
+msgstr "Alterações desde a versão anterior: linhas adicionadas levam +, removidas −, e alteradas ~ com as palavras marcadas."
+
+#: ../../apps/web/src/docs/history/history-view.tsx
+#~ msgid "Changes since the version before. Added lines are marked +, removed lines −."
+#~ msgstr "Alterações desde a versão anterior. Linhas adicionadas são marcadas com +, removidas com −."
 
 #: ../../apps/web/src/settings/notifications-page.tsx
 msgid "Changes to your tasks"
@@ -2943,7 +2964,9 @@ msgstr "Nos canais uma equipe conversa sobre um assunto."
 
 #: ../../apps/web/src/chat/channel-screen.tsx
 #: ../../apps/web/src/chat/chat-index.tsx
+#: ../../apps/web/src/chat/chat-layout.tsx
 #: ../../apps/web/src/chat/chat-lists.tsx
+#: ../../apps/web/src/shell/shortcuts-help.tsx
 #: ../web-core/src/navigation.ts
 msgid "Chat"
 msgstr "Chat"
@@ -3960,8 +3983,8 @@ msgstr "Criar “{0}”"
 #~ msgstr "Crie um canal para começar uma conversa com sua equipe."
 
 #: ../../apps/web/src/docs/explorer-states.tsx
-msgid "Create a document or a folder to start."
-msgstr "Crie um documento ou uma pasta para começar."
+#~ msgid "Create a document or a folder to start."
+#~ msgstr "Crie um documento ou uma pasta para começar."
 
 #: ../../apps/web/src/home/first-steps.tsx
 msgid "Create a project"
@@ -4044,8 +4067,8 @@ msgstr "Criar convite"
 #~ msgstr "Criar rótulo"
 
 #: ../../apps/web/src/docs/empty-pane.tsx
-msgid "Create new note"
-msgstr "Criar nova nota"
+#~ msgid "Create new note"
+#~ msgstr "Criar nova nota"
 
 #: ../../apps/web/src/components/calendar/calendar-workspace.tsx
 #~ msgid "Create one to start adding events."
@@ -4625,10 +4648,15 @@ msgstr "Nome de exibição"
 msgid "Divider"
 msgstr "Divisor"
 
+#: ../../apps/web/src/docs/doc-pane.tsx
 #: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/search/search-labels.ts
 msgid "Doc"
 msgstr "Documento"
+
+#: ../../apps/web/src/docs/explorer.tsx
+msgid "Doc actions"
+msgstr "Ações do doc"
 
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Doc blocks"
@@ -4651,7 +4679,18 @@ msgstr "Documento criado"
 msgid "Doc review due"
 msgstr "Revisão de documento vencida"
 
+#: ../../apps/web/src/docs/doc-text.tsx
+msgid "Doc text"
+msgstr "Texto do doc"
+
+#: ../../apps/web/src/docs/doc-pane.tsx
+msgid "Doc title"
+msgstr "Título do doc"
+
 #: ../../apps/web/src/docs/docs-breadcrumb.tsx
+#: ../../apps/web/src/docs/explorer-toolbar.tsx
+#: ../../apps/web/src/docs/explorer.tsx
+#: ../../apps/web/src/docs/quick-switcher.tsx
 #: ../../apps/web/src/docs/workspace.tsx
 #: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/search/search-labels.ts
@@ -4702,16 +4741,16 @@ msgstr "Os docs abrem como Markdown, com as marcas de formatação visíveis."
 #~ msgstr "Documentos, tarefas e eventos de todo o espaço de trabalho, e o que eles vinculam."
 
 #: ../../apps/web/src/docs/doc-pane.tsx
-msgid "Document"
-msgstr "Documento"
+#~ msgid "Document"
+#~ msgstr "Documento"
 
 #: ../../apps/web/src/docs/explorer.tsx
-msgid "Document actions"
-msgstr "Ações do documento"
+#~ msgid "Document actions"
+#~ msgstr "Ações do documento"
 
 #: ../../apps/web/src/docs/doc-text.tsx
-msgid "Document content"
-msgstr "Conteúdo do documento"
+#~ msgid "Document content"
+#~ msgstr "Conteúdo do documento"
 
 #: ../web-core/src/docs/source/session.ts
 msgid "Document Markdown"
@@ -4727,8 +4766,8 @@ msgstr "Markdown do documento"
 #~ msgstr "Configurações do documento"
 
 #: ../../apps/web/src/docs/doc-pane.tsx
-msgid "Document title"
-msgstr "Título do documento"
+#~ msgid "Document title"
+#~ msgstr "Título do documento"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Document upkeep"
@@ -4736,8 +4775,8 @@ msgstr "Título do documento"
 
 #: ../../apps/web/src/docs/explorer.tsx
 #: ../../apps/web/src/docs/quick-switcher.tsx
-msgid "Documents"
-msgstr "Documentos"
+#~ msgid "Documents"
+#~ msgstr "Documentos"
 
 #: ../../apps/web/src/components/calendar/recurrence-fields.tsx
 #~ msgid "Does not repeat"
@@ -5573,8 +5612,6 @@ msgstr "Nome (Z a A)"
 #~ msgid "File tree"
 #~ msgstr "Árvore de arquivos"
 
-#: ../../apps/web/src/docs/explorer-toolbar.tsx
-#: ../../apps/web/src/docs/workspace.tsx
 #: ../../apps/web/src/search/search-labels.ts
 msgid "Files"
 msgstr "Arquivos"
@@ -5625,8 +5662,12 @@ msgid "Filter conversations"
 msgstr "Filtrar conversas"
 
 #: ../../apps/web/src/docs/explorer.tsx
-msgid "Filter documents"
-msgstr "Filtrar documentos"
+msgid "Filter docs"
+msgstr "Filtrar docs"
+
+#: ../../apps/web/src/docs/explorer.tsx
+#~ msgid "Filter documents"
+#~ msgstr "Filtrar documentos"
 
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 #~ msgid "Filter tags"
@@ -5649,8 +5690,12 @@ msgid "Find a channel"
 msgstr "Encontrar um canal"
 
 #: ../../apps/web/src/docs/quick-switcher.tsx
-msgid "Find a document"
-msgstr "Encontrar um documento"
+msgid "Find a doc"
+msgstr "Encontrar um doc"
+
+#: ../../apps/web/src/docs/quick-switcher.tsx
+#~ msgid "Find a document"
+#~ msgstr "Encontrar um documento"
 
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
 #~ msgid "Find a document by title, alias or heading; tag:area/sub keeps tagged docs."
@@ -5697,8 +5742,12 @@ msgstr "Localizar e substituir"
 #~ msgstr "Localizar na nota"
 
 #: ../../apps/web/src/docs/quick-switcher.tsx
-msgid "Find or create a document…"
-msgstr "Encontre ou crie um documento…"
+msgid "Find or create a doc…"
+msgstr "Encontre ou crie um doc…"
+
+#: ../../apps/web/src/docs/quick-switcher.tsx
+#~ msgid "Find or create a document…"
+#~ msgstr "Encontre ou crie um documento…"
 
 #: ../../apps/web/src/components/chat/dialogs.tsx
 #~ msgid "Find people"
@@ -5739,8 +5788,12 @@ msgstr "Primeiros passos"
 #~ msgstr "Modo foco"
 
 #: ../../apps/web/src/shell/shortcuts-help.tsx
-msgid "Focus on the document; Esc to come back"
-msgstr "Foco no documento; Esc para voltar"
+msgid "Focus on the doc; Esc to come back"
+msgstr "Focar no doc; Esc para voltar"
+
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+#~ msgid "Focus on the document; Esc to come back"
+#~ msgstr "Foco no documento; Esc para voltar"
 
 #: ../web-core/src/editor/folding.ts
 msgid "Fold {label}"
@@ -5939,8 +5992,8 @@ msgid "Go to Chat"
 msgstr "Ir para o chat"
 
 #: ../../apps/web/src/docs/empty-pane.tsx
-msgid "Go to file"
-msgstr "Ir para um arquivo"
+#~ msgid "Go to file"
+#~ msgstr "Ir para um arquivo"
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #~ msgid "Go to My tasks"
@@ -6099,8 +6152,12 @@ msgstr "Título 3"
 #~ msgstr "Seção: {0}"
 
 #: ../../apps/web/src/docs/side-pane.tsx
-msgid "Headings of this document show here."
-msgstr "Os títulos deste documento aparecem aqui."
+msgid "Headings of this doc show here."
+msgstr "Os títulos deste doc aparecem aqui."
+
+#: ../../apps/web/src/docs/side-pane.tsx
+#~ msgid "Headings of this document show here."
+#~ msgstr "Os títulos deste documento aparecem aqui."
 
 #: ../../apps/web/src/components/shell/app-header.tsx
 #~ msgid "Help and keyboard shortcuts"
@@ -6115,8 +6172,8 @@ msgstr "Os títulos deste documento aparecem aqui."
 #~ msgstr "Ocultar calendários"
 
 #: ../../apps/web/src/docs/workspace.tsx
-msgid "Hide files"
-msgstr "Ocultar arquivos"
+#~ msgid "Hide files"
+#~ msgstr "Ocultar arquivos"
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Hide first steps"
@@ -6137,6 +6194,10 @@ msgstr "Ocultar comentários resolvidos"
 #: ../../apps/web/src/docs/workspace.tsx
 msgid "Hide side pane"
 msgstr "Ocultar painel lateral"
+
+#: ../../apps/web/src/docs/workspace.tsx
+msgid "Hide the Docs pane"
+msgstr "Ocultar o painel Docs"
 
 #: ../web-core/src/actions/tasks.ts
 #: ../web-core/src/tasks/labels.ts
@@ -6405,6 +6466,10 @@ msgstr "Em andamento"
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "In project"
 #~ msgstr "No projeto"
+
+#: ../../apps/web/src/docs/project-docs.tsx
+msgid "In projects"
+msgstr "Em projetos"
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "In the link list, link what you typed"
@@ -7826,6 +7891,10 @@ msgstr "Ações da mensagem"
 msgid "Message deleted"
 msgstr "Mensagem excluída"
 
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "Message menu"
+msgstr "Menu da mensagem"
+
 #: ../../apps/web/src/components/chat/chat-nav.tsx
 #~ msgid "Message one person, or a small group, privately."
 #~ msgstr "Converse em particular com uma pessoa ou um grupo pequeno."
@@ -7985,6 +8054,10 @@ msgstr "Mover entre cartões"
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "Move between docs; the tree is one Tab stop"
 #~ msgstr "Mover entre documentos; a árvore é uma única parada de Tab"
+
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "Move between messages"
+msgstr "Mover entre mensagens"
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #~ msgid "Move between rows, cards, or inbox items"
@@ -8313,10 +8386,13 @@ msgstr "Novo comentário em {title}"
 msgid "New direct message"
 msgstr "Nova mensagem direta"
 
-#: ../../apps/web/src/components/home/home-page.tsx
-#: ../../apps/web/src/components/palette/command-palette.tsx
-#~ msgid "New doc"
-#~ msgstr "Novo documento"
+#: ../../apps/web/src/docs/empty-pane.tsx
+#: ../../apps/web/src/docs/explorer-menu.ts
+#: ../../apps/web/src/docs/explorer-toolbar.tsx
+#: ../../apps/web/src/docs/workspace-commands.ts
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "New doc"
+msgstr "Novo documento"
 
 #. placeholder {0}: row.title
 #. placeholder {1}: templateLabel(row.template)
@@ -8334,8 +8410,8 @@ msgstr "Novo documento “{0}” em {1}"
 #: ../../apps/web/src/docs/explorer-toolbar.tsx
 #: ../../apps/web/src/docs/workspace-commands.ts
 #: ../../apps/web/src/shell/shortcuts-help.tsx
-msgid "New document"
-msgstr "Novo documento"
+#~ msgid "New document"
+#~ msgstr "Novo documento"
 
 #: ../../apps/web/src/components/calendar/agenda-list.tsx
 #: ../../apps/web/src/components/calendar/calendar-workspace.tsx
@@ -8608,6 +8684,22 @@ msgstr "Ainda não há conversas"
 msgid "No description yet."
 msgstr "Ainda não há descrição."
 
+#: ../../apps/web/src/docs/empty-pane.tsx
+msgid "No doc open"
+msgstr "Nenhum doc aberto"
+
+#: ../../apps/web/src/docs/quick-switcher.tsx
+msgid "No docs found."
+msgstr "Nenhum doc encontrado."
+
+#: ../../apps/web/src/docs/explorer-states.tsx
+msgid "No docs here yet."
+msgstr "Ainda não há docs aqui."
+
+#: ../../apps/web/src/docs/explorer.tsx
+msgid "No docs match."
+msgstr "Nenhum doc corresponde."
+
 #: ../../apps/web/src/routes/_app.index.tsx
 #~ msgid "No docs yet"
 #~ msgstr "Nenhum documento ainda"
@@ -8625,20 +8717,20 @@ msgstr "Ainda não há descrição."
 #~ msgstr "Nenhum documento aberto."
 
 #: ../../apps/web/src/docs/empty-pane.tsx
-msgid "No document open"
-msgstr "Nenhum documento aberto"
+#~ msgid "No document open"
+#~ msgstr "Nenhum documento aberto"
 
 #: ../../apps/web/src/docs/quick-switcher.tsx
-msgid "No documents found."
-msgstr "Nenhum documento encontrado."
+#~ msgid "No documents found."
+#~ msgstr "Nenhum documento encontrado."
 
 #: ../../apps/web/src/docs/explorer.tsx
-msgid "No documents match."
-msgstr "Nenhum documento corresponde."
+#~ msgid "No documents match."
+#~ msgstr "Nenhum documento corresponde."
 
 #: ../../apps/web/src/docs/explorer-states.tsx
-msgid "No documents yet"
-msgstr "Ainda n�o h� documentos"
+#~ msgid "No documents yet"
+#~ msgstr "Ainda n�o h� documentos"
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/board/task-filters.ts
@@ -8768,6 +8860,10 @@ msgstr "Ainda não há rótulos."
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #~ msgid "No linked items yet. Edit the event to link tasks and docs."
 #~ msgstr "Ainda não há itens vinculados. Edite o evento para vincular tarefas e documentos."
+
+#: ../../apps/web/src/docs/side-pane.tsx
+msgid "No linked mentions yet."
+msgstr "Ainda não há menções vinculadas."
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "No logo yet: the first letter of the name is used."
@@ -9068,8 +9164,12 @@ msgstr "Ainda não há conversas em thread"
 #~ msgstr "Não há menções sem link para vincular."
 
 #: ../../apps/web/src/docs/side-pane.tsx
-msgid "No unlinked mentions."
-msgstr "Nenhuma menção sem link."
+msgid "No unlinked mentions yet."
+msgstr "Ainda não há menções sem vínculo."
+
+#: ../../apps/web/src/docs/side-pane.tsx
+#~ msgid "No unlinked mentions."
+#~ msgstr "Nenhuma menção sem link."
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "No unread mentions or assignments."
@@ -9088,8 +9188,12 @@ msgstr "Nenhuma menção sem link."
 #~ msgstr "Nenhuma versão ainda."
 
 #: ../../apps/web/src/docs/history/history-view.tsx
-msgid "No versions yet. Versions are saved as the doc changes, and you can name one."
-msgstr "Ainda não há versões. Elas são salvas conforme o documento muda, e você pode dar nome a uma."
+#~ msgid "No versions yet. Versions are saved as the doc changes, and you can name one."
+#~ msgstr "Ainda não há versões. Elas são salvas conforme o documento muda, e você pode dar nome a uma."
+
+#: ../../apps/web/src/docs/history/history-view.tsx
+msgid "No versions yet. While the doc changes, one version a day is kept, one before each edit by the assistant, and those you save here."
+msgstr "Ainda não há versões. Enquanto o doc muda, é guardada uma versão por dia, uma antes de cada edição do assistente e as que você salvar aqui."
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
@@ -9282,8 +9386,8 @@ msgstr "Nada aqui."
 #~ msgstr "Nada vinculado ainda."
 
 #: ../../apps/web/src/docs/side-pane.tsx
-msgid "Nothing links here yet."
-msgstr "Nada aponta para cá ainda."
+#~ msgid "Nothing links here yet."
+#~ msgstr "Nada aponta para cá ainda."
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Nothing needs your attention."
@@ -9640,6 +9744,19 @@ msgstr "Aberta"
 msgid "Open #{0}"
 msgstr "Abrir #{0}"
 
+#: ../../apps/web/src/docs/workspace-commands.ts
+msgid "Open a doc"
+msgstr "Abrir um doc"
+
+#. placeholder {0}: modKey()
+#: ../../apps/web/src/docs/empty-pane.tsx
+msgid "Open a doc from Docs, or find one with {0} O."
+msgstr "Abra um doc em Docs ou encontre um com {0} O."
+
+#: ../../apps/web/src/docs/empty-pane.tsx
+msgid "Open a doc from Docs."
+msgstr "Abra um doc em Docs."
+
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "Open a doc link in a new tab"
 #~ msgstr "Abrir um link de documento numa nova aba"
@@ -9648,17 +9765,21 @@ msgstr "Abrir #{0}"
 #~ msgid "Open a doc link in the other pane"
 #~ msgstr "Abrir um link de documento no outro painel"
 
+#: ../../apps/web/src/docs/side-pane.tsx
+msgid "Open a doc to see its outline and links."
+msgstr "Abra um doc para ver seu esquema e seus links."
+
 #: ../../apps/web/src/components/palette/command-palette.tsx
 #~ msgid "Open a doc…"
 #~ msgstr "Abrir um documento…"
 
 #: ../../apps/web/src/docs/workspace-commands.ts
-msgid "Open a document"
-msgstr "Abrir um documento"
+#~ msgid "Open a document"
+#~ msgstr "Abrir um documento"
 
 #: ../../apps/web/src/docs/side-pane.tsx
-msgid "Open a document to see its outline and links."
-msgstr "Abra um documento para ver sua estrutura e seus links."
+#~ msgid "Open a document to see its outline and links."
+#~ msgstr "Abra um documento para ver sua estrutura e seus links."
 
 #: ../../apps/web/src/admin/teams-page.tsx
 msgid "Open a team to change who is in it."
@@ -9701,8 +9822,12 @@ msgstr "Comentários abertos"
 #~ msgstr "Abrir documento"
 
 #: ../../apps/web/src/docs/tab-bar.tsx
-msgid "Open documents"
-msgstr "Documentos abertos"
+msgid "Open docs"
+msgstr "Docs abertos"
+
+#: ../../apps/web/src/docs/tab-bar.tsx
+#~ msgid "Open documents"
+#~ msgstr "Documentos abertos"
 
 #: ../../apps/web/src/components/docs/docs-page.tsx
 #~ msgid "Open documents beside"
@@ -9847,7 +9972,6 @@ msgstr "Aberto para os domínios de e-mail listados"
 msgid "Open to the side"
 msgstr "Abrir ao lado"
 
-#: ../../apps/web/src/docs/empty-pane.tsx
 #: ../../apps/web/src/docs/workspace-commands.ts
 #: ../../apps/web/src/shell/shortcuts-help.tsx
 msgid "Open today's daily note"
@@ -10199,8 +10323,12 @@ msgid "People who asked to join from an allowed domain."
 msgstr "Pessoas que pediram para entrar a partir de um domínio permitido."
 
 #: ../../apps/web/src/docs/doc-access.tsx
-msgid "People who can open this document"
-msgstr "Pessoas que podem abrir este documento"
+msgid "People who can open this doc"
+msgstr "Pessoas que podem abrir este doc"
+
+#: ../../apps/web/src/docs/doc-access.tsx
+#~ msgid "People who can open this document"
+#~ msgstr "Pessoas que podem abrir este documento"
 
 #: ../../apps/web/src/admin/access-page.tsx
 msgid "People who can reach this project"
@@ -11107,9 +11235,9 @@ msgstr "Remover arquivos"
 msgid "Remove from project"
 msgstr "Remover do projeto"
 
-#: ../../apps/web/src/components/chat/message-item.tsx
-#~ msgid "Remove from saved"
-#~ msgstr "Remover dos salvos"
+#: ../../apps/web/src/chat/chat-lists.tsx
+msgid "Remove from saved"
+msgstr "Remover dos salvos"
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Remove from team"
@@ -11161,6 +11289,10 @@ msgstr "Remover o vínculo com {0}"
 msgid "Remove this passkey?"
 msgstr "Remover esta chave de acesso?"
 
+#: ../../apps/web/src/docs/history/history-view.tsx
+msgid "removed"
+msgstr "removido"
+
 #: ../../apps/web/src/chat/details-pane.tsx
 msgid "Removed"
 msgstr "Removido"
@@ -11200,8 +11332,12 @@ msgid "Rename {column}"
 msgstr "Renomear {column}"
 
 #: ../../apps/web/src/docs/explorer-row.tsx
-msgid "Rename document"
-msgstr "Renomear documento"
+msgid "Rename doc"
+msgstr "Renomear doc"
+
+#: ../../apps/web/src/docs/explorer-row.tsx
+#~ msgid "Rename document"
+#~ msgstr "Renomear documento"
 
 #: ../../apps/web/src/docs/explorer-row.tsx
 msgid "Rename folder"
@@ -11548,8 +11684,12 @@ msgid "Reveal in file tree"
 msgstr "Revelar na árvore de arquivos"
 
 #: ../../apps/web/src/docs/explorer-toolbar.tsx
-msgid "Reveal the open document"
-msgstr "Mostrar o documento aberto"
+msgid "Reveal the open doc"
+msgstr "Mostrar o doc aberto"
+
+#: ../../apps/web/src/docs/explorer-toolbar.tsx
+#~ msgid "Reveal the open document"
+#~ msgstr "Mostrar o documento aberto"
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 #~ msgid "Review due"
@@ -11833,6 +11973,7 @@ msgstr "Salvar visualização"
 #: ../../apps/web/src/admin/workspace-shared.tsx
 #: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/chat/chat-lists.tsx
+#: ../../apps/web/src/chat/message-row.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
 msgstr "Salvas"
@@ -12475,8 +12616,8 @@ msgstr "Mostrar respostas anteriores"
 #~ msgstr "Mostrar menos"
 
 #: ../../apps/web/src/docs/workspace.tsx
-msgid "Show files"
-msgstr "Mostrar arquivos"
+#~ msgid "Show files"
+#~ msgstr "Mostrar arquivos"
 
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 #~ msgid "Show folders"
@@ -12510,6 +12651,10 @@ msgstr "Mostrar painel lateral"
 #: ../../apps/web/src/components/ai/generated/charts.tsx
 #~ msgid "Show the data"
 #~ msgstr "Mostrar os dados"
+
+#: ../../apps/web/src/docs/workspace.tsx
+msgid "Show the Docs pane"
+msgstr "Mostrar o painel Docs"
 
 #: ../../apps/web/src/shell/shortcuts-help.tsx
 msgid "Show this list"
@@ -13602,6 +13747,10 @@ msgstr "O número fica vermelho quando a coluna tem mais tarefas que isso. Nada 
 #~ msgid "The description links to nothing yet."
 #~ msgstr "A descrição ainda não aponta para nada."
 
+#: ../../apps/web/src/docs/doc-pane.tsx
+msgid "The doc could not be loaded"
+msgstr "Não foi possível carregar o doc"
+
 #: ../web-core/src/actions/docs.ts
 msgid "The doc moves to the trash. Undo brings it back."
 msgstr "O documento vai para a lixeira. Desfazer o traz de volta."
@@ -13614,21 +13763,29 @@ msgstr "O documento vai para a lixeira. Desfazer o traz de volta."
 #~ msgid "The doc will be removed from the tree."
 #~ msgstr "O documento será removido da árvore."
 
+#: ../../apps/web/src/docs/doc-access.tsx
+msgid "The doc's access could not be changed."
+msgstr "Não foi possível alterar o acesso ao doc."
+
 #: ../../apps/web/src/docs/history/history-view.tsx
 msgid "The doc's text becomes this version's for everyone. The text now is kept as a version first, so you can go back."
 msgstr "O texto do documento passa a ser o desta versão para todos. Antes, o texto atual é salvo como versão, para que você possa voltar."
 
+#: ../../apps/web/src/docs/explorer-states.tsx
+msgid "The docs could not be loaded."
+msgstr "Não foi possível carregar os docs."
+
 #: ../../apps/web/src/docs/doc-pane.tsx
-msgid "The document could not be loaded"
-msgstr "Não foi possível carregar o documento"
+#~ msgid "The document could not be loaded"
+#~ msgstr "Não foi possível carregar o documento"
 
 #: ../../apps/web/src/docs/doc-access.tsx
-msgid "The document's access could not be changed."
-msgstr "Não foi possível alterar o acesso ao documento."
+#~ msgid "The document's access could not be changed."
+#~ msgstr "Não foi possível alterar o acesso ao documento."
 
 #: ../../apps/web/src/docs/explorer-states.tsx
-msgid "The documents could not be loaded."
-msgstr "Não foi possível carregar os documentos."
+#~ msgid "The documents could not be loaded."
+#~ msgstr "Não foi possível carregar os documentos."
 
 #: ../../apps/web/src/components/chat/channel-ai-menu.tsx
 #~ msgid "The draft is in the message box. Edit it before you send."
@@ -14196,13 +14353,17 @@ msgstr "Não foi possível desenhar este diagrama: {0}"
 #~ msgid "This did not load"
 #~ msgstr "Não foi possível carregar"
 
+#: ../../apps/web/src/docs/side-pane.tsx
+msgid "This doc links nowhere yet."
+msgstr "Este doc ainda não tem links."
+
 #: ../../apps/web/src/docs/doc-pane.tsx
 #~ msgid "This document does not exist"
 #~ msgstr "Este documento não existe"
 
 #: ../../apps/web/src/docs/side-pane.tsx
-msgid "This document links nowhere yet."
-msgstr "Este documento ainda não tem links."
+#~ msgid "This document links nowhere yet."
+#~ msgstr "Este documento ainda não tem links."
 
 #: ../../apps/web/src/editor/blocks.tsx
 msgid "This embed contains itself."
@@ -14527,6 +14688,7 @@ msgid "to select"
 msgstr "para escolher"
 
 #: ../../apps/web/src/board/task-filters.ts
+#: ../../apps/web/src/chat/thread-panel.tsx
 #: ../../apps/web/src/chat/timeline.tsx
 #: ../../apps/web/src/home/home-rows.tsx
 #: ../../apps/web/src/inbox/inbox-rows.ts
@@ -14845,8 +15007,12 @@ msgstr "Removido de você"
 #~ msgstr "removeu você de"
 
 #: ../../apps/web/src/docs/tab-bar.tsx
-msgid "Unavailable document"
-msgstr "Documento indisponível"
+msgid "Unavailable doc"
+msgstr "Doc indisponível"
+
+#: ../../apps/web/src/docs/tab-bar.tsx
+#~ msgid "Unavailable document"
+#~ msgstr "Documento indisponível"
 
 #: ../web-core/src/board/delete-later.ts
 #: ../web-core/src/docs/explorer-mutations.ts
@@ -15642,6 +15808,10 @@ msgstr "Escreva um comentário; @ menciona alguém"
 msgid "Write a comment…"
 msgstr "Escreva um comentário…"
 
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "Write a message: the field takes what you type"
+msgstr "Escrever uma mensagem: o campo recebe o que você digita"
+
 #: ../../apps/web/src/chat/channel-screen.tsx
 #~ msgid "Write a message…"
 #~ msgstr "Escreva uma mensagem…"
@@ -15678,6 +15848,7 @@ msgstr "Gravando notas"
 #~ msgid "Yes"
 #~ msgstr "Sim"
 
+#: ../../apps/web/src/chat/thread-panel.tsx
 #: ../../apps/web/src/chat/timeline.tsx
 #: ../../apps/web/src/inbox/inbox-rows.ts
 msgid "Yesterday"
@@ -15749,8 +15920,12 @@ msgid "You can no longer add docs there."
 msgstr "Você não pode mais adicionar documentos ali."
 
 #: ../../apps/web/src/docs/doc-pane.tsx
-msgid "You can no longer open this document."
-msgstr "Você não pode mais abrir este documento."
+msgid "You can no longer open this doc."
+msgstr "Você não pode mais abrir este doc."
+
+#: ../../apps/web/src/docs/doc-pane.tsx
+#~ msgid "You can no longer open this document."
+#~ msgstr "Você não pode mais abrir este documento."
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 #~ msgid "You can no longer sign in with it. Your password and other passkeys keep working."
@@ -15773,8 +15948,12 @@ msgid "You can’t open this conversation"
 msgstr "Você não pode abrir esta conversa"
 
 #: ../../apps/web/src/docs/doc-pane.tsx
-msgid "You can’t open this document"
-msgstr "Você não pode abrir este documento"
+msgid "You can’t open this doc"
+msgstr "Você não pode abrir este doc"
+
+#: ../../apps/web/src/docs/doc-pane.tsx
+#~ msgid "You can’t open this document"
+#~ msgstr "Você não pode abrir este documento"
 
 #: ../../apps/web/src/settings/frame.tsx
 msgid "You cannot change this"
@@ -16069,8 +16248,12 @@ msgid "Your source-mode changes are not saved yet. They are kept here until you 
 msgstr "Suas alterações do modo fonte ainda não foram salvas. Elas ficam guardadas aqui até você tentar novamente ou descartá-las."
 
 #: ../../apps/web/src/docs/source/unsaved-notice.tsx
-msgid "Your source-mode changes are still not saved: a version of the document could not be saved first, or the Markdown cannot be saved. They are kept here."
-msgstr "Suas alterações do modo fonte ainda não foram salvas: não foi possível salvar uma versão do documento antes, ou o Markdown não pode ser salvo. Elas ficam guardadas aqui."
+msgid "Your source-mode changes are still not saved: a version of the doc could not be saved first, or the Markdown cannot be saved. They are kept here."
+msgstr "Suas alterações no modo fonte ainda não foram salvas: não foi possível salvar antes uma versão do doc ou o Markdown não pode ser salvo. Elas ficam guardadas aqui."
+
+#: ../../apps/web/src/docs/source/unsaved-notice.tsx
+#~ msgid "Your source-mode changes are still not saved: a version of the document could not be saved first, or the Markdown cannot be saved. They are kept here."
+#~ msgstr "Suas alterações do modo fonte ainda não foram salvas: não foi possível salvar uma versão do documento antes, ou o Markdown não pode ser salvo. Elas ficam guardadas aqui."
 
 #: ../../apps/web/src/home/home-page.tsx
 msgid "Your tasks"
