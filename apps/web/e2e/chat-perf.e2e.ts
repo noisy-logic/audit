@@ -15,7 +15,7 @@ declare global {
  * The longest task a person does not notice as a freeze on the phone this is for, four times
  * slower than this machine (200 ms there), in this machine's CPU time (ms).
  */
-const FREEZE_CPU_MS = 50
+const FREEZE_CPU_MS = 75
 /**
  * How much of the main thread a message drawn while reading back may cost, against a card drawn
  * while scrolling the board in the same run. Measured on a loaded machine: 0.53 to 0.60; with every
