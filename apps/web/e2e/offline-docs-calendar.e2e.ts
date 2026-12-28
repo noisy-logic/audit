@@ -55,7 +55,7 @@ test("edits typed offline survive opening another doc and the calendar, and reac
       .getByRole("navigation", { name: "Project views" })
       .getByRole("link", { name: "Calendar", exact: true })
       .click()
-    await expect(page).toHaveURL(new RegExp(`/x/calendar/\\?project=${project.slug}$`))
+    await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/x/calendar/calendar$`))
   } finally {
     await context.setOffline(false)
   }

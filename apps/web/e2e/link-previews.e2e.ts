@@ -97,7 +97,7 @@ test("a task link previews its task on hover and on focus; Escape closes it and 
   const chip = page.locator(
     `.rich-text a[data-link-chip][href="/p/${project.slug}/t/${target.number}"]`,
   )
-  await expect(chip).toHaveText(`#${target.number}`)
+  await expect(chip).toHaveText(`#${target.number} ${target.title}`)
 
   // The pointer resting on the link opens the preview; leaving the link closes it.
   await chip.hover()
