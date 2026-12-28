@@ -411,7 +411,7 @@ test("the breadcrumb leaves the note's name to its tab and title, and keeps the 
   const sibling = await createDoc(page, project.id, unique("Beside it"))
   await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
-  await expect(crumbs.getByRole("link", { name: "Docs" })).toBeVisible()
+  await expect(crumbs.getByRole("link", { name: "Docs", exact: true })).toBeVisible()
   await expect(crumbs).not.toContainText(doc.title)
   await crumbs.getByRole("button", { name: "Switch to a doc in this folder" }).click()
   await page.getByRole("menuitem", { name: sibling.title }).click()
