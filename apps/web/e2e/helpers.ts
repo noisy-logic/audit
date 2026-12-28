@@ -41,6 +41,8 @@ export const api = async <T>(
   if (!response.ok()) {
     throw new Error(`${method} ${path} failed: ${response.status()} ${await response.text()}`)
   }
+  // No content (a delete): nothing to read.
+  if (response.status() === 204) return undefined as T
   return (await response.json()) as T
 }
 
