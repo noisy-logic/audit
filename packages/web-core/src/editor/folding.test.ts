@@ -6,7 +6,8 @@ import { within } from "@testing-library/dom"
 // Dynamic: the Lingui macro mock in test/dom.ts must be installed before the import graph loads.
 const { createEditorExtensions } = await import("./extensions.ts")
 const baseExtensions = createEditorExtensions().base
-const { Folding, readFolds } = await import("./folding.ts")
+const { Folding } = await import("./folding.ts")
+const { readFolds } = await import("./folds.ts")
 
 const text = (value: string) => [{ type: "text", text: value }]
 const heading = (level: number, value: string, id: string | null = null): JSONContent => ({

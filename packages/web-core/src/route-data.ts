@@ -23,7 +23,7 @@ import {
   sessionQuery,
 } from "./queries.ts"
 import type { DocId, ProjectId } from "@audit/domain/ids"
-import { docQuery, docTreeQuery } from "./docs/queries.ts"
+import { docQuery, docTextQuery, docTreeQuery } from "./docs/queries.ts"
 import { quickFindQuery } from "./search.ts"
 import { componentSearchQuery, searchPagesQuery } from "./search-page.ts"
 import { tagTreeQuery } from "./tags/queries.ts"
@@ -220,8 +220,9 @@ export const loadProjectDocsTree = (queryClient: QueryClient, slug: string): voi
 }
 
 /**
- * A doc page: the doc (its title, role and folders) and, in the space, the explorer's tree start
- * at once. Nothing waits: the text arrives over the doc's own connection.
+ * A doc page: the doc (its title, role and folders), its saved text and, in the space, the
+ * explorer's tree start at once. Nothing waits: the live text arrives over the doc's own
+ * connection, and the page draws the saved one until then.
  */
 export const loadDoc = (
   queryClient: QueryClient,
@@ -229,6 +230,7 @@ export const loadDoc = (
   projectSlug: string | null,
 ): void => {
   void queryClient.prefetchQuery(docQuery(docId))
+  void queryClient.prefetchQuery(docTextQuery(docId))
   if (projectSlug === null) loadDocsTree(queryClient, null)
   else loadProjectDocsTree(queryClient, projectSlug)
 }

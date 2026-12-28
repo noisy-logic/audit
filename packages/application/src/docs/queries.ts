@@ -22,7 +22,7 @@ import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import { maskRichFields, maskRichText } from "../references.ts"
 import { writeTrail } from "../trail.ts"
-import { exportDoc as exportContent } from "./content.ts"
+import { docText as textContent, exportDoc as exportContent } from "./content.ts"
 import { DocsReads } from "./ports.ts"
 import { loadDoc, loadFolder, toFolderNode, toNode } from "./read.ts"
 import { toVersion, toVersionContent } from "./versions.ts"
@@ -108,6 +108,17 @@ export const getVersion = (docId: DocId, versionId: DocVersionId) =>
       return yield* new NotFound({ entity: "doc_version", id: versionId })
     }
     return (yield* maskRichFields([toVersionContent(row)], ["content"]))[0]!
+  })
+
+/**
+ * The doc's text as last saved, masked as an export is, for the page to draw read-only until the
+ * doc's live connection has synced.
+ */
+export const docText = (docId: DocId) =>
+  Effect.gen(function* () {
+    const authz = yield* Authz
+    yield* authz.requireOn("doc.read", docId)
+    return yield* textContent(docId)
   })
 
 /** Exports a doc as Markdown (portable or lossless) or HTML. */

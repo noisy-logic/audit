@@ -325,13 +325,7 @@ export const liveLinkText = (json: JsonNode) =>
  */
 export const exportDoc = (docId: DocId, format: ExportFormat, mode: MarkdownMode = "portable") =>
   Effect.gen(function* () {
-    const reads = yield* DocsReads
-    const row = yield* reads.findDocContent(docId)
-    if (row === undefined) return yield* new NotFound({ entity: "doc", id: docId })
-    const json: JsonNode = yield* maskRichText(
-      isJsonNode(row.content) ? row.content : EMPTY_DOC,
-      HIDDEN_TITLE,
-    )
+    const { row, json } = yield* maskedContent(docId)
     const slug = slugOf(row.title)
     if (format === "md") {
       const live = mode === "portable" ? yield* liveLinkText(json) : {}
@@ -352,6 +346,25 @@ export const exportDoc = (docId: DocId, format: ExportFormat, mode: MarkdownMode
       body,
     } satisfies ExportedDoc
   })
+
+/**
+ * The doc's saved content with every link and mention of a target hidden from the caller showing
+ * `HIDDEN_TITLE`: what an export holds, and what a page draws before the doc's live copy arrives.
+ */
+const maskedContent = (docId: DocId) =>
+  Effect.gen(function* () {
+    const reads = yield* DocsReads
+    const row = yield* reads.findDocContent(docId)
+    if (row === undefined) return yield* new NotFound({ entity: "doc", id: docId })
+    const json: JsonNode = yield* maskRichText(
+      isJsonNode(row.content) ? row.content : EMPTY_DOC,
+      HIDDEN_TITLE,
+    )
+    return { row, json }
+  })
+
+/** The doc's saved text as an export masks it (`maskedContent`). */
+export const docText = (docId: DocId) => maskedContent(docId).pipe(Effect.map(({ json }) => json))
 
 /** The project a doc created under `parentId` (a folder, a project or the space) lives in. */
 const placementUnder = (parentId: EntityId) =>

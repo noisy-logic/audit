@@ -5,34 +5,7 @@ import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 import { isMacPlatform } from "../platform.ts"
 import { changedRanges, type Span } from "./changed-ranges.ts"
-
-/**
- * Fold state of one document for one person: block key → folded. Kept in this browser's
- * localStorage under a key naming both, never in the shared Yjs document, so folding a section
- * changes nothing for anyone else.
- */
-export type Folds = Readonly<Record<string, boolean>>
-
-export const readFolds = (storageKey: string | null): Folds => {
-  if (storageKey === null || typeof localStorage === "undefined") return {}
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "{}")
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {}
-    return Object.fromEntries(
-      Object.entries(parsed).filter(
-        (entry): entry is [string, boolean] => typeof entry[1] === "boolean",
-      ),
-    )
-  } catch {
-    return {}
-  }
-}
-
-const writeFolds = (storageKey: string | null, folds: Folds) => {
-  if (storageKey === null || typeof localStorage === "undefined") return
-  if (Object.keys(folds).length === 0) localStorage.removeItem(storageKey)
-  else localStorage.setItem(storageKey, JSON.stringify(folds))
-}
+import { readFolds, writeFolds, type Folds } from "./folds.ts"
 
 /**
  * The key a foldable block is remembered by: its block id when it has one; otherwise a heading's

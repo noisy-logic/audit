@@ -72,6 +72,7 @@ export const docsHandlers: GroupHandlers<"docs", ServerServices> = {
       .pipe(Effect.map((exported) => exported.body)),
   exportHtml: ({ params }) =>
     docQueries.exportDoc(params.docId, "html").pipe(Effect.map((exported) => exported.body)),
+  text: ({ params }) => docQueries.docText(params.docId),
   anchors: ({ params }) => docQueries.listAnchors(params.docId),
   preview: ({ params, query }) => docQueries.previewDoc(params.docId, query.anchor ?? null),
   resolveLink: ({ params, payload }) => resolveDocLink({ docId: params.docId, ...payload }),

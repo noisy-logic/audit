@@ -15,6 +15,8 @@ export const docKeys = {
   space: ["docs", "space"] as const,
   project: (projectId: ProjectId) => ["docs", "project", projectId] as const,
   doc: (docId: DocId) => ["doc", docId] as const,
+  /** Not under `doc`: the live copy carries every edit, the saved text is needed only before it. */
+  text: (docId: DocId) => ["doc-text", docId] as const,
   /** A folder with the caller's role and its path; realtime `FolderChanged` refreshes it. */
   folder: (folderId: FolderId) => ["folder", folderId] as const,
   /** Under `doc`, so the doc's change events refresh it too. */
@@ -60,6 +62,19 @@ export const docQuery = (docId: DocId) =>
     retry: false,
     staleTime: LOADED_STALE_TIME,
     // Each part of the page reading the doc would otherwise ask again after a refusal.
+    retryOnMount: false,
+  })
+
+/**
+ * The doc's text as last saved, titles masked as in an export: the page draws it read-only until
+ * the live copy has synced. Held in memory only, as the live copy is (`live-docs.ts`).
+ */
+export const docTextQuery = (docId: DocId) =>
+  queryOptions({
+    queryKey: docKeys.text(docId),
+    queryFn: () => callApi((api) => api.docs.text({ params: { docId } })),
+    retry: false,
+    staleTime: LOADED_STALE_TIME,
     retryOnMount: false,
   })
 
