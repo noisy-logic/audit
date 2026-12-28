@@ -357,10 +357,13 @@ export const ComponentDataLive = Layer.effect(
         if (query.projectId !== null) conditions.push(sql`e.project_id = ${query.projectId}::uuid`)
         if (query.under !== null) {
           conditions.push(sql`e.id in (
+            -- A per-row probe of the parent_id index (softDeleteTree in entities.ts explains why).
             with recursive subtree(id) as (
               select c.id from entities c where c.parent_id = ${query.under}::uuid
               union all
-              select c.id from entities c join subtree s on c.parent_id = s.id
+              select l.id from subtree s cross join lateral (
+                select c.id from entities c where c.parent_id = s.id offset 0
+              ) l
             ) select id from subtree)`)
         }
         if (query.tag !== null) {

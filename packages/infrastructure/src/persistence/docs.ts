@@ -157,10 +157,13 @@ export const DocsStoreLive = Layer.effect(
         db
           .execute(
             sql`
+              -- A per-row probe of the parent_id index (softDeleteTree in entities.ts explains why).
               with recursive subtree(id) as (
                 select id from entities where parent_id = ${id}
                 union all
-                select e.id from entities e join subtree s on e.parent_id = s.id
+                select c.id from subtree s cross join lateral (
+                  select e.id from entities e where e.parent_id = s.id offset 0
+                ) c
               ) cycle id set is_cycle using visited,
               moved as (
                 update entities set project_id = ${projectId}
