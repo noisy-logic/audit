@@ -40,9 +40,11 @@ const PanelFrame = (props: { readonly id: string; readonly docked: boolean }) =>
       ?.label() ?? ""
   const [width, setWidth] = createSignal(panelWidth(props.id))
   const regionId = `panel-${toggleId(props.id)}`
-  // Where focus was when it opened by the person's act; a panel opened again on load takes none.
-  const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
   const restored = open()?.restored === true
+  // Where focus was when it opened by the person's act; a panel opened again on load takes none,
+  // and gives it back to its toggle.
+  const before =
+    !restored && document.activeElement instanceof HTMLElement ? document.activeElement : null
   let heading: HTMLHeadingElement | undefined
   // Beside the page below 1280 px, the sidebar keeps to its rail so the page keeps its room.
   useSidebarRail(() => props.docked)
