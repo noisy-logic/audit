@@ -36,7 +36,7 @@ const ActionsMenu = (props: { actions: ReadonlyArray<MenuEntry>; size: "sm" | "b
 /**
  * A conversation's one header row: its name and topic, the members and Pinned (each opening the
  * details on its tab) and the conversation's actions. Beside a thread or the details the buttons
- * keep only their icons; their names are still read. On phones only the name stays, for screen
+ * keep only their icons, as they do in a narrow conversation; their names are still read. On phones only the name stays, for screen
  * readers: the buttons are in the top bar (`PhoneConversationActions`), as the board's are.
  */
 export const ConversationHeader = (
@@ -51,7 +51,7 @@ export const ConversationHeader = (
   return (
     <header
       class={cx(
-        "flex h-14.5 shrink-0 items-center gap-2 border-b border-line ps-5 pe-3",
+        "@container flex h-14.5 shrink-0 items-center gap-2 border-b border-line ps-5 pe-3",
         props.phone && "sr-only",
       )}
     >
@@ -71,7 +71,7 @@ export const ConversationHeader = (
       <Show when={!props.phone}>
         <Show when={channel().topic !== ""}>
           <p
-            class="min-w-0 flex-1 truncate text-sm text-fg-subtle max-lg:hidden"
+            class="min-w-0 flex-1 truncate text-sm text-fg-subtle @max-2xl:hidden"
             dir="auto"
             title={channel().topic}
           >
@@ -87,7 +87,9 @@ export const ConversationHeader = (
           aria-expanded={props.pane === "members"}
           onClick={(event) => props.onPane("members", event.currentTarget)}
         >
-          <span class={props.narrow ? "sr-only" : ""}>{membersLabel(props.header)}</span>
+          <span class={props.narrow ? "sr-only" : "@max-xl:sr-only"}>
+            {membersLabel(props.header)}
+          </span>
         </Button>
         <Button
           size="sm"
@@ -96,7 +98,9 @@ export const ConversationHeader = (
           aria-expanded={props.pane === "pins"}
           onClick={(event) => props.onPane("pins", event.currentTarget)}
         >
-          <span class={props.narrow ? "sr-only" : ""}>{pinnedLabel(props.header)}</span>
+          <span class={props.narrow ? "sr-only" : "@max-xl:sr-only"}>
+            {pinnedLabel(props.header)}
+          </span>
         </Button>
         <ActionsMenu actions={props.actions} size="sm" />
       </Show>

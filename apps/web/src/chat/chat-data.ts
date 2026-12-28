@@ -11,7 +11,15 @@ import { sessionQuery } from "@audit/web-core/queries"
 import { uploadFile } from "@audit/web-core/upload"
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
+import { createContext, useContext, type Accessor } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
+
+/**
+ * Whether chat has room for the list beside a conversation; without it, `/chat` is the list. Here
+ * rather than in the layout, so the pages that read it do not import the layout.
+ */
+export const RoomContext = createContext<Accessor<boolean>>(() => true)
+export const useChatRoom = () => useContext(RoomContext)
 
 export const useMe = () => {
   const session = useQuery(() => sessionQuery)

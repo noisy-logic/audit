@@ -116,7 +116,7 @@ const Section = (props: {
 }) => (
   <section aria-labelledby={props.id} class="flex flex-col gap-0.5">
     <div class="flex h-8 items-center gap-1 ps-3 pe-1">
-      <h2 id={props.id} class="min-w-0 flex-1 truncate text-xs font-semibold text-fg-subtle">
+      <h2 id={props.id} class="min-w-0 flex-1 truncate text-sm font-medium text-fg-subtle">
         {props.title}
       </h2>
       {props.actions}
