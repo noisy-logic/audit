@@ -61,7 +61,11 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
   claimConnectionNotice({ above: composerBox })
   const navigate = useNavigate()
   const thread = useInfiniteQuery(() => threadQuery(props.rootId))
-  const data = createMemo(() => (thread.data === undefined ? undefined : threadOf(thread.data)))
+  // Not read while pending: that suspends the page around the panel, which took the conversation off
+  // the screen for a moment and the focus from the reply field.
+  const data = createMemo(() =>
+    thread.isPending || thread.data === undefined ? undefined : threadOf(thread.data),
+  )
   // The root counts all replies; fewer are loaded until earlier pages come, a sent one may lead.
   const replyCount = createMemo(() =>
     Math.max(data()?.root.replyCount ?? 0, data()?.replies.messages.length ?? 0),
@@ -264,7 +268,7 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
                 />
               }
             >
-              <Show when={data()}>
+              <Show when={data()} fallback={<SkeletonText lines={4} class="p-5" />}>
                 {(view) => (
                   <>
                     <Show
