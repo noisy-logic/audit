@@ -35,6 +35,10 @@ holds is managed by the owner. For each member:
 - **Delete member**: removes the account. Owner only.
 - **Open private channel**: lists the member's private channels and opens one read-only (see
   **Channels** below).
+- **Access and sign-in**: what the member may do, each permission with where it comes from; the
+  accounts at sign-in providers linked to theirs, where you link one by hand (it works once they or
+  the owner confirm it), confirm or remove one; and the components acting on their behalf, which
+  you can revoke.
 
 ## Invites
 
