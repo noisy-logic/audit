@@ -8,8 +8,9 @@ import { createMemo, For, Show } from "solid-js"
 
 export const DailyNotePanel = (props: { date: string }) => {
   const tasks = useQuery(() => myTasksViewQuery({}))
+  // Not read while pending: that would take the whole note off the screen until they are in.
   const due = createMemo(() =>
-    (tasks.data?.categories ?? [])
+    ((tasks.isPending ? undefined : tasks.data)?.categories ?? [])
       .flatMap((category) => category.tasks)
       // A due date is a day, the same for everyone: no time zone moves it.
       .filter((task) => task.dueAt !== null && dueDay(task.dueAt) === props.date),

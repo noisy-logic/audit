@@ -188,6 +188,7 @@ export const useMyTasksData = (
   }))
   const members = useQuery(() => membersQuery)
   const projectId = () => filter().projectId
+  // Read once in: a project chosen as a filter would otherwise take the board off while they come.
   const labels = useQuery(() => ({
     ...labelsQuery(projectId() ?? ("" as never)),
     enabled: projectId() !== undefined,
@@ -255,7 +256,13 @@ export const useMyTasksData = (
       new Map((members.data ?? []).map((member) => [member.userId as string, member.displayName])),
   )
   const labelNames = createMemo(
-    () => new Map((labels.data ?? []).map((label) => [label.id as string, label.name])),
+    () =>
+      new Map(
+        ((labels.isPending ? undefined : labels.data) ?? []).map((label) => [
+          label.id as string,
+          label.name,
+        ]),
+      ),
   )
   // Where a card dropped on a category goes, per board.
   const targets = createMemo(() => targetsOf(view.data))

@@ -14,12 +14,12 @@ import { quickSwitcherOpen, setQuickSwitcherOpen } from "@audit/web-core/docs/qu
 import { docSwitchQuery } from "@audit/web-core/search"
 import { modKey } from "@audit/web-core/platform"
 import { t } from "@lingui/core/macro"
-import { keepPreviousData, useQuery } from "@tanstack/solid-query"
 import FilePlus from "lucide-solid/icons/file-plus"
 import FileText from "lucide-solid/icons/file-text"
 import LayoutTemplate from "lucide-solid/icons/layout-template"
 import Hash from "lucide-solid/icons/hash"
 import { createEffect, createMemo, createSignal, createUniqueId, For, on, Show } from "solid-js"
+import { useTypedQuery } from "../lib/query-signal.ts"
 import { fromStore } from "../lib/reactive.ts"
 import { projectName, templateLabel } from "./workspace-create.ts"
 
@@ -80,11 +80,8 @@ export const QuickSwitcher = (props: QuickSwitcherProps) => {
     }),
   )
   const parsed = createMemo(() => parseSwitcherQuery(debounced()))
-  const hits = useQuery(() => ({
-    ...docSwitchQuery(parsed().text),
-    enabled: open(),
-    placeholderData: keepPreviousData,
-  }))
+  // Keyed by what is typed: never suspends, so the boundary above never takes the docs away.
+  const hits = useTypedQuery(() => ({ ...docSwitchQuery(parsed().text), enabled: open() }))
   const rows = createMemo((): ReadonlyArray<Row> => {
     const found = filterSwitcherHits(parsed(), hits.data ?? []).map((hit): Row => ({
       kind: "hit",

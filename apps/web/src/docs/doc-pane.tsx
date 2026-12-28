@@ -253,8 +253,10 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
 
   // Open comments on a selection are highlighted in the text, by the editor or the reader.
   const comments = useQuery(() => commentsQuery(props.docId))
+  // Not read while pending: that would take the document off the screen until they are in.
+  const loadedComments = () => (comments.isPending ? undefined : comments.data)
   const anchors = () =>
-    (comments.data ?? []).flatMap((comment) => {
+    (loadedComments() ?? []).flatMap((comment) => {
       if (comment.parentCommentId !== null || comment.resolvedAt !== null) return []
       const range = anchorOf(comment.anchor)
       return range === null ? [] : [{ id: comment.id, from: range.from, to: range.to }]
@@ -328,14 +330,11 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
   onCleanup(subscribeUnsavedSource(() => setKeptSource(unsavedSourceOf(props.docId) !== null)))
   // New, resolved and deleted comments change the highlights.
   createEffect(
-    on(
-      () => comments.data,
-      () => {
-        const current = editor()
-        if (current !== undefined && !current.isDestroyed)
-          current.view.dispatch(current.state.tr.setMeta("commentAnchors", true))
-      },
-    ),
+    on(loadedComments, () => {
+      const current = editor()
+      if (current !== undefined && !current.isDestroyed)
+        current.view.dispatch(current.state.tr.setMeta("commentAnchors", true))
+    }),
   )
   // Source mode replaces the editor: nothing may keep reading the one that is gone.
   createEffect(

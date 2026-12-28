@@ -136,7 +136,9 @@ export const VaultImportDialog = (props: VaultImportDialogProps) => {
         running(query.state.data) ? 1000 : false,
     }
   })
-  const job = (): VaultImport | undefined => progress.data ?? started() ?? undefined
+  // Not read while pending: that would take the explorer under the dialog off the screen.
+  const job = (): VaultImport | undefined =>
+    (progress.isPending ? undefined : progress.data) ?? started() ?? undefined
 
   // The imported docs appear in the tree once the import is done.
   createEffect(

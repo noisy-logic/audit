@@ -116,9 +116,13 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
       staleTime: 60_000,
     })),
   }))
-  const shown = (entry: NavEntry) =>
-    hasPage(entry) &&
-    (entry.available === undefined || gates[gated().indexOf(entry)]?.data === true)
+  // `isPending` first: an answer read before it is in suspends the boundary above the whole shell.
+  const shown = (entry: NavEntry) => {
+    if (!hasPage(entry)) return false
+    if (entry.available === undefined) return true
+    const gate = gates[gated().indexOf(entry)]
+    return gate !== undefined && !gate.isPending && gate.data === true
+  }
   const entries = createMemo(() => allEntries().filter(shown))
 
   // The sidebar slides forward into a project and back out of it.

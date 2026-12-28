@@ -7,6 +7,7 @@ import type { DocId, EntityId } from "@audit/domain/ids"
 import { Button, type Icon } from "@audit/kit/button"
 import { Tabs, type TabItem } from "@audit/kit/tabs"
 import { cx } from "@audit/kit/recipes.ts"
+import { SkeletonText } from "@audit/kit/skeleton"
 import { callApi } from "@audit/web-core/api"
 import { backlinksQuery, docQuery } from "@audit/web-core/docs/queries"
 import { docsSideView, rightViews } from "@audit/web-core/docs/workspace-layout"
@@ -20,7 +21,7 @@ import FileClock from "lucide-solid/icons/file-clock"
 import Link from "lucide-solid/icons/link"
 import ListTree from "lucide-solid/icons/list-tree"
 import MessageSquare from "lucide-solid/icons/message-square"
-import { createMemo, For, Show, type Accessor, type JSX } from "solid-js"
+import { createMemo, For, Show, Suspense, type Accessor, type JSX } from "solid-js"
 import { ComponentSideView } from "../components/places.tsx"
 import { fromStore } from "../lib/reactive.ts"
 import { navIcon } from "../shell/nav.ts"
@@ -370,9 +371,12 @@ export const SidePane = (props: SidePaneProps) => {
                 aria-label={viewLabel(value())}
                 class="min-h-0 flex-1 overflow-y-auto"
               >
-                <Show when={value()} keyed>
-                  {(view) => content(view, docId, () => doc.data?.projectId ?? null)}
-                </Show>
+                {/* A view's first answers wait here, not in a boundary that holds the documents. */}
+                <Suspense fallback={<SkeletonText lines={4} class="px-1 pt-3" />}>
+                  <Show when={value()} keyed>
+                    {(view) => content(view, docId, () => doc.data?.projectId ?? null)}
+                  </Show>
+                </Suspense>
               </div>
             </div>
           </Show>

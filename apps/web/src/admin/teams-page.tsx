@@ -5,6 +5,7 @@ import { Dialog } from "@audit/kit/dialog"
 import { Field, Input } from "@audit/kit/field"
 import { Combobox, Select } from "@audit/kit/select"
 import { SettingsSection } from "@audit/kit/settings"
+import { SkeletonText } from "@audit/kit/skeleton"
 import { DataTable } from "@audit/kit/table"
 import { holds } from "@audit/web-core/admin"
 import { callApi } from "@audit/web-core/api"
@@ -18,7 +19,7 @@ import {
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import Plus from "lucide-solid/icons/plus"
-import { createSignal, createUniqueId, For } from "solid-js"
+import { createSignal, createUniqueId, For, Show } from "solid-js"
 import { Allowed, applyChange, SettingsScreen, usePending } from "../settings/frame.tsx"
 
 const slugOf = (name: string) =>
@@ -182,9 +183,11 @@ const TeamMembersDialog = (props: { team: Team | null; onClose: () => void }) =>
   const [adding, setAdding] = createSignal<string>()
   // `teams` is the prefix of every team's member list too.
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.teams })
+  // Not read while pending: that would take the teams page under the dialog off the screen.
+  const teamMembers = () => (people.isPending ? undefined : people.data)
   const candidates = () => {
-    const inTeam = new Set((people.data ?? []).map((person) => person.userId))
-    return (members.data ?? [])
+    const inTeam = new Set((teamMembers() ?? []).map((person) => person.userId))
+    return ((members.isPending ? undefined : members.data) ?? [])
       .filter((member) => member.deactivatedAt === null && !inTeam.has(member.userId))
       .map((member) => ({
         value: member.userId,
@@ -234,8 +237,19 @@ const TeamMembersDialog = (props: { team: Team | null; onClose: () => void }) =>
         </div>
         <ul class="flex flex-col divide-y divide-hairline" aria-label={t`Team members`}>
           <For
-            each={people.data}
-            fallback={<li class="py-2 text-sm text-fg-subtle">{t`Nobody in this team yet.`}</li>}
+            each={teamMembers()}
+            fallback={
+              <li class="py-2">
+                <Show
+                  when={people.isPending && props.team !== null}
+                  fallback={
+                    <span class="text-sm text-fg-subtle">{t`Nobody in this team yet.`}</span>
+                  }
+                >
+                  <SkeletonText lines={3} />
+                </Show>
+              </li>
+            }
           >
             {(person) => (
               <li class="flex items-center gap-3 py-2">
