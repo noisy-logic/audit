@@ -11,6 +11,7 @@ import type { FileRef } from "@audit/domain/files/schema"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import type { DocId, EntityId } from "@audit/domain/ids"
 import { cx } from "@audit/kit/recipes.ts"
+import { Spinner } from "@audit/kit/spinner"
 import { CHAT_INPUT_RULES } from "@audit/web-core/editor/extensions"
 import { chatSlashItems, insertUploadedFile } from "@audit/web-core/chat/composer"
 import { ChatNewline } from "@audit/web-core/editor/chat-newline"
@@ -23,6 +24,7 @@ import { currentBlockHost } from "@audit/web-core/editor/component-host"
 import type { CollabUser } from "@audit/web-core/editor/collab-extensions"
 import { createEditorExtensions } from "@audit/web-core/editor/extensions"
 import { FindReplace } from "@audit/web-core/editor/find-replace"
+import { CalloutBlank } from "@audit/web-core/editor/callout-blank"
 import { Folding } from "@audit/web-core/editor/folding"
 import { focusEditor, focusEnd } from "@audit/web-core/editor/focus-editor"
 import { insertBlock } from "@audit/web-core/editor/insert-block"
@@ -251,11 +253,20 @@ const Surface = (props: EditorSurfaceProps) => {
           insertUploadedFile(editor, ref)
           continue
         }
+        const picture = accept === "image" || ref.mime.startsWith("image/")
+        // A picture goes in once it can be drawn: put in at once, it was an empty gap for as
+        // long as it loaded.
+        if (picture) {
+          const loading = new Image()
+          loading.src = ref.url
+          await loading.decode().catch(() => undefined)
+          if (editor.isDestroyed) return
+        }
         const at = range ?? { from: editor.state.selection.from, to: editor.state.selection.to }
         insertBlock(
           editor,
           at,
-          accept === "image" || ref.mime.startsWith("image/")
+          picture
             ? { type: "image", attrs: { src: ref.url, alt: ref.name } }
             : { type: "fileAttachment", attrs: { fileId: ref.id, name: ref.name, size: ref.size } },
         )
@@ -344,6 +355,7 @@ const Surface = (props: EditorSurfaceProps) => {
       ? [
           embed.extension,
           FindReplace,
+          CalloutBlank,
           Folding.configure({ storageKey: props.foldKey ?? null }),
           LivePreview.configure({
             docId: props.docId ?? null,
@@ -359,6 +371,12 @@ const Surface = (props: EditorSurfaceProps) => {
   ]
   const mountPoint = document.createElement("div")
   mountPoint.className = "min-w-0"
+  // A picture holds a quiet box until it is in (`rich-text.css`); loads do not bubble.
+  const loaded = (event: Event) => {
+    if (event.target instanceof HTMLImageElement) event.target.dataset["loaded"] = ""
+  }
+  mountPoint.addEventListener("load", loaded, true)
+  mountPoint.addEventListener("error", loaded, true)
   // A composer that does not take focus at once (a conversation's, a comment's) gets its view in
   // the next frame: built with the page around it, editor and view together were the longest
   // freeze of opening a conversation.
@@ -467,8 +485,13 @@ const Surface = (props: EditorSurfaceProps) => {
             void insertFiles(files, pending?.range ?? null, pending?.accept ?? "file")
         }}
       />
+      {/* Stays in view at the bottom of the scrolling text, wherever the file goes in. */}
       <Show when={uploading() > 0}>
-        <p role="status" class="px-3 py-1 text-sm text-fg-subtle">
+        <p
+          role="status"
+          class="sticky bottom-3 z-10 mx-auto my-1 flex w-fit items-center gap-2 rounded-full bg-elevated px-3 py-1 text-sm text-fg-subtle shadow-lg ring-1 ring-line"
+        >
+          <Spinner size={12} />
           {t`Uploading…`}
         </p>
       </Show>

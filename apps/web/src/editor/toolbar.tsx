@@ -23,7 +23,7 @@ import Link from "lucide-solid/icons/link"
 import Strikethrough from "lucide-solid/icons/strikethrough"
 import Unlink from "lucide-solid/icons/link-broken"
 import X from "lucide-solid/icons/x"
-import { createEffect, createSignal, For, Show } from "solid-js"
+import { createEffect, createSignal, For, on, Show, untrack } from "solid-js"
 import { Portal } from "solid-js/web"
 import { sameFlags, useEditorState } from "./binding.ts"
 
@@ -148,16 +148,36 @@ export const BubbleToolbar = (props: {
     element.style.top = `${above < 8 ? rect.bottom + 6 : above}px`
     element.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - element.offsetWidth - 8))}px`
   })
-  createEffect(() => {
-    if (props.focusRequest === 0 || !state().open) return
-    queueMicrotask(() => element?.querySelector<HTMLElement>("button")?.focus())
-  })
+  // Only a new Alt+F10 moves focus here: followed, the selection's changes (focus going back to
+  // the text with Escape) brought it straight back to the first button.
+  createEffect(
+    on(
+      () => props.focusRequest,
+      (request) => {
+        if (request === 0 || !untrack(state).open) return
+        queueMicrotask(() => {
+          const first = element?.querySelector<HTMLElement>("button")
+          if (first === null || first === undefined) return
+          // Shown before the move: the text's blur closes the toolbar before its focusin comes,
+          // and focus then fell to the page.
+          setInside(true)
+          first.focus()
+          if (!element?.contains(document.activeElement)) setInside(false)
+        })
+      },
+    ),
+  )
   const back = () => {
     setLinking(false)
     props.editor.commands.focus()
   }
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
+    // The toolbar is one stop beside the text: Tab and Escape both go back to it, rather than
+    // to the page's start (the toolbar sits at the end of the page, outside the text's order).
+    if (
+      event.key === "Escape" ||
+      (event.key === "Tab" && !(event.target instanceof HTMLInputElement))
+    ) {
       event.preventDefault()
       event.stopPropagation()
       back()
