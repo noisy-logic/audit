@@ -41,8 +41,10 @@ A column may have a **WIP limit** (1–999). Going over it shows a warning. It n
 - **Activity**: the change history of the task.
 - **Watching**: you watch the tasks you create. Assignees are notified when assigned.
 
-If someone else changed the task while you were editing, saving shows a conflict dialog that lets
-you choose field by field which version to keep.
+If someone else saved the description (or a comment) while you were editing it, saving shows both
+versions side by side: keep yours, take theirs, or keep both, theirs first. Closing the dialog goes
+back to your text; nothing you typed is lost. A change someone made to another field, such as the
+title, is kept and does not ask.
 
 A due date is a day, the same day for everyone. Whether it is today or late follows the time zone
 in your profile, as every time in the app does.

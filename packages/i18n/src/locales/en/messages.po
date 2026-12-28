@@ -36,13 +36,17 @@ msgstr "“{subject}” is a symlink, encrypted or unsupported entry and was ski
 msgid "(edited)"
 msgstr "(edited)"
 
+#: ../../apps/web/src/editor/rich-text-editor.tsx
+msgid "(empty)"
+msgstr "(empty)"
+
 #: ../../apps/web/src/components/ai/generated/library.tsx
 #~ msgid "(opens in a new tab)"
 #~ msgstr "(opens in a new tab)"
 
 #: ../../apps/web/src/docs/doc-properties.tsx
-#~ msgid "(removed)"
-#~ msgstr "(removed)"
+msgid "(removed)"
+msgstr "(removed)"
 
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 #~ msgid "(unread)"
@@ -6933,6 +6937,18 @@ msgstr "Keep {0}"
 #~ msgid "Keep AI conversations for (days)"
 #~ msgstr "Keep AI conversations for (days)"
 
+#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+msgid "Keep both"
+msgstr "Keep both"
+
+#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+msgid "Keep both puts their text first, then yours."
+msgstr "Keep both puts their text first, then yours."
+
+#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+msgid "Keep mine"
+msgstr "Keep mine"
+
 #. js-lingui-explicit-id
 #: ../../apps/server/src/permission-messages.ts
 msgid "component.permission.secrets.title"
@@ -12779,6 +12795,10 @@ msgstr "Someone"
 #~ msgid "Someone else saved a newer version. Choose which version to keep for each field."
 #~ msgstr "Someone else saved a newer version. Choose which version to keep for each field."
 
+#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+msgid "Someone saved another version meanwhile. Choose what to keep; your text stays here until you do."
+msgstr "Someone saved another version meanwhile. Choose what to keep; your text stays here until you do."
+
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 #: ../web-core/src/actions/run.ts
 #: ../web-core/src/docs/explorer-mutations.ts
@@ -13180,6 +13200,10 @@ msgstr "Tags"
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Tags use letters, numbers, - and /, like area/topic."
 msgstr "Tags use letters, numbers, - and /, like area/topic."
+
+#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+msgid "Take theirs"
+msgstr "Take theirs"
 
 #. placeholder {0}: providerName((state() as Extract<SignInState, { _tag: "Redirecting" }>).label)
 #: ../../apps/web/src/sign-in.tsx
@@ -14007,6 +14031,10 @@ msgstr "The workspace's storage is full."
 msgid "Their account and access are removed."
 msgstr "Their account and access are removed."
 
+#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+msgid "Their version"
+msgstr "Their version"
+
 #: ../../apps/web/src/settings/profile-page.tsx
 #: ../../apps/web/src/shell/app-shell.tsx
 #: ../../apps/web/src/shell/user-menu.tsx
@@ -14311,6 +14339,10 @@ msgstr "This task was deleted, or you no longer have access to it."
 #: ../../apps/web/src/tasks/task-loader.tsx
 msgid "This task was deleted."
 msgstr "This task was deleted."
+
+#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+msgid "This text changed while you were editing"
+msgstr "This text changed while you were editing"
 
 #: ../../apps/web/src/chat/thread-panel.tsx
 msgid "This thread can’t be opened"
@@ -16044,6 +16076,6 @@ msgstr "Your test sign-in has expired: sign in as a test again."
 msgid "Your unsaved text from before is back."
 msgstr "Your unsaved text from before is back."
 
-#: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
-#~ msgid "Your version"
-#~ msgstr "Your version"
+#: ../../apps/web/src/lib/text-conflict-dialog.tsx
+msgid "Your version"
+msgstr "Your version"

@@ -3,27 +3,38 @@
  * Escape or Cancel closes, asking first when there are changes. With `draftKey`, what is typed is
  * kept in this browser as it pauses (`web-core/chat/drafts`), so a closed tab or a reload brings it
  * back; saving or discarding forgets it.
+ *
+ * The save carries what the editing started from (`version`); when someone else changed the text
+ * meanwhile (`TextConflict`), both versions are shown and the person chooses what to keep.
  */
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/kit/button"
 import { ConfirmDialog } from "@audit/kit/dialog"
 import { Kbd } from "@audit/kit/kbd"
 import { createDraftSaver, isBlankDoc } from "@audit/web-core/chat/composer"
-import { readDraft } from "@audit/web-core/chat/drafts"
+import { readDraft, readDraftBase, writeDraftBase } from "@audit/web-core/chat/drafts"
 import { errorKind } from "@audit/web-core/errors"
 import { modKey } from "@audit/web-core/platform"
+import { joinDocs, TextConflict, type TextBase } from "@audit/web-core/text-conflict"
 import { t } from "@lingui/core/macro"
 import type { Editor } from "@tiptap/core"
 import { createSignal, onCleanup, Show, untrack } from "solid-js"
+import { type ConflictChoice, TextConflictDialog } from "../lib/text-conflict-dialog.tsx"
 import { EditorSurface, type EditorContext } from "./editor-surface.tsx"
+import { RichTextView } from "./rich-text-view.tsx"
 
 export interface RichTextEditorProps extends EditorContext {
   /** The saved value the editor starts from. */
   readonly value: RichDoc | null
   /** The accessible name of the text ("Description", "New comment"). */
   readonly label: string
-  /** Saves the text; a rejection keeps the editor open with the reason. */
-  readonly onSave: (doc: RichDoc) => Promise<unknown> | void
+  /** The version of the saved value the editor starts from, sent with the save. */
+  readonly version?: number
+  /**
+   * Saves the text over `base`, what the editing started from; a rejection keeps the editor open
+   * with the reason, a `TextConflict` offers both versions.
+   */
+  readonly onSave: (doc: RichDoc, base: TextBase<RichDoc | null>) => Promise<unknown> | void
   /** Closes the editor without saving (after asking, when there were changes). */
   readonly onCancel: () => void
   readonly saveLabel?: string
@@ -44,6 +55,22 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
   const draftKey = untrack(() => props.draftKey)
   const restored = draftKey === undefined ? undefined : readDraft(draftKey)
   const saver = createDraftSaver(draftKey)
+  // A restored draft is saved against what it was written over, not against today's text.
+  const kept =
+    draftKey === undefined || restored === undefined ? undefined : readDraftBase(draftKey)
+  let base: TextBase<RichDoc | null> = kept ?? {
+    value: untrack(() => props.value),
+    version: untrack(() => props.version),
+  }
+  const keepBase = (next: TextBase<RichDoc | null>) => {
+    base = next
+    if (draftKey !== undefined) writeDraftBase(draftKey, next)
+  }
+  const [conflict, setConflict] = createSignal<{
+    readonly theirs: RichDoc | null
+    readonly version: number
+    readonly mine: RichDoc
+  }>()
   const [dirty, setDirty] = createSignal(restored !== undefined)
   const [blank, setBlank] = createSignal(isBlankDoc(restored ?? props.value ?? { type: "doc" }))
   const [busy, setBusy] = createSignal(false)
@@ -61,18 +88,28 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
   // Leaving without saving or discarding (another page, a closed panel) keeps the draft.
   onCleanup(() => saver.close())
 
-  const save = async () => {
+  const forget = () => {
+    window.clearTimeout(pending)
+    pending = 0
+    saver.sent()
+    if (draftKey !== undefined) writeDraftBase(draftKey, null)
+  }
+  const save = async (chosen?: RichDoc) => {
     if (editor === undefined || busy()) return
-    const doc = editor.getJSON() as RichDoc
+    const doc = chosen ?? (editor.getJSON() as RichDoc)
     if (props.allowEmpty !== true && isBlankDoc(doc)) return
     setBusy(true)
     setError(null)
     try {
-      await props.onSave(doc)
-      window.clearTimeout(pending)
-      pending = 0
-      saver.sent()
+      await props.onSave(doc, base)
+      forget()
     } catch (reason) {
+      if (reason instanceof TextConflict) {
+        // The draft is kept meanwhile: a closed tab finds the text again.
+        keepDraft()
+        setConflict({ theirs: reason.theirs as RichDoc | null, version: reason.version, mine: doc })
+        return
+      }
       setError(
         errorKind(reason) === "network"
           ? t`You are offline. Your text is kept here; save again once you are back.`
@@ -87,10 +124,19 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
     else props.onCancel()
   }
   const discard = () => {
-    window.clearTimeout(pending)
-    pending = 0
-    saver.sent()
+    forget()
     props.onCancel()
+  }
+  const choose = (choice: ConflictChoice) => {
+    const found = conflict()
+    if (found === undefined) return
+    setConflict(undefined)
+    if (choice === "theirs") return discard()
+    // Mine or both, saved over their version now that it was seen.
+    keepBase({ value: found.theirs, version: found.version })
+    const doc = choice === "both" ? joinDocs(found.theirs, found.mine) : found.mine
+    if (choice === "both") editor?.commands.setContent(doc)
+    void save(doc)
   }
 
   return (
@@ -123,6 +169,7 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
             })
           }}
           onChange={(changed) => {
+            if (!dirty() && draftKey !== undefined) writeDraftBase(draftKey, base)
             setDirty(true)
             setBlank(changed.isEmpty)
             if (draftKey === undefined) return
@@ -158,6 +205,20 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
           {props.saveLabel ?? t`Save`}
         </Button>
       </div>
+      <TextConflictDialog
+        open={conflict() !== undefined}
+        theirs={
+          <Show when={conflict()?.theirs} fallback={<p class="text-fg-subtle">{t`(empty)`}</p>}>
+            {(doc) => <RichTextView doc={doc()} />}
+          </Show>
+        }
+        mine={<Show when={conflict()?.mine}>{(doc) => <RichTextView doc={doc()} />}</Show>}
+        onChoose={choose}
+        onClose={() => {
+          setConflict(undefined)
+          editor?.commands.focus()
+        }}
+      />
       <ConfirmDialog
         open={asking()}
         onOpenChange={(open) => {

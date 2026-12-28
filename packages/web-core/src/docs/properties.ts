@@ -1,7 +1,8 @@
 /**
  * A doc's properties, as Obsidian's: typed values (text, number, date, checkbox, list, link), its
  * tags (the `tags` list, which the server indexes with the text's `#tags`) and its aliases. Each
- * edit replaces the whole set; the answer updates the doc in the cache.
+ * edit sends the whole set with one property changed, over the version it was read at; the answer
+ * updates the doc in the cache.
  */
 import type {
   DocDetail,
@@ -14,7 +15,8 @@ import type { DocId } from "@audit/domain/ids"
 import type { QueryClient } from "@tanstack/query-core"
 import { callApi } from "../api.ts"
 import { mutationOptions } from "../query.ts"
-import { docKeys } from "./queries.ts"
+import { joinLines, saveText, type TextBase } from "../text-conflict.ts"
+import { docKeys, docQuery } from "./queries.ts"
 
 /** The property the server reads tags from (and front matter's `tags`). */
 export const TAGS_PROPERTY = "tags"
@@ -61,17 +63,66 @@ const keep = (queryClient: QueryClient, node: DocNode) =>
     current === undefined ? current : { ...current, ...node },
   )
 
-export const setPropertiesMutation = (queryClient: QueryClient) =>
+/** One property changed (`null` removes it), over the value its editing started from. */
+export interface PropertyEdit {
+  readonly docId: DocId
+  readonly name: string
+  readonly value: DocPropertyValue | null
+  readonly from: TextBase<DocPropertyValue | null>
+}
+
+export const sameProperty = (a: DocPropertyValue | null, b: DocPropertyValue | null): boolean =>
+  JSON.stringify(a) === JSON.stringify(b)
+
+/** "Keep both" for a property: their text then mine, both lists' items; else mine. */
+export const bothProperties = (
+  theirs: DocPropertyValue | null,
+  mine: DocPropertyValue | null,
+): DocPropertyValue | null => {
+  if (theirs?.type === "text" && mine?.type === "text") {
+    return { type: "text", value: joinLines(theirs.value, mine.value) }
+  }
+  if (theirs?.type === "list" && mine?.type === "list") {
+    return { type: "list", value: [...new Set([...theirs.value, ...mine.value])] }
+  }
+  return mine
+}
+
+/**
+ * Saves one property. The server keeps the whole set, so the set sent is the one last read with
+ * this property changed: someone else's change to another property stays, and a change of theirs
+ * to this one is a `TextConflict` the person chooses on.
+ */
+export const setPropertyMutation = (queryClient: QueryClient) =>
   mutationOptions({
-    mutationFn: (input: { readonly docId: DocId; readonly properties: DocProperties }) =>
-      callApi((api) =>
-        api.docs.setProperties({
-          params: { docId: input.docId },
-          payload: { properties: input.properties },
-        }),
-      ),
+    mutationFn: async (edit: PropertyEdit): Promise<DocNode | undefined> => {
+      let properties =
+        queryClient.getQueryData<DocDetail>(docKeys.doc(edit.docId))?.properties ?? {}
+      return saveText({
+        base: edit.from,
+        mine: edit.value,
+        same: sameProperty,
+        send: (value, version) => {
+          const { [edit.name]: _old, ...rest } = properties
+          return callApi((api) =>
+            api.docs.setProperties({
+              params: { docId: edit.docId },
+              payload: {
+                properties: value === null ? rest : { ...rest, [edit.name]: value },
+                ...(version === undefined ? {} : { version }),
+              },
+            }),
+          )
+        },
+        latest: async () => {
+          const doc = await queryClient.fetchQuery({ ...docQuery(edit.docId), staleTime: 0 })
+          properties = doc.properties
+          return { value: doc.properties[edit.name] ?? null, version: doc.version }
+        },
+      })
+    },
     onSuccess: (node) => {
-      keep(queryClient, node)
+      if (node !== undefined) keep(queryClient, node)
       void queryClient.invalidateQueries({ queryKey: ["tags"] })
     },
   })

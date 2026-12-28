@@ -246,7 +246,7 @@ export const TaskDetailView = (props: TaskDetailProps) => {
         <Description
           task={props.task}
           editable={editable()}
-          onSave={(description) => update.mutateAsync({ description })}
+          onSave={(description, from) => update.mutateAsync({ description, from })}
         />
         <Subtasks
           task={props.task}
