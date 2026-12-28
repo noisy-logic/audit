@@ -2057,3 +2057,34 @@ test("a task's activity is folded under its comments and opens on request", asyn
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
   await expect(page.getByText("Created the task")).toBeVisible()
 })
+
+test("L on a card opens its labels, and the card menu has them too", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Labelled by key")
+  const label = await api<{ id: string; name: string }>(
+    page.request,
+    "POST",
+    `/api/projects/${board.projectId}/labels`,
+    { name: unique("Bug"), color: "#dc2626" },
+  )
+  const title = unique("Needs a label")
+  await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, { title })
+  await page.goto(`/p/${board.slug}/board`)
+  const card = page.getByRole("button", { name: title, exact: true })
+
+  await card.focus()
+  await page.keyboard.press("l")
+  await page.getByRole("menuitemcheckbox", { name: label.name, exact: true }).click()
+  await expect(
+    page.getByRole("menuitemcheckbox", { name: label.name, exact: true }),
+  ).toHaveAttribute("aria-checked", "true")
+  await page.keyboard.press("Escape")
+  await expect(card).toBeFocused()
+
+  await card.focus()
+  await page.keyboard.press("Shift+F10")
+  await page.getByRole("menuitem", { name: /^Labels/ }).press("ArrowRight")
+  await page.getByRole("menuitemcheckbox", { name: label.name, exact: true }).click()
+  await expect(
+    page.getByRole("menuitemcheckbox", { name: label.name, exact: true }),
+  ).toHaveAttribute("aria-checked", "false")
+})

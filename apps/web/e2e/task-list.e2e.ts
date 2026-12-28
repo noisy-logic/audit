@@ -270,3 +270,60 @@ test("the bulk bar labels the selected rows; the filters find them by kind of co
   await expect(row(page, where, "Open one")).toBeVisible()
   await expect(row(page, where, "Finished one")).toHaveCount(0)
 })
+
+test("Group by puts each row under its group's heading, and the address keeps it", async ({
+  page,
+}) => {
+  const where = await project(page.request, "Grouped list")
+  await task(page.request, where, "Urgent one", { priority: "urgent" })
+  await task(page.request, where, "Low one", { priority: "low" })
+  await task(page.request, where, "Another urgent", { priority: "urgent" })
+  await page.goto(`/p/${where.slug}/list`)
+
+  await page.getByRole("button", { name: /^View: / }).click()
+  await page.getByRole("menuitem", { name: "Group by" }).click()
+  await page.getByRole("menuitemradio", { name: "Priority", exact: true }).click()
+  await expect(page).toHaveURL(/groupBy=priority/)
+
+  const headings = table(page, where).getByRole("columnheader", { name: /^(Urgent|Low)/ })
+  await expect(headings).toHaveText(["Urgent2", "Low1"])
+  const titles = table(page, where).locator("[data-task-id] button[id^='board-card-']")
+  await expect(titles).toHaveText(["Urgent one", "Another urgent", "Low one"])
+
+  await page.reload()
+  await expect(headings).toHaveCount(2)
+})
+
+test('a row has the card\'s menu: right click moves it, "…" and L change its labels', async ({
+  page,
+}) => {
+  const where = await project(page.request, "Row menu")
+  const label = await api<{ id: string; name: string }>(
+    page.request,
+    "POST",
+    `/api/projects/${where.id}/labels`,
+    { name: unique("Bug"), color: "#dc2626" },
+  )
+  await task(page.request, where, "Menu row")
+  await page.goto(`/p/${where.slug}/list`)
+  const shown = row(page, where, "Menu row")
+
+  await shown.click({ button: "right" })
+  await page.getByRole("menuitem", { name: /^Move to/ }).click()
+  await page.getByRole("menuitem", { name: "Done", exact: true }).click()
+  await expect(shown).toContainText("Done")
+
+  await shown.getByRole("button", { name: /^Actions for / }).click()
+  await page.getByRole("menuitem", { name: /^Labels/ }).click()
+  await page.getByRole("menuitemcheckbox", { name: label.name, exact: true }).click()
+  await expect(shown).toContainText(label.name)
+  await page.keyboard.press("Escape")
+
+  const title = page.getByRole("button", { name: "Menu row", exact: true })
+  await title.focus()
+  await page.keyboard.press("l")
+  await page.getByRole("menuitemcheckbox", { name: label.name, exact: true }).click()
+  await expect(shown).not.toContainText(label.name)
+  await page.keyboard.press("Escape")
+  await expect(title).toBeFocused()
+})

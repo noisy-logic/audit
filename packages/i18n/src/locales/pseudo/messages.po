@@ -1434,12 +1434,13 @@ msgid "Actions"
 msgstr ""
 
 #. placeholder {0}: current().title
-#. placeholder {0}: data().taskName(menuFor() ?? "")
 #. placeholder {0}: name()
-#: ../../apps/web/src/board/board-grid.tsx
+#. placeholder {0}: nameOf(shown())
 #: ../../apps/web/src/board/task-card.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 #: ../../apps/web/src/docs/explorer-row.tsx
 #: ../../apps/web/src/docs/pane-bar.tsx
+#: ../../apps/web/src/task-list/task-table.tsx
 msgid "Actions for {0}"
 msgstr ""
 
@@ -2255,6 +2256,7 @@ msgstr ""
 #: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Assignee"
 msgstr ""
 
@@ -4575,7 +4577,7 @@ msgstr ""
 msgid "Description"
 msgstr ""
 
-#: ../../apps/web/src/board/board-grid.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 msgid "Deselect"
 msgstr ""
 
@@ -4827,10 +4829,9 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/admin/maintenance-page.tsx
-msgid "Download every workspace record as JSON Lines."
-msgstr ""
+#~ msgid "Download every workspace record as JSON Lines."
+#~ msgstr ""
 
-#: ../../apps/web/src/admin/maintenance-page.tsx
 #: ../../apps/web/src/admin/storage-page.tsx
 msgid "Download export"
 msgstr ""
@@ -5538,7 +5539,6 @@ msgstr ""
 #~ msgid "Expires in"
 #~ msgstr ""
 
-#: ../../apps/web/src/admin/maintenance-page.tsx
 #: ../../apps/web/src/admin/storage-page.tsx
 #: ../../apps/web/src/docs/vault/vault-menu.tsx
 #: ../web-core/src/actions/docs.ts
@@ -5550,7 +5550,6 @@ msgstr ""
 msgid "Export CSV"
 msgstr ""
 
-#: ../../apps/web/src/admin/maintenance-page.tsx
 #: ../../apps/web/src/admin/storage-page.tsx
 msgid "Export downloaded"
 msgstr ""
@@ -6123,10 +6122,9 @@ msgstr ""
 #~ msgid "Graph settings"
 #~ msgstr ""
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-#: ../../apps/web/src/routes/_app.my-tasks.tsx
-#~ msgid "Group by"
-#~ msgstr ""
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "Group by"
+msgstr ""
 
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #~ msgid "Group message: only the people in it can see it."
@@ -7119,6 +7117,7 @@ msgstr ""
 
 #: ../../apps/web/src/board/bulk-bar.tsx
 #: ../../apps/web/src/board/task-filters.ts
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Label"
 msgstr ""
 
@@ -7155,6 +7154,7 @@ msgstr ""
 msgid "Labelled {0} tasks {1}."
 msgstr ""
 
+#: ../../apps/web/src/board/task-menu.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Labels"
@@ -7168,6 +7168,15 @@ msgstr ""
 #: ../../apps/web/src/components/board/task-quick-edit.tsx
 #~ msgid "Labels for {0}"
 #~ msgstr ""
+
+#. placeholder {0}: options.data().taskName(menuFor() ?? "")
+#: ../../apps/web/src/board/task-menu.tsx
+msgid "Labels of {0}"
+msgstr ""
+
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "Labels of the card"
+msgstr ""
 
 #: ../../apps/web/src/settings/profile-page.tsx
 #: ../../apps/web/src/shell/user-menu.tsx
@@ -8169,8 +8178,8 @@ msgstr ""
 #~ msgid "Move the line or list item up or down"
 #~ msgstr ""
 
-#: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/bulk-bar.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 #: ../web-core/src/actions/tasks.ts
 msgid "Move to"
 msgstr ""
@@ -8871,10 +8880,9 @@ msgstr ""
 #~ msgid "No grants on this item or its containers."
 #~ msgstr ""
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-#: ../../apps/web/src/routes/_app.my-tasks.tsx
-#~ msgid "No grouping"
-#~ msgstr ""
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "No grouping"
+msgstr ""
 
 #: ../../apps/web/src/components/docs/outline-pane.tsx
 #~ msgid "No headings yet."
@@ -8899,6 +8907,10 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "No key"
 #~ msgstr ""
+
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "No label"
+msgstr ""
 
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 #~ msgid "No labels"
@@ -9659,8 +9671,8 @@ msgid "One domain per line or comma separated."
 msgstr ""
 
 #: ../../apps/web/src/admin/maintenance-page.tsx
-msgid "One file with every record. Keep it somewhere safe: it holds everyone's data."
-msgstr ""
+#~ msgid "One file with every record. Keep it somewhere safe: it holds everyone's data."
+#~ msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
 msgid "One line under the name, for what the conversation is about."
@@ -10597,6 +10609,7 @@ msgstr ""
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/board/task-filters.ts
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/actions/tasks.ts
@@ -12318,7 +12331,7 @@ msgstr ""
 #~ msgid "select"
 #~ msgstr ""
 
-#: ../../apps/web/src/board/board-grid.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 msgid "Select"
 msgstr ""
 
@@ -13179,6 +13192,7 @@ msgstr ""
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/store/store-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Status"
@@ -15102,6 +15116,7 @@ msgstr ""
 #~ msgid "Unarchive project"
 #~ msgstr ""
 
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../web-core/src/actions/tasks.ts
 msgid "Unassigned"
 msgstr ""
@@ -15867,8 +15882,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/admin/maintenance-page.tsx
-msgid "Workspace export"
-msgstr ""
+#~ msgid "Workspace export"
+#~ msgstr ""
 
 #: ../../apps/web/src/routes/_app.graph.tsx
 #~ msgid "Workspace graph"

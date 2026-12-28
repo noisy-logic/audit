@@ -1460,12 +1460,13 @@ msgid "Actions"
 msgstr "Acciones"
 
 #. placeholder {0}: current().title
-#. placeholder {0}: data().taskName(menuFor() ?? "")
 #. placeholder {0}: name()
-#: ../../apps/web/src/board/board-grid.tsx
+#. placeholder {0}: nameOf(shown())
 #: ../../apps/web/src/board/task-card.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 #: ../../apps/web/src/docs/explorer-row.tsx
 #: ../../apps/web/src/docs/pane-bar.tsx
+#: ../../apps/web/src/task-list/task-table.tsx
 msgid "Actions for {0}"
 msgstr "Acciones para {0}"
 
@@ -2302,6 +2303,7 @@ msgstr "Asignado a ti"
 #: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Assignee"
 msgstr "Responsable"
 
@@ -4644,7 +4646,7 @@ msgstr "Entrega"
 msgid "Description"
 msgstr "Descripción"
 
-#: ../../apps/web/src/board/board-grid.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 msgid "Deselect"
 msgstr "Quitar selección"
 
@@ -4896,10 +4898,9 @@ msgstr "Completada"
 #~ msgstr "Abajo"
 
 #: ../../apps/web/src/admin/maintenance-page.tsx
-msgid "Download every workspace record as JSON Lines."
-msgstr "Descarga todos los registros del espacio de trabajo en JSON Lines."
+#~ msgid "Download every workspace record as JSON Lines."
+#~ msgstr "Descarga todos los registros del espacio de trabajo en JSON Lines."
 
-#: ../../apps/web/src/admin/maintenance-page.tsx
 #: ../../apps/web/src/admin/storage-page.tsx
 msgid "Download export"
 msgstr "Descargar exportación"
@@ -5611,7 +5612,6 @@ msgstr "Caduca después de"
 #~ msgid "Expires in"
 #~ msgstr "Caduca en"
 
-#: ../../apps/web/src/admin/maintenance-page.tsx
 #: ../../apps/web/src/admin/storage-page.tsx
 #: ../../apps/web/src/docs/vault/vault-menu.tsx
 #: ../web-core/src/actions/docs.ts
@@ -5623,7 +5623,6 @@ msgstr "Exportar"
 msgid "Export CSV"
 msgstr "Exportar CSV"
 
-#: ../../apps/web/src/admin/maintenance-page.tsx
 #: ../../apps/web/src/admin/storage-page.tsx
 msgid "Export downloaded"
 msgstr "Exportación descargada"
@@ -6200,10 +6199,9 @@ msgstr "Permisos de esta persona"
 #~ msgid "Graph settings"
 #~ msgstr "Ajustes del grafo"
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-#: ../../apps/web/src/routes/_app.my-tasks.tsx
-#~ msgid "Group by"
-#~ msgstr "Agrupar por"
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "Group by"
+msgstr "Agrupar por"
 
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #~ msgid "Group message: only the people in it can see it."
@@ -7200,6 +7198,7 @@ msgstr "Conocimiento"
 
 #: ../../apps/web/src/board/bulk-bar.tsx
 #: ../../apps/web/src/board/task-filters.ts
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Label"
 msgstr "Etiqueta"
 
@@ -7236,6 +7235,7 @@ msgstr "{0} etiquetada como {1}."
 msgid "Labelled {0} tasks {1}."
 msgstr "{0} tareas etiquetadas como {1}."
 
+#: ../../apps/web/src/board/task-menu.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Labels"
@@ -7249,6 +7249,15 @@ msgstr "Etiquetas"
 #: ../../apps/web/src/components/board/task-quick-edit.tsx
 #~ msgid "Labels for {0}"
 #~ msgstr "Etiquetas para {0}"
+
+#. placeholder {0}: options.data().taskName(menuFor() ?? "")
+#: ../../apps/web/src/board/task-menu.tsx
+msgid "Labels of {0}"
+msgstr "Etiquetas de {0}"
+
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "Labels of the card"
+msgstr "Etiquetas de la tarjeta"
 
 #: ../../apps/web/src/settings/profile-page.tsx
 #: ../../apps/web/src/shell/user-menu.tsx
@@ -8258,8 +8267,8 @@ msgstr "Mover a la derecha"
 #~ msgid "Move the line or list item up or down"
 #~ msgstr "Mover la línea o el elemento de lista hacia arriba o abajo"
 
-#: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/bulk-bar.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 #: ../web-core/src/actions/tasks.ts
 msgid "Move to"
 msgstr "Mover a"
@@ -8964,10 +8973,9 @@ msgstr "Sin permisos más allá del rol en el espacio de trabajo."
 #~ msgid "No grants on this item or its containers."
 #~ msgstr "No hay permisos en este elemento ni en sus contenedores."
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-#: ../../apps/web/src/routes/_app.my-tasks.tsx
-#~ msgid "No grouping"
-#~ msgstr "Sin agrupación"
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "No grouping"
+msgstr "Sin agrupación"
 
 #: ../../apps/web/src/components/docs/outline-pane.tsx
 #~ msgid "No headings yet"
@@ -8996,6 +9004,10 @@ msgstr "Sin problemas."
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "No key"
 #~ msgstr "Sin clave"
+
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "No label"
+msgstr "Sin etiqueta"
 
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 #~ msgid "No labels"
@@ -9772,8 +9784,8 @@ msgid "One domain per line or comma separated."
 msgstr "Un dominio por línea o separados por comas."
 
 #: ../../apps/web/src/admin/maintenance-page.tsx
-msgid "One file with every record. Keep it somewhere safe: it holds everyone's data."
-msgstr "Un archivo con todos los registros. Guárdalo en un lugar seguro: contiene los datos de todos."
+#~ msgid "One file with every record. Keep it somewhere safe: it holds everyone's data."
+#~ msgstr "Un archivo con todos los registros. Guárdalo en un lugar seguro: contiene los datos de todos."
 
 #: ../../apps/web/src/chat/details-pane.tsx
 msgid "One line under the name, for what the conversation is about."
@@ -10730,6 +10742,7 @@ msgstr "Principal"
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/board/task-filters.ts
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/actions/tasks.ts
@@ -12464,7 +12477,7 @@ msgstr "Solo ve lo que se comparte con él; nunca tiene roles en todo el espacio
 #~ msgid "select"
 #~ msgstr "seleccionar"
 
-#: ../../apps/web/src/board/board-grid.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 msgid "Select"
 msgstr "Seleccionar"
 
@@ -13329,6 +13342,7 @@ msgstr "Empieza a escribir o escribe / para ver los comandos"
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/store/store-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Status"
@@ -15281,6 +15295,7 @@ msgstr "Desarchivar canal"
 #~ msgid "Unarchive project {0}?"
 #~ msgstr "¿Desarchivar el proyecto {0}?"
 
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../web-core/src/actions/tasks.ts
 msgid "Unassigned"
 msgstr "Sin asignar"
@@ -16059,8 +16074,8 @@ msgstr "Predeterminado del espacio de trabajo"
 #~ msgstr "Predeterminado del espacio de trabajo ({0})"
 
 #: ../../apps/web/src/admin/maintenance-page.tsx
-msgid "Workspace export"
-msgstr "Exportación del espacio de trabajo"
+#~ msgid "Workspace export"
+#~ msgstr "Exportación del espacio de trabajo"
 
 #: ../../apps/web/src/routes/_app.graph.tsx
 #~ msgid "Workspace graph"

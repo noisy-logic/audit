@@ -41,7 +41,14 @@ export type MenuEntry =
       closeOnSelect?: boolean
     }
   | { type: "group"; label: string; entries: ReadonlyArray<MenuEntry> }
-  | { type: "submenu"; label: string; icon?: Icon; entries: ReadonlyArray<MenuEntry> }
+  | {
+      type: "submenu"
+      label: string
+      icon?: Icon
+      /** The key that opens these entries elsewhere, shown as an item's. */
+      shortcut?: string
+      entries: ReadonlyArray<MenuEntry>
+    }
   | { type: "separator" }
 
 // Context menus are built from the same parts as dropdown menus; the namespaces differ only by root.
@@ -144,6 +151,9 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
                     }}
                   </Show>
                   <span class="min-w-0 flex-1 truncate">{sub().label}</span>
+                  <Show when={sub().shortcut}>
+                    <kbd class={cx(shortcut, "font-sans")}>{sub().shortcut}</kbd>
+                  </Show>
                   <ChevronRight size={16} aria-hidden="true" class="ms-auto opacity-40" />
                 </P.SubTrigger>
                 <P.Portal>

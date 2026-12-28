@@ -66,6 +66,7 @@ import { usePageTitle } from "../shell/page-title.ts"
 import { usePaletteCommands } from "../shell/palette.tsx"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { useTaskRows } from "../task-list/list-data.ts"
+import { createTaskMenu } from "../board/task-menu.tsx"
 import { TaskTable } from "../task-list/task-table.tsx"
 import { boardTargets, FOLDED_CATEGORIES, moveToCategory, useMyTasksData } from "./my-tasks-data.ts"
 
@@ -603,6 +604,33 @@ const MyTasksList = (props: LayoutProps) => {
   createEffect(() => props.onCount(rows.ready() ? { total: rows.total() } : undefined))
   const categories = () =>
     CATEGORY_ORDER.map((category) => ({ id: category, name: categoryNames()[category] }))
+  const move = (ids: ReadonlyArray<string>, category: string) => {
+    const cards = ids.flatMap((id) => rows.tasks().get(id) ?? [])
+    const filter = props.filter()
+    // Where each task goes in its own project: its board's columns say.
+    void boardTargets(queryClient, cards).then(
+      (targets) =>
+        moveToCategory(queryClient, {
+          cards,
+          category: category as ColumnCategory,
+          targets,
+          filter,
+        }),
+      () => toast({ tone: "error", title: t`Could not move the tasks.` }),
+    )
+  }
+  const session = useQuery(() => ({ ...sessionQuery, enabled: false }))
+  const menu = createTaskMenu({
+    data: () => ({ session, members, tasks: rows.tasks, taskName: rows.taskName }),
+    editable: props.editable,
+    // Labels are a project's: where projects mix, the bulk bar has none either.
+    labels: () => undefined,
+    mixed: () => true,
+    selection: () => selection,
+    keyboard: () => keyboard,
+    onOpen: panel.open,
+    move: { targets: categories, current: (task) => task.columnCategory, to: move },
+  })
 
   return (
     <div
@@ -638,6 +666,7 @@ const MyTasksList = (props: LayoutProps) => {
           selection={selection}
           keyboard={keyboard}
           editable={props.editable()}
+          menu={menu}
           empty={<Empty filtered={props.filtered()} clear={props.clear} />}
         />
       </Show>
@@ -652,20 +681,9 @@ const MyTasksList = (props: LayoutProps) => {
         selection={selection}
         targets={categories()}
         onMove={(category) => {
-          const cards = [...selection.selected()].flatMap((id) => rows.tasks().get(id) ?? [])
-          const filter = props.filter()
+          const ids = [...selection.selected()]
           selection.clear()
-          // Where each task goes in its own project: its board's columns say.
-          void boardTargets(queryClient, cards).then(
-            (targets) =>
-              moveToCategory(queryClient, {
-                cards,
-                category: category as ColumnCategory,
-                targets,
-                filter,
-              }),
-            () => toast({ tone: "error", title: t`Could not move the tasks.` }),
-          )
+          move(ids, category)
         }}
         onDelete={(ids, label) => deleteTasksLater(queryClient, ids as TaskId[], label)}
         editable={props.editable()}

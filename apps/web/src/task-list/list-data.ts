@@ -21,6 +21,13 @@ export const ROWS = "rows"
 /** A paged list query of tasks (`projectTaskListQuery`, `myTasksListQuery`). */
 type ListOptions = { readonly queryKey: QueryKey }
 
+/** The group a row is under: rows show by `rank`, then in the list's order. */
+export interface RowGroup {
+  readonly key: string
+  readonly label: string
+  readonly rank: number
+}
+
 /** A sorted, paged list of tasks: its rows as the cache holds them, and the lane they make. */
 export interface TaskRows extends LaneData {
   readonly rows: Accessor<ReadonlyArray<TaskCard>>
@@ -44,6 +51,8 @@ export interface TaskRows extends LaneData {
 export const useTaskRows = (
   options: Accessor<ListOptions>,
   taskName: (task: TaskCard) => string,
+  /** Groups the rows when set: each row once, the groups in their order. */
+  groupOf?: Accessor<((task: TaskCard) => RowGroup) | undefined>,
 ): TaskRows => {
   const queryClient = useQueryClient()
   // The query-core types of the options and of their defaulted form do not meet: they are the
@@ -81,7 +90,12 @@ export const useTaskRows = (
   const rows = createMemo(() => {
     const all = listRows(data())
     const hidden = waiting()
-    return hidden.size === 0 ? all : all.filter((task) => !hidden.has(task.id))
+    const shown = hidden.size === 0 ? all : all.filter((task) => !hidden.has(task.id))
+    const group = groupOf?.()
+    if (group === undefined) return shown
+    const ranks = new Map(shown.map((task) => [task.id, group(task).rank]))
+    // Stable: within a group the rows keep the list's order.
+    return shown.toSorted((a, b) => ranks.get(a.id)! - ranks.get(b.id)!)
   })
   const total = () => data()?.pages[0]?.total ?? 0
   const lanes = createMemo(() => ({ [ROWS]: rows().map((task): string => task.id) }))
