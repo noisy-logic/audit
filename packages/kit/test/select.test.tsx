@@ -107,6 +107,26 @@ describe("MultiSelect", () => {
     await settle()
     expect(value()).toEqual(["todo", "done"])
   })
+
+  test("a pick closes the list, the input keeps the focus, and ArrowDown opens it again", async () => {
+    const [value, setValue] = createSignal<Array<string>>([])
+    const { screen, user } = render(() => (
+      <MultiSelect label="Reviewers" options={statuses} value={value()} onChange={setValue} />
+    ))
+    const input = screen.getByRole("combobox", { name: "Reviewers" })
+    await user.click(input)
+    await user.keyboard("{ArrowDown}")
+    await settle()
+    expect(screen.getByRole("listbox")).toBeTruthy()
+    await user.keyboard("{Enter}")
+    await settle()
+    expect(value()).toEqual(["todo"])
+    expect(screen.queryByRole("listbox")).toBeNull()
+    expectFocus(input)
+    await user.keyboard("{ArrowDown}")
+    await settle()
+    expect(screen.getByRole("listbox")).toBeTruthy()
+  })
 })
 
 describe("Combobox with a value", () => {

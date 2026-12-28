@@ -290,21 +290,31 @@ export type MultiSelectProps = Common & {
   onChange: (value: Array<string>) => void
 }
 
-/** Pick several values by typing; each chosen value is a removable pill. Backspace removes the last. */
+/**
+ * Pick several values by typing; each chosen value is a removable pill. Backspace removes the last.
+ * A pick closes the list, so it covers nothing below (a form's Save); the input keeps the focus,
+ * and typing or ArrowDown opens it again.
+ */
 export const MultiSelect = (props: MultiSelectProps) => {
   const strings = useStrings()
   const selected = () => props.options.filter((option) => props.value.includes(option.value))
+  const [open, setOpen] = createSignal(false)
   return (
     <ComboBase<Option>
       class={cx(props.size === "row" ? row.root : "flex min-w-0 flex-col gap-1.5", props.class)}
       multiple
+      open={open()}
+      onOpenChange={setOpen}
       options={[...props.options]}
       optionValue="value"
       optionTextValue="label"
       optionLabel="label"
       optionDisabled="disabled"
       value={selected()}
-      onChange={(options) => props.onChange(options.map((option) => option.value))}
+      onChange={(options) => {
+        setOpen(false)
+        props.onChange(options.map((option) => option.value))
+      }}
       placeholder={props.value.length === 0 ? props.placeholder : undefined}
       disabled={props.disabled}
       readOnly={props.readOnly}
