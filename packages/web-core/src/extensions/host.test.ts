@@ -57,6 +57,7 @@ const hostWith = (modules: Readonly<Record<string, () => unknown>>) => {
         user: () => ({ id: "u1", name: "Mia", role: "member" }),
         navigate: () => {},
         confirm: async () => true,
+        pickItem: async () => null,
         richText: createTestContext().context.richText,
       }),
     timeoutMs: 1000,

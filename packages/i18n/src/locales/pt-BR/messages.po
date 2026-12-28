@@ -3224,6 +3224,10 @@ msgstr "Escolha uma tag"
 #~ msgid "Choose a team to see and manage its members."
 #~ msgstr "Escolha uma equipe para ver e gerenciar seus membros."
 
+#: ../../apps/web/src/components/pick-item.tsx
+msgid "Choose an item"
+msgstr "Escolher um item"
+
 #: ../../apps/web/src/components/form.tsx
 #~ msgid "Choose an option for “{label}”."
 #~ msgstr "Escolha uma opção para “{label}”."
@@ -9634,6 +9638,10 @@ msgstr "Nada aqui."
 #~ msgid "Nothing needs your attention."
 #~ msgstr "Nada precisa da sua atenção."
 
+#: ../../apps/web/src/components/pick-item.tsx
+msgid "Nothing opened lately. Type a title to search."
+msgstr "Nada aberto recentemente. Digite um título para pesquisar."
+
 #: ../../apps/web/src/routes/_app.inbox.tsx
 #~ msgid "Nothing read yet."
 #~ msgstr "Nada lido ainda."
@@ -11319,6 +11327,7 @@ msgstr "Reconstruir índice de busca"
 #~ msgid "Rebuilds the search index from current data. Search may be slow meanwhile."
 #~ msgstr "Reconstrói o índice de busca com os dados atuais. A busca pode ficar lenta enquanto isso."
 
+#: ../../apps/web/src/components/pick-item.tsx
 #: ../../apps/web/src/shell/palette.tsx
 #: ../../apps/web/src/shell/sidebar-nav.tsx
 msgid "Recent"
@@ -11920,6 +11929,7 @@ msgstr "Projeto restrito"
 #~ msgid "Restricted to members"
 #~ msgstr "Restrito a membros"
 
+#: ../../apps/web/src/components/pick-item.tsx
 #: ../../apps/web/src/search/search-results.tsx
 #: ../../apps/web/src/shell/palette.tsx
 msgid "Results"
@@ -12351,6 +12361,10 @@ msgstr "Buscar"
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #~ msgid "Search by name or email"
 #~ msgstr "Buscar por nome ou e-mail"
+
+#: ../../apps/web/src/components/pick-item.tsx
+msgid "Search by title…"
+msgstr "Buscar por título…"
 
 #: ../../apps/web/src/routes/_app.search.tsx
 #~ msgid "Search by words or a task key such as ENG-12. Add tag:area/topic to find items with a tag."

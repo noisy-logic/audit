@@ -35,6 +35,7 @@ const context = () =>
     user: () => ({ id: "u1", name: "Mia", role: "member" }),
     navigate: () => {},
     confirm: async () => true,
+    pickItem: async () => null,
     richText: createTestContext().context.richText,
   })
 

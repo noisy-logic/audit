@@ -146,6 +146,20 @@ export interface ConfirmOptions {
   readonly danger?: boolean
 }
 
+/** What `pickItem` offers: items of these types the person may see. */
+export interface PickItemOptions {
+  /** Item types: the app's (`task`, `doc`) or a component's own. */
+  readonly types: ReadonlyArray<string>
+  /** The dialog's title ("Link a task or doc"); "Choose an item" when left out. */
+  readonly title?: string
+}
+
+/** The item the person picked, with what the picker showed of it. */
+export interface PickedItem extends ItemReference {
+  readonly type: string
+  readonly title: string
+}
+
 /** Whose daily note `openDailyNote` opens: a project's, or the person's own without one. */
 export interface DailyNoteOptions {
   readonly projectId?: string
@@ -301,6 +315,11 @@ export interface WebContext {
   readonly open: (target: string | ItemReference) => void
   /** Where an item opens, `undefined` when it has no page or the person may not see it. */
   readonly itemHref: (item: ItemReference) => string | undefined
+  /**
+   * The app's item picker: a dialog with the quick search over the items of `types` the person
+   * may see, recent ones first. The item picked, or `null` when they closed it.
+   */
+  readonly pickItem: (options: PickItemOptions) => Promise<PickedItem | null>
   /**
    * Opens the daily note of `date` (`YYYY-MM-DD`): the person's own, or with `projectId` the
    * project's shared one. The first time, the app makes it from the daily template in the "Daily

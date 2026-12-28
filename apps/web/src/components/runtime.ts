@@ -102,6 +102,9 @@ export const componentHost = createComponentHost({
       },
       navigate: (path, options) => appDeps().navigate(path, options),
       confirm: confirmDialog,
+      // The picker's search and dialog load the first time a component asks for one.
+      pickItem: (options) =>
+        import("./pick-item.tsx").then((module) => module.pickItem(options, appDeps().owner)),
       richText: richTextHost(() => appDeps().owner),
     }),
 })

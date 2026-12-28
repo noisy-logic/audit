@@ -26,6 +26,7 @@ const contextWith = (navigated: Array<string>) =>
       user: () => ({ id: "u1", name: "Mia", role: "member" }),
       navigate: (path) => navigated.push(path),
       confirm: async () => true,
+      pickItem: async () => null,
       richText: createTestContext().context.richText,
     },
   )

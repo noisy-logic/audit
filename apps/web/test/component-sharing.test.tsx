@@ -120,6 +120,7 @@ const context = (): WebContext =>
     user: () => ({ id: "u1", name: "Olivia", role: "owner" }),
     navigate: () => {},
     confirm: () => Promise.resolve(true),
+    pickItem: () => Promise.resolve(null),
     richText: richTextHost(() => null),
   })
 
