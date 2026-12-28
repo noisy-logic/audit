@@ -33,6 +33,8 @@ const en = {
   askAgenda: "Suggest an agenda for {name}, {when}",
   askPrep: "Prepare me for {name}, {when}",
   askWeek: "Summarize my calendar for {when}",
+  askContinue: "Continue writing {name} from where it ends",
+  askTasks: "Find the action items in {name} and propose each as a task",
   dayAt: "{day} at {time}",
 }
 
@@ -69,6 +71,8 @@ const es: Readonly<Record<Word, string>> = {
   askAgenda: "Sugiere un orden del día para {name}, {when}",
   askPrep: "Prepárame para {name}, {when}",
   askWeek: "Resume mi calendario: {when}",
+  askContinue: "Sigue escribiendo {name} desde donde termina",
+  askTasks: "Busca las tareas pendientes en {name} y propón cada una como tarea",
   dayAt: "{day} a las {time}",
 }
 
@@ -103,6 +107,8 @@ const pt: Readonly<Record<Word, string>> = {
   askAgenda: "Sugira uma pauta para {name}, {when}",
   askPrep: "Prepare-me para {name}, {when}",
   askWeek: "Resuma minha agenda: {when}",
+  askContinue: "Continue escrevendo {name} de onde ele termina",
+  askTasks: "Encontre os itens de ação em {name} e proponha cada um como tarefa",
   dayAt: "{day} às {time}",
 }
 

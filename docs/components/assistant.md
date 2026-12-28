@@ -120,6 +120,9 @@ switch, the feature's and the person's own:
 - `agenda` and `meeting_prep` on `event`, `summarize_week` on `calendar` (`assistant`): asked in
   the panel as the person's own question. The assistant knows no calendar: it reads one through
   the tools a calendar offers on `assistant.tools`.
+- `continue_writing` and `extract_tasks` on `doc` (`assistant`): asked in the panel the same way,
+  the doc as the turn's context; the addition comes as a doc edit to approve, the action items as
+  tasks to approve.
 
 Their code loads when one is picked; none asks the provider anything before.
 

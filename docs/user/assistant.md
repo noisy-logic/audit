@@ -126,6 +126,9 @@ you change that.
   and proposes each remaining one as a link. Approving a proposal links the first mention in that
   doc, exactly as the doc's unlinked-mentions section does, and checks that you may still edit it.
   Docs you cannot see are never read or sent to the model.
+- **Continue writing** and **Extract tasks** (a doc's menu) ask the assistant in the panel, as your
+  own question, to write on from where the doc ends or to find its action items. The addition comes
+  as a change to the doc, each action item as a task; nothing changes until you approve it.
 - **Chat**: **Summarize the conversation** (a channel's menu, or beside the message field of a
   channel or a thread) reads the last 40 messages of the channel, or of the thread, and answers in
   the assistant panel. **Draft a reply** (beside the message field) writes a reply into the field;
