@@ -339,9 +339,10 @@ export interface PlacedSpan {
 
 /**
  * Lays out entries over a row of consecutive days (a week): each becomes one bar from its first to
- * its last day in the row, in the first lane where it overlaps no other bar. Longer bars go first,
- * then events before task due dates (tasks can be many and would push events out of sight), then
- * all-day before timed, then by start.
+ * its last day in the row, in the first lane where it overlaps no other bar. Tasks go first: they
+ * are one bar a day at most (`foldDue`), so they take the top lane of their days, and a busy day
+ * never hides its deadlines behind "+N more". Then longer bars, then all-day before timed, then
+ * by start.
  */
 export const layoutSpans = (
   entries: ReadonlyArray<CalendarEntry>,
@@ -360,9 +361,9 @@ export const layoutSpans = (
     })
     .toSorted(
       (a, b) =>
+        Number(a.entry.kind === "event") - Number(b.entry.kind === "event") ||
         a.column - b.column ||
         b.span - a.span ||
-        Number(a.entry.kind !== "event") - Number(b.entry.kind !== "event") ||
         Number(!a.entry.allDay) - Number(!b.entry.allDay) ||
         a.entry.start.getTime() - b.entry.start.getTime(),
     )

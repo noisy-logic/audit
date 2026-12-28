@@ -238,7 +238,17 @@ describe("task due dates", () => {
     expect(day?.tasks?.map((entry) => entry.task?.number)).toEqual(["1", "3", "12"])
   })
 
-  test("a folded day takes one lane of a week, after the events", () => {
+  test("a folded day takes the top lane of its day, above longer bars and the day's events", () => {
+    const long = eventEntry(
+      occurrence({
+        eventId: "e3",
+        startsAt: new Date("2026-06-09T00:00:00Z"),
+        endsAt: new Date("2026-06-11T00:00:00Z"),
+        allDay: true,
+      }),
+      "UTC",
+      "#000",
+    )
     const allDay = eventEntry(
       occurrence({
         eventId: "e2",
@@ -250,14 +260,15 @@ describe("task due dates", () => {
       "#000",
     )
     const tasks = Array.from({ length: 30 }, (_, index) => task(index + 1, "2026-06-10"))
-    const placed = layoutSpans(foldDue([...tasks, allDay]), [
+    const placed = layoutSpans(foldDue([...tasks, allDay, long]), [
       "2026-06-08",
       "2026-06-09",
       "2026-06-10",
     ])
-    expect(placed.map((bar) => [bar.entry.kind, bar.lane])).toEqual([
-      ["event", 0],
-      ["due", 1],
+    expect(placed.map((bar) => [bar.entry.id, bar.lane])).toEqual([
+      ["due:2026-06-10", 0],
+      [long.id, 1],
+      [allDay.id, 2],
     ])
   })
 })
