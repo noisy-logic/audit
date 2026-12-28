@@ -2,7 +2,8 @@ import "../../test/dom.ts"
 import { beforeEach, describe, expect, test } from "bun:test"
 import type { ChannelId, MessageId } from "@audit/domain/ids"
 import { apiRequests, serveApi } from "../../test/api.ts"
-import { applyMessageChange, channelWindow } from "./window.ts"
+import { applyMessageChange } from "./open-windows.ts"
+import { channelWindow } from "./window.ts"
 
 // Runs are kept per channel for the page's life: each test reads a channel of its own.
 let CHANNEL = "" as ChannelId

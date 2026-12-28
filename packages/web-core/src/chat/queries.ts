@@ -4,7 +4,7 @@ import { infiniteQueryOptions, queryOptions } from "../query.ts"
 import type { ChannelId, MessageId, UserId } from "@audit/domain/ids"
 import { callApi } from "../api.ts"
 import { LOADED_STALE_TIME } from "../queries.ts"
-import { reloadWindows, WINDOW_PAGE } from "./window.ts"
+import { reloadWindows, WINDOW_PAGE } from "./open-windows.ts"
 
 /**
  * Chat query keys. Every channel key starts with `["chat", "channel", channelId]`, so one prefix

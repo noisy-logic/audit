@@ -11,7 +11,6 @@ import { readSlug } from "@audit/domain/projects/refs"
 import type { ChannelId, MessageId } from "@audit/domain/ids"
 import { callApi } from "./api.ts"
 import { channelQuery, channelsQuery } from "./chat/queries.ts"
-import { channelWindow } from "./chat/window.ts"
 import { homeTasksQuery } from "./home.ts"
 import {
   boardViewQuery,
@@ -241,7 +240,8 @@ export const loadChat = (queryClient: QueryClient): Promise<void> =>
 /**
  * A conversation: its header, the list beside it, and the newest page of its messages (or the run
  * around the message a link points at). The messages are not a query: the run is the channel
- * window, which realtime patches.
+ * window, which realtime patches. Its code comes with the first conversation, not with the shell; the
+ * first load asks for the messages before it is there (`ROUTE_REQUESTS`).
  */
 export const loadChannel = (
   queryClient: QueryClient,
@@ -251,5 +251,7 @@ export const loadChannel = (
   settled([
     queryClient.ensureQueryData({ ...channelsQuery, retry: false }),
     queryClient.ensureQueryData(channelQuery(channelId)),
-    channelWindow(channelId).open(messageId),
+    import("./chat/window.ts").then(({ channelWindow }) =>
+      channelWindow(channelId).open(messageId),
+    ),
   ])

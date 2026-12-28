@@ -1,11 +1,11 @@
 import type { RealtimeFeature } from "../realtime/cache.ts"
 import { linkedEntityKeys } from "../realtime/linked.ts"
 import { chatKeys } from "./queries.ts"
-import { applyMessageChange } from "./window.ts"
+import { applyMessageChange } from "./open-windows.ts"
 
 /**
  * Channels, messages, threads and what each person has read. Message changes patch the runs the
- * screens hold (`window.ts`): a new message brings the page after the newest one held, a change
+ * screens hold (`open-windows.ts`): a new message brings the page after the newest one held, a change
  * brings that one message. The lists around them (the channel list's counts, pins, threads,
  * saved) are small and are asked again; a channel's history never is.
  */
