@@ -12,6 +12,7 @@ import {
   extensions as sharedExtensions,
 } from "@audit/editor/extensions"
 import { isSafeHref } from "@audit/editor/href"
+import { BareLinks } from "./bare-links.ts"
 import { MarkdownPaste } from "./markdown-clipboard.ts"
 import { MarkdownShortcuts } from "./markdown-shortcuts.ts"
 import { MentionShortcuts } from "./mention-shortcuts.ts"
@@ -121,6 +122,7 @@ export const createEditorExtensions = (host: EditorHost = {}) => {
     mathInlineNode,
     mathBlockNode,
     embed,
+    BareLinks,
     MarkdownPaste,
     MarkdownShortcuts,
     MentionShortcuts,

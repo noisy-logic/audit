@@ -5,6 +5,7 @@
  * docs, previews); `compact` is the chat subset with a tighter rhythm, where an embed reads as a
  * link and a diagram stays code.
  */
+import { bareLinks } from "@audit/editor/autolink"
 import { attr, childrenOf, isJsonNode, stringAttr, type JsonNode } from "@audit/editor/json"
 import { cx } from "@audit/kit/recipes.ts"
 import { externalAddresses } from "@audit/web-core/editor/link-cards"
@@ -85,13 +86,9 @@ const MARK_TAGS: Readonly<Record<string, string>> = {
   highlight: "mark",
 }
 
-/**
- * Text in its marks, the link outermost so the whole styled run is one link. Built once: stored
- * text never changes in place (an edit brings new nodes), so nothing here follows anything.
- */
-const renderText = (node: JsonNode): JSX.Element => {
-  const marks = node.marks ?? []
-  let styled: JSX.Element = node.text ?? ""
+/** `text` in the elements of `marks` (bold, code…), the first mark outermost. */
+const styledText = (text: string, marks: NonNullable<JsonNode["marks"]>): JSX.Element => {
+  let styled: JSX.Element = text
   for (let index = marks.length - 1; index >= 0; index--) {
     const mark = marks[index]
     // An open comment is drawn as the editor highlights it (`editor/comments-anchor`).
@@ -105,8 +102,32 @@ const renderText = (node: JsonNode): JSX.Element => {
     element.append(styled as Node | string)
     styled = element
   }
+  return styled
+}
+
+/**
+ * Text in its marks, the link outermost so the whole styled run is one link. A bare web address
+ * outside code is a link too, as GitHub reads it; the stored text stays as written. Built once:
+ * stored text never changes in place (an edit brings new nodes), so nothing here follows anything.
+ */
+const renderText = (node: JsonNode): JSX.Element => {
+  const marks = node.marks ?? []
+  const text = node.text ?? ""
   const href = marks.find((mark) => mark.type === "link")?.attrs?.["href"]
-  return typeof href === "string" ? <RichLink href={href}>{styled}</RichLink> : styled
+  if (typeof href === "string") return <RichLink href={href}>{styledText(text, marks)}</RichLink>
+  const links = marks.some((mark) => mark.type === "code") ? [] : bareLinks(text)
+  if (links.length === 0) return styledText(text, marks)
+  const parts: JSX.Element[] = []
+  let at = 0
+  for (const link of links) {
+    if (link.from > at) parts.push(styledText(text.slice(at, link.from), marks))
+    parts.push(
+      <RichLink href={link.href}>{styledText(text.slice(link.from, link.to), marks)}</RichLink>,
+    )
+    at = link.to
+  }
+  if (at < text.length) parts.push(styledText(text.slice(at), marks))
+  return parts
 }
 
 /** A checklist item in the editor's markup; its read-only box is named by the item's text. */
