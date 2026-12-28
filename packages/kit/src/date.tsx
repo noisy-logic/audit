@@ -421,7 +421,8 @@ export const Calendar = (props: CalendarProps) => {
         const day = cells.get(active())
         if (day !== undefined && event.target !== day) day.focus()
       }}
-      onKeyDown={(event) => {
+      // Its own listener, not the document's: the popover around it may stop keys on their way.
+      on:keydown={(event: KeyboardEvent) => {
         if (event.key !== "Tab" || popover() === null) return
         // The picker's three stops in a ring; Escape closes it and focus returns to its opener.
         const stops = [previousButton, nextButton, cells.get(active())].filter(

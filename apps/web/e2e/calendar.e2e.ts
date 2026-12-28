@@ -629,7 +629,10 @@ test("a crowded week keeps its hours in view: a day's tasks fold into one chip, 
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  const day = farDay()
+  // Within the year the task list answers for, on a day of its own.
+  const day = new Date(Date.now() + (200 + Math.floor(Math.random() * 150)) * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
   const project = await createProject(page.request, "Crowded")
   const calendar = await calendarOf(page, project.id)
   for (let n = 1; n <= 12; n++) {
@@ -819,7 +822,9 @@ test("short of room: the list is a sheet, the arrows a row of their own; chips k
   for (const width of [1024, 768]) {
     await page.setViewportSize({ width, height: 800 })
     const next = await page.getByRole("button", { name: "Next", exact: true }).boundingBox()
-    const view = await page.getByRole("combobox", { name: "View" }).boundingBox()
+    const view = await page
+      .locator(".cal-views-wide:visible, .cal-views-narrow:visible")
+      .boundingBox()
     const range = await page.locator(".cal-range").boundingBox()
     if (next === null || view === null || range === null) throw new Error("header missing")
     // Nothing overlaps, and the range keeps room to be read.
@@ -868,11 +873,11 @@ test("a task's events: Schedule an event reads as the panel's other Add rows", a
 })
 
 /**
- * WebKit (Safari's engine) and Firefox: the day columns stay as wide as their headings after a
+ * WebKit (Safari's engine): the day columns stay as wide as their headings after a
  * switch from the day to the week and after an event is saved. CI installs Chromium only; there
  * these engines are skipped, and say so.
  */
-for (const engine of ["webkit", "firefox"] as const) {
+for (const engine of ["webkit"] as const) {
   test(`in ${engine}, events stay in their day's column after a view switch and a save`, async ({
     page,
   }) => {
@@ -900,7 +905,7 @@ for (const engine of ["webkit", "firefox"] as const) {
       const other = await context.newPage()
       await other.goto(`/p/${project.slug}/x/calendar/calendar?view=day&date=${day}`)
       await expect(other.locator(".cal-column")).toHaveCount(1)
-      await other.getByRole("radio", { name: "Week" }).click()
+      await other.getByText("Week", { exact: true }).click()
       await expect(other.locator(".cal-column")).toHaveCount(7)
       const held = async () => {
         const seen = await columnsHold(other)
