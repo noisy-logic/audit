@@ -39,6 +39,8 @@ import { MessageRow, reactionEntries } from "./message-row.tsx"
 const LOAD_AHEAD = 800
 /** How close to the bottom (px) still counts as reading the newest. */
 const AT_BOTTOM = 48
+/** How long (ms) after an input the view still counts as moved by the reader; a glide renews it. */
+const READER_MOVES_MS = 700
 /** How long (ms) new rows may take to draw in one frame; the rest come in the next frames. */
 const ROWS_PER_FRAME_MS = 8
 
@@ -220,18 +222,22 @@ export const Timeline = (props: TimelineProps) => {
   }
 
   /**
-   * The reader moved the view (wheel, touch, keys, the scroll bar) since it was last at the
-   * bottom. Only that leaves the bottom: the list's own moves (a row measured above the view, the
-   * sizer catching up with rows measured below) put the end farther away for a moment too.
+   * When the reader last moved the view (wheel, touch, keys, the scroll bar), or it still glided
+   * from that. Only that leaves the bottom: the list's own moves (a row measured above the view,
+   * the sizer catching up with rows measured below) put the end farther away for a moment too.
    */
-  let readerMoved = false
+  let readerAt = Number.NEGATIVE_INFINITY
+  const readerMoves = () => performance.now() - readerAt < READER_MOVES_MS
+  /** Where the view was when it was last put at the bottom. */
+  let restedAt = 0
   // Straight to the end of the sizer, as a reader's scroll would: rows drawn there are measured,
   // the sizer changes, and the effect below follows it again until it rests.
   const toBottom = () => {
     const element = scroller()
     if (element === undefined) return
     element.scrollTop = element.scrollHeight
-    readerMoved = false
+    restedAt = element.scrollTop
+    readerAt = Number.NEGATIVE_INFINITY
   }
 
   // Each change of the layout: follow the newest at the bottom; else, when rows came or went,
@@ -263,13 +269,15 @@ export const Timeline = (props: TimelineProps) => {
       return
     }
     if (stuck()) {
-      // A row that grows at the bottom (an image loading in the newest message) stays in view.
-      // The layout can change on the reader's first scroll up, before its event says so: a view
-      // the reader took away from the bottom is left where they take it.
-      if (readerMoved) {
-        const fromBottom = element.scrollHeight - element.scrollTop - element.clientHeight
-        if (fromBottom > AT_BOTTOM) return setStuck(false)
+      const fromBottom = element.scrollHeight - element.scrollTop - element.clientHeight
+      if (fromBottom < 1) return
+      // The layout changes with the reader's scroll up, which starts with a pixel or two (Page Up
+      // and the wheel glide): put back at the bottom then, it would never get away from it.
+      if (readerMoves() && element.scrollTop < restedAt - 0.5) {
+        if (fromBottom > AT_BOTTOM) setStuck(false)
+        return
       }
+      // A row that grows at the bottom (an image loading in the newest message) stays in view.
       if (!current.hasNewer) toBottom()
       return
     }
@@ -321,11 +329,13 @@ export const Timeline = (props: TimelineProps) => {
     if (element === undefined) return
     const fromBottom = element.scrollHeight - element.scrollTop - element.clientHeight
     const atBottom = fromBottom <= AT_BOTTOM && !state().hasNewer
-    if (atBottom || !stuck() || readerMoved) setStuck(atBottom)
-    if (atBottom) {
-      readerMoved = false
-      setBelow(0)
-    }
+    const moving = readerMoves()
+    if (atBottom || !stuck() || moving) setStuck(atBottom)
+    if (atBottom) setBelow(0)
+    if (fromBottom < 1) {
+      restedAt = element.scrollTop
+      readerAt = Number.NEGATIVE_INFINITY
+    } else if (moving) readerAt = performance.now()
     readAnchor()
     loadAhead()
   }
@@ -524,8 +534,8 @@ export const Timeline = (props: TimelineProps) => {
         <section
           ref={(element) => {
             attachScroller(element)
-            // The reader's own moves (see `readerMoved`).
-            const moved = () => (readerMoved = true)
+            // The reader's own moves (see `readerAt`).
+            const moved = () => (readerAt = performance.now())
             for (const type of ["wheel", "touchmove", "keydown", "pointerdown"])
               element.addEventListener(type, moved, { passive: true })
             props.ref?.(element)
