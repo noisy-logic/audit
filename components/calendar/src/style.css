@@ -31,15 +31,21 @@
   }
 }
 
+/* Today and the arrows keep their size; the range gives way first, cut with an ellipsis. */
 .cal-nav {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   align-items: center;
   gap: 4px;
   min-width: 0;
 }
 
+.cal-nav > :not(.cal-range) {
+  flex: none;
+}
+
 .cal-range {
+  flex: 0 1 auto;
   min-width: 0;
   margin-inline-start: 8px;
   font-size: var(--text-base);
@@ -81,23 +87,9 @@
   min-height: 0;
 }
 
-/* The list beside the board where the board keeps room for seven days; above it otherwise. */
-@container (min-width: 900px) {
-  .cal-screen[data-list="open"] .cal-body {
-    grid-template-columns: 208px minmax(0, 1fr);
-  }
-}
-
-@container (max-width: 899.98px) {
-  .cal-screen[data-list="open"] .cal-body {
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .cal-list {
-    flex-direction: row;
-    flex-wrap: wrap;
-    column-gap: 24px;
-  }
+/* The list beside the board where the board keeps room for seven days; a sheet otherwise. */
+.cal-screen[data-list="open"] .cal-body {
+  grid-template-columns: 208px minmax(0, 1fr);
 }
 
 .cal-main {
@@ -234,6 +226,9 @@
   overflow: hidden;
   padding-inline: 6px;
   border-radius: var(--radius-sm);
+  /* Forced colours drop the fill and the inset bar: this outline keeps the chip's edges. */
+  outline: 1px solid transparent;
+  outline-offset: -1px;
   background: color-mix(in oklab, var(--cal-color) 16%, var(--surface));
   box-shadow: inset 2px 0 0 var(--cal-color);
   color: var(--fg-strong);
@@ -265,10 +260,23 @@
   z-index: 40 !important;
 }
 
-.cal-chip[data-kind="task"] {
+.cal-chip[data-kind="task"],
+.cal-chip[data-kind="due"] {
   background: var(--tint);
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--fg);
+}
+
+/* A task's ref after its title: `#76`, or `engineering#76` where projects mix. */
+.cal-chip-ref {
+  flex: none;
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cal-agenda-row .cal-chip-ref {
+  font-size: var(--text-xs);
 }
 
 .cal-chip[data-dragged] {
@@ -319,8 +327,27 @@
   background: var(--cal-color);
 }
 
+/*
+ * Bars in lanes of `--cal-lane`: 24 px targets 2 px apart, and on touch screens 44 px ones in the
+ * all-day row, where a finger picks them.
+ */
+.cal-month,
+.cal-allday-row {
+  --cal-lane: 26px;
+}
+
+.cal-month {
+  --cal-month-head: 28px;
+}
+
+@media (pointer: coarse) {
+  .cal-allday-row {
+    --cal-lane: 46px;
+  }
+}
+
 .cal-bar {
-  height: 20px;
+  height: calc(var(--cal-lane) - 2px);
   margin-inline: 2px;
   max-width: calc(100% - 4px);
 }
@@ -347,8 +374,22 @@
   box-shadow: inset 0 -1px 0 var(--line);
 }
 
+/*
+ * The days' columns, from the stylesheet by `data-days`: a template set inline and changed later
+ * kept its old track widths in WebKit, and events reached to the week's edge. Nothing inside a
+ * column may widen it.
+ */
 .cal-columns {
   display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 0;
+}
+
+.cal-time[data-days="1"] .cal-columns {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cal-columns > * {
   min-width: 0;
 }
 
@@ -413,10 +454,20 @@
   line-height: var(--text-xs--line-height);
 }
 
+/* Three lanes and "+N more" at most: the hours below stay in view. */
 .cal-allday-row {
   position: relative;
-  display: grid;
-  min-height: 26px;
+  height: calc(var(--cal-rows, 1) * var(--cal-lane) + 4px);
+  overflow: clip;
+}
+
+.cal-allday-more {
+  position: absolute;
+  display: block;
+  height: calc(var(--cal-lane) - 2px);
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
 }
 
 .cal-allday-cell {
@@ -486,13 +537,18 @@
   padding-inline: 6px 4px;
 }
 
+/* A narrow block shows its title only; its time is still read out. */
 @container (max-width: 72px) {
   .cal-block .cal-chip-text {
     padding-inline: 4px 1px;
   }
 
   .cal-block .cal-chip-time {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
@@ -511,11 +567,12 @@
   cursor: ns-resize;
 }
 
+/* Now, in the accent as today's date is: red is the app's colour for late and for danger. */
 .cal-now {
   position: absolute;
   inset-inline: 0;
   height: 2px;
-  background: var(--danger);
+  background: var(--accent);
   pointer-events: none;
   z-index: 30;
 }
@@ -564,7 +621,9 @@
  */
 @container cal-weeks (max-width: 504px) {
   /* The bar is named by its label. */
-  .cal-month .cal-bar .cal-chip-text {
+  .cal-month .cal-bar .cal-chip-text,
+  .cal-month .cal-bar > .cal-chip-title,
+  .cal-month .cal-bar > .cal-chip-ref {
     display: none;
   }
 
@@ -1056,8 +1115,69 @@
   gap: 6px;
 }
 
-.cal-section > button {
-  align-self: flex-start;
+/* "Schedule an event" as the panel's other "+ Add …" rows: full width, 34 px, 14 px, subtle. */
+.cal-section > .cal-add-row {
+  justify-content: flex-start;
+  height: 34px;
+  padding-inline: 4px;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-normal);
+  color: var(--fg-subtle);
+}
+
+/* A day's list, from "12 due" or "+N more": its rows as the agenda's. */
+.cal-daylist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(320px, calc(100vw - 48px));
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+}
+
+.cal-daylist .cal-agenda-row {
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+}
+
+.cal-daylist .cal-agenda-time {
+  display: none;
+}
+
+/* The agenda's folded tasks open under their row, a step in. */
+.cal-agenda-sub {
+  padding-inline-start: 18px;
+  margin-top: 2px;
+}
+
+.cal-agenda-chevron {
+  color: var(--fg-subtle);
+  transition: rotate 150ms;
+}
+
+.cal-agenda-row[aria-expanded="true"] .cal-agenda-chevron {
+  rotate: 180deg;
+}
+
+/* The calendar's keys */
+.cal-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(300px, calc(100vw - 48px));
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.cal-keys-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.cal-keys-row dd {
+  color: var(--fg);
 }
 
 .cal-settings {

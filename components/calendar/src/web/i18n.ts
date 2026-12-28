@@ -104,7 +104,6 @@ const en = {
   next: "Next",
   noEvents: "Nothing planned",
   noEventsDescription: "Events and task due dates for these days show here.",
-  noLinkedEvents: "No events scheduled.",
   notATime: "“{text}” is not a time; it stays {time}.",
   notAnswered: "Not answered",
   onDate: "On a date",
@@ -151,6 +150,25 @@ const en = {
   task: "Task",
   doc: "Doc",
   thread: "Thread",
+  // The board from the keyboard, and its folded rows
+  board: "Days and events",
+  navHint: "Use the arrow keys to move between days and events, Enter to open one.",
+  moveHintTimed:
+    "Alt with an arrow moves the event 15 minutes or a day; Alt+Shift with Up or Down changes when it ends.",
+  moveHintDays: "Alt with Left or Right moves the event a day.",
+  movedTo: "Moved to {when}",
+  endsAt: "Now ends {when}",
+  eventAdded: "Event added, {when}",
+  dueCount: "{count} due",
+  dueOn: "due {day}",
+  keyboard: "Calendar keys",
+  keyArrows: "Move between days and events",
+  keyMove: "Move the event",
+  keyResize: "Change when the event ends",
+  keyMenu: "The event's menu",
+  keyToday: "Go to today",
+  keyStep: "Next or previous",
+  keyViews: "Month, week, day or agenda",
 } satisfies Readonly<Record<string, string>>
 
 export type TextKey = keyof typeof en

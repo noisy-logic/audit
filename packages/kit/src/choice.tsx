@@ -169,15 +169,20 @@ export const Switch = (props: SwitchProps) => (
     onChange={(checked) => props.onChange?.(checked)}
     disabled={props.disabled}
     readOnly={props.readOnly}
+    data-switch=""
   >
     <SwitchBase.Input class="peer" />
     <SwitchBase.Control
+      data-switch-track=""
       class={cx(
         "inline-flex h-5 w-8 shrink-0 items-center rounded-full bg-control p-0.5 data-checked:bg-accent",
         ringOnFocus,
       )}
     >
-      <SwitchBase.Thumb class="size-4 rounded-full bg-surface shadow-xs transition-transform duration-150 data-checked:translate-x-3" />
+      <SwitchBase.Thumb
+        data-switch-thumb=""
+        class="size-4 rounded-full bg-surface shadow-xs transition-transform duration-150 data-checked:translate-x-3"
+      />
     </SwitchBase.Control>
     <SwitchBase.Label class={cx("text-base text-fg", props.hideLabel && "sr-only")}>
       {props.label}

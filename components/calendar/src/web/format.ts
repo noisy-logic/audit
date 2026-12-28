@@ -36,7 +36,7 @@ const dateOf = (date: string) => new Date(`${date}T12:00:00Z`)
 export const formatDay = (
   date: string,
   locale: string,
-  style: "full" | "medium" | "weekday" | "short" | "number" = "full",
+  style: "full" | "medium" | "weekday" | "short" | "number" | "monthYear" = "full",
 ): string => {
   const options: Intl.DateTimeFormatOptions =
     style === "full"
@@ -47,7 +47,9 @@ export const formatDay = (
           ? { weekday: "short" }
           : style === "short"
             ? { weekday: "short", month: "short", day: "numeric" }
-            : { day: "numeric" }
+            : style === "monthYear"
+              ? { month: "long", year: "numeric" }
+              : { day: "numeric" }
   return formatter(locale, { ...options, timeZone: "UTC" }).format(dateOf(date))
 }
 

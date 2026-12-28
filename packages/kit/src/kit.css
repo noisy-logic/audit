@@ -404,11 +404,38 @@
 
   [aria-current="page"],
   [aria-pressed="true"],
-  [data-checked]:not([role="menuitemcheckbox"], [role="menuitemradio"]),
+  [data-checked]:not(
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [data-switch],
+    [data-switch] *
+  ),
   [aria-selected="true"]:not([role="option"]) {
     forced-color-adjust: none;
     background: SelectedItem;
     color: SelectedItemText;
+  }
+
+  /* A switch: its track has an edge, filled when on; its knob stands out on both. Its label stays
+     text, not a highlighted bar. */
+  [data-switch-track] {
+    forced-color-adjust: none;
+    background: Canvas;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  [data-switch-track][data-checked] {
+    background: SelectedItem;
+  }
+
+  [data-switch-thumb] {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  [data-switch-thumb][data-checked] {
+    background: SelectedItemText;
   }
 }
 

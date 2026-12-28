@@ -756,6 +756,69 @@ describe("announcements", () => {
   })
 })
 
+describe("project calendars", () => {
+  test("carry their project's name, live, until a person names them, each in its own colour", async () => {
+    const started = await makeCalendarHost()
+    try {
+      started.host.people.add(olga)
+      const person = started.host.personFor(olga.id)
+      const ids = ["0190a000-0000-7000-8000-0000000c0de2", "0190a000-0000-7000-8000-0000000c0de3"]
+      for (const id of ids) await started.host.sql`insert into public.projects (id) values (${id})`
+      const names = new Map([
+        [ids[0] as string, "Engineering"],
+        [ids[1] as string, "Marketing"],
+      ])
+      // The test host keeps no projects: this one lists the two, by their names of the moment.
+      Object.assign(started.host.projects, {
+        list: async () =>
+          ids.map((id) => ({
+            id,
+            slug: (names.get(id) ?? "").toLowerCase(),
+            name: names.get(id) ?? "",
+            archived: false,
+            defaultBoardId: null,
+          })),
+      })
+      for (const id of ids) {
+        await started.calendar.provisionProject(id, names.get(id) ?? "", olga.id)
+      }
+      // Made before this rule, as the demo data did: shows its project's name too, unchanged.
+      const legacy = await started.calendar.createCalendar(person, {
+        name: "Project calendar",
+        color: "#22aa66",
+        projectId: ids[1] as string,
+      })
+      const listed = async () =>
+        new Map(
+          (await started.calendar.listCalendars(olga.id)).map((one) => [one.id, one] as const),
+        )
+      const first = await listed()
+      const provisioned = [...first.values()].filter((one) => one.id !== legacy.id)
+      expect(provisioned.map((one) => one.name).toSorted()).toEqual(["Engineering", "Marketing"])
+      // Three colours, the old demo green among none of them: it was nobody's choice.
+      const colors = [...first.values()].map((one) => one.color)
+      expect(new Set(colors).size).toBe(3)
+      expect(colors).not.toContain("#22aa66")
+      expect(first.get(legacy.id)?.name).toBe("Marketing")
+
+      // The project is renamed: its calendar follows.
+      names.set(ids[0] as string, "Platform")
+      const engineering = provisioned.find((one) => one.projectId === ids[0])
+      expect((await listed()).get(engineering?.id ?? "")?.name).toBe("Platform")
+
+      // A person names it: their name stays through the next rename.
+      await started.calendar.updateCalendar(person, engineering?.id ?? "", {
+        name: "Launches",
+        version: engineering?.version ?? 0,
+      })
+      names.set(ids[0] as string, "Core platform")
+      expect((await listed()).get(engineering?.id ?? "")?.name).toBe("Launches")
+    } finally {
+      await started.host.close()
+    }
+  })
+})
+
 function vevent(uid: string, lines: ReadonlyArray<string>) {
   return ["BEGIN:VEVENT", `UID:${uid}`, "DTSTAMP:20260301T000000Z", ...lines, "END:VEVENT"]
 }

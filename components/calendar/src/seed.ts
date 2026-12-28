@@ -49,20 +49,16 @@ export const seedCalendar = async (
   const calendarIds = [
     (await calendar.createCalendar(owner, { name: "Team calendar", color: "#3366ff" })).id,
   ]
-  // Each project usually has its calendar already (made when the project was).
+  // Each project has one calendar: the one made when the project was, or made here the same way
+  // (named after the project, a colour of its own) when the seed runs first.
+  const projects = await host.projects.list(owner.userId)
+  for (const project of projects) {
+    await calendar.provisionProject(project.id, project.name, owner.userId)
+  }
   const existing = await calendar.listCalendars(owner.userId)
-  for (const project of await host.projects.list(owner.userId)) {
+  for (const project of projects) {
     const own = existing.find((found) => found.projectId === project.id)
-    calendarIds.push(
-      own?.id ??
-        (
-          await calendar.createCalendar(owner, {
-            name: "Project calendar",
-            color: "#22aa66",
-            projectId: project.id,
-          })
-        ).id,
-    )
+    if (own !== undefined) calendarIds.push(own.id)
   }
   for (let index = 0; index < EVENTS; index++) {
     const startsAt = now.getTime() + (random.int(60) - 10) * DAY + (9 + random.int(8)) * HOUR

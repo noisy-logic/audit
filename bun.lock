@@ -151,6 +151,7 @@
       "dependencies": {
         "@audit/component-sdk": "workspace:*",
         "@audit/kit": "workspace:*",
+        "@audit/web-core": "workspace:*",
         "@tanstack/query-core": "5.108.10",
         "lucide-solid": "1.96.0",
         "rrule-temporal": "2.3.0",

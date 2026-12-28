@@ -19,11 +19,14 @@ export const SNAP_MINUTES = 15
 /** Colour of task due dates: the muted text colour, so tasks read apart from events. */
 export const TASK_COLOR = "var(--fg-subtle)"
 
-/** One thing on the calendar: an event occurrence or a task's due date. */
+/**
+ * One thing on the calendar: an event occurrence, a task's due date, or the tasks due on one day
+ * folded into one entry (`due`), so a day with many does not push the events out of sight.
+ */
 export interface CalendarEntry {
-  /** `occurrenceKey` for events, `task:<id>` for tasks. */
+  /** `occurrenceKey` for events, `task:<id>` for tasks, `due:<date>` for a day's folded tasks. */
   readonly id: string
-  readonly kind: "event" | "task"
+  readonly kind: "event" | "task" | "due"
   readonly title: string
   readonly color: string
   /** True all-day events, task due dates and timed events that cross midnight. */
@@ -43,7 +46,11 @@ export interface CalendarEntry {
     readonly item: DueTask
     readonly projectSlug: string
     readonly number: string
+    /** Its name after the title: `#76` inside its own project, `engineering#76` where they mix. */
+    readonly ref: string
   }
+  /** The tasks a `due` entry folds, in the order of their refs. */
+  readonly tasks?: ReadonlyArray<CalendarEntry>
 }
 
 /** Places an occurrence on the reader's calendar. */
@@ -103,13 +110,15 @@ export const eventEntry = (
 /**
  * A task due date as a one-day entry on the day it is due. Due dates are days, stored as UTC
  * midnight (like all-day events), so the day is the same in every time zone, as the task shows it.
+ * The title is the task's own; its ref comes after it, short inside `inProject` (the project's
+ * calendar shows its own tasks), long where projects mix.
  */
-export const taskEntry = (item: DueTask, projectSlug: string): CalendarEntry => {
+export const taskEntry = (item: DueTask, projectSlug: string, inProject = false): CalendarEntry => {
   const date = allDayDate(item.dueAt)
   return {
     id: `task:${item.id}`,
     kind: "task",
-    title: `${item.ref ?? shortTaskRef(item.number)} ${item.title}`,
+    title: item.title,
     color: TASK_COLOR,
     spansDays: true,
     allDay: true,
@@ -120,8 +129,60 @@ export const taskEntry = (item: DueTask, projectSlug: string): CalendarEntry => 
     start: item.dueAt,
     end: item.dueAt,
     location: "",
-    task: { item, projectSlug, number: String(item.number) },
+    task: {
+      item,
+      projectSlug,
+      number: String(item.number),
+      ref: inProject || item.ref === null ? shortTaskRef(item.number) : item.ref,
+    },
   }
+}
+
+/**
+ * Folds the tasks due on one day into one `due` entry when there are two or more; one task stays
+ * itself. Events are kept as they are and come first.
+ */
+export const foldDue = (entries: ReadonlyArray<CalendarEntry>): ReadonlyArray<CalendarEntry> => {
+  const byDay = new Map<string, Array<CalendarEntry>>()
+  const out: Array<CalendarEntry> = []
+  for (const entry of entries) {
+    if (entry.kind !== "task") {
+      out.push(entry)
+      continue
+    }
+    const day = byDay.get(entry.startDate)
+    if (day === undefined) byDay.set(entry.startDate, [entry])
+    else day.push(entry)
+  }
+  for (const [date, tasks] of byDay) {
+    const first = tasks[0]
+    if (first === undefined) continue
+    if (tasks.length === 1) {
+      out.push(first)
+      continue
+    }
+    out.push({
+      id: `due:${date}`,
+      kind: "due",
+      title: "",
+      color: TASK_COLOR,
+      spansDays: true,
+      allDay: true,
+      startDate: date,
+      endDate: date,
+      startMinute: 0,
+      endMinute: MINUTES_PER_DAY,
+      start: first.start,
+      end: first.end,
+      location: "",
+      tasks: tasks.toSorted(
+        (a, b) =>
+          (a.task?.ref ?? "").localeCompare(b.task?.ref ?? "", undefined, { numeric: true }) ||
+          a.title.localeCompare(b.title),
+      ),
+    })
+  }
+  return out
 }
 
 const mondayOf = (date: string) => addDays(date, 1 - isoWeekday(date))
@@ -301,7 +362,7 @@ export const layoutSpans = (
       (a, b) =>
         a.column - b.column ||
         b.span - a.span ||
-        Number(a.entry.kind === "task") - Number(b.entry.kind === "task") ||
+        Number(a.entry.kind !== "event") - Number(b.entry.kind !== "event") ||
         Number(!a.entry.allDay) - Number(!b.entry.allDay) ||
         a.entry.start.getTime() - b.entry.start.getTime(),
     )
@@ -338,17 +399,16 @@ export const instantAt = (date: string, minute: number, timeZone: string): Date 
   return fromWall(day, time, timeZone)
 }
 
-/** Minutes a new event's start rounds up to. */
-const NEW_EVENT_STEP = 30
+/** Minutes a new event's start rounds up to: the next full hour. */
+const NEW_EVENT_STEP = 60
 
 /**
- * Where a new event starts: on the day in view, at the next half hour when that day is today,
- * else at 9:00, in `timezone`.
+ * Where a new event starts: on the day in view, at the next full hour of the person's day when
+ * that day is today, else at 9:00, in `timezone` (the person's).
  */
 export const newEventStart = (day: string, now: number, timezone: string): Date => {
   const wall = wallAt(now, timezone)
   if (wall.date !== day) return fromWall(day, "09:00", timezone) ?? new Date(now)
-  const past = wall.second > 0 || now % 1000 !== 0 ? 1 : 0
-  const minute = Math.ceil((wall.hour * 60 + wall.minute + past) / NEW_EVENT_STEP) * NEW_EVENT_STEP
+  const minute = (Math.floor((wall.hour * 60 + wall.minute) / NEW_EVENT_STEP) + 1) * NEW_EVENT_STEP
   return instantAt(day, minute, timezone) ?? new Date(now)
 }

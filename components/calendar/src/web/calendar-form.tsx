@@ -67,8 +67,9 @@ export const CalendarForm = (props: {
           ...(props.projectId === undefined ? {} : { projectId: props.projectId }),
         })
       } else {
+        // An unchanged name is not sent: a project's calendar keeps following its project's name.
         await api.updateCalendar(props.calendar.id, {
-          name: state.name.trim(),
+          ...(state.name.trim() === props.calendar.name ? {} : { name: state.name.trim() }),
           color: state.color,
           version: props.calendar.version,
         })

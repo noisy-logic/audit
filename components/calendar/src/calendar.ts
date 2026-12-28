@@ -56,7 +56,49 @@ const IMPORT_MAX_EXDATES = 1_000
 /** The most items `host.items.details` reads per call. */
 const DETAILS_PER_CALL = 1_000
 
-const PROJECT_CALENDAR_COLOR = "#4f46e5"
+/**
+ * Colours project calendars take by default, the least used first, so a workspace's projects read
+ * apart in one calendar. None is red: the app keeps it for late and for danger.
+ */
+export const CALENDAR_COLORS = [
+  "#4338ca",
+  "#0d9488",
+  "#c2410c",
+  "#db2777",
+  "#0284c7",
+  "#7c3aed",
+  "#15803d",
+  "#a16207",
+] as const
+
+/**
+ * The name a project's calendar is made with. While it keeps it (or the older defaults), the list
+ * shows the project's current name, so a renamed project renames its calendar; a name a person
+ * gives it is theirs and stays.
+ */
+export const PROJECT_CALENDAR_NAME = "Project calendar"
+const FOLLOWS_PROJECT = new Set([PROJECT_CALENDAR_NAME, "Calendar"])
+/**
+ * The one colour every project calendar was made with before they had their own (and the demo
+ * data's). Nobody chose it: such calendars show a colour of `CALENDAR_COLORS` each, until someone
+ * picks one.
+ */
+const OLD_DEFAULT_COLORS = new Set(["#4f46e5", "#22aa66"])
+
+/** The least used of `CALENDAR_COLORS` among `taken`, the first of them on a tie. */
+export const nextCalendarColor = (taken: ReadonlyArray<string>): string => {
+  const uses = new Map<string, number>(CALENDAR_COLORS.map((color) => [color, 0]))
+  for (const color of taken) {
+    const key = color.toLowerCase()
+    const used = uses.get(key)
+    if (used !== undefined) uses.set(key, used + 1)
+  }
+  let best: string = CALENDAR_COLORS[0]
+  for (const color of CALENDAR_COLORS) {
+    if ((uses.get(color) ?? 0) < (uses.get(best) ?? 0)) best = color
+  }
+  return best
+}
 
 /** What an event's link kind is in core, and back. */
 const LINK_TYPES: Readonly<Record<EventLinkKind, string>> = {
@@ -373,14 +415,29 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
       allowedAmong(userId, "calendar.settings", ids),
     ])
     const projectOf = new Map(projects.map((project) => [project.id, project]))
+    // Old default colours show as the colours new project calendars would take, one after another.
+    const projectRows = rows.filter((row) => row.projectId !== null)
+    const taken = projectRows
+      .filter((row) => !OLD_DEFAULT_COLORS.has(row.color.toLowerCase()))
+      .map((row) => row.color)
+    const shownColor = new Map<string, string>()
+    for (const row of projectRows.toSorted((a, b) => a.id.localeCompare(b.id))) {
+      if (!OLD_DEFAULT_COLORS.has(row.color.toLowerCase())) continue
+      const color = nextCalendarColor(taken)
+      taken.push(color)
+      shownColor.set(row.id, color)
+    }
     return rows.flatMap((row) => {
       const found = details.get(row.id)
       if (found === undefined) return []
       const project = row.projectId === null ? undefined : projectOf.get(row.projectId)
       const frozen = project?.archived === true
+      const name = project !== undefined && FOLLOWS_PROJECT.has(row.name) ? project.name : row.name
       return [
         {
           ...summary(row, found),
+          name,
+          color: shownColor.get(row.id) ?? row.color,
           access: {
             edit: !frozen && editable.has(row.id),
             manage: !frozen && manageable.has(row.id),
@@ -438,7 +495,11 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
     return summary(found.row, found.details)
   }
 
-  const provisionProject = async (projectId: string, name: string, creatorId: string | null) => {
+  /**
+   * The calendar a new project gets: named as its project for as long as nobody renames it (the
+   * list follows the project's name), in the colour project calendars use least.
+   */
+  const provisionProject = async (projectId: string, title: string, creatorId: string | null) => {
     if (await db.projectHasCalendar(projectId)) return
     await host.transaction(async (tx) => {
       // Two deliveries of the same event wait for each other here and the second finds the first.
@@ -448,7 +509,7 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
       if (await store(tx).projectHasCalendar(projectId)) return
       const itemId = await tx.items.create(host.self, {
         type: "calendar",
-        title: name,
+        title,
         parentId: projectId,
       })
       await store(tx).insertCalendar({
@@ -456,8 +517,8 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
         projectId,
         ownerUserId: null,
         teamId: null,
-        name,
-        color: PROJECT_CALENDAR_COLOR,
+        name: PROJECT_CALENDAR_NAME,
+        color: nextCalendarColor(await store(tx).projectCalendarColors()),
       })
       if (creatorId !== null) {
         await tx.items.grant(host.self, itemId, { userId: creatorId }, "manager")

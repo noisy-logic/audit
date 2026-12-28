@@ -14,7 +14,7 @@ import { Popover } from "@audit/kit/popover"
 import { MultiSelect, Select } from "@audit/kit/select"
 import { X } from "lucide-solid"
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js"
-import { createStore } from "solid-js/store"
+import { createStore, unwrap } from "solid-js/store"
 import type {
   AttendeeInput,
   EventInput,
@@ -298,6 +298,8 @@ export type EventDraft =
       readonly allDay: boolean
       readonly calendarId?: string | undefined
       readonly link?: { readonly kind: EventLinkKind; readonly id: string } | undefined
+      /** Its times were picked on the board: they win over those of a kept draft. */
+      readonly picked?: boolean
     }
   | { readonly mode: "edit"; readonly event: EventOccurrence }
 
@@ -396,13 +398,43 @@ export const EventDialog = (props: {
   const [errors, setErrors] = createStore<{ title?: string; end?: string; form?: string }>({})
   const [busy, setBusy] = createSignal(false)
   const [asking, setAsking] = createSignal<((scope: EventScope | null) => void) | null>(null)
-  // A new draft is a new form: the description editor starts from its text.
+  /**
+   * What was typed in a new event closed without saving (Escape, Cancel, a click outside): the
+   * next new event opens with it, as New task does, until one is saved.
+   */
+  let unsaved: FormState | null = null
+  const typed = (state: FormState) =>
+    state.title.trim() !== "" ||
+    state.location.trim() !== "" ||
+    state.attendees.length > 0 ||
+    state.reminders.length > 0 ||
+    JSON.stringify(state.description ?? null).includes('"text"')
+  const close = () => {
+    if (props.draft?.mode === "new" && typed(form)) unsaved = structuredClone(unwrap(form))
+    props.onClose()
+  }
+  // A new draft is a new form, or the kept one: the description editor starts from its text.
   createEffect(
     on(
       () => props.draft,
       (draft) => {
         if (draft === null) return
-        setForm(initial(draft))
+        const fresh = initial(draft)
+        const draftKept = draft.mode === "new" ? unsaved : null
+        setForm(
+          draftKept === null
+            ? fresh
+            : draft.mode === "new" && draft.picked === true
+              ? {
+                  ...draftKept,
+                  allDay: fresh.allDay,
+                  startDate: fresh.startDate,
+                  startTime: fresh.startTime,
+                  endDate: fresh.endDate,
+                  endTime: fresh.endTime,
+                }
+              : draftKept,
+        )
         setErrors({ title: undefined, end: undefined, form: undefined })
       },
     ),
@@ -488,6 +520,14 @@ export const EventDialog = (props: {
         const created = await api.createEvent(form.calendarId, input)
         if (draft.link !== undefined)
           await api.link(created.eventId, draft.link.kind, draft.link.id)
+        unsaved = null
+        host.toast.success(
+          t("eventAdded", {
+            when: form.allDay
+              ? formatDay(form.startDate, context.locale)
+              : `${formatDay(form.startDate, context.locale)}, ${formatWallTime(form.startTime, context.locale)}`,
+          }),
+        )
       } else {
         const event = draft.event
         const before = initial(draft)
@@ -572,7 +612,7 @@ export const EventDialog = (props: {
         if (open) return
         const pending = asking()
         if (pending !== null) pending(null)
-        else props.onClose()
+        else close()
       }}
       size={asking() === null ? "lg" : "sm"}
       title={
@@ -585,7 +625,7 @@ export const EventDialog = (props: {
       description={asking() === null ? undefined : t("editRecurringDescription")}
       footer={
         <Show when={asking() === null}>
-          <Button onClick={() => props.onClose()}>{t("cancel")}</Button>
+          <Button onClick={close}>{t("cancel")}</Button>
           <Button variant="primary" type="submit" form="event-form" loading={busy()}>
             {t("save")}
           </Button>
@@ -682,7 +722,6 @@ export const EventDialog = (props: {
                 onChange={(freq) => setRecurrence({ freq: freq as RecurrenceState["freq"] })}
               />
               <Show when={form.recurrence.freq === "weekly"}>
-                together
                 <fieldset class="cal-weekdays">
                   <legend class="cal-sr">{t("onDays")}</legend>
                   <For each={WEEKDAYS}>
