@@ -29,6 +29,7 @@ import { projectSummary } from "../projects/read.ts"
 import { projectAt } from "../projects/slugs.ts"
 import { taskRef } from "@audit/domain/projects/refs"
 import { ColumnCategory } from "@audit/domain/projects/schema"
+import { describeActivity } from "./activity.ts"
 import { filterConditions, taskRows, toCards } from "./cards.ts"
 import { type TaskPageKey, TaskReads, type TaskSortField as SortField } from "./ports.ts"
 
@@ -437,9 +438,15 @@ export const taskDetail = (taskId: TaskId) =>
       me,
       entries.map((entry) => entry.reason),
     )
-    const activity = entries.map(({ reason: _stored, ...entry }, at) => {
+    const changes = yield* describeActivity(entries, row)
+    const activity = entries.map(({ reason: _stored, details: _details, ...entry }, at) => {
       const reason = reasons[at]
-      return reason === null || reason === undefined ? entry : { ...entry, reason }
+      const changed = changes[at] ?? []
+      return {
+        ...entry,
+        ...(reason === null || reason === undefined ? {} : { reason }),
+        ...(changed.length === 0 ? {} : { changes: changed }),
+      }
     })
 
     const myRole = (yield* authz.roleOn(me, taskId)) ?? "viewer"

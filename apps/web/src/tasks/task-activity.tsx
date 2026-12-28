@@ -1,8 +1,9 @@
 import type { Member } from "@audit/domain/identity/schema"
-import type { ActivityEntry } from "@audit/domain/tasks/schema"
+import type { ActivityChange, ActivityEntry, Priority } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/kit/button"
-import { formatDateTime } from "@audit/web-core/time"
-import { t } from "@lingui/core/macro"
+import { priorityNames } from "@audit/web-core/tasks/labels"
+import { formatDateTime, formatDay } from "@audit/web-core/time"
+import { plural, t } from "@lingui/core/macro"
 import ChevronDown from "lucide-solid/icons/chevron-down"
 import ChevronRight from "lucide-solid/icons/chevron-right"
 import { createSignal, createUniqueId, For, Show } from "solid-js"
@@ -30,9 +31,96 @@ const actionLabel = (action: string): string => {
   }
 }
 
+/** A calendar day as stored (`2026-12-28T00:00:00.000Z`), in the reader's words. */
+const day = (value: string) =>
+  formatDay(value.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })
+
+const list = (names: ReadonlyArray<string>) => names.join(", ")
+
+/** One change in words, after the person who made it: "moved it from To do to Done". */
+const changeText = (change: ActivityChange): ReadonlyArray<string> => {
+  const from = change.from ?? null
+  const to = change.to ?? null
+  switch (change.field) {
+    case "status":
+      return from !== null && to !== null
+        ? [t`moved it from ${from} to ${to}`]
+        : to !== null
+          ? [t`moved it to ${to}`]
+          : [t`moved the task`]
+    case "title":
+      return [t`renamed it from “${from ?? ""}” to “${to ?? ""}”`]
+    case "priority": {
+      const names = priorityNames()
+      const name = (value: string | null) => names[(value ?? "none") as Priority] ?? value ?? ""
+      return [t`changed the priority from ${name(from)} to ${name(to)}`]
+    }
+    case "parent":
+      return change.hidden === true
+        ? [t`changed the parent task`]
+        : to === null
+          ? [t`took it out of ${from ?? ""}`]
+          : [t`made it a subtask of ${to}`]
+    case "dueAt":
+      return to === null
+        ? [t`removed the due date`]
+        : from === null
+          ? [t`set the due date to ${day(to)}`]
+          : [t`moved the due date from ${day(from)} to ${day(to)}`]
+    case "startAt":
+      return to === null
+        ? [t`removed the start date`]
+        : from === null
+          ? [t`set the start date to ${day(to)}`]
+          : [t`moved the start date from ${day(from)} to ${day(to)}`]
+    case "estimate":
+      return to === null ? [t`removed the estimate`] : [t`set the estimate to ${to}`]
+    case "description":
+      return [t`edited the description`]
+    case "assignees":
+    case "labels":
+    case "tags": {
+      const added = change.added ?? []
+      const removed = change.removed ?? []
+      const say = {
+        assignees: {
+          added: (names: string) => t`assigned ${names}`,
+          removed: (names: string) => t`unassigned ${names}`,
+        },
+        labels: {
+          added: (names: string, count: number) =>
+            plural(count, { one: `added the label ${names}`, other: `added the labels ${names}` }),
+          removed: (names: string, count: number) =>
+            plural(count, {
+              one: `removed the label ${names}`,
+              other: `removed the labels ${names}`,
+            }),
+        },
+        tags: {
+          added: (names: string) => t`added ${names}`,
+          removed: (names: string) => t`removed ${names}`,
+        },
+      }[change.field]
+      const shown = (names: ReadonlyArray<string>) =>
+        change.field === "tags" ? list(names.map((tag) => `#${tag}`)) : list(names)
+      return [
+        ...(added.length > 0 ? [say.added(shown(added), added.length)] : []),
+        ...(removed.length > 0 ? [say.removed(shown(removed), removed.length)] : []),
+      ]
+    }
+  }
+}
+
+/** What an entry did: its changes in words, else what kind of entry it is. */
+const entryText = (entry: ActivityEntry) => {
+  const parts = (entry.changes ?? []).flatMap(changeText)
+  return parts.length > 0 ? parts.join("; ") : actionLabel(entry.action)
+}
+
 /**
  * What happened to the task, newest first, under the comments and folded: it is looked up rarely.
- * A component's change says why, as the server lets the reader see it.
+ * Each entry says what changed, from what to what, by name; a component's change says why, as the
+ * server lets the reader see it.
  */
 const TaskActivity = (props: {
   entries: ReadonlyArray<ActivityEntry>
@@ -72,7 +160,7 @@ const TaskActivity = (props: {
                       </span>
                     )}
                   </Show>
-                  <span>{actionLabel(entry.action)}</span>
+                  <span dir="auto">{entryText(entry)}</span>
                   <Show when={entry.reason}>
                     {(reason) => (
                       <span class="text-fg-subtle" dir="auto">
