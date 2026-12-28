@@ -173,9 +173,12 @@ export const BoardColumn = (props: BoardColumnProps) => {
         <Show when={props.note}>
           <p class="-mt-1 shrink-0 px-3 pb-1.5 text-xs text-fg-subtle">{props.note}</p>
         </Show>
+        {/* Not a tab stop of its own (Chrome makes a scroller one when nothing in it is): the arrow
+            keys move between the cards, and the column scrolls with them. */}
         <div
           ref={(element) => props.scrollRef?.(element)}
-          class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-y-auto px-2 pt-0.5 pb-2"
+          tabIndex={-1}
+          class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-y-auto px-2 pt-0.5 pb-2 outline-none"
         >
           <Show
             when={props.count > 0}
@@ -423,7 +426,7 @@ export const BoardCard = (props: BoardCardProps) => {
 }
 
 const cardTitle =
-  "rounded-sm wrap-anywhere outline-none after:absolute after:-inset-0.5 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-focus"
+  "rounded-sm wrap-break-word outline-none after:absolute after:-inset-0.5 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-focus"
 
 /** Where a dragged card will land: a 2 px accent line with a dot at its start. */
 export const DropIndicator = (props: { class?: string }) => (

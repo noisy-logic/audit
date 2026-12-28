@@ -6,9 +6,7 @@ import { DateField } from "@audit/kit/date"
 import { Dialog } from "@audit/kit/dialog"
 import { Field, Input } from "@audit/kit/field"
 import { Select } from "@audit/kit/select"
-import { announce } from "@audit/web-core/announce"
 import { callApi } from "@audit/web-core/api"
-import { shortTaskRef } from "@audit/domain/projects/refs"
 import { formatLongDay } from "@audit/web-core/time"
 import { i18n } from "@audit/web-core/i18n"
 import { fromDayString } from "@audit/web-core/tasks/dates"
@@ -136,7 +134,7 @@ export const NewTaskDialog = (props: {
           },
         }),
       )
-      announce(t`Added ${shortTaskRef(task.number)}: ${task.title}`)
+      // The page says it was added (a notice with Open, or the card shown), once.
       clear()
       await queryClient.invalidateQueries({ queryKey: ["board", props.boardId, "view"] })
       props.onOpenChange(false)

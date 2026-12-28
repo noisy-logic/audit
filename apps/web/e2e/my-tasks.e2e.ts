@@ -109,7 +109,7 @@ test("switching to the list puts it in the address and is remembered", async ({ 
   await layout(page, "List")
   await expect(page).toHaveURL(/layout=list/)
   const table = page.getByRole("table", { name: "My tasks", exact: true })
-  await expect(table.getByRole("button", { name: title, exact: true })).toBeVisible()
+  await expect(table.getByRole("link", { name: title, exact: true })).toBeVisible()
   await expect(table.getByRole("cell", { name: "To do", exact: true })).toBeVisible()
 
   // Opened again without the layout in the address: the list, as last chosen.
@@ -167,7 +167,7 @@ test("each filter narrows My tasks on the server", async ({ page, browser }) => 
       const table = page.getByRole("table", { name: "My tasks", exact: true })
       for (const title of titles)
         await expect(
-          table.getByRole("button", { name: `${stamp} ${title}`, exact: true }),
+          table.getByRole("link", { name: `${stamp} ${title}`, exact: true }),
         ).toBeVisible()
       await expect(table.getByRole("row")).toHaveCount(titles.length + 1)
     }
@@ -346,8 +346,8 @@ test("at phone width the board and the list fit, and the list still opens a task
 
   await page.goto(`/my-tasks?projectId=${where.id}&layout=list`)
   const table = page.getByRole("table", { name: "My tasks", exact: true })
-  await expect(table.getByRole("button", { name: title, exact: true })).toBeVisible()
+  await expect(table.getByRole("link", { name: title, exact: true })).toBeVisible()
   expect(await overflow()).toBeLessThanOrEqual(375)
-  await table.getByRole("button", { name: title, exact: true }).click()
+  await table.getByRole("link", { name: title, exact: true }).click()
   await expect(page.getByRole("dialog", { name: new RegExp(title) })).toBeVisible()
 })

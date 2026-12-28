@@ -7,9 +7,7 @@ import { t } from "@lingui/core/macro"
 import type { QueryClient, QueryKey } from "@tanstack/query-core"
 import type { BoardId, ColumnId, LabelId, TaskId, UserId } from "@audit/domain/ids"
 import type { BoardView, ListTasksQuery, Priority, TaskCard } from "@audit/domain/tasks/schema"
-import { announce } from "../announce.ts"
 import { callApi } from "../api.ts"
-import { shortTaskRef } from "@audit/domain/projects/refs"
 import { errorKind } from "../errors.ts"
 import { fetchColumnPage, keys } from "../queries.ts"
 import { mutationOptions } from "../query.ts"
@@ -100,6 +98,7 @@ export type BulkAction =
       readonly _tag: "label"
       readonly taskIds: ReadonlyArray<TaskId>
       readonly add: ReadonlyArray<LabelId>
+      readonly remove: ReadonlyArray<LabelId>
     }
   | { readonly _tag: "delete"; readonly taskIds: ReadonlyArray<TaskId> }
 
@@ -254,7 +253,11 @@ export const bulkActionMutation = (queryClient: QueryClient, boardId: BoardId | 
         case "label":
           return callApi((api) =>
             api.tasks.bulkLabel({
-              payload: { taskIds: [...action.taskIds], add: [...action.add], remove: [] },
+              payload: {
+                taskIds: [...action.taskIds],
+                add: [...action.add],
+                remove: [...action.remove],
+              },
             }),
           )
         case "delete":
@@ -288,12 +291,8 @@ export const createTaskMutation = (queryClient: QueryClient, boardId: BoardId) =
   mutationOptions({
     mutationFn: ({ title, columnId }: NewTaskInput) =>
       callApi((api) => api.tasks.create({ params: { boardId }, payload: { title, columnId } })),
-    onSuccess: async (task) => {
-      // Quick add keeps focus in its field: the new card appearing elsewhere needs saying.
-      // On its board, inside its project: by number, as the board's other messages say it.
-      announce(t`Added ${shortTaskRef(task.number)}: ${task.title}`)
-      await syncBoardCard(queryClient, boardId, task.id)
-    },
+    // The board says it was added, once it knows whether the card shows (`showAdded`).
+    onSuccess: (task) => syncBoardCard(queryClient, boardId, task.id),
     onError: (_error, { title }) => {
       toast({ tone: "error", title: t`Could not create the task.`, description: title })
     },

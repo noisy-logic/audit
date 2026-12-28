@@ -141,6 +141,9 @@ export const createBoardDialogs = (options: {
       })
       return
     }
+    // Quick add keeps focus in its field: the new card appearing elsewhere needs saying. On its
+    // board, inside its project: by number, as the board's other messages say it.
+    announce(t`Added ${shortTaskRef(task.number)}: ${task.title}`)
     options.selection.reveals.get(column)?.(task.id)
     options.selection
       .board()

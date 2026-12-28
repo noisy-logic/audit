@@ -16,7 +16,7 @@ import { toast } from "@audit/web-core/toast"
 import type { TaskCard } from "@audit/domain/tasks/schema"
 import type { MenuEntry } from "@audit/kit/menu"
 import { t } from "@lingui/core/macro"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/solid-query"
 import Group from "lucide-solid/icons/group"
 import List from "lucide-solid/icons/list"
 import Plus from "lucide-solid/icons/plus"
@@ -197,9 +197,31 @@ const ListScreen = (
       ],
     },
   ]
+  // Tasks of the project's other boards: their columns too, asked for once such a row is in.
+  const otherBoards = createMemo(
+    () => [
+      ...new Set(
+        rows
+          .rows()
+          .map((task) => task.boardId)
+          .filter((board) => board !== props.boardId),
+      ),
+    ],
+    undefined,
+    { equals: (a, b) => a.length === b.length && a.every((board, at) => board === b[at]) },
+  )
+  const otherColumns = useQueries(() => ({
+    queries: otherBoards().map((board) => boardColumnsQuery(board)),
+  }))
   const columnNames = createMemo(
     () =>
-      new Map((columns.data?.columns ?? []).map((column) => [column.id as string, column.name])),
+      new Map(
+        [columns, ...otherColumns].flatMap((board) =>
+          board.isSuccess
+            ? board.data.columns.map((column) => [column.id as string, column.name] as const)
+            : [],
+        ),
+      ),
   )
   const memberNames = createMemo(
     () =>
@@ -413,6 +435,7 @@ const ListScreen = (
         onDelete={(ids, label) => deleteTasksLater(queryClient, ids, label)}
         editable={editable()}
         labels={labels.data}
+        unit="row"
       />
       {panel.element}
       {views.element}

@@ -28,6 +28,8 @@ export type MenuEntry =
   | {
       type: "checkbox"
       label: string
+      /** A swatch before the label (a label's colour), as `#rrggbb`. */
+      color?: string
       checked: boolean
       onChange: (checked: boolean) => void
       disabled?: boolean
@@ -112,6 +114,15 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
                     <Check size={16} aria-hidden="true" />
                   </P.ItemIndicator>
                 </span>
+                <Show when={box().color}>
+                  {(color) => (
+                    <span
+                      class="size-2.5 shrink-0 rounded-full ring-1 ring-line forced-colors:hidden"
+                      style={{ "background-color": color() }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </Show>
                 <span class="min-w-0 flex-1 truncate">{box().label}</span>
               </P.CheckboxItem>
             )}
