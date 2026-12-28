@@ -27,6 +27,7 @@ import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import KeyRound from "lucide-solid/icons/key-round"
 import { createSignal, createUniqueId, For, lazy, Match, Show, Suspense, Switch } from "solid-js"
 import { applyChange, SettingsScreen, usePending } from "./frame.tsx"
+import { signInName } from "./sign-in-name.ts"
 
 /** The QR code and its library load only on the step that shows them. */
 const TotpQr = lazy(() => import("./totp-qr.tsx"))
@@ -59,7 +60,7 @@ export const SecurityPage = () => {
                 description={t`Your password and second factor are managed by your sign-in provider.`}
               >
                 <SettingsRow label={t`Provider`}>
-                  <span class="text-base text-fg">{own().provider}</span>
+                  <span class="text-base text-fg">{signInName(own().provider)}</span>
                 </SettingsRow>
               </SettingsSection>
             }
@@ -580,7 +581,7 @@ const IdentitiesSection = (props: { security: OwnSecurity | undefined }) => {
         label={t`Connected accounts`}
         rows={identities.isPending ? undefined : (identities.data ?? [])}
         rowId={(link) => link.id}
-        rowLabel={(link) => link.provider}
+        rowLabel={(link) => signInName(link.provider)}
         phone="stack"
         columns={[
           {
@@ -588,7 +589,7 @@ const IdentitiesSection = (props: { security: OwnSecurity | undefined }) => {
             header: t`Sign-in`,
             cell: (link) => (
               <span class="flex items-center gap-2">
-                <span>{link.provider}</span>
+                <span>{signInName(link.provider)}</span>
                 <Show when={link.provider === props.security?.provider}>
                   <Badge>{t`In use`}</Badge>
                 </Show>

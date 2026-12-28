@@ -47,6 +47,8 @@ export const AdminMembersPage = () => {
   const [channelsOf, setChannelsOf] = createSignal<Member>()
   const [notesOf, setNotesOf] = createSignal<Member>()
   const [accessOf, setAccessOf] = createSignal<Member>()
+  // Closed by `open`, not by unmounting: the dialog then gives focus back to the row's menu.
+  const [accessOpen, setAccessOpen] = createSignal(false)
 
   const rows = createMemo(() => {
     const words = search().trim().toLowerCase()
@@ -59,7 +61,13 @@ export const AdminMembersPage = () => {
   })
 
   const menu = (member: Member) => [
-    { label: t`Access and sign-in`, onSelect: () => setAccessOf(member) },
+    {
+      label: t`Access and sign-in`,
+      onSelect: () => {
+        setAccessOpen(true)
+        setAccessOf(member)
+      },
+    },
     { type: "separator" as const },
     ...actionEntries(
       entityActions(
@@ -211,10 +219,14 @@ export const AdminMembersPage = () => {
         <Show when={notesOf()}>
           {(member) => <MemberNotes member={member()} onClose={() => setNotesOf(undefined)} />}
         </Show>
-        <Show when={accessOf()}>
+        <Show when={accessOf()} keyed>
           {(member) => (
             <Suspense>
-              <MemberAccess member={member()} onClose={() => setAccessOf(undefined)} />
+              <MemberAccess
+                member={member}
+                open={accessOpen()}
+                onClose={() => setAccessOpen(false)}
+              />
             </Suspense>
           )}
         </Show>

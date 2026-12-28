@@ -41,6 +41,11 @@ type FrameProps = {
    * Escape, the close button or a click outside ask before throwing typed text away.
    */
   keepsDraft?: boolean
+  /**
+   * Opening starts on the title: for a dialog read before it is acted on, whose first control
+   * would change something at once (removing a sign-in).
+   */
+  startOnTitle?: boolean
 }
 
 /** The text in a dialog's fields, to tell whether something was typed since it opened. */
@@ -157,16 +162,17 @@ const Frame = (props: FrameProps) => {
     })
     onCleanup(stop)
   }
-  // Opening starts on the field marked `data-autofocus` (the one to fill when a choice comes
-  // before it), else the first field of the body, else on the footer's first button (Cancel in a
-  // confirmation), never on the header's close button.
+  // Opening starts on the title when asked, else on the field marked `data-autofocus` (the one to
+  // fill when a choice comes before it), else the first field of the body, else on the footer's
+  // first button (Cancel in a confirmation), never on the header's close button.
   const focusFirst = (event: Event) => {
-    const target =
-      body?.querySelector<HTMLElement>("[data-autofocus]:not(:disabled)") ??
-      body?.querySelector<HTMLElement>(
-        "input:not([type=hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [contenteditable=true], button:not(:disabled), [tabindex='0']",
-      ) ??
-      footer?.querySelector<HTMLElement>("button:not(:disabled)")
+    const target = props.startOnTitle
+      ? document.getElementById(titleId)
+      : (body?.querySelector<HTMLElement>("[data-autofocus]:not(:disabled)") ??
+        body?.querySelector<HTMLElement>(
+          "input:not([type=hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), [contenteditable=true], button:not(:disabled), [tabindex='0']",
+        ) ??
+        footer?.querySelector<HTMLElement>("button:not(:disabled)"))
     typedAtOpen = typedIn(body)
     if (target === null || target === undefined) return
     event.preventDefault()
@@ -211,7 +217,11 @@ const Frame = (props: FrameProps) => {
             <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-surface ring-1 ring-fill short:flex-none short:overflow-visible">
               <header class="flex shrink-0 items-start gap-3 px-4.5 pt-4 pb-2">
                 <div class="min-w-0 flex-1">
-                  <Base.Title id={titleId} class="text-xl font-semibold text-fg-strong">
+                  <Base.Title
+                    id={titleId}
+                    tabIndex={props.startOnTitle ? -1 : undefined}
+                    class="text-xl font-semibold text-fg-strong outline-none"
+                  >
                     {props.title}
                   </Base.Title>
                   <Show when={props.description}>

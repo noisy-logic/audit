@@ -68,6 +68,14 @@ test("a member's access and sign-ins open from their row; a sign-in is linked by
   const dialog = page.getByRole("dialog", { name: `Access and sign-in of ${someone.name}` })
   await expect(dialog.getByRole("list", { name: "Permissions" })).toBeVisible()
   await expect(dialog.getByText("No component acts for them.")).toBeVisible()
+  // Opening starts on the title, never on a button that changes something at once.
+  await expect(
+    dialog.getByRole("heading", { name: `Access and sign-in of ${someone.name}` }),
+  ).toBeFocused()
+  // The only sign-in cannot be removed: the row says how to shut them out instead.
+  const password = dialog.getByRole("listitem").filter({ hasText: "Email and password" })
+  await expect(password).toContainText("Their only sign-in. To shut them out, deactivate them.")
+  await expect(password.getByRole("button", { name: /^Remove/ })).toHaveCount(0)
 
   const subject = unique("subject").replaceAll(" ", "-")
   await dialog.getByRole("button", { name: "Link a sign-in", exact: true }).click()
@@ -88,7 +96,18 @@ test("a member's access and sign-ins open from their row; a sign-in is linked by
   await confirmIfAsked()
   const link = dialog.getByRole("listitem").filter({ hasText: subject })
   await expect(link).toContainText("By an admin")
-  await link.getByRole("button", { name: "Remove", exact: true }).click()
+  await link.getByRole("button", { name: "Remove oidc", exact: true }).click()
+  // Removing asks first and names what is lost.
+  const ask = page.getByRole("alertdialog", { name: "Remove this sign-in?" })
+  await expect(ask).toContainText(`${someone.name} can no longer sign in through oidc`)
+  await ask.getByRole("button", { name: "Remove sign-in", exact: true }).click()
   await confirmIfAsked()
   await expect(link).toHaveCount(0)
+  // Its row is gone and the one left has nothing to press: focus goes to the section's heading.
+  await expect(dialog.getByRole("heading", { name: "Sign-ins", exact: true })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+  await expect(
+    page.getByRole("button", { name: `More actions: ${someone.name}`, exact: true }),
+  ).toBeFocused()
 })
