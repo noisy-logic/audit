@@ -229,12 +229,14 @@ const ListRow = (props: {
     class="cal-agenda-row"
   >
     <span class="cal-dot" aria-hidden="true" />
-    <span class="cal-agenda-time">{rowTime(props.board, props.entry)}</span>
+    {/* Spaces between the parts: their text reads as words, as their name says them. */}
+    <span class="cal-agenda-time">{rowTime(props.board, props.entry)}</span>{" "}
     <span class="cal-agenda-title" dir="auto">
       {props.entry.title}
-    </span>
+    </span>{" "}
     <TaskRef entry={props.entry} />
     <Show when={props.entry.location !== ""}>
+      {" "}
       <span class="cal-agenda-place">{props.entry.location}</span>
     </Show>
   </Chip>
