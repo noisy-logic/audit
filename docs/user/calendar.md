@@ -27,8 +27,11 @@ and **Delete**. Deleting a calendar deletes its events with it.
   the same time of day in its own time zone, also across daylight saving time.
 - **Changing one occurrence**: you choose whether the change is for **This event**, **This and
   following events** or **All occurrences**. Deleting asks the same.
-- **Links**: an event can link to tasks, docs and chat threads. People see only the links to items
-  they may open. In a doc, `[[Event title]]` links to an event and `![[Event title]]` embeds it.
+- **Links**: an event can link to tasks, docs and chat threads. **Link a task or doc**, in the
+  event's form and in its details, searches what you may open; a link opens its item, and **×**
+  removes it. The task or doc lists the event under what links to it. People see only the links to
+  items they may open. In a doc, `[[Event title]]` links to an event and `![[Event title]]` embeds
+  it.
 - Events show in search, by their title, description and location, for everyone who may see them.
 
 ## Finding your way

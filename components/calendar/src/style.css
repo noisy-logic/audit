@@ -1176,7 +1176,8 @@
 }
 
 /* "Schedule an event" as the panel's other "+ Add …" rows: full width, 34 px, 14 px, subtle. */
-.cal-section > .cal-add-row {
+.cal-section > .cal-add-row,
+.cal-link-add {
   justify-content: flex-start;
   height: 34px;
   padding-inline: 4px;
@@ -1184,6 +1185,12 @@
   line-height: var(--text-base--line-height);
   font-weight: var(--font-weight-normal);
   color: var(--fg-subtle);
+}
+
+/* "Link a task or doc" under the links: as wide as its words, its icon in line with their kinds. */
+.cal-link-add {
+  align-self: flex-start;
+  margin-inline-start: -4px;
 }
 
 /* A day's list, from "12 due" or "+N more": its rows as the agenda's. */

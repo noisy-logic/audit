@@ -9,16 +9,17 @@ import { Button } from "@audit/kit/button"
 import { SegmentedControl } from "@audit/kit/choice"
 import { Dialog } from "@audit/kit/dialog"
 import { Copy, Pencil, Trash2 } from "lucide-solid"
-import { createSignal, For, type JSX, Show } from "solid-js"
-import type { EventOccurrence, EventScope, ResponseStatus } from "../types.ts"
-import { eventWrites } from "./actions.ts"
-import { keys } from "./api.ts"
+import { createEffect, createSignal, For, type JSX, on, Show } from "solid-js"
+import type { EventLink, EventOccurrence, EventScope, ResponseStatus } from "../types.ts"
+import { eventWrites, refusal } from "./actions.ts"
+import { calendarApi, keys } from "./api.ts"
 import { createQuery, fetchInvitable, useCalendar } from "./app.tsx"
 import { whenText } from "./cards.tsx"
 import { allDayDate, parseRecurrence } from "./dates.ts"
 import { answerKey, ScopeDialog } from "./event-form.tsx"
 import { formatLead } from "./format.ts"
 import { ItemActions } from "./item-actions.tsx"
+import { LinkButton, LinkedItems } from "./links.tsx"
 import { fetchRange } from "./model.ts"
 
 const Row = (props: { readonly label: string; readonly children: JSX.Element }) => (
@@ -54,6 +55,28 @@ export const EventFacts = (props: { readonly event: EventOccurrence }) => {
     return rule.freq === "none" ? null : rule.freq === "custom" ? props.event.rrule : t(rule.freq)
   }
   const writes = eventWrites({ host, client: context.queryClient, t })
+  // Linked and unlinked here at once: the dialog shows the event as it was opened, so its links
+  // follow what this view did until it is opened again.
+  const [links, setLinks] = createSignal<ReadonlyArray<EventLink>>(props.event.links)
+  createEffect(
+    on(
+      () => props.event,
+      (event) => setLinks(event.links),
+      { defer: true },
+    ),
+  )
+  const relink = async (link: EventLink, linked: boolean) => {
+    const before = links()
+    setLinks(linked ? [...before, link] : before.filter((other) => other.id !== link.id))
+    try {
+      const api = calendarApi(host)
+      await (linked ? api.link : api.unlink)(props.event.eventId, link.kind, link.id)
+      await context.queryClient.invalidateQueries({ queryKey: keys.events })
+    } catch (error) {
+      setLinks(before)
+      host.toast.error(refusal(t, error))
+    }
+  }
   return (
     <div class="cal-details">
       <dl class="cal-detail-list">
@@ -120,32 +143,12 @@ export const EventFacts = (props: { readonly event: EventOccurrence }) => {
               .join(", ")}
           </Row>
         </Show>
-        <Show when={props.event.links.length > 0}>
+        <Show when={links().length > 0 || app.canEdit(props.event)}>
           <Row label={t("linked")}>
-            <ul class="cal-links">
-              <For each={props.event.links}>
-                {(link) => (
-                  <li>
-                    <span class="cal-muted">{t(link.kind)}</span>
-                    <Show
-                      when={link.kind === "task"}
-                      fallback={<span class="cal-link-title">{link.title}</span>}
-                    >
-                      <a
-                        class="cal-link-title cal-link"
-                        href={`/t/${link.id}`}
-                        onClick={(event) => {
-                          event.preventDefault()
-                          context.open(`/t/${link.id}`)
-                        }}
-                      >
-                        {link.title}
-                      </a>
-                    </Show>
-                  </li>
-                )}
-              </For>
-            </ul>
+            <Show when={app.canEdit(props.event)} fallback={<LinkedItems links={links()} />}>
+              <LinkedItems links={links()} onRemove={(link) => void relink(link, false)} />
+              <LinkButton links={links()} onPick={(link) => void relink(link, true)} />
+            </Show>
           </Row>
         </Show>
       </dl>
