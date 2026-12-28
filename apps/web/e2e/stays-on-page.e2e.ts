@@ -204,3 +204,27 @@ test("an inbox item opened beside the list keeps the list", async ({ page, brows
     await someone.context.close()
   }
 })
+
+test("a page once drawn stays while the rest of it loads", async ({ page }) => {
+  await watchSuspends(page)
+  // Answers at different times, as on a busy server: some parts are asked for after the page.
+  let requests = 0
+  await page.route("**/api/**", async (route) => {
+    const wait = 200 + (requests++ % 5) * 200
+    await new Promise((resolve) => setTimeout(resolve, wait))
+    await route.fallback()
+  })
+  const project = await createProject(page.request, "Stays drawn")
+  await createTask(page.request, project, unique("Stays"))
+  for (const path of [
+    `/p/${project.slug}/board`,
+    `/p/${project.slug}/list`,
+    "/admin/roles",
+    "/admin/components",
+  ]) {
+    await page.goto(path)
+    await expect(page.getByRole("main")).toBeVisible()
+    await page.waitForTimeout(4_000)
+    expect(await takeSuspends(page), path).toEqual([])
+  }
+})

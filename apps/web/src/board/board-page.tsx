@@ -17,6 +17,7 @@ import { projectRights, ProjectSkeleton, useProject } from "../projects/project-
 import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { usePaletteCommands } from "../shell/palette.tsx"
+import { StayShown } from "../lib/stay-shown.tsx"
 import { useBoardData, type BoardScope } from "./board-data.ts"
 import { createBoardDialogs } from "./board-dialogs.tsx"
 import { BoardGrid } from "./board-grid.tsx"
@@ -67,12 +68,14 @@ export const BoardPage = (props: BoardPageProps) => {
       {(boardId) => (
         // Solid Query suspends while the board first loads: its outline shows meanwhile.
         <Suspense fallback={<ProjectSkeleton />}>
-          <BoardScreen
-            {...props}
-            project={project()}
-            boardId={boardId as BoardId}
-            onTitle={setOpenTitle}
-          />
+          <StayShown>
+            <BoardScreen
+              {...props}
+              project={project()}
+              boardId={boardId as BoardId}
+              onTitle={setOpenTitle}
+            />
+          </StayShown>
         </Suspense>
       )}
     </Show>

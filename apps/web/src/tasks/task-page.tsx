@@ -9,6 +9,7 @@ import { boardColumnsQuery } from "../board/columns-query.ts"
 import { useProject } from "../projects/project-context.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
+import { StayShown } from "../lib/stay-shown.tsx"
 import { TaskDetailView } from "./task-detail.tsx"
 import { createEffect, createSignal, onCleanup, Suspense } from "solid-js"
 import { TaskLoader, TaskSkeleton } from "./task-loader.tsx"
@@ -55,23 +56,25 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
       </h1>
       {/* Solid Query suspends while the task first loads: its outline shows meanwhile. */}
       <Suspense fallback={<TaskSkeleton />}>
-        <TaskLoader project={project()} number={props.number}>
-          {(task) => {
-            createEffect(() => setTitle(task().title))
-            onCleanup(() => setTitle(""))
-            return (
-              <TaskDetailView
-                task={task()}
-                layout="page"
-                projectWritable={project().status === "active"}
-                members={members.data ?? []}
-                labels={labels.data ?? []}
-                columns={board.data?.columns ?? []}
-                comment={props.comment}
-              />
-            )
-          }}
-        </TaskLoader>
+        <StayShown>
+          <TaskLoader project={project()} number={props.number}>
+            {(task) => {
+              createEffect(() => setTitle(task().title))
+              onCleanup(() => setTitle(""))
+              return (
+                <TaskDetailView
+                  task={task()}
+                  layout="page"
+                  projectWritable={project().status === "active"}
+                  members={members.data ?? []}
+                  labels={labels.data ?? []}
+                  columns={board.data?.columns ?? []}
+                  comment={props.comment}
+                />
+              )
+            }}
+          </TaskLoader>
+        </StayShown>
       </Suspense>
     </div>
   )

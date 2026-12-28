@@ -13,6 +13,7 @@ import { createEffect, Match, Suspense, Switch, untrack } from "solid-js"
 import { boardColumnsQuery } from "../board/columns-query.ts"
 import { usePageTitle } from "../shell/page-title.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
+import { StayShown } from "../lib/stay-shown.tsx"
 import { TaskDetailView } from "./task-detail.tsx"
 import { TaskSkeleton } from "./task-loader.tsx"
 
@@ -84,35 +85,37 @@ export const TaskByIdPage = (props: { taskId: string; comment?: string }) => {
         {name()}
       </h1>
       <Suspense fallback={<TaskSkeleton />}>
-        <Switch>
-          <Match when={shown()}>
-            {(found) => (
-              <TaskDetailView
-                task={found()}
-                layout="page"
-                // Whether the project is archived is not this person's to know: the server
-                // refuses a change it does not allow.
-                projectWritable
-                members={members.data ?? []}
-                labels={labels.data ?? []}
-                columns={board.data?.columns ?? []}
-                comment={props.comment}
-              />
-            )}
-          </Match>
-          <Match when={task.isError}>
-            <div role="alert" class="flex flex-col items-center gap-2 py-8 text-center text-base">
-              <p class="text-fg-subtle">
-                {missing()
-                  ? t`Task not found.`
-                  : t`The task could not load. Check your connection.`}
-              </p>
-            </div>
-          </Match>
-          <Match when={true}>
-            <TaskSkeleton />
-          </Match>
-        </Switch>
+        <StayShown>
+          <Switch>
+            <Match when={shown()}>
+              {(found) => (
+                <TaskDetailView
+                  task={found()}
+                  layout="page"
+                  // Whether the project is archived is not this person's to know: the server
+                  // refuses a change it does not allow.
+                  projectWritable
+                  members={members.data ?? []}
+                  labels={labels.data ?? []}
+                  columns={board.data?.columns ?? []}
+                  comment={props.comment}
+                />
+              )}
+            </Match>
+            <Match when={task.isError}>
+              <div role="alert" class="flex flex-col items-center gap-2 py-8 text-center text-base">
+                <p class="text-fg-subtle">
+                  {missing()
+                    ? t`Task not found.`
+                    : t`The task could not load. Check your connection.`}
+                </p>
+              </div>
+            </Match>
+            <Match when={true}>
+              <TaskSkeleton />
+            </Match>
+          </Switch>
+        </StayShown>
       </Suspense>
     </div>
   )

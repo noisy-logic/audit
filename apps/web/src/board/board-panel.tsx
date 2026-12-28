@@ -32,6 +32,7 @@ import type * as DetailModule from "../tasks/task-detail.tsx"
 import type { TaskDetailProps } from "../tasks/task-detail.tsx"
 import type * as PresenceModule from "./presence.tsx"
 import { TaskLoader, TaskSkeleton } from "../tasks/task-loader.tsx"
+import { StayShown } from "../lib/stay-shown.tsx"
 import { scrollMotion, type BoardSelection, type LaneData } from "./board-selection.ts"
 import { boardColumnsQuery } from "./columns-query.ts"
 
@@ -432,7 +433,7 @@ export const createBoardPanel = (options: {
             </Show>
           }
         >
-          {(key) => shown.body(key, setLoadedTitle)}
+          {(key) => <StayShown>{shown.body(key, setLoadedTitle)}</StayShown>}
         </Show>
       </Suspense>
     </SidePanel>

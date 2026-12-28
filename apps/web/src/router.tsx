@@ -1,6 +1,7 @@
 import { createQueryClient } from "@audit/web-core/query-client"
 import { discardPreloaded, HELD_MS } from "@audit/web-core/preload"
 import { createRouter } from "@tanstack/solid-router"
+import { stayShown } from "./lib/stay-shown.tsx"
 import { NotFoundPage, RouteError } from "./shell/route-states.tsx"
 import { routeTree } from "./routeTree.gen.ts"
 
@@ -22,6 +23,17 @@ export const router = createRouter({
   scrollRestoration: true,
   scrollToTopSelectors: ["#main"],
 })
+
+// Every page, once drawn, stays while parts of it load.
+for (const route of Object.values(router.routesById)) {
+  const Page = route.options.component
+  if (Page === undefined) continue
+  // With what the router reads from it (`preload`, for a page whose code is its own chunk).
+  route.options.component = Object.assign((props: object) => {
+    stayShown()
+    return <Page {...props} />
+  }, Page)
+}
 
 // What the boot script started serves the first page load only: the answers it did not use go a
 // moment after the route resolved (its parts ask for their own reads as they mount, the frame's
