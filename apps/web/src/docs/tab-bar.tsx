@@ -101,12 +101,18 @@ export const TabBar = (props: TabBarProps) => {
     return null
   }
 
+  // The open tab in view. On a first load the strip is drawn before its page is on the screen,
+  // and nothing off the screen scrolls: it waits until it is there.
   createEffect(() => {
     const id = props.active()
     if (id === undefined) return
-    requestAnimationFrame(() =>
-      elements.get(id)?.scrollIntoView({ block: "nearest", inline: "nearest" }),
-    )
+    const reveal = () => {
+      const element = elements.get(id)
+      if (element === undefined || props.active() !== id) return
+      if (element.isConnected) element.scrollIntoView({ block: "nearest", inline: "nearest" })
+      else requestAnimationFrame(reveal)
+    }
+    requestAnimationFrame(reveal)
   })
 
   const onMove = (event: PointerEvent) => {
