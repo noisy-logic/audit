@@ -1,4 +1,7 @@
+import type { EntityType } from "@audit/domain/entity"
+import type { ProjectId } from "@audit/domain/ids"
 import { displayTaskRef } from "@audit/domain/projects/refs"
+import type { Icon } from "@audit/kit/button"
 import { projectSlugFromPath } from "@audit/web-core/navigation"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { CommandPalette, type CommandGroup, type CommandItem } from "@audit/kit/command"
@@ -17,8 +20,6 @@ import { i18n } from "@audit/web-core/i18n"
 import { sharesName } from "@audit/web-core/projects/names"
 import { t } from "@lingui/core/macro"
 import { useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
-import CircleCheck from "lucide-solid/icons/circle-check"
-import FileText from "lucide-solid/icons/file-text"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Puzzle from "lucide-solid/icons/puzzle"
 import History from "lucide-solid/icons/rotate-ccw-clock"
@@ -26,6 +27,7 @@ import Search from "lucide-solid/icons/search"
 import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { usePaletteOpen } from "../lib/reactive.ts"
+import { typeIcon, typeLabel } from "../search/search-labels.ts"
 import { hasScreen, searchableTypes } from "./nav.ts"
 
 /** Commands the open page offers in the palette ("Create task" on a board). */
@@ -40,6 +42,9 @@ export const usePaletteCommands = (commands: Accessor<ReadonlyArray<CommandItem>
 }
 
 const HIT = "hit:"
+
+/** Results shown of each kind; the rest are on the search page. */
+const PER_KIND = 5
 
 /** Commands offered only once searched for: too rare, or too final, to sit in the first view. */
 const SEARCHED_ONLY: ReadonlySet<string> = new Set(["sign-out", "sidebar"])
@@ -75,7 +80,9 @@ export const Palette = (props: PaletteProps) => {
   // With nothing typed the server answers with the recent items. Typed, it is asked only for the
   // types this interface has a page for, so its limit is not spent on results that would be
   // left out (a calendar event, a doc).
-  const types = searchableTypes(router.routeTree).join(",")
+  const searchable = searchableTypes(router.routeTree)
+  const findsTasks = searchable.includes("task")
+  const otherTypes = searchable.filter((kind) => kind !== "task").join(",")
   /** The project whose pages are open: its hits come first, and `#34` is one of its tasks. */
   const openProject = () => {
     const slug = projectSlugFromPath(location().pathname)
@@ -87,35 +94,59 @@ export const Palette = (props: PaletteProps) => {
     ...quickFindQuery(""),
     enabled: open() && searched() === "",
   }))
-  const found = useTypedQuery(() => {
-    // `#34` is a task of the open project; `engineering#34` and `engineering/…` name theirs.
-    const within = searched().startsWith("#") ? openProject()?.id : undefined
-    return {
-      ...searchResultsQuery({
-        q: searched(),
-        ...(within === undefined ? {} : { projectId: within }),
-        types,
-        limit: 20,
-      }),
-      enabled: open() && searched() !== "",
-      staleTime: 15_000,
-    }
+  const typed = () => open() && searched() !== ""
+  /** `#34` is a task of the open project; `engineering#34` and `engineering/…` name theirs. */
+  const taskRef = () => searched().startsWith("#")
+  const searchFor = (kinds: string, limit: number, projectId: ProjectId | undefined) => ({
+    ...searchResultsQuery({
+      q: searched(),
+      ...(projectId === undefined ? {} : { projectId }),
+      types: kinds,
+      limit,
+    }),
+    staleTime: 15_000,
   })
+  // Tasks are asked for on their own: among every kind they lose their places to long docs.
+  const tasks = useTypedQuery(() => ({
+    ...searchFor("task", PER_KIND, taskRef() ? openProject()?.id : undefined),
+    enabled: typed() && findsTasks,
+  }))
+  // The open project's tasks come first among them.
+  const ownTasks = useTypedQuery(() => ({
+    ...searchFor("task", PER_KIND, openProject()?.id),
+    enabled: typed() && findsTasks && !taskRef() && openProject() !== undefined,
+  }))
+  const others = useTypedQuery(() => ({
+    ...searchFor(otherTypes, 20, undefined),
+    enabled: typed() && otherTypes !== "" && !taskRef(),
+  }))
   // What installed components find, a group each after the workspace's own results, as the
   // search page lists them.
   const fromComponents = useTypedQuery(() => ({
     ...componentSearchQuery(searched()),
     enabled: open() && searched() !== "",
   }))
-  const hits = () => (searched() === "" ? recents : found)
-  const shownHits = createMemo((): ReadonlyArray<SearchHit> =>
-    openProjectFirst(
-      (searched() === "" ? (recents.data ?? []) : (found.data?.hits ?? [])).filter((hit) =>
-        hasScreen(router, hit.url),
-      ),
-      searched() === "" ? undefined : openProject()?.id,
-    ),
-  )
+  const shown = (hits: ReadonlyArray<SearchHit> | undefined) =>
+    (hits ?? []).filter((hit) => hasScreen(router, hit.url))
+  const searching = () =>
+    searched() === ""
+      ? recents.isFetching
+      : tasks.isFetching || ownTasks.isFetching || others.isFetching
+  /** What the words found, by kind: tasks first (the open project's before the rest), then the others as ranked. */
+  const foundByKind = createMemo(() => {
+    const byKind = new Map<string, Array<SearchHit>>()
+    const seen = new Set<string>()
+    const own = shown(ownTasks.data?.hits)
+    for (const hit of [...own, ...shown(tasks.data?.hits), ...shown(others.data?.hits)]) {
+      if (seen.has(hit.entityId)) continue
+      seen.add(hit.entityId)
+      byKind.set(hit.type, [...(byKind.get(hit.type) ?? []), hit])
+    }
+    return [...byKind].map(([kind, hits]) => ({
+      kind,
+      hits: kind === "task" ? hits : openProjectFirst(hits, openProject()?.id),
+    }))
+  })
   const projectName = (hit: SearchHit) =>
     props.projects().find((project) => project.id === hit.projectId)?.name
   /**
@@ -161,21 +192,39 @@ export const Palette = (props: PaletteProps) => {
     }
   })
 
-  const hitItems = createMemo((): ReadonlyArray<CommandItem> =>
-    shownHits().map((hit) => ({
-      id: `${HIT}${hit.entityId}`,
-      label: hit.title,
-      hint: hintOf(hit),
-      icon:
-        query().trim() === ""
-          ? History
-          : hit.type === "task"
-            ? CircleCheck
-            : hit.type === "project"
-              ? FolderKanban
-              : FileText,
-      onSelect: () => void navigate({ href: hit.url }),
-    })),
+  const hitItem = (hit: SearchHit, icon: Icon): CommandItem => ({
+    id: `${HIT}${hit.entityId}`,
+    label: hit.title,
+    hint: hintOf(hit),
+    icon,
+    onSelect: () => void navigate({ href: hit.url }),
+  })
+  const recentItems = createMemo((): ReadonlyArray<CommandItem> =>
+    shown(recents.data)
+      .slice(0, 5)
+      .map((hit) => hitItem(hit, History)),
+  )
+  /** A group for each kind found, a few of each; the rest of a kind on the search page. */
+  const kindGroups = createMemo((): ReadonlyArray<CommandGroup> =>
+    foundByKind().map(({ kind, hits }) => {
+      const q = searched()
+      const items = hits.slice(0, PER_KIND).map((hit) => hitItem(hit, typeIcon(kind)))
+      return {
+        label: typeLabel(kind as EntityType),
+        items:
+          hits.length > PER_KIND && hasScreen(router, "/search")
+            ? [
+                ...items,
+                {
+                  id: `${HIT}more:${kind}`,
+                  label: t`More ${typeLabel(kind as EntityType).toLocaleLowerCase()}`,
+                  icon: Search,
+                  onSelect: () => void navigate({ to: "/search", search: { q, types: [kind] } }),
+                },
+              ]
+            : items,
+      }
+    }),
   )
 
   // With nothing typed: the page's own actions first (in a project, "Create task"), what was
@@ -216,7 +265,7 @@ export const Palette = (props: PaletteProps) => {
     query().trim() === ""
       ? [
           { label: t`Actions`, items: local().page },
-          { label: t`Recent`, items: hitItems().slice(0, 5) },
+          { label: t`Recent`, items: recentItems() },
           { label: t`Go to`, items: local().places.slice(0, 6) },
           {
             label: t`Commands`,
@@ -228,7 +277,7 @@ export const Palette = (props: PaletteProps) => {
       : [
           { label: t`Commands`, items: [...local().page, ...local().commands] },
           { label: t`Go to`, items: local().places },
-          { label: t`Results`, items: searched() === query().trim() ? hitItems() : [] },
+          ...(searched() === query().trim() ? kindGroups() : []),
           ...componentGroups(),
           { label: t`Search`, items: searched() === query().trim() ? searchPage() : [] },
         ],
@@ -252,9 +301,8 @@ export const Palette = (props: PaletteProps) => {
       filter={false}
       busy={
         query().trim() !== "" &&
-        (searched() !== query().trim() || hits().isFetching || fromComponents.isFetching)
+        (searched() !== query().trim() || searching() || fromComponents.isFetching)
       }
-      more={searched() !== "" && (found.data?.nextCursor ?? null) !== null}
       // A command named exactly, else the first row: what Enter runs is the row on top.
       preferred={preferredRow(
         query(),

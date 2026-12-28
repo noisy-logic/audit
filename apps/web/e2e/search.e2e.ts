@@ -113,23 +113,54 @@ test("more results come a page at a time, and the palette ranks as the page does
   await page.getByRole("button", { name: "Show more results" }).click()
   await expect(links).toHaveCount(24)
 
-  // The palette lists the same first hits in the same order.
+  // The palette lists the same first hits in the same order, five of a kind, then the rest.
   await page.keyboard.press("Control+k")
   await palette(page).getByRole("combobox").fill(word)
-  const options = palette(page).getByRole("group", { name: "Results" }).getByRole("option")
+  const tasks = palette(page).getByRole("group", { name: "Tasks", exact: true })
+  const options = tasks.getByRole("option")
   await expect(options.first().locator("[dir=auto]").first()).toHaveText(pageOrder[0]!)
   // Each option's own label, its first `dir=auto` part (the hint is the second).
   const shown = await options.evaluateAll((all) =>
     all.map((option) => option.querySelector("[dir=auto]")?.textContent ?? ""),
   )
-  expect(shown.length).toBeGreaterThan(1)
-  expect(shown).toEqual(pageOrder.slice(0, shown.length))
+  expect(shown).toEqual([...pageOrder.slice(0, 5), "More tasks"])
 
   // Its last row opens the page for everything.
   await palette(page)
     .getByRole("option", { name: `Search everything for “${word}”` })
     .click()
   await expect(page).toHaveURL(new RegExp(`/search\\?q=${word}$`))
+})
+
+test("the palette groups what it finds by kind, tasks among them however many docs match", async ({
+  page,
+}) => {
+  const project = await createProject(page.request, "Kinds")
+  const word = `kind${Date.now().toString(36)}`
+  // More docs than the search's first page: the task still has its place.
+  for (let index = 1; index <= 22; index++) {
+    await api(page.request, "POST", "/api/docs", {
+      parentId: project.id,
+      title: `${word} doc ${index} ${word}`,
+    })
+  }
+  await createTask(page.request, project, `${word} the task`)
+  await searchable(page.request, `${word} the task`)
+  await searchable(page.request, `${word} doc 22 ${word}`)
+
+  await page.goto("/")
+  await page.keyboard.press("Control+k")
+  await palette(page).getByRole("combobox").fill(word)
+  await expect(
+    palette(page)
+      .getByRole("group", { name: "Tasks", exact: true })
+      .getByRole("option", { name: new RegExp(`${word} the task`) }),
+  ).toBeVisible()
+  const docs = palette(page).getByRole("group", { name: "Docs", exact: true })
+  await expect(docs.getByRole("option")).toHaveCount(6)
+  await docs.getByRole("option", { name: "More docs" }).click()
+  await expect(page).toHaveURL(new RegExp(`/search\\?q=${word}&types=`))
+  await expect(results(page).getByRole("link")).toHaveCount(20)
 })
 
 test("an installed component's results are a group of the page and hits of the palette", async ({
