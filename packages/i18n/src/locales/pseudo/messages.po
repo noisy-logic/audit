@@ -10312,6 +10312,10 @@ msgstr ""
 #~ msgid "Project filters"
 #~ msgstr ""
 
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "Project name"
+msgstr ""
+
 #: ../../apps/web/src/projects/project-context.tsx
 msgid "Project not found"
 msgstr ""

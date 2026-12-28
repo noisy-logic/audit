@@ -10453,6 +10453,10 @@ msgstr "Proyecto eliminado"
 #~ msgid "Project key"
 #~ msgstr "Clave del proyecto"
 
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "Project name"
+msgstr "Nombre del proyecto"
+
 #: ../../apps/web/src/projects/project-context.tsx
 msgid "Project not found"
 msgstr "Proyecto no encontrado"

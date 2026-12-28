@@ -61,7 +61,7 @@ export const PageHeader = (props: PageHeaderProps) => {
   // (a fixed minimum would leave a gap after a short name), and no further. Measured whenever the
   // heading's box changes: a page drawn before it is shown (a pending route) measures 0 at first,
   // and the fonts or the title may change after.
-  const [titleKeeps, setTitleKeeps] = createSignal(TITLE_KEEPS)
+  const [titleKeeps, setTitleKeeps] = createSignal(0)
   const keepTitle = () => {
     if (heading === undefined || !compact() || heading.scrollWidth === 0) return
     setTitleKeeps(Math.min(TITLE_KEEPS, heading.scrollWidth))

@@ -117,7 +117,7 @@ export const ProjectSettingsPage = () => {
             }
           >
             <SettingsRow
-              label={t`Name`}
+              label={t`Project name`}
               for={nameId}
               description={
                 renamed() && newSlug() !== project().slug
