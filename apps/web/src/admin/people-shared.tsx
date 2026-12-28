@@ -14,9 +14,13 @@ export const roleName = (role: Member["role"]) =>
         ? t`Member`
         : t`Guest`
 
-export const LinkField = (props: { url: string; label: string }) => (
+/** `focus`: takes focus as it appears, the link just made being what comes next. */
+export const LinkField = (props: { url: string; label: string; focus?: boolean }) => (
   <Field label={props.label}>
     <Input
+      ref={(element: HTMLInputElement) => {
+        if (props.focus === true) queueMicrotask(() => element.focus())
+      }}
       readOnly
       value={props.url}
       onFocus={(event) => event.currentTarget.select()}

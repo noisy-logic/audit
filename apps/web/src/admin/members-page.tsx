@@ -3,7 +3,7 @@ import { Badge } from "@audit/kit/badge"
 import { Button } from "@audit/kit/button"
 import { Dialog } from "@audit/kit/dialog"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
-import { Input } from "@audit/kit/field"
+import { SearchField } from "@audit/kit/field"
 import { SkeletonText } from "@audit/kit/skeleton"
 import { button, cx } from "@audit/kit/recipes.ts"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
@@ -104,7 +104,6 @@ export const AdminMembersPage = () => {
       <SettingsScreen
         title={t`Members`}
         description={t`Everyone in the workspace, their role and how they sign in.`}
-        wide
         actions={
           <Show when={hasScreen(router, "/admin/invites")}>
             <a href="/admin/invites" class={cx(button("primary"), "gap-2")}>
@@ -140,13 +139,13 @@ export const AdminMembersPage = () => {
           title={t`People`}
           description={t`Change a role, sign someone out or deactivate them from their row's menu.`}
           action={
-            <Input
-              type="search"
+            <SearchField
               size="sm"
+              class="sm:w-64"
               aria-label={t`Search members`}
               placeholder={t`Search members`}
               value={search()}
-              onInput={(event) => setSearch(event.currentTarget.value)}
+              onValueChange={setSearch}
             />
           }
         >

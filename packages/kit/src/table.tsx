@@ -364,7 +364,13 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
                           )}
                         </For>
                         <Show when={props.rowMenu}>
-                          <td class="w-12 border-b border-hairline pe-3 text-end align-middle group-last/row:border-b-0">
+                          {/* Level with the row's first line, as the cells are, not centred on a taller row. */}
+                          <td
+                            class={cx(
+                              "w-12 border-b border-hairline pe-3 text-end align-top group-last/row:border-b-0",
+                              props.compact ? "pt-1.5" : "pt-2.5",
+                            )}
+                          >
                             {rowMenu(row)}
                           </td>
                         </Show>
