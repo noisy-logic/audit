@@ -266,7 +266,7 @@ const slugOf = (title: string) => {
 
 /**
  * Portable export's link text: the current title (a task's ref, `engineering#34`, for its links
- * and mentions) and heading text of each target the exporter can see. A deleted target they could
+ * and mentions; a person's name for a mention) and heading text of each target the exporter can see. A deleted target they could
  * see keeps the title stored in the doc; one they cannot see was masked before (`maskRichText`),
  * so it shows `HIDDEN_TITLE`.
  */
@@ -277,8 +277,9 @@ export const liveLinkText = (json: JsonNode) =>
     const ids = [
       ...new Set([
         ...links.flatMap((link) => (link.targetId === null ? [] : [link.targetId])),
+        // `@channel` and `@here` name no entity: their id is their type.
         ...extractMentions(json).flatMap((mention) =>
-          mention.type === "task" ? [mention.id] : [],
+          mention.id === mention.type ? [] : [mention.id],
         ),
       ]),
     ] as EntityId[]

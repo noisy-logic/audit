@@ -1027,7 +1027,10 @@ const pieces = (nodes: ReadonlyArray<JsonNode>, writer: InlineWriter): Piece[] =
     if (node.type === "mention" && !writer.lossless && bareTaskRef(node, writer) === null) {
       const label =
         typeof node.attrs?.label === "string" ? node.attrs.label : String(node.attrs?.id ?? "")
-      item = { type: "text", text: `@${label}` }
+      const id = typeof node.attrs?.id === "string" ? node.attrs.id : null
+      // The person's (or item's) name now, as a link's title is; the stored label otherwise.
+      const name = writer.resolveTitle(String(node.attrs?.type ?? "user"), id, label)
+      item = { type: "text", text: `@${name}` }
     }
     // Only text keeps marks: the sanitiser stores inline atoms and hard breaks without them.
     const marks = item.type === "text" ? writableMarks(item) : []
