@@ -40,6 +40,10 @@ msgstr "(edited)"
 #~ msgid "(opens in a new tab)"
 #~ msgstr "(opens in a new tab)"
 
+#: ../../apps/web/src/docs/doc-properties.tsx
+#~ msgid "(removed)"
+#~ msgstr "(removed)"
+
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 #~ msgid "(unread)"
 #~ msgstr "(unread)"
@@ -3782,6 +3786,10 @@ msgstr "Could not change language"
 #~ msgid "Could not change the status."
 #~ msgstr "Could not change the status."
 
+#: ../../apps/web/src/shell/zone-notice.tsx
+msgid "Could not change your time zone. Try again."
+msgstr "Could not change your time zone. Try again."
+
 #: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/actions/run.ts
 #: ../web-core/src/editor/restricted-clipboard.ts
@@ -6912,6 +6920,11 @@ msgstr "Jump to new messages"
 msgid "Jump to newest"
 msgstr "Jump to newest"
 
+#. placeholder {0}: zoneName(props.zone)
+#: ../../apps/web/src/shell/zone-notice.tsx
+msgid "Keep {0}"
+msgstr "Keep {0}"
+
 #: ../../apps/web/src/components/docs/daily-note.tsx
 #~ msgid "Keep a shared project daily note"
 #~ msgstr "Keep a shared project daily note"
@@ -7048,8 +7061,7 @@ msgstr "Last activity"
 msgid "Last error: {0}"
 msgstr "Last error: {0}"
 
-#. placeholder {0}: formatMessageTime(at(), i18n.locale, "short", me()?.timezone ?? undefined)
-#. placeholder {0}: formatMessageTime(at(), i18n.locale, "short", props.timeZone)
+#. placeholder {0}: formatTime(at())
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/chat/message-row.tsx
 msgid "Last reply {0}"
@@ -14388,12 +14400,26 @@ msgstr "Through a team"
 #~ msgstr "Time"
 
 #: ../../apps/web/src/settings/profile-page.tsx
+#: ../../apps/web/src/shell/zone-notice.tsx
 msgid "Time zone"
 msgstr "Time zone"
 
 #: ../../apps/web/src/settings/profile-page.tsx
 msgid "Time zone changed"
 msgstr "Time zone changed"
+
+#. placeholder {0}: zoneName(device)
+#: ../../apps/web/src/shell/zone-notice.tsx
+msgid "Times are now shown in {0}."
+msgstr "Times are now shown in {0}."
+
+#. placeholder {0}: zoneName(props.zone)
+#. placeholder {1}: formatTime(now, props.zone)
+#. placeholder {2}: zoneName(device)
+#. placeholder {3}: formatTime(now, device)
+#: ../../apps/web/src/shell/zone-notice.tsx
+msgid "Times are shown in {0} ({1}), your profile's time zone. This device is in {2} ({3})."
+msgstr "Times are shown in {0} ({1}), your profile's time zone. This device is in {2} ({3})."
 
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #~ msgid "Times in {timezone}"
@@ -15030,6 +15056,11 @@ msgstr "Urgent"
 #: ../../apps/web/src/routes/_app.admin.storage.tsx
 #~ msgid "Usage"
 #~ msgstr "Usage"
+
+#. placeholder {0}: zoneName(device)
+#: ../../apps/web/src/shell/zone-notice.tsx
+msgid "Use {0}"
+msgstr "Use {0}"
 
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 #~ msgid "Use 2 to 6 capital letters, like ENG."

@@ -1,9 +1,8 @@
 import type { TaskCard } from "@audit/domain/tasks/schema"
-import { formatShortDay } from "@audit/web-core/format"
+import { dueDay, formatShortDay, today } from "@audit/web-core/time"
 
-/** Whether a day-only date is before today. */
-export const isPast = (date: Date, now: Date = new Date()): boolean =>
-  date.getTime() < Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+/** Whether a day-only date is before the person's today. */
+export const isPast = (date: Date, now: Date = new Date()): boolean => dueDay(date) < today(now)
 
 /** The card's due date, red once it passed while the task is still open. */
 export const dueLabel = (task: TaskCard, now: Date = new Date()) =>

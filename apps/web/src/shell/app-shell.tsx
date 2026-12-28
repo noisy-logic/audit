@@ -53,6 +53,7 @@ import { railRequested } from "./sidebar-rail.ts"
 import { SidebarNav, WorkspaceMenu } from "./sidebar-nav.tsx"
 import { chooseTheme, useTheme } from "./theme.ts"
 import { createTopBarSlot, TopBar, TopBarProvider } from "./top-bar.tsx"
+import { ZoneNotice } from "./zone-notice.tsx"
 import { UserMenu } from "./user-menu.tsx"
 
 /**
@@ -296,6 +297,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
         </Sidebar>
         <div class="flex min-w-0 flex-1 flex-col">
           <TopBar slot={slot} end={<UserMenu me={props.me()} theme={theme} />} />
+          <ZoneNotice zone={props.me().timezone} />
           <main
             id="main"
             tabIndex={-1}

@@ -94,7 +94,6 @@ export const AdminChannelPage = (props: { channelId: ChannelId }) => {
               title={`#${data().channel.name}`}
               meId={me()?.userId ?? ""}
               meName={me()?.displayName ?? ""}
-              timeZone={me()?.timezone ?? undefined}
               lastReadId={null}
               noUnread
               readOnly

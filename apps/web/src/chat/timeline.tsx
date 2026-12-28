@@ -17,7 +17,6 @@ import { createVirtualRows } from "@audit/kit/virtualizer.ts"
 import { discardMessage, outbox, retryMessage, type Outgoing } from "@audit/web-core/chat/outbox"
 import { buildRows, type Row } from "@audit/web-core/chat/timeline"
 import type { ChannelWindow } from "@audit/web-core/chat/window"
-import { i18n } from "@audit/web-core/i18n"
 import { t } from "@lingui/core/macro"
 import ArrowDown from "lucide-solid/icons/arrow-down"
 import {
@@ -144,7 +143,6 @@ export interface TimelineProps {
   readonly title: string
   readonly meId: string
   readonly meName: string
-  readonly timeZone: string | undefined
   /** Where the person had read to when the conversation opened; the "New" line follows it. */
   readonly lastReadId: string | null
   /** A message a link points at: scrolled to and lit for a moment. */
@@ -178,7 +176,7 @@ export const Timeline = (props: TimelineProps) => {
       current.messages,
       props.lastReadId,
       props.meId,
-      { today: t`Today`, yesterday: t`Yesterday`, locale: i18n.locale },
+      { today: t`Today`, yesterday: t`Yesterday` },
       current.status === "ready" && !current.hasOlder,
     )
     const built = props.noUnread ? all.filter((row) => row.kind !== "divider") : all
@@ -514,7 +512,6 @@ export const Timeline = (props: TimelineProps) => {
           <MessageRow
             message={current().message}
             compact={current().compact}
-            timeZone={props.timeZone}
             readOnly={props.readOnly}
             highlighted={lit() === key}
             editing={props.editingId === key}

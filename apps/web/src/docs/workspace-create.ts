@@ -8,7 +8,8 @@ import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { TEMPLATES, type Template } from "@audit/editor/templates"
 import type { MenuEntry } from "@audit/kit/menu"
 import { createItemMutation } from "@audit/web-core/docs/explorer-mutations"
-import { newDocHref, openDailyNoteMutation, todayIn } from "@audit/web-core/docs/new-docs"
+import { newDocHref, openDailyNoteMutation } from "@audit/web-core/docs/new-docs"
+import { today } from "@audit/web-core/time"
 import { requestPaneCommand } from "@audit/web-core/docs/pane-commands"
 import { freeTitle, newItemParent, type ExplorerTree } from "@audit/web-core/docs/tree"
 import { docHref } from "@audit/web-core/entity-links"
@@ -57,7 +58,6 @@ export const useDocCreation = (options: {
   readonly tree: Accessor<ExplorerTree | undefined>
   readonly activeDocId: Accessor<DocId | undefined>
   readonly person: UserId
-  readonly timezone: () => string
   readonly split: Accessor<string | undefined>
   readonly go: (href: string) => void
 }) => {
@@ -118,7 +118,7 @@ export const useDocCreation = (options: {
   }
 
   const openDaily = () =>
-    void daily.mutateAsync({ date: todayIn(options.timezone()) }).then((doc) => {
+    void daily.mutateAsync({ date: today() }).then((doc) => {
       setOpenIntent("new-tab")
       options.go(docHref(doc.id, null))
       requestPaneCommand(doc.id, "focus")

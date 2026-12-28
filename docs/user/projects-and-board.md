@@ -44,6 +44,9 @@ A column may have a **WIP limit** (1–999). Going over it shows a warning. It n
 If someone else changed the task while you were editing, saving shows a conflict dialog that lets
 you choose field by field which version to keep.
 
+A due date is a day, the same day for everyone. Whether it is today or late follows the time zone
+in your profile, as every time in the app does.
+
 ## Moving tasks
 
 Drag a card to another column or position, or use the keyboard: focus a card, press the drag key,

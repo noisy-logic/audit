@@ -7,6 +7,7 @@ import {
   type TaskCard,
 } from "@audit/domain/tasks/schema"
 import { taskName } from "../entity-links.ts"
+import { today } from "../time.ts"
 
 /** Keys that hold plain strings; TanStack's default search parser turns "123" into a number. */
 const STRING_KEYS = ["assigneeId", "labelId", "tag", "dueAfter", "dueBefore", "text"] as const
@@ -117,7 +118,7 @@ export function matchesTaskQuery(task: TaskCard, query: ListTasksQuery): boolean
     return false
   }
   const due = task.dueAt?.getTime()
-  const window = query.due === undefined ? undefined : dueWindow(query.due)
+  const window = query.due === undefined ? undefined : dueWindow(query.due, today())
   for (const after of [query.dueAfter, window?.dueAfter]) {
     if (after !== undefined && (due === undefined || due < dayStart(after))) return false
   }

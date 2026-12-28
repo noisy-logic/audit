@@ -154,7 +154,11 @@ export const ProfilePage = () => {
                   hideLabel
                   class="sm:w-72"
                   value={person().timezone}
-                  options={timeZones().map((zone) => ({ value: zone, label: zone }))}
+                  // The person's zone may be an older name the list leaves out (`Asia/Calcutta`).
+                  options={[...new Set([person().timezone, ...timeZones()])].map((zone) => ({
+                    value: zone,
+                    label: zone,
+                  }))}
                   onChange={(value) => {
                     if (value !== undefined && value !== person().timezone)
                       void update({ timezone: value }, t`Time zone changed`)

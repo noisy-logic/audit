@@ -13,6 +13,7 @@ import { setKnownComponents } from "@audit/web-core/extensions/known"
 import { setComponentStyles } from "@audit/web-core/extensions/styles"
 import { i18n } from "@audit/web-core/i18n"
 import { sessionQuery } from "@audit/web-core/queries"
+import { timeZone } from "@audit/web-core/time"
 import { dependencies } from "../../package.json"
 import { appDeps } from "./app-deps.ts"
 import { enabledComponents } from "./watch.ts"
@@ -92,7 +93,7 @@ export const componentHost = createComponentHost({
     createWebContext(component, availability, {
       queryClient: appDeps().queryClient,
       locale: () => i18n.locale,
-      timeZone: () => me()?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timeZone,
       user: () => {
         const person = me()
         return person === null

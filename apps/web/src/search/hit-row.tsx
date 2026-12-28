@@ -1,5 +1,5 @@
 import type { SearchHit } from "@audit/domain/search/schema"
-import { formatShortDay } from "@audit/web-core/format"
+import { formatShortDay } from "@audit/web-core/time"
 import { hitTexts, type SnippetPart } from "@audit/web-core/search"
 import { createMemo, For, Show } from "solid-js"
 import { Dynamic } from "solid-js/web"

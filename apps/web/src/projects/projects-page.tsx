@@ -14,8 +14,7 @@ import {
   sessionQuery,
 } from "@audit/web-core/queries"
 import { AvatarGroup } from "@audit/kit/avatar"
-import { formatDateTime } from "@audit/web-core/format"
-import { relativeTime } from "@audit/web-core/inbox"
+import { formatDateTime, relativeTime } from "@audit/web-core/time"
 import Users from "lucide-solid/icons/users"
 import Lock from "lucide-solid/icons/lock"
 import { pinnedProjects, setPinned } from "@audit/web-core/sidebar"

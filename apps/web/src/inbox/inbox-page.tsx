@@ -15,7 +15,7 @@ import {
   setNotificationsRead,
 } from "@audit/web-core/inbox-actions"
 import type { InboxView } from "@audit/web-core/inbox-views"
-import { membersQuery, notificationsQuery, sessionQuery } from "@audit/web-core/queries"
+import { membersQuery, notificationsQuery } from "@audit/web-core/queries"
 import { toast } from "@audit/web-core/toast"
 import { plural, t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -51,7 +51,6 @@ export const InboxPage = (props: {
   const inbox = useQuery(() => notificationsQuery(archived()))
   const open = useQuery(() => ({ ...notificationsQuery(false), enabled: archived() }))
   const members = useQuery(() => membersQuery)
-  const session = useQuery(() => ({ ...sessionQuery, enabled: false }))
   const wide = createMedia(WIDE)
   const phone = createMedia("(max-width: 39.99rem)")
 
@@ -66,9 +65,7 @@ export const InboxPage = (props: {
   )
   const unread = () =>
     ((archived() ? open.data : inbox.data) ?? []).filter((item) => item.readAt === null).length
-  const rows = createMemo(() =>
-    inboxRows(groups(), session.data?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone),
-  )
+  const rows = createMemo(() => inboxRows(groups()))
   const itemIndexes = createMemo(() =>
     rows().flatMap((row, index) => (row.kind === "item" ? [index] : [])),
   )

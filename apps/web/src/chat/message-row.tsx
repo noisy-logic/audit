@@ -13,9 +13,8 @@ import { Menu } from "@audit/kit/menu"
 import { cx, iconButton, iconSize } from "@audit/kit/recipes.ts"
 import { callApi } from "@audit/web-core/api"
 import { refusal } from "@audit/web-core/actions/run"
-import { formatMessageTime } from "@audit/web-core/chat/format-time"
+import { formatFullDateTime, formatTime } from "@audit/web-core/time"
 import { putMessage } from "@audit/web-core/chat/window"
-import { i18n } from "@audit/web-core/i18n"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import CornerDownRight from "lucide-solid/icons/corner-down-right"
@@ -32,7 +31,6 @@ export interface MessageRowProps {
   readonly message: Message
   /** Continues the previous message's group: no avatar or name line. */
   readonly compact: boolean
-  readonly timeZone: string | undefined
   /** Read only: no actions, no reactions to give (an administrator's look, a deleted root). */
   readonly readOnly?: boolean
   readonly highlighted?: boolean
@@ -75,7 +73,9 @@ export const MessageRow = (props: MessageRowProps) => {
   // The actions are hidden until the row is hovered or holds focus: their icons are drawn then.
   const [shown, setShown] = createSignal(false)
   const time = (style: "short" | "full") =>
-    formatMessageTime(props.message.createdAt, i18n.locale, style, props.timeZone)
+    style === "short"
+      ? formatTime(props.message.createdAt)
+      : formatFullDateTime(props.message.createdAt)
   const deleted = () => props.message.deletedAt !== null
   const save = async (doc: RichDoc) => {
     const saved = await callApi((api) =>
@@ -217,9 +217,7 @@ export const MessageRow = (props: MessageRowProps) => {
             {props.message.replyCount === 1 ? t`1 reply` : t`${props.message.replyCount} replies`}
             <Show when={props.message.lastReplyAt}>
               {(at) => (
-                <span class="font-normal text-fg-subtle">
-                  {t`Last reply ${formatMessageTime(at(), i18n.locale, "short", props.timeZone)}`}
-                </span>
+                <span class="font-normal text-fg-subtle">{t`Last reply ${formatTime(at())}`}</span>
               )}
             </Show>
           </button>

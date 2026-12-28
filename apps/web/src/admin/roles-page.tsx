@@ -18,7 +18,7 @@ import {
 } from "@audit/web-core/admin"
 import { callApi } from "@audit/web-core/api"
 import { localized } from "@audit/web-core/extensions/text"
-import { formatDate } from "@audit/web-core/format"
+import { formatDate } from "@audit/web-core/time"
 import { i18n } from "@audit/web-core/i18n"
 import { membersQuery, projectsQuery, sessionQuery, teamsQuery } from "@audit/web-core/queries"
 import { withProof } from "@audit/web-core/reauth"

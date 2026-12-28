@@ -8,6 +8,7 @@ import type { ProjectSummary } from "@audit/domain/projects/schema"
 import type { MyTasksFilter, TaskCard } from "@audit/domain/tasks/schema"
 import { groupByItem, type InboxGroup } from "./inbox.ts"
 import { type ListSort, myTasksListQuery } from "./tasks/mine.ts"
+import { dateOfDay, today as todayOf } from "./time.ts"
 
 /** Open tasks of the person, the soonest due first: the order My tasks' list has by default. */
 export const HOME_TASK_ORDER: ListSort = { sort: "due", dir: "asc" }
@@ -31,10 +32,12 @@ export interface DueTasks {
   readonly later: number
 }
 
-/** Splits open tasks (soonest due first) by when they are due, counted in UTC days. */
+/**
+ * Splits open tasks (soonest due first) by when they are due: a due date is a day, the same for
+ * everyone; today is the person's.
+ */
 export const dueTasks = (tasks: ReadonlyArray<TaskCard>, now: Date = new Date()): DueTasks => {
-  // Due dates are stored on UTC days: today starts at midnight UTC.
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  const today = dateOfDay(todayOf(now)).getTime()
   const overdue: TaskCard[] = []
   const dueToday: TaskCard[] = []
   const soon: TaskCard[] = []

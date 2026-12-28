@@ -140,9 +140,4 @@ describe("a web-core helper that keeps nothing", () => {
   test.each([...BUNDLED_WEB_CORE])("%s is bundled", (spec) => {
     expect(results.get(spec)?.error).toBeUndefined()
   })
-
-  test("its own imports of a shared module read the app's copy", () => {
-    // `format.ts` imports `./i18n.ts`.
-    expect(results.get("@audit/web-core/format")?.code).toContain(`("@audit/web-core/i18n")`)
-  })
 })

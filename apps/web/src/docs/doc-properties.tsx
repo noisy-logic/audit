@@ -14,7 +14,7 @@ import { Badge } from "@audit/kit/badge"
 import { Button } from "@audit/kit/button"
 import { cx, fieldInput, iconButton, quietField, row } from "@audit/kit/recipes.ts"
 import { Select } from "@audit/kit/select"
-import { todayIn } from "@audit/web-core/docs/new-docs"
+import { today } from "@audit/web-core/time"
 import {
   emptyProperty,
   propertyTags,
@@ -189,7 +189,6 @@ const ValueField = (props: {
 export const DocPropertiesPanel = (props: {
   doc: DocDetail
   canWrite: boolean
-  timezone: string
   /** Holds `access.override`: may see who can open the doc. */
   reviewer: boolean
 }) => {
@@ -229,7 +228,7 @@ export const DocPropertiesPanel = (props: {
       toast({ tone: "error", title: t`Use a new name of letters, numbers, spaces, - or _.` })
       return
     }
-    put(name, emptyProperty(newType(), todayIn(props.timezone)))
+    put(name, emptyProperty(newType(), today()))
     stopAdding()
   }
   let addRow: HTMLButtonElement | undefined

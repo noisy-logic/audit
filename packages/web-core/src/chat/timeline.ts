@@ -1,4 +1,5 @@
 import type { Message } from "@audit/domain/chat/schema"
+import { addDays, dayOf, formatDay, today } from "../time.ts"
 
 /** Messages this close together from one author read as one group: one avatar and name. */
 const GROUP_GAP_MS = 5 * 60 * 1000
@@ -20,16 +21,13 @@ export type Row =
 export interface DayLabels {
   readonly today: string
   readonly yesterday: string
-  readonly locale: string
 }
 
-/** Calendar-day label: Today, Yesterday, or the localized full date. */
-const dayLabel = (date: Date, now: Date, labels: DayLabels): string => {
-  const yesterday = new Date(now)
-  yesterday.setDate(now.getDate() - 1)
-  if (date.toDateString() === now.toDateString()) return labels.today
-  if (date.toDateString() === yesterday.toDateString()) return labels.yesterday
-  return new Intl.DateTimeFormat(labels.locale, { dateStyle: "full" }).format(date)
+/** Calendar-day label in the profile's zone: Today, Yesterday, or the full date. */
+const dayLabel = (day: string, current: string, labels: DayLabels): string => {
+  if (day === current) return labels.today
+  if (day === addDays(current, -1)) return labels.yesterday
+  return formatDay(day, { dateStyle: "full" })
 }
 
 /**
@@ -51,7 +49,7 @@ export const buildRows = (
   const dividerAt = messages.findIndex(
     (message, position) => position > index && message.author.id !== meId,
   )
-  const now = new Date()
+  const current = today()
   let previousDay: string | null = null
   let previous: Message | undefined
   messages.forEach((message, position) => {
@@ -60,10 +58,9 @@ export const buildRows = (
       rows.push({ kind: "divider" })
       breaks = true
     }
-    const date = new Date(message.createdAt)
-    const day = date.toDateString()
+    const day = dayOf(message.createdAt)
     if (day !== previousDay) {
-      rows.push({ kind: "day", day, label: dayLabel(date, now, labels) })
+      rows.push({ kind: "day", day, label: dayLabel(day, current, labels) })
       previousDay = day
       breaks = true
     }

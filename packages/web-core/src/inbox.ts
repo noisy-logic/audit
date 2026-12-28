@@ -1,9 +1,9 @@
 import type { Notification } from "@audit/domain/notifications/schema"
 import { parseTaskRef } from "@audit/domain/projects/refs"
-import { i18n } from "./i18n.ts"
 import { docHref, messageHref, taskHref } from "./entity-links.ts"
 import { componentHref } from "./extensions/text.ts"
 import type { InboxView } from "./inbox-views.ts"
+import { dayOf, timeZone as profileTimeZone } from "./time.ts"
 
 const text = (payload: Record<string, unknown>, key: string): string | null => {
   const value = payload[key]
@@ -170,45 +170,17 @@ export interface InboxDay {
   readonly groups: ReadonlyArray<InboxGroup>
 }
 
-/** Writes the local calendar date (`YYYY-MM-DD`, as Canadian English does) of an instant in a zone. */
-const localDates = (timeZone: string) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
-
 /** Splits item groups (newest first) into days by their latest entry, in the reader's time zone. */
-export const groupByDay = (groups: ReadonlyArray<InboxGroup>, timeZone: string): InboxDay[] => {
-  const localDate = localDates(timeZone)
+export const groupByDay = (
+  groups: ReadonlyArray<InboxGroup>,
+  timeZone: string = profileTimeZone(),
+): InboxDay[] => {
   const days: Array<{ date: string; groups: InboxGroup[] }> = []
   for (const group of groups) {
-    const date = localDate.format(group.latest.createdAt)
+    const date = dayOf(group.latest.createdAt, timeZone)
     const last = days.at(-1)
     if (last?.date === date) last.groups.push(group)
     else days.push({ date, groups: [group] })
   }
   return days
-}
-
-const RELATIVE_UNITS: ReadonlyArray<readonly [Intl.RelativeTimeFormatUnit, number]> = [
-  ["year", 365 * 24 * 60 * 60],
-  ["month", 30 * 24 * 60 * 60],
-  ["week", 7 * 24 * 60 * 60],
-  ["day", 24 * 60 * 60],
-  ["hour", 60 * 60],
-  ["minute", 60],
-]
-
-/**
- * "3 hours ago" / "vor 3 Stunden" in the UI locale; "now" for anything under a minute. `short` for
- * narrow columns: "3 hr. ago".
- */
-export const relativeTime = (
-  date: Date,
-  now: Date = new Date(),
-  style: Intl.RelativeTimeFormatStyle = "long",
-): string => {
-  const seconds = (date.getTime() - now.getTime()) / 1000
-  const formatter = new Intl.RelativeTimeFormat(i18n.locale, { numeric: "auto", style })
-  for (const [unit, size] of RELATIVE_UNITS) {
-    if (Math.abs(seconds) >= size) return formatter.format(Math.round(seconds / size), unit)
-  }
-  return formatter.format(0, "second")
 }

@@ -18,8 +18,7 @@ import { channelTitle } from "@audit/web-core/chat/channel-title"
 import { isMuted, isRoom, type DetailsTab } from "@audit/web-core/chat/model"
 import { chatKeys, pinsQuery } from "@audit/web-core/chat/queries"
 import { setStarred, starredChannels } from "@audit/web-core/chat/starred"
-import { formatMessageTime } from "@audit/web-core/chat/format-time"
-import { i18n } from "@audit/web-core/i18n"
+import { formatFullDateTime } from "@audit/web-core/time"
 import { membersQuery } from "@audit/web-core/queries"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
@@ -37,7 +36,6 @@ export interface DetailsPaneProps {
   readonly header: ChannelHeader
   readonly tab: DetailsTab
   readonly meId: string
-  readonly timeZone: string | undefined
   readonly onTab: (tab: DetailsTab) => void
   readonly onClose: () => void
   /** Scrolls the conversation to a pinned message. */
@@ -403,9 +401,7 @@ export const DetailsPane = (props: DetailsPaneProps) => {
                 >
                   <span class="flex items-baseline gap-2 text-xs">
                     <span class="font-semibold text-fg-strong">{message.author.name}</span>
-                    <span class="text-fg-subtle">
-                      {formatMessageTime(message.createdAt, i18n.locale, "full", props.timeZone)}
-                    </span>
+                    <span class="text-fg-subtle">{formatFullDateTime(message.createdAt)}</span>
                   </span>
                   <span class="line-clamp-4 text-sm text-fg" dir="auto">
                     <RichTextView doc={message.body} variant="compact" />
