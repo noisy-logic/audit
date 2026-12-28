@@ -377,6 +377,11 @@ msgstr ""
 msgid "{0} board"
 msgstr ""
 
+#. placeholder {0}: props.project.name
+#: ../../apps/web/src/board/board-page.tsx
+msgid "{0} board: {name}"
+msgstr ""
+
 #. placeholder {0}: label()
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "{0} cannot list its people, so whether the others can sign in shows only when they try."
@@ -495,6 +500,12 @@ msgstr ""
 #. placeholder {0}: props.channel.mentions
 #: ../../apps/web/src/chat/channel-list.tsx
 msgid "{0} mentions"
+msgstr ""
+
+#. placeholder {0}: column.name
+#. placeholder {1}: all.length
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "{0} moved to position {position} of {1}"
 msgstr ""
 
 #. placeholder {0}: below()
@@ -649,6 +660,12 @@ msgstr ""
 #. placeholder {0}: refused.length
 #: ../../apps/web/src/my-tasks/my-tasks-data.ts
 msgid "{0} tasks stay where they are: their projects have no {name} column."
+msgstr ""
+
+#. placeholder {0}: roleLabel(through().role)
+#. placeholder {1}: principalLabel(through())
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "{0} through the workspace role {1}: this role adds nothing"
 msgstr ""
 
 #. placeholder {0}: component.name
@@ -894,8 +911,16 @@ msgstr ""
 #~ msgid "{count, plural, one {# task shown, more can load} other {# tasks shown, more can load}}"
 #~ msgstr ""
 
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "{count, plural, one {added the label {names}} other {added the labels {names}}}"
+msgstr ""
+
 #: ../../apps/web/src/docs/explorer.tsx
 msgid "{count, plural, one {Moved # item} other {Moved # items}}"
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "{count, plural, one {removed the label {names}} other {removed the labels {names}}}"
 msgstr ""
 
 #: ../../apps/web/src/board/board-header.tsx
@@ -1045,6 +1070,10 @@ msgstr ""
 #: ../../apps/web/src/editor/editor-surface.tsx
 #~ msgid "{name} block"
 #~ msgstr ""
+
+#: ../../apps/web/src/board/board-page.tsx
+msgid "{name} board"
+msgstr ""
 
 #: ../../apps/web/src/components/extensions/frame.tsx
 #~ msgid "{name} could not load"
@@ -1282,6 +1311,10 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 #~ msgid "A JSON file with your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
 #~ msgstr ""
+
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "A label with that name exists."
+msgstr ""
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "A link to finish joining is on its way. Open it on this device."
@@ -1698,9 +1731,12 @@ msgstr ""
 
 #. placeholder {0}: shortTaskRef(task.number)
 #. placeholder {1}: task.title
-#: ../../apps/web/src/board/new-task-dialog.tsx
-#: ../web-core/src/board/mutations.ts
+#: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Added {0}: {1}"
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "added {names}"
 msgstr ""
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
@@ -2253,6 +2289,10 @@ msgstr ""
 #. placeholder {0}: taskName(ids[0] ?? "")
 #: ../../apps/web/src/board/bulk-bar.tsx
 msgid "Assigned {0} to {name}."
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "assigned {names}"
 msgstr ""
 
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
@@ -2902,6 +2942,16 @@ msgstr ""
 #~ msgid "changed the event"
 #~ msgstr ""
 
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "changed the parent task"
+msgstr ""
+
+#. placeholder {0}: name(from)
+#. placeholder {1}: name(to)
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "changed the priority from {0} to {1}"
+msgstr ""
+
 #: ../../apps/web/src/docs/history/history-view.tsx
 msgid "Changed:"
 msgstr ""
@@ -3428,12 +3478,12 @@ msgid "Column deleted"
 msgstr ""
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
-msgid "Column moved"
-msgstr ""
+#~ msgid "Column moved"
+#~ msgstr ""
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
-msgid "Column name"
-msgstr ""
+#~ msgid "Column name"
+#~ msgstr ""
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Column saved"
@@ -5071,6 +5121,10 @@ msgstr ""
 
 #: ../../apps/web/src/tasks/task-activity.tsx
 msgid "Edited a comment"
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "edited the description"
 msgstr ""
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
@@ -6839,6 +6893,10 @@ msgstr ""
 msgid "It may have been deleted or moved."
 msgstr ""
 
+#: ../../apps/web/src/board/board-page.tsx
+msgid "It may have been deleted, or kept to some people of the project."
+msgstr ""
+
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #: ../../apps/web/src/routes/_app.p.$key.t.$number.tsx
 #~ msgid "It may have been deleted, or you may not have access to it."
@@ -7185,8 +7243,8 @@ msgid "Label deleted"
 msgstr ""
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
-msgid "Label name"
-msgstr ""
+#~ msgid "Label name"
+#~ msgstr ""
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Label saved"
@@ -7208,6 +7266,10 @@ msgstr ""
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Labels"
+msgstr ""
+
+#: ../../apps/web/src/task-list/task-table.tsx
+msgid "Labels and tags"
 msgstr ""
 
 #: ../../apps/web/src/components/project-settings/labels-section.tsx
@@ -7290,6 +7352,7 @@ msgstr ""
 #~ msgid "Late or next 7 days"
 #~ msgstr ""
 
+#: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 msgid "Layout"
 msgstr ""
@@ -7301,8 +7364,8 @@ msgid "Lead"
 msgstr ""
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
-msgid "Lead changed"
-msgstr ""
+#~ msgid "Lead changed"
+#~ msgstr ""
 
 #: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
@@ -7708,6 +7771,10 @@ msgstr ""
 #. placeholder {0}: channelName(name()) || "design-review"
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 msgid "Lowercase, without spaces: {0}"
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "made it a subtask of {to}"
 msgstr ""
 
 #: ../../apps/web/src/admin/email-page.tsx
@@ -8322,12 +8389,36 @@ msgstr ""
 #~ msgid "Moved down."
 #~ msgstr ""
 
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "moved it from {from} to {to}"
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "moved it to {to}"
+msgstr ""
+
 #: ../web-core/src/actions/docs.ts
 #~ msgid "Moved out."
 #~ msgstr ""
 
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Moved the {name} column"
+msgstr ""
+
+#. placeholder {0}: day(from)
+#. placeholder {1}: day(to)
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "moved the due date from {0} to {1}"
+msgstr ""
+
+#. placeholder {0}: day(from)
+#. placeholder {1}: day(to)
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "moved the start date from {0} to {1}"
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "moved the task"
 msgstr ""
 
 #: ../../apps/web/src/tasks/task-activity.tsx
@@ -8392,6 +8483,17 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 #~ msgid "Name for a new passkey (optional)"
 #~ msgstr ""
+
+#. placeholder {0}: index() + 1
+#. placeholder {1}: column.name
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "Name of column {0} ({1})"
+msgstr ""
+
+#. placeholder {0}: label.name
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "Name of the label {0}"
+msgstr ""
 
 #: ../../apps/web/src/docs/history/history-view.tsx
 msgid "Name this version"
@@ -10101,6 +10203,10 @@ msgstr ""
 #~ msgid "Open the last tab to the side, or close the split"
 #~ msgstr ""
 
+#: ../../apps/web/src/board/board-page.tsx
+msgid "Open the project's board"
+msgstr ""
+
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #~ msgid "Open the selected task; archive the selected inbox item"
 #~ msgstr ""
@@ -11457,6 +11563,10 @@ msgstr ""
 msgid "Removed"
 msgstr ""
 
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "removed {names}"
+msgstr ""
+
 #: ../web-core/src/actions/chat.ts
 msgid "Removed from saved"
 msgstr ""
@@ -11467,6 +11577,18 @@ msgstr ""
 
 #: ../../apps/web/src/admin/teams-page.tsx
 msgid "Removed from the team"
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "removed the due date"
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "removed the estimate"
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "removed the start date"
 msgstr ""
 
 #: ../../apps/web/src/docs/history/history-view.tsx
@@ -11526,6 +11648,12 @@ msgstr ""
 
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Rename…"
+msgstr ""
+
+#. placeholder {0}: from ?? ""
+#. placeholder {1}: to ?? ""
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "renamed it from “{0}” to “{1}”"
 msgstr ""
 
 #: ../../apps/web/src/board/board-dialogs.tsx
@@ -11972,7 +12100,7 @@ msgstr ""
 msgid "Role in the team changed"
 msgstr ""
 
-#. placeholder {0}: entry.principalName
+#. placeholder {0}: principalLabel(entry)
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Role of {0}"
 msgstr ""
@@ -12155,6 +12283,7 @@ msgstr ""
 #: ../../apps/web/src/chat/message-row.tsx
 #: ../../apps/web/src/docs/daily-notes-setting.tsx
 #: ../../apps/web/src/docs/doc-review.tsx
+#: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
 msgstr ""
@@ -12646,6 +12775,20 @@ msgstr ""
 
 #: ../../apps/web/src/settings/notifications-page.tsx
 msgid "Set both a start and an end time, or clear both."
+msgstr ""
+
+#. placeholder {0}: day(to)
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "set the due date to {0}"
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "set the estimate to {to}"
+msgstr ""
+
+#. placeholder {0}: day(to)
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "set the start date to {0}"
 msgstr ""
 
 #: ../../apps/web/src/components/home/home-page.tsx
@@ -13541,7 +13684,6 @@ msgstr ""
 #: ../../apps/web/src/docs/doc-properties.tsx
 #: ../../apps/web/src/docs/tags-page.tsx
 #: ../../apps/web/src/editor/pickers.tsx
-#: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/navigation.ts
 msgid "Tags"
@@ -14528,6 +14670,10 @@ msgstr ""
 #~ msgid "This and following events"
 #~ msgstr ""
 
+#: ../../apps/web/src/board/board-page.tsx
+msgid "This board does not exist or you cannot see it"
+msgstr ""
+
 #: ../../apps/web/src/components/graph/graph-canvas.tsx
 #~ msgid "This browser cannot draw the graph (no WebGL 2), so it is listed instead."
 #~ msgstr ""
@@ -14989,6 +15135,23 @@ msgstr ""
 msgid "Too many tries. Wait a moment, then try again."
 msgstr ""
 
+#. placeholder {0}: target.name
+#. placeholder {1}: ids.length
+#: ../../apps/web/src/board/bulk-bar.tsx
+msgid "Took {0} off {1} tasks."
+msgstr ""
+
+#. placeholder {0}: target.name
+#. placeholder {1}: taskName(ids[0] ?? "")
+#: ../../apps/web/src/board/bulk-bar.tsx
+msgid "Took {0} off {1}."
+msgstr ""
+
+#. placeholder {0}: from ?? ""
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "took it out of {0}"
+msgstr ""
+
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
 #~ msgid "Tool result: {name}"
 #~ msgstr ""
@@ -15230,6 +15393,10 @@ msgstr ""
 #: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../web-core/src/actions/tasks.ts
 msgid "Unassigned"
+msgstr ""
+
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "unassigned {names}"
 msgstr ""
 
 #: ../../apps/web/src/settings/notifications-page.tsx
@@ -15691,9 +15858,7 @@ msgstr ""
 #~ msgid "View saved."
 #~ msgstr ""
 
-#. placeholder {0}: name()
 #. placeholder {0}: viewLabel(current())
-#: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/docs/status/status-bar.tsx
 msgid "View: {0}"
 msgstr ""
@@ -15705,6 +15870,11 @@ msgstr ""
 #: ../../apps/web/src/components/board/saved-filters.tsx
 #~ msgid "Views"
 #~ msgstr ""
+
+#. placeholder {0}: name()
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Views: {0}"
+msgstr ""
 
 #: ../../apps/web/src/routes/_app.settings.editor.tsx
 #~ msgid "Vim keybindings in the Markdown tab."
@@ -16098,6 +16268,10 @@ msgstr ""
 
 #: ../../apps/web/src/editor/text-offer.tsx
 msgid "Writing…"
+msgstr ""
+
+#: ../../apps/web/src/board/bulk-bar.tsx
+msgid "X adds a row, Shift+click a run"
 msgstr ""
 
 #: ../../apps/web/src/components/calendar/recurrence-fields.tsx
