@@ -46,7 +46,7 @@ test("shows late and due tasks, what waits for the person and their projects; a 
     await expect(tasks.getByRole("link", { name: later })).toHaveCount(0)
 
     // The assignments wait for them, newest first, each named by its task.
-    const waiting = home.getByRole("region", { name: "Waiting for you" })
+    const waiting = home.getByRole("region", { name: "Mentions and replies" })
     await expect(
       waiting.getByRole("link", { name: `Task assigned · ${project.slug}#${due.number} ${soon}` }),
     ).toBeVisible()

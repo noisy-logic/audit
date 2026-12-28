@@ -6,7 +6,7 @@ leads to. It shows what matters to you now:
 - **Your tasks**: open tasks assigned to you that are late or due within a week, soonest first, with
   how many you have open in all (the number **My tasks** shows too). "More due this week" opens
   My tasks with the **Late or due this week** filter, so it lists exactly those.
-- **Waiting for you**: unread mentions, assignments, replies and messages from your
+- **Mentions and replies**: unread mentions, assignments, replies and messages from your
   [inbox](inbox.md), and what components send you, under their own icon and saying what it is
   ("Invited to an event: Hiring sync"). Opening one marks it read.
 - **Pinned**: the projects you pinned (the pin beside a project's name, or its menu on the project

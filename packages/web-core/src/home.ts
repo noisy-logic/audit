@@ -55,7 +55,7 @@ export const dueTasks = (tasks: ReadonlyArray<TaskCard>, now: Date = new Date())
 
 /**
  * Kinds that ask nothing of the person, or that the tasks section shows already: they stay in the
- * inbox, out of "Waiting for you".
+ * inbox, out of "Mentions and replies".
  */
 const NOT_WAITING: Readonly<Record<string, true>> = {
   task_due_soon: true,
