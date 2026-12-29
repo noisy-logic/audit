@@ -2,7 +2,6 @@ import type { TrailEvent, TrailFilter } from "@audit/domain/trail/schema"
 import type { ProjectId, UserId } from "@audit/domain/ids"
 import { Button } from "@audit/kit/button"
 import { DateField } from "@audit/kit/date"
-import { Input } from "@audit/kit/field"
 import { Combobox, Select } from "@audit/kit/select"
 import { DataTable } from "@audit/kit/table"
 import { holds, saveBlob, trailCsv, trailQuery } from "@audit/web-core/admin"
@@ -17,7 +16,7 @@ import ShieldCheck from "lucide-solid/icons/shield-check"
 import { createMemo, createSignal, Show } from "solid-js"
 import { Allowed, SettingsScreen, usePending } from "../settings/frame.tsx"
 import { toast } from "@audit/web-core/toast"
-import { actionWords, entityWords } from "./trail-words.ts"
+import { actionOptions, actionWords, entityWords } from "./trail-words.ts"
 
 const actorName = (event: TrailEvent) =>
   event.actorName ??
@@ -34,6 +33,7 @@ export const AdminAuditPage = () => {
   const projects = useQuery(() => projectsQuery)
   const [actor, setActor] = createSignal<string>()
   const [action, setAction] = createSignal("")
+  const [actionText, setActionText] = createSignal("")
   const [project, setProject] = createSignal("any")
   const [from, setFrom] = createSignal("")
   const [to, setTo] = createSignal("")
@@ -63,7 +63,7 @@ export const AdminAuditPage = () => {
     return {
       limit: 50,
       ...(actor() === undefined ? {} : { actorId: actor() as UserId }),
-      ...(action().trim() === "" ? {} : { action: action().trim() }),
+      ...(action() === "" ? {} : { action: action() }),
       ...(project() === "any" ? {} : { projectId: project() as ProjectId }),
       ...(from() === "" ? {} : { from: new Date(`${from()}T00:00:00`) }),
       ...(to() === "" ? {} : { to: new Date(`${to()}T23:59:59`) }),
@@ -74,6 +74,13 @@ export const AdminAuditPage = () => {
     ...trailQuery(filter()),
     placeholderData: keepPreviousData,
   }))
+  // The actions named here and those on the page, in the table's words; an id typed as it is too.
+  const actions = createMemo(() =>
+    actionOptions(
+      actionText(),
+      (page.data?.events ?? []).map((event) => event.action),
+    ),
+  )
   const narrow = (apply: () => void) => {
     apply()
     setBefore([])
@@ -131,14 +138,19 @@ export const AdminAuditPage = () => {
             }))}
             onChange={(value) => narrow(() => setActor(value))}
           />
-          <label class="flex w-full flex-col gap-1.5 sm:w-40">
-            <span class="text-base font-medium text-fg">{t`Action`}</span>
-            <Input
-              placeholder="project.created"
-              value={action()}
-              onChange={(event) => narrow(() => setAction(event.currentTarget.value))}
-            />
-          </label>
+          <Combobox
+            label={t`Action`}
+            class="w-full sm:w-48"
+            placeholder={t`Any action`}
+            value={action() === "" ? undefined : action()}
+            options={actions()}
+            onChange={(value) => narrow(() => setAction(value ?? ""))}
+            onInputChange={(text) => {
+              setActionText(text)
+              // An emptied field is no filter; the list keeps a chosen option until told.
+              if (text === "" && action() !== "") narrow(() => setAction(""))
+            }}
+          />
           <Select
             label={t`Project`}
             class="w-full sm:w-40"

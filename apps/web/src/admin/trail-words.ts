@@ -94,6 +94,30 @@ export const actionWords = (action: string): string => {
   return sentence.charAt(0).toUpperCase() + sentence.slice(1)
 }
 
+/** An action's id as the server writes it (`auth.signed_in`, a component's `calendar.event.create`). */
+const ACTION_ID = /^[a-z0-9_]+(\.[a-z0-9_]+)+$/i
+
+/**
+ * The actions the Action filter offers, by the words the table shows (the value is the id): the
+ * ones named here and those `seen` on the page. An id typed as it is (a component's own action)
+ * is offered first, so Enter takes it.
+ */
+export const actionOptions = (
+  typed: string,
+  seen: Iterable<string>,
+): ReadonlyArray<{ value: string; label: string; description: string }> => {
+  const ids = new Set([...Object.keys(named()), ...seen])
+  const raw = typed.trim()
+  const asId = ACTION_ID.test(raw) ? raw : undefined
+  const options = [...ids]
+    .filter((id) => id !== asId)
+    .map((id) => ({ value: id, label: actionWords(id), description: id }))
+    .toSorted((a, b) => a.label.localeCompare(b.label))
+  return asId === undefined
+    ? options
+    : [{ value: asId, label: asId, description: actionWords(asId) }, ...options]
+}
+
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() !== "" ? value : undefined
 
