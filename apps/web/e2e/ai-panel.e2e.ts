@@ -170,10 +170,21 @@ test("a conversation of 200 answers stays fast, and an answer streams without mo
     await script(mock, { reply: `${prose(160)} read-to-the-end`, pauseMs: 25 })
     await ask(page, "One more, read while it streams")
     await expect(log(page).getByRole("article").last()).toContainText("word5")
-    await log(page).evaluate((element) => (element.scrollTop -= 1500))
-    const reading = log(page).getByRole("article", { name: "Question 190", exact: true })
-    await reading.scrollIntoViewIfNeeded()
-    const at = async () => (await reading.boundingBox())?.y ?? Number.NaN
+    // What is read is the turn at the top of the view, once those scrolled past are drawn: one
+    // out of view has a guessed height, and moves nothing the reader sees when it is drawn.
+    const reading = await log(page).evaluateHandle(async (element) => {
+      element.scrollTop -= 1500
+      for (let still = 0, last = Number.NaN; still < 10;) {
+        await new Promise(requestAnimationFrame)
+        still = element.scrollTop === last ? still + 1 : 0
+        last = element.scrollTop
+      }
+      const top = element.getBoundingClientRect().top
+      return [...element.querySelectorAll("article, [role=article]")].find(
+        (turn) => turn.getBoundingClientRect().bottom > top + 1,
+      )!
+    })
+    const at = () => reading.evaluate((turn) => turn.getBoundingClientRect().top)
     const first = await at()
     await expect(log(page).getByText("read-to-the-end")).toBeAttached()
     expect(Math.abs((await at()) - first)).toBeLessThanOrEqual(1)
