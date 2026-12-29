@@ -11,7 +11,8 @@ import type { ExplorerItem } from "@audit/web-core/docs/tree"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useMutation, useQueryClient } from "@tanstack/solid-query"
-import { createSignal, lazy, Show, Suspense, type JSX } from "solid-js"
+import { createSignal, Show, Suspense, type JSX } from "solid-js"
+import { lazy } from "../../lib/lazy.ts"
 
 const VaultImportDialog = lazy(() =>
   import("./import-dialog.tsx").then((module) => ({ default: module.VaultImportDialog })),

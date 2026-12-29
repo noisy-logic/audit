@@ -155,3 +155,43 @@ test("the network drops while the calendar's code is on its way: its entry stays
     await context.close()
   }
 })
+
+test("the network drops while parts of the page are on their way: the page stays, and they come once back", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: BASE_URL,
+    storageState: OWNER_STATE,
+    serviceWorkers: "block",
+  })
+  try {
+    const page = await context.newPage()
+    const { project } = await projectWithEvent(page, "Parts on their way")
+    // The parts the board draws after itself are held, then lost with the network.
+    const dropped = Promise.withResolvers<void>()
+    const lost: Array<string> = []
+    await page.route(/\/assets\/(board-switch|presence)-[^/]+\.js$/, async (route) => {
+      lost.push(route.request().url())
+      await dropped.promise
+      await route.abort("internetdisconnected").catch(() => {})
+    })
+    await page.goto(`/p/${project.slug}/board`, { waitUntil: "commit" })
+    const column = page.getByRole("region", { name: "To do", exact: true })
+    await expect(column).toBeVisible()
+    await expect.poll(() => lost.length).toBeGreaterThan(0)
+    await context.setOffline(true)
+    dropped.resolve()
+    // Long enough for the failed scripts to have been told.
+    await page.waitForTimeout(1_000)
+    await expect(column).toBeVisible()
+    await expect(page.getByText("This page is not available offline.")).toHaveCount(0)
+
+    await page.unrouteAll({ behavior: "ignoreErrors" })
+    const back = page.waitForResponse((response) => lost.includes(response.url()) && response.ok())
+    await context.setOffline(false)
+    await back
+    await expect(column).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})

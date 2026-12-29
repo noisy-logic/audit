@@ -4,7 +4,8 @@
  * The answer is kept on this device; another trip asks again.
  */
 import { deviceZone, zoneMismatch } from "@audit/web-core/time"
-import { lazy, Show, Suspense } from "solid-js"
+import { Show, Suspense } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 
 // Few people are away from their profile's zone: the line's code loads only for them.
 const ZoneLine = lazy(() => import("./zone-line.tsx"))

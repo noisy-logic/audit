@@ -64,7 +64,6 @@ import {
   createSignal,
   createUniqueId,
   For,
-  lazy,
   onCleanup,
   onMount,
   Show,
@@ -72,6 +71,7 @@ import {
   useContext,
   type JSX,
 } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 import { ComponentSections } from "../components/lazy-places.tsx"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { useOnline } from "../lib/reactive.ts"

@@ -39,7 +39,6 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  lazy,
   Match,
   on,
   onCleanup,
@@ -48,6 +47,7 @@ import {
   Switch,
   type Accessor,
 } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 import { fromStore, useOnline } from "../lib/reactive.ts"
 import { preloadEditor } from "../editor/index.ts"
 import { anchorOf, setPendingComment, setShownComment } from "./comments/comment-state.ts"

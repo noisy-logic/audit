@@ -11,6 +11,7 @@ import { enabledComponentsQuery } from "@audit/web-core/extensions/enabled"
 import { whenIdle } from "@audit/web-core/idle"
 import { createStore, type Readable } from "@audit/web-core/store"
 import { QueryObserver } from "@tanstack/query-core"
+import { loadPart } from "../lib/lazy.ts"
 import { type AppDeps, setAppDeps } from "./app-deps.ts"
 
 const list = createStore<ReadonlyArray<EnabledComponent> | undefined>(undefined)
@@ -32,7 +33,7 @@ export const watchComponents = (deps: AppDeps): (() => void) => {
     // The runtime, and the editor's host of component blocks it draws through.
     cancel = whenIdle(
       () =>
-        void import("./places.tsx").then((places) =>
+        void loadPart(() => import("./places.tsx")).then((places) =>
           provideComponentBlockHost(places.createComponentBlockHost()),
         ),
     )

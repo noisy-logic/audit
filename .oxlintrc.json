@@ -51,6 +51,23 @@
       }
     },
     {
+      "files": ["apps/web/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "solid-js",
+                "importNames": ["lazy"],
+                "message": "Use lib/lazy.ts: a part whose code cannot be fetched offline waits instead of taking the page away."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/kit/test/**", "apps/web/src/**/*.test.tsx"],
       "rules": {
         "solid/reactivity": "off"
