@@ -14,7 +14,7 @@ import { Checkbox, Switch as Toggle } from "@audit/kit/choice"
 import { Field, Input, NumberField } from "@audit/kit/field"
 import { Select } from "@audit/kit/select"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import {
   type ConnectionTest,
@@ -24,6 +24,7 @@ import {
   type Settings,
   type Usage,
 } from "./api.ts"
+import { providerNames } from "./provider-names.ts"
 import { createQuery, useAssistant } from "./app.tsx"
 import type { Word } from "./i18n.ts"
 
@@ -199,7 +200,12 @@ const ProviderForm = (props: {
   )
 }
 
-const ProviderRow = (props: { readonly provider: ProviderView; readonly onChange: () => void }) => {
+const ProviderRow = (props: {
+  readonly provider: ProviderView
+  /** The provider's name, told apart from others of the same name. */
+  readonly name: string
+  readonly onChange: () => void
+}) => {
   const { context, t } = useAssistant()
   const [editing, setEditing] = createSignal(false)
   const [testing, setTesting] = createSignal(false)
@@ -224,7 +230,7 @@ const ProviderRow = (props: { readonly provider: ProviderView; readonly onChange
   }
   const remove = async () => {
     const sure = await context.confirm({
-      title: t("deleteProviderTitle", { name: props.provider.name }),
+      title: t("deleteProviderTitle", { name: props.name }),
       description: t("deleteProviderDescription"),
       confirmLabel: t("delete"),
       danger: true,
@@ -248,7 +254,7 @@ const ProviderRow = (props: { readonly provider: ProviderView; readonly onChange
       stacked={editing()}
       label={
         <span class="ai-provider-name">
-          {props.provider.name}
+          {props.name}
           <Badge
             tone={status() === "ok" ? "success" : status() === "failed" ? "danger" : "neutral"}
           >
@@ -278,13 +284,29 @@ const ProviderRow = (props: { readonly provider: ProviderView; readonly onChange
         when={editing()}
         fallback={
           <div class="ai-row-actions">
-            <Button size="sm" variant="secondary" loading={testing()} onClick={() => void test()}>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={testing()}
+              aria-label={t("testProvider", { name: props.name })}
+              onClick={() => void test()}
+            >
               {t("test")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t("editProvider", { name: props.name })}
+              onClick={() => setEditing(true)}
+            >
               {t("edit")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => void remove()}>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t("deleteProvider", { name: props.name })}
+              onClick={() => void remove()}
+            >
               {t("delete")}
             </Button>
           </div>
@@ -453,9 +475,13 @@ const Admin = (_props: SettingsPanelProps) => {
   }
   const list = () => providers().data ?? []
   const working = () => list().some((provider) => provider.status !== "failed")
+  const names = createMemo(() => providerNames(list()))
   const providerOptions = (empty: Word) => [
     { value: "", label: t(empty) },
-    ...list().map((provider) => ({ value: provider.id, label: provider.name })),
+    ...list().map((provider) => ({
+      value: provider.id,
+      label: names().get(provider.id) ?? provider.name,
+    })),
   ]
   const usageRows = (rows: Usage["byFeature"], label: (key: string | null) => string) =>
     rows.map((row) => ({ label: label(row.key), calls: row.calls, tokens: row.input + row.output }))
@@ -468,7 +494,13 @@ const Admin = (_props: SettingsPanelProps) => {
       </Show>
       <SettingsSection title={t("providers")} description={t("providersDescription")}>
         <For each={list()}>
-          {(provider) => <ProviderRow provider={provider} onChange={refreshProviders} />}
+          {(provider) => (
+            <ProviderRow
+              provider={provider}
+              name={names().get(provider.id) ?? provider.name}
+              onChange={refreshProviders}
+            />
+          )}
         </For>
         <SettingsRow label={t("addProvider")} description={t("addProviderHelp")} stacked>
           <ProviderForm onDone={refreshProviders} />
