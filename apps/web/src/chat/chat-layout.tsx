@@ -5,6 +5,7 @@
  */
 import { createMedia, PHONE } from "@audit/kit/media.ts"
 import { Breadcrumbs } from "@audit/kit/page"
+import { cx } from "@audit/kit/recipes.ts"
 import { t } from "@lingui/core/macro"
 import { useRouterState } from "@tanstack/solid-router"
 import MessagesSquare from "lucide-solid/icons/messages-square"
@@ -69,7 +70,15 @@ export const ChatLayout = (props: { children: JSX.Element }) => {
   })
   return (
     <RoomContext.Provider value={roomy}>
-      <div ref={(element) => (root = element)} class="flex min-h-0 flex-1">
+      {/* On a short window the page scrolls: a conversation is then as tall as the window, its
+          header and composer in view around the timeline; the list alone scrolls with the page. */}
+      <div
+        ref={(element) => (root = element)}
+        class={cx(
+          "flex min-h-0 flex-1",
+          (roomy() || !onList()) && "short:h-(--board-short) short:flex-none",
+        )}
+      >
         <Show when={roomy() && !(narrow() && paneOpen())}>
           <Show
             when={listed()}

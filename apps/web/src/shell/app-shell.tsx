@@ -320,7 +320,9 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
             backHref={backHref()}
           />
         </Sidebar>
-        <div class="flex min-w-0 flex-1 flex-col">
+        {/* On a short window (a phone on its side, 400 % zoom) the bars and the notice scroll
+            away with the page: the column scrolls, not the main area inside it. */}
+        <div id="page" class="relative flex min-w-0 flex-1 flex-col short:overflow-y-auto">
           <TopBar
             slot={slot}
             end={
@@ -338,7 +340,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
           <main
             id="main"
             tabIndex={-1}
-            class="relative flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
+            class="relative flex min-h-0 flex-1 flex-col overflow-y-auto outline-none short:shrink-0 short:basis-auto short:overflow-visible"
           >
             {props.children}
           </main>
