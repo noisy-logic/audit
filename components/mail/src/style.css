@@ -1481,15 +1481,6 @@ time {
     box-shadow: none;
   }
 
-  .mail-row-star {
-    width: 44px;
-    height: 44px;
-  }
-
-  .mail-row-check {
-    width: 44px;
-  }
-
   .mail-single,
   .mail-thread {
     padding: 12px 12px 24px;
@@ -1531,7 +1522,18 @@ time {
 @media (pointer: coarse) {
   .mail-folder,
   .mail-nav-link,
-  .mail-outbox-row {
+  .mail-outbox-row,
+  .mail-list-head {
+    min-height: 44px;
+  }
+
+  .mail-row-star {
+    width: 44px;
+    height: 44px;
+  }
+
+  .mail-row-check {
+    width: 44px;
     min-height: 44px;
   }
 
