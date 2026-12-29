@@ -12,6 +12,10 @@
  * The shell alone would miss code that a page pulls in, so a few pages have a budget of their own:
  * all the scripts a browser runs before the page shows, the shell and the app's frame included.
  *
+ * Files that import each other in a circle fail it too, whatever their size: one of them runs before
+ * the other's constants are set, and reads `undefined` without a word (the marks on cards were gone
+ * from a build whose types, tests and budgets were all good).
+ *
  * Run `bun run build:web` first. `--json` prints the measurement for tooling.
  */
 import { Glob } from "bun"
@@ -75,6 +79,41 @@ export const measureShell = async (dist: string): Promise<ReadonlyArray<ShellAss
 }
 
 const STATIC_IMPORT = /(?:\bfrom|\bimport)\s*["']\.\/([^"']+\.js)["']/g
+
+/** The groups of script files that import each other in a circle, by name. */
+export const circularChunks = async (
+  dist: string,
+): Promise<ReadonlyArray<ReadonlyArray<string>>> => {
+  const imports = new Map<string, ReadonlyArray<string>>()
+  for await (const name of new Glob("*.js").scan(join(dist, "assets"))) {
+    const text = await Bun.file(join(dist, "assets", name)).text()
+    imports.set(
+      name,
+      [...text.matchAll(STATIC_IMPORT)].map((match) => match[1]!),
+    )
+  }
+  // Tarjan's strongly connected components.
+  const order = new Map<string, number>()
+  const open: Array<string> = []
+  const circles: Array<ReadonlyArray<string>> = []
+  const visit = (name: string): number => {
+    order.set(name, order.size)
+    let low = order.get(name)!
+    open.push(name)
+    for (const next of imports.get(name) ?? []) {
+      if (!imports.has(next)) continue
+      if (!order.has(next)) low = Math.min(low, visit(next))
+      else if (open.includes(next)) low = Math.min(low, order.get(next)!)
+    }
+    if (low === order.get(name)) {
+      const circle = open.splice(open.indexOf(name))
+      if (circle.length > 1) circles.push(circle.toSorted())
+    }
+    return low
+  }
+  for (const name of imports.keys()) if (!order.has(name)) visit(name)
+  return circles
+}
 
 export interface PageWeight {
   readonly page: string
@@ -221,7 +260,12 @@ if (import.meta.main) {
         : `${page} is ${kb(gzipBytes - budget)} over its ${kb(budget)} budget.`,
     )
   }
+  const circles = await circularChunks(dist)
+  for (const circle of circles) {
+    console.error(`These files import each other in a circle: ${circle.join(", ")}.`)
+  }
   if (
+    circles.length > 0 ||
     total > SHELL_BUDGET ||
     leaked.length > 0 ||
     heavy.length > 0 ||

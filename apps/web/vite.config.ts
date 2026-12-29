@@ -197,9 +197,10 @@ export default defineConfig({
               minShareCount: 2,
               maxModuleSize: SHARED_MODULE_MAX,
               entriesAware: true,
-              // Below this, a group joins the one whose pages are closest to its own. Small: the
-              // more pages there are, the more a larger one mixes what a page never uses into it.
-              entriesAwareMergeThreshold: 12 * 1024,
+              // Below this, a group joins the one whose pages are closest to its own. At 20 KB a
+              // screen loads about 7 files fewer and, compressed together, fewer bytes too; from
+              // 24 KB on, joined groups import each other in a circle, which `check:bundle` refuses.
+              entriesAwareMergeThreshold: 20 * 1024,
             },
           ],
         },
