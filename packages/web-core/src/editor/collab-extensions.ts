@@ -10,6 +10,7 @@ import { CollaborationCaret } from "@tiptap/extension-collaboration-caret"
 import type { HocuspocusProvider } from "@hocuspocus/provider"
 import type { Transaction } from "@tiptap/pm/state"
 import * as Y from "yjs"
+import { CaretBlock } from "./caret-block.ts"
 import { caretClass } from "./caret-colours.ts"
 
 export interface CollabUser {
@@ -63,6 +64,7 @@ export const collabExtensions = (
     ),
     Collaboration.configure({ document: ydoc, field: "default", yUndoOptions: { undoManager } }),
     PaneHistory,
+    CaretBlock,
     CollaborationCaret.configure({
       provider,
       user,

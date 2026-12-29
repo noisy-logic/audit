@@ -433,7 +433,9 @@ export const RichTextView = (props: {
         <div>
           <div
             class={cx(
-              "rich-text text-base",
+              // The size only: the line height is the editor's (`rich-text.css`), so a saved text
+              // the editor takes over does not move, nor paint again as a larger element.
+              "rich-text text-(length:--text-base)",
               props.variant === "compact" && "rich-text-compact",
               props.class,
             )}

@@ -7,6 +7,7 @@ import {
   type InfiniteData,
   InfiniteQueryObserver,
   type InfiniteQueryObserverResult,
+  keepPreviousData,
   type QueryKey,
 } from "@tanstack/query-core"
 import { useQueryClient } from "@tanstack/solid-query"
@@ -60,7 +61,7 @@ export const useTaskRows = (
   const defaulted = () =>
     queryClient.defaultQueryOptions({
       ...options(),
-      placeholderData: (previous: InfiniteData<TaskListResult> | undefined) => previous,
+      placeholderData: keepPreviousData,
     } as never) as never
   const observer = new InfiniteQueryObserver<
     TaskListResult,

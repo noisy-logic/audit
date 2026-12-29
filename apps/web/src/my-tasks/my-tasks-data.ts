@@ -19,7 +19,7 @@ import {
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import type { QueryClient } from "@tanstack/query-core"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { createMemo, createSignal, type Accessor } from "solid-js"
 import type { BoardColumn, Lanes } from "../board/board-data.ts"
 import type { GridData } from "../board/board-grid.tsx"
@@ -183,7 +183,7 @@ export const useMyTasksData = (
   const session = useQuery(() => ({ ...sessionQuery, enabled: false }))
   const view = useQuerySignal(() => ({
     ...myTasksViewQuery(filter()),
-    placeholderData: (previous: MyTasksView | undefined) => previous,
+    placeholderData: keepPreviousData,
     structuralSharing: false,
   }))
   const members = useQuery(() => membersQuery)

@@ -1,12 +1,30 @@
 import { Extension } from "@tiptap/core"
 import { t } from "@lingui/core/macro"
 import type { Node as PmNode } from "@tiptap/pm/model"
-import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state"
+import {
+  Plugin,
+  PluginKey,
+  Selection,
+  TextSelection,
+  type EditorState,
+  type Transaction,
+} from "@tiptap/pm/state"
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
+import { changedRanges, textblocksIn } from "./changed-ranges.ts"
 import { isDark, renderDiagram } from "./mermaid.ts"
 
-/** Plugin state: whether the editor has focus. */
-const key = new PluginKey<boolean>("mermaidPreview")
+/** Plugin state: the drawn diagrams and what they were drawn for. */
+interface PreviewState {
+  /** The editor has focus. */
+  readonly focused: boolean
+  /** The editor was editable when `decorations` were drawn. */
+  readonly editable: boolean
+  /** Where the diagram holding the selection starts, when it shows its source. */
+  readonly open: number | null
+  readonly decorations: DecorationSet
+}
+
+const key = new PluginKey<PreviewState>("mermaidPreview")
 
 const isDiagram = (node: PmNode) =>
   node.type.name === "codeBlock" && node.attrs["language"] === "mermaid"
@@ -68,7 +86,9 @@ const preview = (at: number, source: string, editing: boolean, editable: boolean
       return root
     },
     {
-      side: 1,
+      // Belongs to the block before it: goes with that block when it is deleted, and stays with
+      // it when a block is put in after it.
+      side: -1,
       // Same source and mode: ProseMirror keeps the drawn diagram instead of drawing it again.
       key: `mermaid:${editing ? "edit" : "view"}:${editable ? "rw" : "ro"}:${source}`,
       ignoreSelection: true,
@@ -76,20 +96,75 @@ const preview = (at: number, source: string, editing: boolean, editable: boolean
     },
   )
 
-/** `editing`: the editor is editable and focused, so the block holding the caret shows source. */
-const decorate = (state: EditorState, editing: boolean, editable: boolean): DecorationSet => {
+/** A diagram's decorations: its source hidden unless `open`, and the preview after it. */
+const decorateBlock = (
+  node: PmNode,
+  pos: number,
+  open: boolean,
+  editable: boolean,
+  into: Decoration[],
+) => {
+  const source = node.textContent
+  if (source.trim() === "") return
+  const end = pos + node.nodeSize
+  if (!open) into.push(Decoration.node(pos, end, { class: "mermaid-source-hidden" }))
+  into.push(preview(end, source, open, editable))
+}
+
+/** Where the diagram holding the whole selection starts, if one does: its source shows. */
+const openDiagram = (state: EditorState): number | null => {
+  const { $from } = state.selection
+  const block = $from.parent
+  if (!isDiagram(block)) return null
+  const pos = $from.before()
+  return holdsSelection(state, pos, block) ? pos : null
+}
+
+/** Every diagram of the document drawn again: on a change of focus, mode or open diagram. */
+const decorate = (doc: PmNode, open: number | null, editable: boolean): DecorationSet => {
   const decorations: Decoration[] = []
-  state.doc.descendants((node, pos) => {
-    if (!isDiagram(node)) return !node.isTextblock
-    const source = node.textContent
-    if (source.trim() === "") return false
-    const open = editing && holdsSelection(state, pos, node)
-    const end = pos + node.nodeSize
-    if (!open) decorations.push(Decoration.node(pos, end, { class: "mermaid-source-hidden" }))
-    decorations.push(preview(end, source, open, editable))
-    return false
+  doc.descendants((node, pos) => {
+    if (isDiagram(node)) decorateBlock(node, pos, pos === open, editable, decorations)
+    return !node.isTextblock
   })
-  return DecorationSet.create(state.doc, decorations)
+  return decorations.length === 0 ? DecorationSet.empty : DecorationSet.create(doc, decorations)
+}
+
+/**
+ * The diagrams after `tr`: the previous ones moved along, and only the blocks the change touched
+ * drawn again. Typing outside a diagram costs a mapping, however long the document.
+ */
+const redraw = (
+  tr: Transaction,
+  previous: DecorationSet,
+  open: number | null,
+  editable: boolean,
+): DecorationSet => {
+  let set = previous.map(tr.mapping, tr.doc)
+  const size = tr.doc.content.size
+  const seen = new Set<number>()
+  for (const [from, to] of changedRanges(tr).after) {
+    for (const { node, pos } of textblocksIn(tr.doc, Math.max(0, from), Math.min(to, size))) {
+      if (seen.has(pos)) continue
+      seen.add(pos)
+      // The block's own decorations (its hidden source, the preview at its end), not the preview
+      // of the block before it nor the hidden source of the one after.
+      const blockEnd = pos + node.nodeSize
+      set = set.remove(
+        set
+          .find(pos, blockEnd)
+          .filter(
+            (decoration) =>
+              decoration.to > pos && (decoration.from < blockEnd || decoration.to === blockEnd),
+          ),
+      )
+      if (!isDiagram(node)) continue
+      const decorations: Decoration[] = []
+      decorateBlock(node, pos, pos === open, editable, decorations)
+      if (decorations.length > 0) set = set.add(tr.doc, decorations)
+    }
+  }
+  return set
 }
 
 /**
@@ -103,20 +178,54 @@ export const MermaidPreview = Extension.create({
   addProseMirrorPlugins() {
     const { editor } = this
     const focusChanged = (view: EditorView, focused: boolean) => {
-      if (key.getState(view.state) !== focused) view.dispatch(view.state.tr.setMeta(key, focused))
+      if (key.getState(view.state)?.focused !== focused)
+        view.dispatch(view.state.tr.setMeta(key, focused))
       return false
     }
+    /** The decorations for a mode the editor switched to without a transaction (`setEditable`). */
+    let redrawn: { readonly of: PreviewState; readonly decorations: DecorationSet } | undefined
     return [
-      new Plugin<boolean>({
+      new Plugin<PreviewState>({
         key,
         state: {
-          init: () => false,
-          apply: (tr, focused) => (tr.getMeta(key) as boolean | undefined) ?? focused,
+          // The view is not there yet: drawn read-only, and again once it says otherwise.
+          init: (_config, state) => ({
+            focused: false,
+            editable: false,
+            open: null,
+            decorations: decorate(state.doc, null, false),
+          }),
+          apply: (tr, previous, _old, state) => {
+            const focused = (tr.getMeta(key) as boolean | undefined) ?? previous.focused
+            const editable = editor.isEditable
+            const open = focused && editable ? openDiagram(state) : null
+            if (
+              focused === previous.focused &&
+              editable === previous.editable &&
+              open === (previous.open === null ? null : tr.mapping.map(previous.open))
+            ) {
+              if (!tr.docChanged) return open === previous.open ? previous : { ...previous, open }
+              return {
+                focused,
+                editable,
+                open,
+                decorations: redraw(tr, previous.decorations, open, editable),
+              }
+            }
+            return { focused, editable, open, decorations: decorate(state.doc, open, editable) }
+          },
         },
         props: {
           decorations(state) {
-            const focused = key.getState(state) === true
-            return decorate(state, focused && editor.isEditable, editor.isEditable)
+            const current = key.getState(state)
+            if (current === undefined) return null
+            const editable = editor.isEditable
+            if (current.editable === editable) return current.decorations
+            if (redrawn?.of !== current) {
+              const open = current.focused && editable ? openDiagram(state) : null
+              redrawn = { of: current, decorations: decorate(state.doc, open, editable) }
+            }
+            return redrawn.decorations
           },
           handleDOMEvents: {
             focus: (view) => focusChanged(view, true),

@@ -42,6 +42,8 @@ export type PreloadRoute = readonly [
  */
 export interface PreloadTable {
   readonly files: ReadonlyArray<string>
+  /** The files (as indexes) fetched after the others: the page is read before they are needed. */
+  readonly later: ReadonlyArray<number>
   readonly requests: ReadonlyArray<PreloadRequest>
   readonly routes: ReadonlyArray<PreloadRoute>
   /** Catalog file by locale. */
@@ -69,7 +71,7 @@ export const preload = (
   search: string,
   locale: string,
   me: string | null,
-  add: (file: string) => void,
+  add: (file: string, later: boolean) => void,
   request: (url: string) => void,
 ): void => {
   const parts = pathname.split("/").filter((part) => part !== "")
@@ -104,14 +106,15 @@ export const preload = (
     }
   }
   const seen: Record<string, true> = {}
-  const addOnce = (file: string) => {
+  const addOnce = (file: string, later: boolean) => {
     if (seen[file] === true) return
     seen[file] = true
-    add(file)
+    add(file, later)
   }
-  if (best !== undefined) for (const file of best[1]) addOnce(table.files[file] ?? "")
+  if (best !== undefined)
+    for (const file of best[1]) addOnce(table.files[file] ?? "", table.later.indexOf(file) >= 0)
   const catalog = table.catalogs[locale]
-  if (catalog !== undefined) addOnce(catalog)
+  if (catalog !== undefined) addOnce(catalog, false)
   if (best === undefined) return
   const params: Record<string, string> = { me: me ?? "" }
   for (let index = 0; index < best[0].length; index++) {
@@ -201,9 +204,10 @@ export const preloadScript = (table: PreloadTable): string =>
 var showShell = ${SCRIPT_SHOW_SHELL};
 var me = ${SCRIPT_ME};
 if (me === null) document.documentElement.setAttribute("data-boot-auth", "");
-(${preload.toString()})(${JSON.stringify(table)}, location.pathname, location.search, ${SCRIPT_LOCALE}, me, function (file) {
+(${preload.toString()})(${JSON.stringify(table)}, location.pathname, location.search, ${SCRIPT_LOCALE}, me, function (file, later) {
   var link = document.createElement("link")
   link.rel = "modulepreload"
+  if (later) link.fetchPriority = "low"
   link.crossOrigin = ""
   link.href = file
   document.head.appendChild(link)
@@ -230,13 +234,34 @@ const ROUTE_COMPONENT = /[\\/]src[\\/]routes[\\/]([^\\/?]+)\.tsx\?tsr-split=comp
 const CATALOG = /[\\/]locales[\\/]([^\\/]+)[\\/]messages\.ts$/
 
 /**
+ * Modules a route's page imports on demand but always draws with (by source path under
+ * `apps/web/`): they download with the page instead of after its code has run. The docs workspace
+ * comes through `lazy-workspace.ts`.
+ */
+export const ROUTE_MODULES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  "_app.docs": ["src/docs/workspace.tsx"],
+  "_app.p.$slug.docs": ["src/docs/workspace.tsx"],
+}
+
+/**
+ * The same for what a page needs only after it has been drawn, fetched at a low priority so that
+ * it does not hold up the rest: a doc shows its saved text first, and its editor once idle.
+ */
+export const ROUTE_LATER: Readonly<Record<string, ReadonlyArray<string>>> = {
+  "_app.docs.$docId": ["src/editor/collab.ts"],
+  "_app.p.$slug.docs.$docId": ["src/editor/collab.ts"],
+}
+
+/**
  * The table for a built bundle. A route's files are the chunk holding its component and that
- * chunk's static imports, with its layouts' files, less what the entry loads anyway. Layouts come
- * first in the table, so a page's own route wins a tie.
+ * chunk's static imports, and those of its `ROUTE_MODULES` and `ROUTE_LATER`, with its layouts' files, less what the
+ * entry loads anyway. Layouts come first in the table, so a page's own route wins a tie.
  */
 export const preloadTable = (
   bundle: Readonly<Record<string, { readonly type: string }>>,
   requests: typeof ROUTE_REQUESTS = ROUTE_REQUESTS,
+  modules: typeof ROUTE_MODULES = ROUTE_MODULES,
+  laterModules: typeof ROUTE_LATER = ROUTE_LATER,
 ): PreloadTable => {
   const chunks = Object.values(bundle).filter((file): file is Chunk => file.type === "chunk")
   const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
@@ -262,6 +287,29 @@ export const preloadTable = (
       chunk.facadeModuleId === null ? undefined : CATALOG.exec(chunk.facadeModuleId)?.[1]
     if (locale !== undefined) catalogs[locale] = `/${chunk.fileName}`
   }
+  const withModules = (table: typeof ROUTE_MODULES) => {
+    const added = new Set<string>()
+    for (const [route, sources] of Object.entries(table)) {
+      const files = new Set(ownFiles.get(route))
+      for (const source of sources) {
+        const holder = chunks.find((chunk) =>
+          chunk.moduleIds.some((id) => id.endsWith(`/apps/web/${source}`)),
+        )
+        if (holder === undefined) throw new Error(`route-preload: no chunk holds ${source}`)
+        for (const file of closure(holder.fileName, new Set())) {
+          if (entry.has(file)) continue
+          files.add(file)
+          added.add(file)
+        }
+      }
+      ownFiles.set(route, [...files])
+    }
+    return added
+  }
+  withModules(modules)
+  // What a page draws with comes first, also when the later part needs it too.
+  const first = new Set([...ownFiles.values()].flat())
+  const later = [...withModules(laterModules)].filter((file) => !first.has(file))
   const names = [...ownFiles.keys()].toSorted((a, b) => a.split(".").length - b.split(".").length)
   const fileIndex = new Map<string, number>()
   const readIndex = new Map<string, number>()
@@ -297,7 +345,13 @@ export const preloadTable = (
     }
     return [routeSegments(name), [...files], own]
   })
-  return { files: [...fileIndex.keys()], requests: reads, routes, catalogs }
+  return {
+    files: [...fileIndex.keys()],
+    later: later.map((file) => fileIndex.get(`/${file}`) ?? -1),
+    requests: reads,
+    routes,
+    catalogs,
+  }
 }
 
 /** Writes the script and puts it first in `index.html`. */

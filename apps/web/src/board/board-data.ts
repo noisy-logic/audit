@@ -22,7 +22,13 @@ import {
   sessionQuery,
 } from "@audit/web-core/queries"
 import { countActiveFilters } from "@audit/web-core/tasks/search"
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/solid-query"
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/solid-query"
 import { createMemo, createSignal, type Accessor } from "solid-js"
 import { useQuerySignal, type QuerySignal } from "../lib/query-signal.ts"
 import { fromStore } from "../lib/reactive.ts"
@@ -92,8 +98,9 @@ export const useBoardData = (props: BoardScope): BoardData => {
   // The cache's own object, never copied: a change of one card costs the columns it touched.
   const view = useQuerySignal(() => ({
     ...boardViewQuery(props.boardId, filters()),
-    // A change of filters keeps the board on screen until the matching cards are in.
-    placeholderData: (previous: BoardView | undefined) => previous,
+    // A change of filters keeps the board on screen until the matching cards are in. Not a closure
+    // made here: the query keeps its last options, and that would keep this board with them.
+    placeholderData: keepPreviousData,
     // The board's writes keep each column they leave alone; comparing thousands of cards on
     // every write would cost more than the redraw it saves.
     structuralSharing: false,

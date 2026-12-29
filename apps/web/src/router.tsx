@@ -1,12 +1,18 @@
 import { createQueryClient } from "@audit/web-core/query-client"
 import { discardPreloaded, HELD_MS } from "@audit/web-core/preload"
 import { createRouter } from "@tanstack/solid-router"
+import { copyForStore } from "./lib/query-store.ts"
 import { stayShown } from "./lib/stay-shown.tsx"
 import { NotFoundPage, RouteError } from "./shell/route-states.tsx"
 import { routeTree } from "./routeTree.gen.ts"
 
 /** The app's one query cache: realtime events, the board and every page share it. */
 export const queryClient = createQueryClient()
+// Solid Query's own option, which query-core's types do not name: every `useQuery` store holds a
+// copy of the cache's data (see query-store.ts).
+const storeOptions = { reconcile: copyForStore }
+const defaults = queryClient.getDefaultOptions()
+queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, ...storeOptions } })
 
 export const router = createRouter({
   routeTree,

@@ -36,6 +36,8 @@ const bundle = Object.fromEntries(
     chunk("assets/fallback.js", [split("_app.$")], ["assets/app.js"]),
     chunk("assets/login.js", [split("login")], ["assets/index.js"]),
     chunk("assets/locale-es.js", ["/repo/packages/i18n/src/locales/es/messages.ts"]),
+    chunk("assets/editor.js", ["/repo/apps/web/src/editor/collab.ts"], ["assets/pm.js"]),
+    chunk("assets/pm.js", ["/repo/node_modules/prosemirror-view/dist/index.js"]),
     { type: "asset", fileName: "assets/index.css" },
   ].map((file) => [file.fileName, file]),
 )
@@ -70,7 +72,7 @@ const reads = (table: PreloadTable, address: string, me: string | null = "ana") 
 }
 
 describe("route preloading", () => {
-  const table = preloadTable(bundle)
+  const table = preloadTable(bundle, undefined, {}, {})
 
   test("segments drop layouts and index routes", () => {
     expect(routeSegments("_app._chat.c.$channelId")).toEqual(["c", "$channelId"])
@@ -99,18 +101,60 @@ describe("route preloading", () => {
   test("the reader's catalog comes with it", () => {
     expect(files(table, "/login", "es")).toEqual(["/assets/locale-es.js", "/assets/login.js"])
   })
+
+  test("a page's on-demand modules come with it, with their imports", () => {
+    const withEditor = preloadTable(
+      bundle,
+      undefined,
+      {
+        "_app.p.$slug.board": ["src/editor/collab.ts"],
+      },
+      {},
+    )
+    expect(files(withEditor, "/p/engineering/board")).toContain("/assets/editor.js")
+    expect(files(withEditor, "/p/engineering/board")).toContain("/assets/pm.js")
+    expect(files(withEditor, "/")).not.toContain("/assets/editor.js")
+    expect(() => preloadTable(bundle, undefined, { _app: ["src/gone.ts"] }, {})).toThrow()
+  })
+
+  test("what a page needs only once it is drawn comes after the rest", () => {
+    const withLater = preloadTable(
+      bundle,
+      undefined,
+      {},
+      { "_app.p.$slug.board": ["src/editor/collab.ts"] },
+    )
+    const added: Array<readonly [string, boolean]> = []
+    preload(
+      withLater,
+      "/p/engineering/board",
+      "",
+      "en",
+      null,
+      (file, later) => added.push([file, later]),
+      () => {},
+    )
+    const late = added.filter(([, later]) => later).map(([file]) => file)
+    expect(late).toEqual(["/assets/editor.js", "/assets/pm.js"])
+    expect(added.map(([file]) => file)).toContain("/assets/project.js")
+  })
 })
 
 describe("API reads", () => {
-  const table = preloadTable(bundle, {
-    _app: { urls: ["/api/me", "/api/members"] },
-    "_app.p.$slug.board": {
-      urls: ["/api/projects/at/$slug/board", "/api/members"],
-      search: ["task"],
-      unless: { "/api/projects/at/$slug/board": ["layout.$me", "table"] },
+  const table = preloadTable(
+    bundle,
+    {
+      _app: { urls: ["/api/me", "/api/members"] },
+      "_app.p.$slug.board": {
+        urls: ["/api/projects/at/$slug/board", "/api/members"],
+        search: ["task"],
+        unless: { "/api/projects/at/$slug/board": ["layout.$me", "table"] },
+      },
+      "_app.index": { urls: ["/api/me/tasks/list?assigneeId=$me"] },
     },
-    "_app.index": { urls: ["/api/me/tasks/list?assigneeId=$me"] },
-  })
+    {},
+    {},
+  )
 
   test("a read is left to the page when the person's stored choice makes the page ask another", () => {
     const stored = new Map<string, string>()

@@ -11,7 +11,7 @@ import { i18n } from "@audit/web-core/i18n"
 import { formatDateTime, formatDay } from "@audit/web-core/time"
 import { membersQuery, projectsQuery, sessionQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
-import { useQuery } from "@tanstack/solid-query"
+import { keepPreviousData, useQuery } from "@tanstack/solid-query"
 import Download from "lucide-solid/icons/download"
 import ShieldCheck from "lucide-solid/icons/shield-check"
 import { createMemo, createSignal, Show } from "solid-js"
@@ -72,7 +72,7 @@ export const AdminAuditPage = () => {
   })
   const page = useQuery(() => ({
     ...trailQuery(filter()),
-    placeholderData: (previous) => previous,
+    placeholderData: keepPreviousData,
   }))
   const narrow = (apply: () => void) => {
     apply()

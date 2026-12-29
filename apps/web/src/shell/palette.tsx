@@ -26,20 +26,16 @@ import History from "lucide-solid/icons/rotate-ccw-clock"
 import Search from "lucide-solid/icons/search"
 import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js"
 import { useTypedQuery } from "../lib/query-signal.ts"
-import { usePaletteOpen } from "../lib/reactive.ts"
+import { createRegistry, usePaletteOpen } from "../lib/reactive.ts"
 import { typeIcon, typeLabel } from "../search/search-labels.ts"
 import { hasScreen, searchableTypes } from "./nav.ts"
 
 /** Commands the open page offers in the palette ("Create task" on a board). */
-const [pageSources, setPageSources] = createSignal<
-  ReadonlyArray<Accessor<ReadonlyArray<CommandItem>>>
->([])
+const pageSources = createRegistry<Accessor<ReadonlyArray<CommandItem>>>()
 
 /** Adds the page's commands to the palette for as long as the page is open. */
-export const usePaletteCommands = (commands: Accessor<ReadonlyArray<CommandItem>>) => {
-  setPageSources((sources) => [...sources, commands])
-  onCleanup(() => setPageSources((sources) => sources.filter((source) => source !== commands)))
-}
+export const usePaletteCommands = (commands: Accessor<ReadonlyArray<CommandItem>>) =>
+  pageSources.add(commands)
 
 const HIT = "hit:"
 
@@ -182,7 +178,8 @@ export const Palette = (props: PaletteProps) => {
       item !== namedItem && matchesQuery([item.label, ...(item.keywords ?? [])], words)
     return {
       /** What the page offers (inside a project: that project's actions). */
-      page: pageSources()
+      page: pageSources
+        .items()
         .flatMap((source) => source())
         .filter(keep),
       commands: props.commands().filter(keep),

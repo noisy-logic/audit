@@ -38,6 +38,7 @@ import {
   Settings,
   Trash2,
 } from "lucide-solid"
+import { keepPreviousData } from "@tanstack/query-core"
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js"
 import type { CalendarListing, EventOccurrence } from "../types.ts"
 import {
@@ -49,6 +50,7 @@ import {
   refusal,
 } from "./actions.ts"
 import { calendarApi, fetchDueTasks, fetchEvents, keys } from "./api.ts"
+import type { CalendarHost } from "./host.ts"
 import { createQuery, useCalendar } from "./app.tsx"
 import { addDays, allDayDate, allDayInstant, todayIn, wallAt } from "./dates.ts"
 import { CalendarForm } from "./calendar-form.tsx"
@@ -88,6 +90,22 @@ const ICONS: Readonly<Record<CalendarActionIcon, typeof Plus>> = {
   settings: Settings,
   "trash-2": Trash2,
 }
+
+/**
+ * The screen's reads, made here and not in the screen: the cache keeps a query's last options,
+ * and closures made in the screen would keep it after it left.
+ */
+const eventsQuery = (host: CalendarHost, from: string, to: string) => ({
+  queryKey: keys.eventsIn(from, to),
+  queryFn: () => fetchEvents(host, from, to),
+  staleTime: 10_000,
+  placeholderData: keepPreviousData,
+})
+const dueTasksQuery = (host: CalendarHost, from: string, to: string, projectId: string | null) => ({
+  queryKey: keys.tasksIn(from, to, projectId),
+  queryFn: () => fetchDueTasks(host, from, to, projectId),
+  staleTime: 10_000,
+})
 
 const LIST_KEY = "audit.calendar.list"
 
@@ -396,19 +414,12 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
     go({ view: next })
   }
 
-  const events = createQuery(context, () => ({
-    queryKey: keys.eventsIn(window().from, window().to),
-    queryFn: () => fetchEvents(host, window().from, window().to),
-    staleTime: 10_000,
-    placeholderData: (previous: ReadonlyArray<EventOccurrence> | undefined) => previous,
-  }))
+  const events = createQuery(context, () => eventsQuery(host, window().from, window().to))
   const [prefs, setPrefs] = createSignal(calendarPrefs.get())
   onCleanup(calendarPrefs.subscribe(() => setPrefs(calendarPrefs.get())))
   const dues = createMemo(() => dueRange(range().first, range().count))
   const tasks = createQuery(context, () => ({
-    queryKey: keys.tasksIn(dues().from, dues().to, projectId()),
-    queryFn: () => fetchDueTasks(host, dues().from, dues().to, projectId()),
-    staleTime: 10_000,
+    ...dueTasksQuery(host, dues().from, dues().to, projectId()),
     enabled: prefs().showTasks,
   }))
 
