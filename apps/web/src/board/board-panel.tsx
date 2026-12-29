@@ -25,7 +25,6 @@ import {
   type Accessor,
   type JSX,
 } from "solid-js"
-import { projectRights } from "../projects/project-context.tsx"
 import { useSidebarRail } from "../shell/sidebar-rail.ts"
 import { TaskDetailView } from "../tasks/task-detail.tsx"
 import { TaskLoader, TaskSkeleton } from "../tasks/task-loader.tsx"
@@ -371,7 +370,6 @@ export const numberedTasks = (options: {
   readonly project: ProjectSummary
   readonly search: Accessor<{ readonly task?: number; readonly comment?: string }>
   readonly go: (task: number | undefined, replace?: boolean) => void
-  readonly writable: Accessor<boolean>
   readonly members: Accessor<ReadonlyArray<Member>>
   readonly labels: Accessor<ReadonlyArray<Label>>
   readonly columns: Accessor<BoardView["columns"]>
@@ -390,7 +388,7 @@ export const numberedTasks = (options: {
         return (
           <TaskDetailView
             task={task()}
-            projectWritable={options.writable()}
+            projectWritable={options.project.status === "active"}
             members={options.members()}
             labels={options.labels()}
             columns={options.columns()}
@@ -458,7 +456,7 @@ const TaskById = (props: {
       {(shown) => (
         <TaskDetailView
           task={shown()}
-          projectWritable={project() === undefined ? false : projectRights(project()!).write}
+          projectWritable={project()?.status === "active"}
           members={props.members}
           labels={labels.data ?? []}
           columns={columns.data?.columns ?? []}

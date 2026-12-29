@@ -133,6 +133,9 @@ const markRanges = (block: PmNode, start: number): MarkRange[] => {
   return ranges
 }
 
+/** This doc's own headings by document: read once per change, not on every redraw. */
+const ownHeadings = new WeakMap<PmNode, ReadonlyMap<string, string>>()
+
 /** Heading id → text of the doc a wikilink points at; `null` while unknown (or not a doc). */
 const headingTexts = (state: EditorState, attrs: Attrs): ReadonlyMap<string, string> | null => {
   if (attrs.targetType !== "doc") return null
@@ -140,11 +143,15 @@ const headingTexts = (state: EditorState, attrs: Attrs): ReadonlyMap<string, str
   const targetId = typeof attrs.targetId === "string" ? attrs.targetId : null
   const sameDoc = targetId === null ? attrs.title === "" : targetId === plugin?.docId
   if (!sameDoc) return targetId === null ? null : (plugin?.anchors.get(targetId) ?? null)
-  return new Map(
+  const known = ownHeadings.get(state.doc)
+  if (known !== undefined) return known
+  const texts = new Map(
     extractAnchors(state.doc.toJSON())
       .filter((anchor) => anchor.kind === "heading")
       .map((anchor) => [anchor.anchorId, anchor.text]),
   )
+  ownHeadings.set(state.doc, texts)
+  return texts
 }
 
 /** A wikilink's anchor as written: a heading by its current text, a block as `^id`. */
@@ -182,6 +189,14 @@ const wikilinkSource = (attrs: Attrs, title: string, anchor: string | null): str
   return `${targetSource(attrs, title, anchor)}${alias === null ? "" : `|${escapeRaw(alias)}`}`
 }
 
+/**
+ * A task link without its own text, which Markdown writes bare (`#34`), not as `[[…]]`: it has no
+ * source to reveal. Revealing `[[\#34]]` hid the chip just picked behind text that, typed, links
+ * no task.
+ */
+const isBareTaskLink = (attrs: Attrs): boolean =>
+  attrs.targetType === "task" && aliasOf(attrs) === null && attrs.anchor === null
+
 /** `> ` per enclosing quote and `#`s for a heading, before the textblock at `$start`. */
 const prefixOf = (state: EditorState, start: number): string => {
   const $start = state.doc.resolve(start)
@@ -209,6 +224,7 @@ const markersOf = (state: EditorState, start: number): Marker[] => {
     const pos = start + offset
     let around: readonly [string, string] | null = null
     if (child.type.name === "wikilink") {
+      if (isBareTaskLink(child.attrs)) return
       const title = sourceTitle(state, child.attrs)
       // Known: the source replaces the chip. Otherwise only the brackets go around the chip.
       if (title !== undefined) {
@@ -618,6 +634,9 @@ const decorate = (state: EditorState): DecorationSet => {
   return DecorationSet.create(state.doc, decorations)
 }
 
+/** The decorations drawn for each state. */
+const drawn = new WeakMap<EditorState, DecorationSet>()
+
 /** Keeps an open source field on its link or wikilink while the document changes. */
 const mapEditing = (editing: Editing | null, tr: Transaction): Editing | null => {
   if (editing === null || !tr.docChanged) return editing
@@ -741,6 +760,7 @@ const toLoad = (state: EditorState, asked: ReadonlySet<string>) => {
     state.doc.resolve(start).parent.forEach((child) => {
       const { targetId, targetType, anchor } = child.attrs
       if (child.type.name !== "wikilink" || typeof targetId !== "string") return
+      if (isBareTaskLink(child.attrs)) return
       if (!asked.has(`title:${targetId}`)) titles.add(targetId)
       if (
         targetType === "doc" &&
@@ -863,7 +883,15 @@ export const LivePreview = Extension.create<LivePreviewOptions>({
           }
         },
         props: {
-          decorations: decorate,
+          decorations: (state) => {
+            // ProseMirror asks more than once per state (drawing, reading DOM changes): draw once.
+            let set = drawn.get(state)
+            if (set === undefined) {
+              set = decorate(state)
+              drawn.set(state, set)
+            }
+            return set
+          },
           handleKeyDown: (view, event) => {
             if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false
             // Keys belong to an input method while it composes (229: "Process").

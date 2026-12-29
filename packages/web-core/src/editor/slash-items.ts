@@ -1,5 +1,8 @@
 import { t } from "@lingui/core/macro"
 import type { Range } from "@tiptap/core"
+import { Slice } from "@tiptap/pm/model"
+import type { FeatureSlashCommand } from "../extensions/slash-commands.ts"
+import { markdownForPaste } from "./markdown-clipboard.ts"
 import type { SlashItem } from "./slash.ts"
 
 /** What the slash menu asks the doc editor to do outside the document itself. */
@@ -133,3 +136,28 @@ export const docSlashItems = (
   },
   ...extra,
 ]
+
+/**
+ * The `/` items of the features' slash commands (an installed component's, which may insert a
+ * block of it): each puts the Markdown its command gives at the caret, in place of the `/` and the
+ * query. A command that gives nothing, or Markdown the server would refuse, inserts nothing.
+ */
+export const featureSlashItems = (
+  commands: ReadonlyArray<FeatureSlashCommand>,
+): ReadonlyArray<SlashItem> =>
+  commands.map((command) => ({
+    key: `feature:${command.key}`,
+    title: command.title(),
+    keywords: command.keywords,
+    run: (editor, range) => {
+      editor.chain().focus().deleteRange(range).run()
+      void command.markdown().then((markdown) => {
+        if (markdown === null || editor.isDestroyed) return
+        const doc = markdownForPaste(markdown)
+        if (doc === null) return
+        const { view } = editor
+        const node = view.state.schema.nodeFromJSON(doc)
+        view.dispatch(view.state.tr.replaceSelection(Slice.maxOpen(node.content)).scrollIntoView())
+      })
+    },
+  }))

@@ -16,51 +16,7 @@ import { Plugin, PluginKey, type EditorState, type Selection } from "@tiptap/pm/
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view"
 import type { EnabledComponent } from "@audit/domain/components/schema"
 import { knownComponents, onKnownComponentsChange } from "../extensions/known.ts"
-
-/** What a mounted block shows. */
-export interface DocBlockMount {
-  readonly language: string
-  readonly source: string
-  readonly editable: boolean
-  /** Replaces the fence's text; does nothing while the editor is read-only. */
-  readonly onChange: (source: string) => void
-}
-
-/** Where a component's web module is: still loading, ready to render, or failed. */
-export type WebStatus = "loading" | "ready" | "failed"
-
-/** What the interface provides: its component module loader and its renderer. */
-export interface ComponentBlockHost {
-  /** The state already known for a component's module, without starting a load. */
-  readonly webStatus: (component: EnabledComponent) => WebStatus
-  /** Starts loading a component's module (once; a failed load is retried). */
-  readonly loadWeb: (component: EnabledComponent) => void
-  /** Called whenever a module finishes loading or fails; returns the unsubscribe. */
-  readonly onWebChange: (listener: () => void) => () => void
-  /** Renders the block into `element`, or updates the one already there, keeping its state. */
-  readonly mount: (element: HTMLElement, block: DocBlockMount) => void
-  readonly unmount: (element: HTMLElement) => void
-}
-
-/** The component and block type a fence language names, or `null` for an ordinary language. */
-export const parseBlockLanguage = (
-  language: string,
-): { readonly componentId: string; readonly type: string } | null => {
-  const match = /^([a-z][a-z0-9-]{0,39})\.([A-Za-z0-9_-]{1,64})$/.exec(language)
-  return match === null ? null : { componentId: match[1] ?? "", type: match[2] ?? "" }
-}
-
-/** The enabled component that renders blocks of `language`, if any. */
-export const blockComponent = (
-  components: ReadonlyArray<EnabledComponent>,
-  language: string,
-): EnabledComponent | null => {
-  const parsed = parseBlockLanguage(language)
-  if (parsed === null) return null
-  const component = components.find((candidate) => candidate.id === parsed.componentId)
-  const declared = component?.contributes.docBlocks?.some((block) => block.type === parsed.type)
-  return component !== undefined && declared === true ? component : null
-}
+import { blockComponent, type ComponentBlockHost, type DocBlockMount } from "./component-host.ts"
 
 const key = new PluginKey("componentBlocks")
 const REDRAW = "componentBlocksRedraw"

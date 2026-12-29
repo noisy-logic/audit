@@ -170,7 +170,6 @@ const ListScreen = (
       project: props.project,
       search: props.search,
       go: (task, replace) => update({ task, comment: undefined }, replace),
-      writable: () => rights().write,
       members: () => members.data ?? [],
       labels: () => labels.data ?? [],
       columns: () => columns.data?.columns ?? [],

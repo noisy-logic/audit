@@ -31,11 +31,9 @@ msgstr ""
 #~ msgid "(done)"
 #~ msgstr "(concluído)"
 
-#: ../../apps/web/src/components/chat/message-item.tsx
-#: ../../apps/web/src/components/docs/comments-panel.tsx
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "(edited)"
-#~ msgstr "(editado)"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "(edited)"
+msgstr "(editado)"
 
 #: ../../apps/web/src/components/ai/generated/library.tsx
 #~ msgid "(opens in a new tab)"
@@ -386,6 +384,12 @@ msgstr "Lista de {0}"
 #~ msgid "{0} of {1, plural, one {# invite} other {# invites}}"
 #~ msgstr "{0} de {1, plural, one {# convite} other {# convites}}"
 
+#. placeholder {0}: found().current + 1
+#. placeholder {1}: found().count
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "{0} of {1, plural, one {# match} other {# matches}}"
+msgstr "{0} de {1, plural, one {# resultado} other {# resultados}}"
+
 #. placeholder {0}: shown.length
 #. placeholder {1}: all.length
 #: ../../apps/web/src/routes/_app.admin.members.tsx
@@ -688,6 +692,10 @@ msgstr "{component} foi desativado"
 msgid "{componentId} could not do that"
 msgstr "{componentId} não conseguiu fazer isso"
 
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "{count, plural, =0 {No matches} one {# result} other {# results}}"
+msgstr "{count, plural, =0 {Nenhum resultado} one {# resultado} other {# resultados}}"
+
 #: ../../apps/web/src/kit-strings.ts
 msgid "{count, plural, one {# comment} other {# comments}}"
 msgstr "{count, plural, one {# comentário} other {# comentários}}"
@@ -847,6 +855,10 @@ msgstr "{minutes, plural, one {Você entrou como você. O teste vale por mais # 
 #: ../../apps/web/src/components/docs/import-issues.tsx
 #~ msgid "{more, plural, one {And # more issue.} other {And # more issues.}}"
 #~ msgstr "{more, plural, one {E mais # problema.} other {E mais # problemas.}}"
+
+#: ../../apps/web/src/editor/editor-surface.tsx
+#~ msgid "{name} block"
+#~ msgstr "Bloco de {name}"
 
 #: ../../apps/web/src/components/extensions/frame.tsx
 #~ msgid "{name} could not load"
@@ -1304,9 +1316,9 @@ msgstr "Adicionar um cartão à seleção"
 #~ msgid "Add a comment"
 #~ msgstr "Adicionar um comentário"
 
-#: ../../apps/web/src/components/task-panel/description.tsx
-#~ msgid "Add a description…"
-#~ msgstr "Adicionar uma descrição…"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Add a description…"
+msgstr "Adicionar uma descrição…"
 
 #: ../../apps/web/src/components/filter-bar.tsx
 #~ msgid "Add a filter"
@@ -1596,10 +1608,9 @@ msgstr "Após a troca"
 #~ msgid "Aliases"
 #~ msgstr "Apelidos"
 
-#: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
-#: ../../apps/web/src/routes/_app.inbox.tsx
-#~ msgid "All"
-#~ msgstr "Todas"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "All"
+msgstr "Todas"
 
 #: ../../apps/web/src/components/docs/status-bar.tsx
 #~ msgid "All changes saved"
@@ -2079,13 +2090,13 @@ msgstr "Pelo menos 30."
 msgid "Attach a file"
 msgstr "Anexar um arquivo"
 
-#: ../../apps/web/src/components/chat/composer.tsx
-#~ msgid "Attach file"
-#~ msgstr "Anexar arquivo"
+#: ../../apps/web/src/editor/composer.tsx
+msgid "Attach file"
+msgstr "Anexar arquivo"
 
-#: ../../apps/web/src/components/docs/nodes.tsx
-#~ msgid "Attachment"
-#~ msgstr "Anexo"
+#: ../../apps/web/src/editor/blocks.tsx
+msgid "Attachment"
+msgstr "Anexo"
 
 #: ../../apps/web/src/components/docs/import-issues.tsx
 #~ msgid "Attachment “{subject}” could not be stored."
@@ -2270,9 +2281,9 @@ msgstr "Antes de poder trocar:"
 #~ msgid "Blank"
 #~ msgstr "Em branco"
 
-#: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
-#~ msgid "Block"
-#~ msgstr "Bloco"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Block"
+msgstr "Bloco"
 
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Blocked"
@@ -2323,11 +2334,9 @@ msgstr "Posições dos quadros"
 #~ msgid "Boards group the columns and tasks of this project."
 #~ msgstr "Quadros agrupam as colunas e tarefas deste projeto."
 
-#: ../../apps/web/src/components/chat/composer.tsx
-#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
-#: ../../apps/web/src/components/editor/rich-toolbar.tsx
-#~ msgid "Bold"
-#~ msgstr "Negrito"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Bold"
+msgstr "Negrito"
 
 #: ../web-core/src/actions/docs.ts
 msgid "Bookmark"
@@ -2477,6 +2486,7 @@ msgstr "Destaque"
 #: ../../apps/web/src/board/board-dialogs.tsx
 #: ../../apps/web/src/board/column-dialog.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/editor/rich-text-editor.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 #: ../../apps/web/src/settings/security-page.tsx
@@ -2646,9 +2656,9 @@ msgstr "Essas alterações afetam novas sessões e a aparência do app para todo
 #~ msgid "Changing…"
 #~ msgstr "Alterando…"
 
-#: ../web-core/src/graph/canvas.ts
-#~ msgid "Channel"
-#~ msgstr "Canal"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Channel"
+msgstr "Canal"
 
 #: ../web-core/src/actions/chat.ts
 msgid "Channel archived"
@@ -2923,9 +2933,9 @@ msgstr "Limpar a seleção"
 #~ msgid "Clear times"
 #~ msgstr "Limpar horários"
 
-#: ../../apps/web/src/components/blocks/math-node.tsx
-#~ msgid "Click to edit the formula"
-#~ msgstr "Clique para editar a fórmula"
+#: ../../apps/web/src/editor/node-views.tsx
+msgid "Click to edit the formula"
+msgstr "Clique para editar a fórmula"
 
 #: ../../apps/web/src/kit-strings.ts
 #: ../web-core/src/actions/docs.ts
@@ -2944,9 +2954,9 @@ msgstr "Fechar"
 #~ msgid "Close details"
 #~ msgstr "Fechar detalhes"
 
-#: ../../apps/web/src/components/editor/find-bar.tsx
-#~ msgid "Close find"
-#~ msgstr "Fechar a busca"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Close find"
+msgstr "Fechar a busca"
 
 #: ../../apps/web/src/components/shell/more-drawer.tsx
 #~ msgid "Close navigation"
@@ -3125,10 +3135,10 @@ msgstr "Comandos"
 #~ msgid "Comment"
 #~ msgstr "Comentário"
 
-#. placeholder {0}: authorName(comment.authorId)
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Comment by {0}"
-#~ msgstr "Comentário de {0}"
+#. placeholder {0}: props.author
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Comment by {0}"
+msgstr "Comentário de {0}"
 
 #. placeholder {0}: item.sourceTitle
 #: ../../apps/web/src/components/docs/backlinks-panel.tsx
@@ -3151,7 +3161,7 @@ msgstr "Comandos"
 msgid "Commenter"
 msgstr "Comentarista"
 
-#: ../../apps/web/src/tasks/task-detail.tsx
+#: ../../apps/web/src/tasks/task-text.tsx
 msgid "Comments"
 msgstr "Comentários"
 
@@ -3345,6 +3355,14 @@ msgstr "Continuar para entrar"
 #~ msgid "Continue writing in assistant"
 #~ msgstr "Continuar escrevendo no assistente"
 
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Continue your comment…"
+msgstr "Continue seu comentário…"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Continue your description…"
+msgstr "Continue sua descrição…"
+
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #~ msgid "Conversation"
 #~ msgstr "Conversa"
@@ -3361,6 +3379,7 @@ msgstr "Continuar para entrar"
 msgid "Copied"
 msgstr "Copiado"
 
+#: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Copied as Markdown"
 msgstr "Copiado como Markdown"
@@ -3388,11 +3407,9 @@ msgstr "Copiar"
 #~ msgid "Copy answer"
 #~ msgstr "Copiar resposta"
 
-#: ../../apps/web/src/components/docs/collab-editor.tsx
-#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
-#: ../../apps/web/src/components/editor/rich-toolbar.tsx
-#~ msgid "Copy as Markdown"
-#~ msgstr "Copiar como Markdown"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Copy as Markdown"
+msgstr "Copiar como Markdown"
 
 #: ../../apps/web/src/components/editor/rich-toolbar.tsx
 #~ msgid "Copy as Markdown (the selection, or everything)"
@@ -3421,6 +3438,7 @@ msgstr "Copiar e-mail"
 #~ msgid "Copy key"
 #~ msgstr "Copiar chave"
 
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/entity.ts
@@ -3472,6 +3490,7 @@ msgstr "Não foi possível alterar o idioma"
 #~ msgid "Could not change the status."
 #~ msgstr "Não foi possível mudar o status."
 
+#: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/actions/run.ts
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Could not copy"
@@ -3481,6 +3500,7 @@ msgstr "Não foi possível copiar"
 #~ msgid "Could not copy the link"
 #~ msgstr "Não foi possível copiar o link"
 
+#: ../../apps/web/src/editor/chips.tsx
 #: ../web-core/src/editor/picker-session.ts
 msgid "Could not create the doc"
 msgstr "Não foi possível criar o documento"
@@ -3500,6 +3520,10 @@ msgstr "Não foi possível criar a tarefa."
 #: ../../apps/web/src/board/new-task-dialog.tsx
 msgid "Could not create the task. Try again."
 msgstr "Não foi possível criar a tarefa. Tente de novo."
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Could not delete the comment"
+msgstr "Não foi possível excluir o comentário"
 
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Could not delete the view."
@@ -3559,6 +3583,14 @@ msgstr "Não foi possível remover o vínculo."
 #~ msgid "Could not rename the doc"
 #~ msgstr "Não foi possível renomear o documento"
 
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Could not reopen the comment"
+msgstr "Não foi possível reabrir o comentário"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Could not resolve the comment"
+msgstr "Não foi possível resolver o comentário"
+
 #: ../web-core/src/tasks/update.ts
 msgid "Could not save the change."
 msgstr "Não foi possível salvar a alteração."
@@ -3574,6 +3606,10 @@ msgstr "Não foi possível salvar a coluna. Tente de novo."
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Could not save the view. Try again."
 msgstr "Não foi possível salvar a visualização. Tente de novo."
+
+#: ../../apps/web/src/editor/rich-text-editor.tsx
+msgid "Could not save. Your text is kept here; try again."
+msgstr "Não foi possível salvar. Seu texto continua aqui; tente de novo."
 
 #: ../../apps/web/src/settings/notifications-page.tsx
 msgid "Could not turn off push notifications. Try again."
@@ -3608,10 +3644,10 @@ msgstr "Não foi possível verificar o histórico. Tente novamente."
 #~ msgid "Create"
 #~ msgstr "Criar"
 
-#. placeholder {0}: attrs.title
-#: ../../apps/web/src/components/mentions/wikilink-chip.tsx
-#~ msgid "Create “{0}”"
-#~ msgstr "Criar “{0}”"
+#. placeholder {0}: props.attrs.title
+#: ../../apps/web/src/editor/chips.tsx
+msgid "Create “{0}”"
+msgstr "Criar “{0}”"
 
 #: ../../apps/web/src/routes/_app._chat.chat.index.tsx
 #~ msgid "Create a channel to start a conversation with your team."
@@ -3674,9 +3710,9 @@ msgstr "Criar papéis personalizados e dar papéis a pessoas e equipes."
 #~ msgstr "Criar documento"
 
 #. placeholder {0}: row.title
-#: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
-#~ msgid "Create doc “{0}”"
-#~ msgstr "Criar documento “{0}”"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Create doc “{0}”"
+msgstr "Criar documento “{0}”"
 
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
 #~ msgid "Create doc “{title}”"
@@ -3914,6 +3950,7 @@ msgstr "Padrões"
 #: ../../apps/web/src/board/bulk-bar.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/settings/project-settings-page.tsx
+#: ../../apps/web/src/tasks/task-text.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/folders.ts
@@ -4055,6 +4092,10 @@ msgstr "Excluir o espaço de trabalho e tudo o que ele contém."
 #~ msgid "Delete this and following"
 #~ msgstr "Excluir esta e as seguintes"
 
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Delete this comment?"
+msgstr "Excluir este comentário?"
+
 #: ../web-core/src/actions/chat.ts
 msgid "Delete this message?"
 msgstr "Excluir esta mensagem?"
@@ -4107,9 +4148,9 @@ msgstr "{label} excluído"
 msgid "Deleted files"
 msgstr "Arquivos excluídos"
 
-#: ../../apps/web/src/components/mentions/wikilink-chip.tsx
-#~ msgid "Deleted item"
-#~ msgstr "Item excluído"
+#: ../../apps/web/src/editor/chips.tsx
+msgid "Deleted item"
+msgstr "Item excluído"
 
 #: ../../apps/web/src/admin/retention-page.tsx
 msgid "Deleted items, in days"
@@ -4150,7 +4191,7 @@ msgstr "Entrega"
 #~ msgstr "Decrescente"
 
 #: ../../apps/web/src/admin/roles-page.tsx
-#: ../../apps/web/src/tasks/task-detail.tsx
+#: ../../apps/web/src/tasks/task-text.tsx
 msgid "Description"
 msgstr "Descrição"
 
@@ -4184,6 +4225,10 @@ msgstr "Dispositivo"
 msgid "Devices signed in to your account. Sign out any you do not recognise."
 msgstr "Dispositivos conectados à sua conta. Desconecte os que você não reconhecer."
 
+#: ../../apps/web/src/editor/editor-surface.tsx
+msgid "Diagram"
+msgstr "Diagrama"
+
 #: ../../apps/web/src/admin/access-page.tsx
 msgid "Direct"
 msgstr "Direto"
@@ -4209,10 +4254,9 @@ msgstr "Mensagens diretas"
 #~ msgid "Direct messages cannot be renamed."
 #~ msgstr "Mensagens diretas não podem ser renomeadas."
 
-#: ../../apps/web/src/components/docs/unsaved-source.tsx
-#: ../../apps/web/src/components/settings/parts.tsx
-#~ msgid "Discard"
-#~ msgstr "Descartar"
+#: ../../apps/web/src/editor/rich-text-editor.tsx
+msgid "Discard"
+msgstr "Descartar"
 
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 #~ msgid "Discard my changes"
@@ -4221,6 +4265,10 @@ msgstr "Mensagens diretas"
 #: ../../apps/web/src/components/docs/unsaved-source.tsx
 #~ msgid "Discard my changes for good"
 #~ msgstr "Descartar minhas alterações de vez"
+
+#: ../../apps/web/src/editor/rich-text-editor.tsx
+msgid "Discard your changes?"
+msgstr "Descartar suas alterações?"
 
 #: ../../apps/web/src/kit-strings.ts
 msgid "Dismiss"
@@ -4234,9 +4282,9 @@ msgstr "Nome de exibição"
 msgid "Divider"
 msgstr "Divisor"
 
-#: ../web-core/src/graph/canvas.ts
-#~ msgid "Doc"
-#~ msgstr "Documento"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Doc"
+msgstr "Documento"
 
 #: ../../apps/web/src/admin/maintenance-page.tsx
 msgid "Doc compaction"
@@ -4250,6 +4298,7 @@ msgstr "Compactação de documentos"
 msgid "Doc review due"
 msgstr "Revisão de documento vencida"
 
+#: ../../apps/web/src/editor/pickers.tsx
 #: ../web-core/src/actions/projects.ts
 #: ../web-core/src/navigation.ts
 msgid "Docs"
@@ -4385,6 +4434,10 @@ msgstr "Arrastar {0}"
 #~ msgid "Drag cancelled."
 #~ msgstr "Arrastar cancelado."
 
+#: ../../apps/web/src/editor/node-views.tsx
+msgid "Drag to move"
+msgstr "Arraste para mover"
+
 #: ../ui/src/sidebar.tsx
 #~ msgid "Drag to resize, click to collapse"
 #~ msgstr "Arraste para redimensionar, clique para recolher"
@@ -4422,10 +4475,11 @@ msgstr "cartão arrastável"
 msgid "Due"
 msgstr "Vence"
 
-#. placeholder {0}: formatDate(data.dueAt, "UTC")
-#: ../../apps/web/src/components/docs/nodes.tsx
-#~ msgid "Due {0}"
-#~ msgstr "Vence em {0}"
+#. placeholder {0}: formatLongDay(data().dueAt as Date)
+#: ../../apps/web/src/editor/blocks.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
+msgid "Due {0}"
+msgstr "Vence em {0}"
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #~ msgid "Due before"
@@ -4485,6 +4539,7 @@ msgid "Each sign-in asks for a code. Keep your backup codes somewhere safe."
 msgstr "Cada login pede um código. Guarde seus códigos de backup em um lugar seguro."
 
 #: ../../apps/web/src/admin/roles-page.tsx
+#: ../../apps/web/src/tasks/task-text.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Edit"
 msgstr "Editar"
@@ -4493,13 +4548,13 @@ msgstr "Editar"
 #~ msgid "Edit a doc as Markdown text from its tab. Available when your workspace allows source mode."
 #~ msgstr "Edite um documento como texto Markdown pela aba dele. Disponível quando seu espaço de trabalho permite o modo fonte."
 
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Edit comment"
-#~ msgstr "Editar comentário"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Edit comment"
+msgstr "Editar comentário"
 
-#: ../../apps/web/src/components/task-panel/description.tsx
-#~ msgid "Edit description"
-#~ msgstr "Editar descrição"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Edit description"
+msgstr "Editar descrição"
 
 #: ../web-core/src/editor/mermaid-preview.ts
 msgid "Edit diagram source"
@@ -4598,9 +4653,9 @@ msgstr "E-mail copiado"
 #~ msgid "Email notifications are unavailable because this server has no mail delivery configured."
 #~ msgstr "As notificações por e-mail não estão disponíveis porque este servidor não tem entrega de e-mail configurada."
 
-#: ../../apps/web/src/components/docs/collab-editor.tsx
-#~ msgid "Embed"
-#~ msgstr "Incorporar"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Embed"
+msgstr "Incorporar"
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "Embed a doc, section, block or file"
@@ -4638,9 +4693,9 @@ msgstr "Incorporar tarefa"
 #~ msgid "embeds"
 #~ msgstr "incorporações"
 
-#: ../../apps/web/src/components/docs/embed.tsx
-#~ msgid "Embeds stop at three levels."
-#~ msgstr "Incorporações param em três níveis."
+#: ../../apps/web/src/editor/blocks.tsx
+msgid "Embeds stop at three levels."
+msgstr "Incorporações param em três níveis."
 
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #~ msgid "Empty"
@@ -4795,9 +4850,9 @@ msgstr "Entidade"
 #~ msgid "Estimate"
 #~ msgstr "Estimativa"
 
-#: ../web-core/src/graph/canvas.ts
-#~ msgid "Event"
-#~ msgstr "Evento"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Event"
+msgstr "Evento"
 
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
@@ -4836,6 +4891,7 @@ msgstr "Entidade"
 #~ msgid "Event saved"
 #~ msgstr "Evento salvo"
 
+#: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Events"
 msgstr "Eventos"
@@ -5109,9 +5165,9 @@ msgstr "Os eventos com falha voltaram para a fila"
 #~ msgid "Field"
 #~ msgstr "Campo"
 
-#: ../web-core/src/graph/canvas.ts
-#~ msgid "File"
-#~ msgstr "Arquivo"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "File"
+msgstr "Arquivo"
 
 #: ../web-core/src/editor/slash-items.ts
 msgid "File attachment"
@@ -5185,9 +5241,9 @@ msgstr "Filtrar"
 msgid "Filters"
 msgstr "Filtros"
 
-#: ../../apps/web/src/components/editor/find-bar.tsx
-#~ msgid "Find"
-#~ msgstr "Localizar"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Find"
+msgstr "Localizar"
 
 #: ../../apps/web/src/components/docs/quick-switcher.tsx
 #~ msgid "Find a document"
@@ -5216,6 +5272,10 @@ msgstr "Encontre uma tarefa pelo t�tulo ou #n�mero"
 #: ../../apps/web/src/tasks/task-detail.tsx
 #~ msgid "Find a task by title or key"
 #~ msgstr "Encontre uma tarefa pelo título ou chave"
+
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Find and replace"
+msgstr "Localizar e substituir"
 
 #: ../../apps/web/src/components/editor/find-bar.tsx
 #~ msgid "Find and replace in note"
@@ -5271,9 +5331,9 @@ msgstr "Recolher {label}"
 #~ msgid "Fold or unfold the section at the cursor"
 #~ msgstr "Recolher ou expandir a seção onde está o cursor"
 
-#: ../web-core/src/graph/canvas.ts
-#~ msgid "Folder"
-#~ msgstr "Pasta"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Folder"
+msgstr "Pasta"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "Folders"
@@ -5320,18 +5380,21 @@ msgstr "Esqueceu sua senha?"
 #~ msgid "Forgot your password? Reset it at {0}"
 #~ msgstr "Esqueceu sua senha? Redefina em {0}"
 
-#: ../../apps/web/src/components/chat/composer.tsx
-#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
-#~ msgid "Formatting"
-#~ msgstr "Formatação"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Formatting"
+msgstr "Formatação"
 
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #~ msgid "Former member"
 #~ msgstr "Ex-membro"
 
-#: ../../apps/web/src/components/blocks/math-node.tsx
-#~ msgid "Formula (TeX)"
-#~ msgstr "Fórmula (TeX)"
+#: ../../apps/web/src/editor/editor-surface.tsx
+msgid "Formula"
+msgstr "Fórmula"
+
+#: ../../apps/web/src/editor/node-views.tsx
+msgid "Formula (TeX)"
+msgstr "Fórmula (TeX)"
 
 #: ../../apps/web/src/admin/audit-page.tsx
 #: ../../apps/web/src/kit-strings.ts
@@ -5556,10 +5619,9 @@ msgstr "Convidados veem apenas os projetos e canais aos quais foram adicionados.
 msgid "permission.workspace.transfer.description"
 msgstr "Passar o espaço de trabalho para outro membro."
 
-#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
-#: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
-#~ msgid "Heading"
-#~ msgstr "Título"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Heading"
+msgstr "Título"
 
 #: ../web-core/src/editor/slash-items.ts
 msgid "Heading 1"
@@ -5606,6 +5668,10 @@ msgstr "Título 3"
 #: ../web-core/src/tasks/labels.ts
 msgid "High"
 msgstr "Alta"
+
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Highlight"
+msgstr "Destacar"
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/permission-messages.ts
@@ -5893,9 +5959,9 @@ msgstr "Herdado"
 #~ msgid "Inherited from container"
 #~ msgstr "Herdado do contêiner"
 
-#: ../../apps/web/src/components/chat/composer.tsx
-#~ msgid "Inline code"
-#~ msgstr "Código em linha"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Inline code"
+msgstr "Código em linha"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Input tokens"
@@ -5905,9 +5971,9 @@ msgstr "Herdado"
 #~ msgid "Insert"
 #~ msgstr "Inserir"
 
-#: ../../apps/web/src/components/docs/slash-menu.tsx
-#~ msgid "Insert block"
-#~ msgstr "Inserir bloco"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Insert block"
+msgstr "Inserir bloco"
 
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Install"
@@ -6073,6 +6139,10 @@ msgstr "Ela é removida de todas as tarefas que a têm."
 #~ msgid "It goes for everyone on the project. The tasks stay as they are."
 #~ msgstr "Ela some para todos no projeto. As tarefas continuam como estão."
 
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "It goes for everyone who can see the task."
+msgstr "Ele some para todos que podem ver a tarefa."
+
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 #~ msgid "It holds your profile, notification settings, the tasks, comments, messages and events you authored or were assigned, and the activity log entries about you. Content is limited to what you can currently see."
 #~ msgstr "Contém seu perfil, as configurações de notificação, as tarefas, comentários, mensagens e eventos que você criou ou que foram atribuídos a você, e as entradas do registro de atividades sobre você. O conteúdo se limita ao que você pode ver no momento."
@@ -6126,11 +6196,9 @@ msgstr "Demorou demais ou foi iniciado em outro lugar. Nada foi alterado; tente 
 msgid "It won't ask for a code here again. Not on a shared computer."
 msgstr "Não vai pedir código aqui de novo. Não use em computador compartilhado."
 
-#: ../../apps/web/src/components/chat/composer.tsx
-#: ../../apps/web/src/components/editor/mobile-toolbar.tsx
-#: ../../apps/web/src/components/editor/rich-toolbar.tsx
-#~ msgid "Italic"
-#~ msgstr "Itálico"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Italic"
+msgstr "Itálico"
 
 #: ../../apps/web/src/admin/access-page.tsx
 msgid "Item"
@@ -6546,6 +6614,8 @@ msgstr "Limite de {column}"
 #~ msgstr "Limites"
 
 #: ../../apps/web/src/admin/members-page.tsx
+#: ../../apps/web/src/editor/pickers.tsx
+#: ../../apps/web/src/editor/toolbar.tsx
 msgid "Link"
 msgstr "Vincular"
 
@@ -6578,11 +6648,17 @@ msgstr "Vincular uma tarefa"
 msgid "Link accounts by verified email"
 msgstr "Vincular contas por e-mail verificado"
 
+#: ../../apps/web/src/editor/link-preview.tsx
+msgid "Link actions"
+msgstr "Ações do link"
+
+#: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/editor/live-preview.ts
 msgid "Link address"
 msgstr "Endereço do link"
 
 #: ../../apps/web/src/admin/people-shared.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/entity.ts
@@ -6604,6 +6680,10 @@ msgstr "Link copiado"
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Link my account"
 msgstr "Vincular minha conta"
+
+#: ../../apps/web/src/editor/blocks.tsx
+msgid "Link previews"
+msgstr "Prévias de links"
 
 #: ../web-core/src/editor/live-preview.ts
 msgid "Link source"
@@ -6641,6 +6721,10 @@ msgstr "Origem do link"
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Linked"
 msgstr "Vinculado"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Linked comment"
+msgstr "Comentário vinculado"
 
 #: ../../apps/web/src/components/task-panel/task-panel.tsx
 #~ msgid "Linked from"
@@ -6760,6 +6844,12 @@ msgstr "Carregando tarefas…"
 #~ msgid "Loading the board"
 #~ msgstr "Carregando o quadro"
 
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Loading the editor…"
+msgstr "Carregando o editor…"
+
+#: ../../apps/web/src/editor/blocks.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../../apps/web/src/store/channel-picker.tsx
 msgid "Loading…"
 msgstr "Carregando…"
@@ -6949,9 +7039,9 @@ msgstr "Marcado como lido"
 msgid "Marked as unread"
 msgstr "Marcado como não lido"
 
-#: ../../apps/web/src/components/editor/find-bar.tsx
-#~ msgid "Match case"
-#~ msgstr "Diferenciar maiúsculas"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Match case"
+msgstr "Diferenciar maiúsculas"
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "Maximum uses"
@@ -7018,9 +7108,9 @@ msgstr "Membros podem convidar outras pessoas"
 msgid "Members of {0}"
 msgstr "Membros de {0}"
 
-#: ../../apps/web/src/components/inbox/kind.tsx
-#~ msgid "Mention"
-#~ msgstr "Menção"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Mention"
+msgstr "Menção"
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "Mention a person"
@@ -7030,9 +7120,9 @@ msgstr "Membros de {0}"
 msgid "Mention someone"
 msgstr "Mencionar alguém"
 
-#: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
-#~ msgid "Mention type"
-#~ msgstr "Tipo de menção"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Mention type"
+msgstr "Tipo de menção"
 
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #~ msgid "Mention: {tabLabel}"
@@ -7519,11 +7609,9 @@ msgstr "Nova coluna"
 #~ msgid "New column name"
 #~ msgstr "Novo nome da coluna"
 
-#: ../../apps/web/src/components/docs/comments-panel.tsx
-#: ../../apps/web/src/components/inbox/kind.tsx
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "New comment"
-#~ msgstr "Novo comentário"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "New comment"
+msgstr "Novo comentário"
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/notify-messages.ts
@@ -7660,9 +7748,9 @@ msgstr "Nova função"
 #~ msgid "New tab ({mod}+T belongs to the browser)"
 #~ msgstr "Nova aba ({mod}+T é do navegador)"
 
-#: ../../apps/web/src/components/tags/tag-picker.tsx
-#~ msgid "New tag"
-#~ msgstr "Nova etiqueta"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "New tag"
+msgstr "Nova etiqueta"
 
 #: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/board-page.tsx
@@ -7693,9 +7781,9 @@ msgstr "Mais recentes"
 msgid "Next 7 days"
 msgstr "Próximos 7 dias"
 
-#: ../../apps/web/src/components/editor/find-bar.tsx
-#~ msgid "Next match"
-#~ msgstr "Próxima ocorrência"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Next match"
+msgstr "Próxima ocorrência"
 
 #: ../../apps/web/src/kit-strings.ts
 msgid "Next month"
@@ -7771,7 +7859,7 @@ msgstr "Nenhuma conta lá"
 #~ msgid "No channels yet"
 #~ msgstr "Nenhum canal ainda"
 
-#: ../../apps/web/src/tasks/task-detail.tsx
+#: ../../apps/web/src/tasks/task-text.tsx
 msgid "No comments yet."
 msgstr "Sem comentários ainda."
 
@@ -7796,7 +7884,7 @@ msgstr "Nenhum componente instalado"
 #~ msgid "No conversations match “{0}”."
 #~ msgstr "Nenhuma conversa corresponde a “{0}”."
 
-#: ../../apps/web/src/tasks/task-detail.tsx
+#: ../../apps/web/src/tasks/task-text.tsx
 msgid "No description yet."
 msgstr "Ainda não há descrição."
 
@@ -7822,6 +7910,8 @@ msgstr "Ainda não há descrição."
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/board/task-filters.ts
+#: ../../apps/web/src/editor/blocks.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "No due date"
 msgstr "Sem data de vencimento"
@@ -7952,12 +8042,10 @@ msgstr "Ainda não há rótulos."
 #~ msgid "No longer over a drop target."
 #~ msgstr "Não está mais sobre uma área de soltura."
 
-#: ../../apps/web/src/components/docs/quick-switcher.tsx
-#: ../../apps/web/src/components/docs/slash-menu.tsx
-#: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
-#: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
-#~ msgid "No matches"
-#~ msgstr "Nenhum resultado"
+#: ../../apps/web/src/editor/pickers.tsx
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "No matches"
+msgstr "Nenhum resultado"
 
 #: ../../apps/web/src/routes/_app.search.tsx
 #~ msgid "No matches in the part searched so far."
@@ -8282,9 +8370,9 @@ msgstr "Não confirmado"
 #~ msgid "not created yet"
 #~ msgstr "ainda não criado"
 
-#: ../../apps/web/src/components/mentions/wikilink-chip.tsx
-#~ msgid "Not created yet"
-#~ msgstr "Ainda não criado"
+#: ../../apps/web/src/editor/chips.tsx
+msgid "Not created yet"
+msgstr "Ainda não criado"
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 #~ msgid "Not enabled"
@@ -8293,6 +8381,11 @@ msgstr "Não confirmado"
 #: ../../apps/web/src/shell/route-states.tsx
 msgid "Not found"
 msgstr "Não encontrado"
+
+#. placeholder {0}: props.title
+#: ../../apps/web/src/editor/blocks.tsx
+msgid "Not found: {0}"
+msgstr "Não encontrado: {0}"
 
 #: ../../apps/web/src/components/docs/embed.tsx
 #~ msgid "Not found: {title}"
@@ -8667,6 +8760,7 @@ msgstr "Só você a vê; mude para ela pelo quadro."
 #~ msgstr "abrir"
 
 #: ../../apps/web/src/board/board-dialogs.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../web-core/src/actions/chat.ts
@@ -8758,6 +8852,7 @@ msgstr "Abrir como página"
 msgid "Open in authenticator app"
 msgstr "Abrir no app autenticador"
 
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../web-core/src/actions/docs.ts
 msgid "Open in new tab"
 msgstr "Abrir em nova aba"
@@ -9151,6 +9246,7 @@ msgstr "Convites pendentes"
 
 #: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/admin/workspace-page.tsx
+#: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/navigation.ts
@@ -9196,6 +9292,7 @@ msgstr "As permissões são verificadas pela API do host, não por um sandbox. S
 
 #: ../../apps/web/src/admin/access-page.tsx
 #: ../../apps/web/src/admin/sign-in-provider.tsx
+#: ../../apps/web/src/editor/pickers.tsx
 msgid "Person"
 msgstr "Pessoa"
 
@@ -9306,13 +9403,13 @@ msgstr "PNG, JPEG, GIF ou WebP, até 2 MB. Exibido na interface do app e na pág
 msgid "Position"
 msgstr "Posição"
 
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Post comment"
-#~ msgstr "Publicar comentário"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Post comment"
+msgstr "Publicar comentário"
 
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Post reply"
-#~ msgstr "Publicar resposta"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Post reply"
+msgstr "Publicar resposta"
 
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 #~ msgid "Preparing file…"
@@ -9330,9 +9427,9 @@ msgstr "Preparando o cofre…"
 #~ msgid "Previous"
 #~ msgstr "Anterior"
 
-#: ../../apps/web/src/components/editor/find-bar.tsx
-#~ msgid "Previous match"
-#~ msgstr "Ocorrência anterior"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Previous match"
+msgstr "Ocorrência anterior"
 
 #: ../../apps/web/src/kit-strings.ts
 msgid "Previous month"
@@ -9412,6 +9509,7 @@ msgstr "Perfil salvo"
 #: ../../apps/web/src/admin/access-page.tsx
 #: ../../apps/web/src/admin/audit-page.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
+#: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/shell/palette.tsx
 #: ../web-core/src/navigation.ts
@@ -10006,9 +10104,9 @@ msgstr "Remover do projeto"
 #~ msgid "Remove from team"
 #~ msgstr "Remover da equipe"
 
-#: ../../apps/web/src/components/chat/composer.tsx
-#~ msgid "Remove link"
-#~ msgstr "Remover link"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Remove link"
+msgstr "Remover link"
 
 #: ../../apps/web/src/admin/storage-page.tsx
 msgid "Remove orphaned files"
@@ -10105,10 +10203,9 @@ msgstr "Renomear…"
 msgid "Renamed the view to {name}."
 msgstr "A visualização agora se chama {name}."
 
-#: ../../apps/web/src/components/docs/comments-panel.tsx
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Reopen"
-#~ msgstr "Reabrir"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Reopen"
+msgstr "Reabrir"
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "Reopen the last closed tab ({mod}+Shift+T belongs to the browser)"
@@ -10126,21 +10223,21 @@ msgstr "A visualização agora se chama {name}."
 #~ msgid "Repeats"
 #~ msgstr "Repete"
 
-#: ../../apps/web/src/components/editor/find-bar.tsx
-#~ msgid "Replace"
-#~ msgstr "Substituir"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Replace"
+msgstr "Substituir"
 
-#: ../../apps/web/src/components/editor/find-bar.tsx
-#~ msgid "Replace all"
-#~ msgstr "Substituir tudo"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Replace all"
+msgstr "Substituir tudo"
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "Replace logo"
 #~ msgstr "Substituir logo"
 
-#: ../../apps/web/src/components/editor/find-bar.tsx
-#~ msgid "Replace with"
-#~ msgstr "Substituir por"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Replace with"
+msgstr "Substituir por"
 
 #: ../../apps/web/src/components/editor/find-bar.tsx
 #~ msgid "Replace with…"
@@ -10154,11 +10251,14 @@ msgstr "A visualização agora se chama {name}."
 msgid "Replies in threads"
 msgstr "Respostas em threads"
 
-#: ../../apps/web/src/components/chat/message-item.tsx
-#: ../../apps/web/src/components/docs/comments-panel.tsx
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Reply"
-#~ msgstr "Responder"
+#. placeholder {0}: props.author
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Replies to {0}"
+msgstr "Respostas a {0}"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Reply"
+msgstr "Responder"
 
 #. placeholder {0}: first.author.name
 #. placeholder {1}: first.bodyText.slice(0, 140)
@@ -10173,6 +10273,11 @@ msgstr "Respostas em threads"
 #: ../web-core/src/actions/chat.ts
 msgid "Reply in thread"
 msgstr "Responder na thread"
+
+#. placeholder {0}: props.author
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Reply to {0}"
+msgstr "Responder a {0}"
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Report ready"
@@ -10256,18 +10361,17 @@ msgstr "Redimensionar barra lateral"
 #~ msgid "Resize the assistant"
 #~ msgstr "Redimensionar o assistente"
 
-#: ../../apps/web/src/components/docs/comments-panel.tsx
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Resolve"
-#~ msgstr "Resolver"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Resolve"
+msgstr "Resolver"
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Resolve what blocks the switch, shown in the report."
 msgstr "Resolva o que bloqueia a troca, indicado no relatório."
 
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Resolved"
-#~ msgstr "Resolvido"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Resolved"
+msgstr "Resolvido"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "Resolved links"
@@ -10307,6 +10411,9 @@ msgstr "Restrito"
 #~ msgid "Restricted boundary"
 #~ msgstr "Limite restrito"
 
+#: ../../apps/web/src/editor/blocks.tsx
+#: ../../apps/web/src/editor/chips.tsx
+#: ../../apps/web/src/editor/link-preview.tsx
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Restricted item"
 msgstr "Item restrito"
@@ -10562,6 +10669,7 @@ msgstr "Pode ser executado a qualquer momento; as pessoas podem continuar trabal
 #: ../../apps/web/src/admin/teams-page.tsx
 #: ../../apps/web/src/admin/workspace-page.tsx
 #: ../../apps/web/src/board/column-dialog.tsx
+#: ../../apps/web/src/editor/rich-text-editor.tsx
 #: ../../apps/web/src/store/schema-form.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Save"
@@ -10584,13 +10692,13 @@ msgstr "Salvar como visualização…"
 #~ msgid "Save changes"
 #~ msgstr "Salvar alterações"
 
-#: ../../apps/web/src/components/task-panel/comments.tsx
-#~ msgid "Save comment"
-#~ msgstr "Salvar comentário"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Save comment"
+msgstr "Salvar comentário"
 
-#: ../../apps/web/src/components/task-panel/description.tsx
-#~ msgid "Save description"
-#~ msgstr "Salvar descrição"
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Save description"
+msgstr "Salvar descrição"
 
 #: ../../apps/web/src/settings/profile-page.tsx
 msgid "Save profile"
@@ -10834,10 +10942,9 @@ msgstr "Buscar títulos e #números"
 #~ msgid "Search…"
 #~ msgstr "Buscar…"
 
-#: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
-#: ../../apps/web/src/components/mentions/wikilink-picker-menu.tsx
-#~ msgid "Searching…"
-#~ msgstr "Buscando…"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Searching…"
+msgstr "Buscando…"
 
 #: ../../apps/web/src/admin/security-page.tsx
 #: ../../apps/web/src/settings/security-page.tsx
@@ -10955,11 +11062,9 @@ msgstr "Tarefas selecionadas"
 #~ msgid "Semantic search"
 #~ msgstr "Busca semântica"
 
-#: ../../apps/web/src/components/ai/assistant-panel.tsx
-#: ../../apps/web/src/components/chat/channel-view.tsx
-#: ../../apps/web/src/components/chat/thread-panel.tsx
-#~ msgid "Send"
-#~ msgstr "Enviar"
+#: ../../apps/web/src/editor/composer.tsx
+msgid "Send"
+msgstr "Enviar"
 
 #: ../../apps/web/src/admin/email-page.tsx
 msgid "Send a test email"
@@ -11523,6 +11628,7 @@ msgid "Some checks failed; see below."
 msgstr "Algumas verificações falharam; veja abaixo."
 
 #: ../../apps/web/src/tasks/task-detail.tsx
+#: ../../apps/web/src/tasks/task-text.tsx
 msgid "Someone"
 msgstr "Alguém"
 
@@ -11702,9 +11808,9 @@ msgstr "Guarda senhas ou tokens de outros serviços, criptografados."
 #~ msgid "Storing attachments"
 #~ msgstr "Guardando anexos"
 
-#: ../../apps/web/src/components/chat/composer.tsx
-#~ msgid "Strikethrough"
-#~ msgstr "Tachado"
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Strikethrough"
+msgstr "Tachado"
 
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #~ msgid "Subscribe in another app"
@@ -11857,6 +11963,7 @@ msgstr "Etiqueta"
 #~ msgid "tags"
 #~ msgstr "tags"
 
+#: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/navigation.ts
@@ -11900,6 +12007,7 @@ msgstr "Levando você para entrar…"
 #~ msgid "Target ID"
 #~ msgstr "ID do alvo"
 
+#: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
 msgid "Task"
 msgstr "Tarefa"
@@ -11958,16 +12066,9 @@ msgstr "Título da tarefa"
 #~ msgid "Task unavailable"
 #~ msgstr "Tarefa indisponível"
 
-#: ../../apps/web/src/components/calendar/linked-items.tsx
-#: ../../apps/web/src/components/docs/backlinks-panel.tsx
-#: ../../apps/web/src/components/graph/global-graph.tsx
-#: ../../apps/web/src/components/graph/graph-view.tsx
-#: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
-#: ../../apps/web/src/components/project-settings/board-columns.tsx
-#: ../../apps/web/src/components/tags/tags-pane.tsx
-#: ../../apps/web/src/routes/_app.search.tsx
-#~ msgid "Tasks"
-#~ msgstr "Tarefas"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Tasks"
+msgstr "Tarefas"
 
 #: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Tasks added to the board show here."
@@ -12004,6 +12105,7 @@ msgstr "Tarefas de {0}"
 #~ msgstr "Tarefas que alguém atribui a você, ou tira de você, aparecem aqui."
 
 #: ../../apps/web/src/admin/roles-page.tsx
+#: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Team"
 msgstr "Equipe"
@@ -12045,6 +12147,7 @@ msgstr "Equipe renomeada"
 
 #: ../../apps/web/src/admin/invites-page.tsx
 #: ../../apps/web/src/admin/teams-page.tsx
+#: ../../apps/web/src/editor/pickers.tsx
 #: ../web-core/src/navigation.ts
 msgid "Teams"
 msgstr "Equipes"
@@ -12264,9 +12367,9 @@ msgstr "O documento vai para a lixeira. Desfazer o traz de volta."
 #~ msgid "The due date could not be changed."
 #~ msgstr "Não foi possível alterar a data de entrega."
 
-#: ../../apps/web/src/components/docs/embed.tsx
-#~ msgid "The embed could not be loaded."
-#~ msgstr "Não foi possível carregar a incorporação."
+#: ../../apps/web/src/editor/blocks.tsx
+msgid "The embed could not be loaded."
+msgstr "Não foi possível carregar a incorporação."
 
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #~ msgid "The end cannot be before the start."
@@ -12288,9 +12391,10 @@ msgstr "O evento voltou para a fila"
 #~ msgid "The event is removed from the calendar for everyone."
 #~ msgstr "O evento é removido do calendário para todos."
 
-#: ../../apps/web/src/components/docs/collab-editor.tsx
-#~ msgid "The file could not be uploaded."
-#~ msgstr "Não foi possível enviar o arquivo."
+#: ../../apps/web/src/editor/composer.tsx
+#: ../../apps/web/src/editor/editor-surface.tsx
+msgid "The file could not be uploaded."
+msgstr "Não foi possível enviar o arquivo."
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "The file is not a readable .zip archive."
@@ -12748,9 +12852,9 @@ msgstr "Não foi possível desenhar este diagrama: {0}"
 #~ msgid "This did not load"
 #~ msgstr "Não foi possível carregar"
 
-#: ../../apps/web/src/components/docs/embed.tsx
-#~ msgid "This embed contains itself."
-#~ msgstr "Esta incorporação contém a si mesma."
+#: ../../apps/web/src/editor/blocks.tsx
+msgid "This embed contains itself."
+msgstr "Esta incorporação contém a si mesma."
 
 #: ../web-core/src/calendar/actions.ts
 #~ msgid "This event"
@@ -12863,13 +12967,13 @@ msgstr "Este projeto está arquivado"
 #~ msgid "This reset link has expired or was already used. Ask for a new one."
 #~ msgstr "Este link de redefinição expirou ou já foi usado. Peça um novo."
 
-#: ../../apps/web/src/components/docs/embed.tsx
-#~ msgid "This section is no longer in the doc."
-#~ msgstr "Esta seção não está mais no documento."
+#: ../../apps/web/src/editor/blocks.tsx
+msgid "This section is no longer in the doc."
+msgstr "Esta seção não está mais no documento."
 
-#: ../../apps/web/src/components/mentions/link-preview.tsx
-#~ msgid "This section no longer exists."
-#~ msgstr "Esta seção não existe mais."
+#: ../../apps/web/src/editor/link-preview.tsx
+msgid "This section no longer exists."
+msgstr "Esta seção não existe mais."
 
 #: ../web-core/src/board/mutations.ts
 msgid "This task changed elsewhere. Reload and try again."
@@ -12915,22 +13019,17 @@ msgstr "Este workspace exige autenticação de dois fatores. Configure-a abaixo 
 msgid "Those details did not work. Check them and try again."
 msgstr "Esses dados não funcionaram. Confira e tente de novo."
 
-#: ../../apps/web/src/components/calendar/linked-items.tsx
-#: ../../apps/web/src/components/chat/thread-panel.tsx
-#: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
-#~ msgid "Thread"
-#~ msgstr "Thread"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Thread"
+msgstr "Thread"
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 #~ msgid "Thread reply"
 #~ msgstr "Resposta em thread"
 
-#: ../../apps/web/src/components/chat/chat-nav.tsx
-#: ../../apps/web/src/components/chat/saved-threads.tsx
-#: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
-#: ../../apps/web/src/routes/_app._chat.threads.tsx
-#~ msgid "Threads"
-#~ msgstr "Threads"
+#: ../../apps/web/src/editor/pickers.tsx
+msgid "Threads"
+msgstr "Threads"
 
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #~ msgid "Threads you follow, newest reply first."
@@ -13007,6 +13106,10 @@ msgstr "A fazer"
 #: ../../apps/web/src/kit-strings.ts
 msgid "to navigate"
 msgstr "para navegar"
+
+#: ../../apps/web/src/editor/rich-text-editor.tsx
+msgid "to save"
+msgstr "para salvar"
 
 #: ../../apps/web/src/kit-strings.ts
 msgid "to select"
@@ -13518,11 +13621,9 @@ msgstr "Enviar logo"
 #~ msgid "Uploaded"
 #~ msgstr "Enviado"
 
-#: ../../apps/web/src/components/chat/composer.tsx
-#: ../../apps/web/src/components/docs/vault-import-dialog.tsx
-#: ../../apps/web/src/routes/_app.admin.branding.tsx
-#~ msgid "Uploading…"
-#~ msgstr "Enviando…"
+#: ../../apps/web/src/editor/editor-surface.tsx
+msgid "Uploading…"
+msgstr "Enviando…"
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "Uploads are on (COMPONENT_UPLOADS=true). A .zip of at most 25 MB."
@@ -13812,6 +13913,10 @@ msgstr "O que as pessoas veem até escolherem por conta própria."
 msgid "What reaches you"
 msgstr "O que chega até você"
 
+#: ../../apps/web/src/editor/rich-text-editor.tsx
+msgid "What you typed here will be lost."
+msgstr "O que você digitou aqui será perdido."
+
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "What you typed is kept; press Enter to try again."
 msgstr "O que você digitou foi mantido; pressione Enter para tentar de novo."
@@ -14007,9 +14112,25 @@ msgstr "Configurações do espaço de trabalho"
 msgid "Workspace teams"
 msgstr "Equipes do espaço de trabalho"
 
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Write a comment; @ mentions someone"
+msgstr "Escreva um comentário; @ menciona alguém"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Write a comment…"
+msgstr "Escreva um comentário…"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Write a reply; @ mentions someone"
+msgstr "Escreva uma resposta; @ menciona alguém"
+
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Write your first doc"
 #~ msgstr "Escreva seu primeiro documento"
+
+#: ../../apps/web/src/tasks/task-text.tsx
+msgid "Write, or type / for blocks and @ to mention"
+msgstr "Escreva, ou digite / para blocos e @ para mencionar"
 
 #: ../../apps/web/src/components/chat/channel-ai-menu.tsx
 #~ msgid "Writing a reply…"
@@ -14055,6 +14176,10 @@ msgstr "Você está offline. As alterações não podem ser salvas até a conex�
 #: ../../apps/web/src/components/shell/connection-notice.tsx
 #~ msgid "You are offline. Changes will not save until the connection is back."
 #~ msgstr "Você está offline. As alterações não serão salvas até a conexão voltar."
+
+#: ../../apps/web/src/editor/rich-text-editor.tsx
+msgid "You are offline. Your text is kept here; save again once you are back."
+msgstr "Você está offline. Seu texto continua aqui; salve de novo quando voltar."
 
 #: ../../apps/web/src/routes/_app.admin.docs.$docId.tsx
 #~ msgid "You are reading this personal note as an administrator. Access is logged."
@@ -14297,6 +14422,10 @@ msgstr "Seu e-mail em {0}"
 #~ msgid "Your latest changes were not saved."
 #~ msgstr "Suas alterações mais recentes não foram salvas."
 
+#: ../../apps/web/src/editor/composer.tsx
+msgid "Your message was not sent."
+msgstr "Sua mensagem não foi enviada."
+
 #: ../../apps/web/src/sign-in.tsx
 msgid "Your name"
 msgstr "Seu nome"
@@ -14392,6 +14521,10 @@ msgstr "Seu login de teste expirou: entre como teste de novo."
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 #~ msgid "Your test sign-in has expired. Sign in as a test again."
 #~ msgstr "Sua entrada de teste expirou. Entre em modo de teste de novo."
+
+#: ../../apps/web/src/editor/rich-text-editor.tsx
+msgid "Your unsaved text from before is back."
+msgstr "O texto que você não tinha salvado voltou."
 
 #: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
 #~ msgid "Your version"

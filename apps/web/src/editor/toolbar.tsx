@@ -1,0 +1,404 @@
+/**
+ * The bubble toolbar over selected text, and the find-and-replace bar. The toolbar is reached from
+ * the text with Alt+F10 (the arrows move along it, Escape goes back to the text), and shows by
+ * itself when text is selected with the pointer.
+ */
+import { isSafeHref } from "@audit/editor/href"
+import { Button, IconButton, type Icon } from "@audit/kit/button"
+import { cx, fieldInput, field, popup } from "@audit/kit/recipes.ts"
+import { findKey } from "@audit/web-core/editor/find-replace"
+import { selectionDoc, toMarkdown } from "@audit/web-core/editor/markdown-clipboard"
+import { toast } from "@audit/web-core/toast"
+import { plural, t } from "@lingui/core/macro"
+import { posToDOMRect, type Editor } from "@tiptap/core"
+import ArrowDown from "lucide-solid/icons/arrow-down"
+import ArrowUp from "lucide-solid/icons/arrow-up"
+import Bold from "lucide-solid/icons/letter-b"
+import CaseSensitive from "lucide-solid/icons/case-sensitive"
+import ClipboardCopy from "lucide-solid/icons/clipboard-copy"
+import Code from "lucide-solid/icons/code"
+import Highlighter from "lucide-solid/icons/highlighter"
+import Italic from "lucide-solid/icons/italic"
+import Link from "lucide-solid/icons/link"
+import Strikethrough from "lucide-solid/icons/strikethrough"
+import Unlink from "lucide-solid/icons/link-broken"
+import X from "lucide-solid/icons/x"
+import { createEffect, createSignal, For, Show } from "solid-js"
+import { Portal } from "solid-js/web"
+import { sameFlags, useEditorState } from "./binding.ts"
+
+interface Format {
+  readonly key: string
+  readonly name: () => string
+  readonly icon: Icon
+  readonly keys: string
+  readonly run: (editor: Editor) => boolean
+}
+
+const FORMATS: ReadonlyArray<Format> = [
+  {
+    key: "bold",
+    name: () => t`Bold`,
+    icon: Bold,
+    keys: "Mod+B",
+    run: (e) => e.chain().focus().toggleBold().run(),
+  },
+  {
+    key: "italic",
+    name: () => t`Italic`,
+    icon: Italic,
+    keys: "Mod+I",
+    run: (e) => e.chain().focus().toggleItalic().run(),
+  },
+  {
+    key: "strike",
+    name: () => t`Strikethrough`,
+    icon: Strikethrough,
+    keys: "Mod+Shift+S",
+    run: (e) => e.chain().focus().toggleStrike().run(),
+  },
+  {
+    key: "code",
+    name: () => t`Inline code`,
+    icon: Code,
+    keys: "Mod+E",
+    run: (e) => e.chain().focus().toggleCode().run(),
+  },
+  {
+    key: "highlight",
+    name: () => t`Highlight`,
+    icon: Highlighter,
+    keys: "Mod+Shift+H",
+    run: (e) => e.chain().focus().toggleHighlight().run(),
+  },
+]
+
+interface Shown {
+  readonly open: boolean
+  readonly from: number
+  readonly to: number
+  readonly bold: boolean
+  readonly italic: boolean
+  readonly strike: boolean
+  readonly code: boolean
+  readonly highlight: boolean
+  readonly link: boolean
+}
+
+/**
+ * The toolbar's state while no text is selected: one value, so typing (which moves the caret on
+ * every key) changes nothing the toolbar draws.
+ */
+const CLOSED: Shown = {
+  open: false,
+  from: 0,
+  to: 0,
+  bold: false,
+  italic: false,
+  strike: false,
+  code: false,
+  highlight: false,
+  link: false,
+}
+
+/** Copies the selection, or the whole text, as Markdown. */
+export const copyAsMarkdown = (editor: Editor) =>
+  navigator.clipboard.writeText(toMarkdown(selectionDoc(editor.state))).then(
+    () => toast({ title: t`Copied as Markdown` }),
+    () => toast({ tone: "error", title: t`Could not copy` }),
+  )
+
+/**
+ * Formatting for the selected text, over it. `focusRequest` is bumped by Alt+F10 in the text,
+ * which moves focus to the first button.
+ */
+export const BubbleToolbar = (props: {
+  readonly editor: Editor
+  readonly focusRequest: number
+}) => {
+  let element: HTMLDivElement | undefined
+  const [inside, setInside] = createSignal(false)
+  const [linking, setLinking] = createSignal(false)
+  const state = useEditorState<Shown>(
+    props.editor,
+    (editor) => {
+      const { from, to, empty } = editor.state.selection
+      if (empty || !editor.isEditable) return CLOSED
+      return {
+        open: editor.isFocused,
+        from,
+        to,
+        bold: editor.isActive("bold"),
+        italic: editor.isActive("italic"),
+        strike: editor.isActive("strike"),
+        code: editor.isActive("code"),
+        highlight: editor.isActive("highlight"),
+        link: editor.isActive("link"),
+      }
+    },
+    sameFlags,
+  )
+  const shown = () => state().open || inside()
+  createEffect(() => {
+    if (!shown() || element === undefined) return
+    const { from, to } = state()
+    const rect = posToDOMRect(props.editor.view, from, to)
+    const height = element.offsetHeight
+    const above = rect.top - height - 6
+    element.style.top = `${above < 8 ? rect.bottom + 6 : above}px`
+    element.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - element.offsetWidth - 8))}px`
+  })
+  createEffect(() => {
+    if (props.focusRequest === 0 || !state().open) return
+    queueMicrotask(() => element?.querySelector<HTMLElement>("button")?.focus())
+  })
+  const back = () => {
+    setLinking(false)
+    props.editor.commands.focus()
+  }
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      event.preventDefault()
+      event.stopPropagation()
+      back()
+      return
+    }
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return
+    if (event.target instanceof HTMLInputElement || element === undefined) return
+    const buttons = [...element.querySelectorAll<HTMLElement>("button")]
+    const at = buttons.indexOf(document.activeElement as HTMLElement)
+    const step =
+      (event.key === "ArrowRight") === (getComputedStyle(element).direction !== "rtl") ? 1 : -1
+    buttons[(at + step + buttons.length) % buttons.length]?.focus()
+    event.preventDefault()
+  }
+  return (
+    <Portal>
+      <div
+        ref={(node) => (element = node)}
+        role="toolbar"
+        tabIndex={-1}
+        aria-label={t`Formatting`}
+        hidden={!shown()}
+        class={cx(popup, "fixed flex min-w-0 items-center gap-0.5 p-1")}
+        onFocusIn={() => setInside(true)}
+        onFocusOut={(event) => {
+          if (
+            !(
+              event.relatedTarget instanceof Node && element?.contains(event.relatedTarget) === true
+            )
+          )
+            setInside(false)
+        }}
+        onMouseDown={(event) => {
+          if (!(event.target instanceof HTMLInputElement)) event.preventDefault()
+        }}
+        onKeyDown={onKeyDown}
+      >
+        <Show
+          when={linking()}
+          fallback={
+            <>
+              <For each={FORMATS}>
+                {(format) => (
+                  <IconButton
+                    size="sm"
+                    icon={format.icon}
+                    label={format.name()}
+                    shortcut={format.keys.replace(
+                      "Mod",
+                      navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl",
+                    )}
+                    aria-pressed={state()[format.key as keyof Shown] === true}
+                    tabIndex={format.key === "bold" ? 0 : -1}
+                    onClick={() => format.run(props.editor)}
+                  />
+                )}
+              </For>
+              <IconButton
+                size="sm"
+                icon={state().link ? Unlink : Link}
+                label={state().link ? t`Remove link` : t`Link`}
+                aria-pressed={state().link}
+                tabIndex={-1}
+                onClick={() => {
+                  if (state().link)
+                    props.editor.chain().focus().extendMarkRange("link").unsetLink().run()
+                  else setLinking(true)
+                }}
+              />
+              <IconButton
+                size="sm"
+                icon={ClipboardCopy}
+                label={t`Copy as Markdown`}
+                tabIndex={-1}
+                onClick={() => void copyAsMarkdown(props.editor)}
+              />
+            </>
+          }
+        >
+          <LinkField
+            onDone={(href) => {
+              if (href !== null)
+                props.editor.chain().focus().extendMarkRange("link").setLink({ href }).run()
+              back()
+            }}
+          />
+        </Show>
+      </div>
+    </Portal>
+  )
+}
+
+/** The address of a new link; Enter applies it, Escape goes back to the text. */
+const LinkField = (props: { readonly onDone: (href: string | null) => void }) => {
+  const [value, setValue] = createSignal("")
+  const valid = () => isSafeHref(value().trim())
+  return (
+    <div class={cx(field("sm"), "w-64")}>
+      <input
+        ref={(element) => queueMicrotask(() => element.focus())}
+        class={fieldInput}
+        aria-label={t`Link address`}
+        aria-invalid={value() !== "" && !valid() ? "true" : undefined}
+        placeholder="https://"
+        value={value()}
+        onInput={(event) => setValue(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.isComposing) {
+            event.preventDefault()
+            if (valid()) props.onDone(value().trim())
+          } else if (event.key === "Escape") {
+            event.preventDefault()
+            event.stopPropagation()
+            props.onDone(null)
+          }
+        }}
+      />
+    </div>
+  )
+}
+
+/**
+ * Find and replace within the text (Ctrl/⌘+F, Ctrl/⌘+H): every match highlighted, the current one
+ * stronger. Enter goes to the next match, Shift+Enter the previous; Escape closes and puts the
+ * caret back where it was.
+ */
+export const FindBar = (props: {
+  readonly editor: Editor
+  readonly replace: boolean
+  readonly onClose: () => void
+}) => {
+  const [query, setQuery] = createSignal("")
+  const [replacement, setReplacement] = createSignal("")
+  const [caseSensitive, setCaseSensitive] = createSignal(false)
+  const found = useEditorState(
+    props.editor,
+    (editor) => {
+      const find = findKey.getState(editor.state)
+      return { count: find?.matches.length ?? 0, current: find?.current ?? -1 }
+    },
+    sameFlags,
+  )
+  createEffect(() => props.editor.commands.setFindQuery(query(), caseSensitive()))
+  const close = () => {
+    props.editor.commands.setFindQuery("")
+    props.onClose()
+    props.editor.commands.focus()
+  }
+  const keys = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+    }
+  }
+  const status = () =>
+    query() === ""
+      ? ""
+      : found().count === 0
+        ? t`No matches`
+        : t`${found().current + 1} of ${plural(found().count, { one: "# match", other: "# matches" })}`
+  return (
+    // Escape closes from any field or button inside; each control keeps its own keys.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <div
+      role="search"
+      aria-label={t`Find and replace`}
+      class="flex flex-wrap items-center gap-1.5 border-b border-hairline px-2 py-1.5"
+      onKeyDown={keys}
+    >
+      <div class={cx(field("sm"), "w-48 grow")}>
+        <input
+          ref={(element) => queueMicrotask(() => element.focus())}
+          type="search"
+          class={fieldInput}
+          aria-label={t`Find`}
+          placeholder={t`Find`}
+          value={query()}
+          onInput={(event) => setQuery(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.isComposing) return
+            event.preventDefault()
+            props.editor.commands.findStep(event.shiftKey ? -1 : 1)
+          }}
+        />
+      </div>
+      <output aria-live="polite" class="min-w-16 text-sm text-fg-subtle">
+        {status()}
+      </output>
+      <IconButton
+        size="sm"
+        icon={CaseSensitive}
+        label={t`Match case`}
+        aria-pressed={caseSensitive()}
+        onClick={() => setCaseSensitive((on) => !on)}
+      />
+      <IconButton
+        size="sm"
+        icon={ArrowUp}
+        label={t`Previous match`}
+        onClick={() => props.editor.commands.findStep(-1)}
+      />
+      <IconButton
+        size="sm"
+        icon={ArrowDown}
+        label={t`Next match`}
+        onClick={() => props.editor.commands.findStep(1)}
+      />
+      <IconButton size="sm" icon={X} label={t`Close find`} onClick={close} />
+      <Show when={props.replace && props.editor.isEditable}>
+        <div class="flex w-full flex-wrap items-center gap-1.5">
+          <div class={cx(field("sm"), "w-48 grow")}>
+            <input
+              class={fieldInput}
+              aria-label={t`Replace with`}
+              placeholder={t`Replace with`}
+              value={replacement()}
+              onInput={(event) => setReplacement(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.isComposing) return
+                event.preventDefault()
+                props.editor.commands.replaceMatch(replacement())
+              }}
+            />
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => props.editor.commands.replaceMatch(replacement())}
+          >
+            {t`Replace`}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => props.editor.commands.replaceAllMatches(replacement())}
+          >
+            {t`Replace all`}
+          </Button>
+        </div>
+      </Show>
+    </div>
+  )
+}

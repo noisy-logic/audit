@@ -8,7 +8,7 @@ import type { DocId } from "@audit/domain/ids"
 import { findTemplate } from "@audit/editor/templates"
 import { applyTemplateVars, type TemplateVars } from "@audit/editor/template-vars"
 import { insertBlock } from "../editor/insert-block.ts"
-import type { CollabUser } from "../editor/extensions.ts"
+import type { CollabUser } from "../editor/collab-extensions.ts"
 import { uploadFile } from "../upload.ts"
 
 /**

@@ -33,9 +33,9 @@ import { callApi } from "@audit/web-core/api"
 import { moveManyMutation } from "@audit/web-core/board/mutations"
 import { displayTaskRef, shortTaskRef } from "@audit/domain/projects/refs"
 import { taskPageHref } from "@audit/web-core/entity-links"
-import { formatDateTime, formatLongDay } from "@audit/web-core/format"
+import { formatLongDay } from "@audit/web-core/format"
 import { i18n } from "@audit/web-core/i18n"
-import { keys, taskListQuery } from "@audit/web-core/queries"
+import { keys, sessionQuery, taskListQuery } from "@audit/web-core/queries"
 import { tagSuggestQuery } from "@audit/web-core/tags/queries"
 import { fromDayString, toDayString } from "@audit/web-core/tasks/dates"
 import { priorityNames } from "@audit/web-core/tasks/labels"
@@ -71,13 +71,16 @@ import {
 import { ComponentSections } from "../components/lazy-places.tsx"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { useOnline } from "../lib/reactive.ts"
-import { RichTextView } from "./rich-text-view.tsx"
+import { Comments, Description } from "./task-text.tsx"
 import { TaskGoneContext, unsavedTitleNotice } from "./task-loader.tsx"
 import { TaskRef } from "./task-ref.tsx"
 
 export interface TaskDetailProps {
   readonly task: TaskDetail
-  /** The project's own permission to write (an archived project is read-only). */
+  /**
+   * The project takes changes: it is not archived. What this person may change follows from their
+   * role on the task (a commenter comments, an editor edits).
+   */
   readonly projectWritable: boolean
   readonly members: ReadonlyArray<Member>
   readonly labels: ReadonlyArray<Label>
@@ -125,6 +128,7 @@ export const TaskDetailView = (props: TaskDetailProps) => {
   const queryClient = useQueryClient()
   const online = useOnline()
   const update = useMutation(() => updateTaskMutation(queryClient, props.task.id))
+  const session = useQuery(() => ({ ...sessionQuery, enabled: false }))
   const move = useMutation(() => moveManyMutation(queryClient, props.task.boardId))
   // Offline the fields stay as they are: a change waits for the connection (the mutation pauses
   // and the page warns before closing), it is never refused by turning the field off.
@@ -235,16 +239,11 @@ export const TaskDetailView = (props: TaskDetailProps) => {
           page() && "lg:col-start-1 lg:row-start-2 lg:border-t-0 lg:pt-0",
         )}
       >
-        <Show
-          when={props.task.description}
-          fallback={<p class="text-base text-fg-subtle">{t`No description yet.`}</p>}
-        >
-          {(doc) => (
-            <Section title={t`Description`}>
-              <RichTextView doc={doc()} />
-            </Section>
-          )}
-        </Show>
+        <Description
+          task={props.task}
+          editable={editable()}
+          onSave={(description) => update.mutateAsync({ description })}
+        />
         <Subtasks
           task={props.task}
           columns={props.columns}
@@ -253,7 +252,13 @@ export const TaskDetailView = (props: TaskDetailProps) => {
         />
         <Links task={props.task} editable={editable() && online()} />
         <ComponentSections on="task" id={props.task.id} projectId={props.task.projectId} />
-        <Comments task={props.task} members={props.members} highlight={props.comment} />
+        <Comments
+          task={props.task}
+          members={props.members}
+          me={session.data?.userId ?? null}
+          canComment={props.projectWritable && roleAtLeast(props.task.myRole, "commenter")}
+          highlight={props.comment}
+        />
       </div>
     </div>
   )
@@ -1048,61 +1053,5 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
         </Show>
       </Section>
     </Show>
-  )
-}
-
-/** The comments, as they were written; one named in the address is brought into view. */
-const Comments = (props: {
-  task: TaskDetail
-  members: ReadonlyArray<Member>
-  highlight?: string
-}) => {
-  const author = (id: string) =>
-    props.members.find((member) => member.userId === id)?.displayName ?? t`Someone`
-  return (
-    <Section title={t`Comments`} bare={props.task.comments.length === 0}>
-      <Show
-        when={props.task.comments.length > 0}
-        fallback={<p class="text-base text-fg-subtle">{t`No comments yet.`}</p>}
-      >
-        <ol class="flex flex-col gap-3">
-          <For each={props.task.comments}>
-            {(comment) => {
-              const highlighted = () => comment.id === props.highlight
-              onMount(() => {
-                if (!highlighted()) return
-                const element = document.getElementById(`comment-${comment.id}`)
-                requestAnimationFrame(() => {
-                  element?.scrollIntoView({ block: "center" })
-                  element?.focus({ preventScroll: true })
-                })
-              })
-              return (
-                <li
-                  id={`comment-${comment.id}`}
-                  tabIndex={-1}
-                  data-highlighted={highlighted() ? "" : undefined}
-                  class="flex gap-2.5 rounded-lg p-2 outline-none data-highlighted:bg-tint data-highlighted:ring-1 data-highlighted:ring-focus"
-                >
-                  <Avatar name={author(comment.authorId)} size="sm" />
-                  <div class="min-w-0 flex-1">
-                    <p class="flex items-baseline gap-2 text-sm">
-                      <span class="font-medium text-fg-strong">{author(comment.authorId)}</span>
-                      <time
-                        class="text-xs text-fg-subtle"
-                        dateTime={comment.createdAt.toISOString()}
-                      >
-                        {formatDateTime(comment.createdAt)}
-                      </time>
-                    </p>
-                    <RichTextView doc={comment.body} class="mt-0.5" />
-                  </div>
-                </li>
-              )
-            }}
-          </For>
-        </ol>
-      </Show>
-    </Section>
   )
 }

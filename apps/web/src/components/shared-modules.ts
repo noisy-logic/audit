@@ -26,6 +26,7 @@ export const sharedModules: Readonly<Record<SharedModule, () => Promise<object>>
   "@audit/kit/escape.ts": () => import("@audit/kit/escape.ts"),
   "@audit/kit/field": () => import("@audit/kit/field"),
   "@audit/kit/filter-bar": () => import("@audit/kit/filter-bar"),
+  "@audit/kit/hover-card": () => import("@audit/kit/hover-card"),
   "@audit/kit/icon-copy.ts": () => import("@audit/kit/icon-copy.ts"),
   "@audit/kit/kbd": () => import("@audit/kit/kbd"),
   "@audit/kit/media.ts": () => import("@audit/kit/media.ts"),

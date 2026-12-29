@@ -110,7 +110,6 @@ const BoardScreen = (
       project: props.project,
       search: props.search,
       go: (task, replace) => update({ task, comment: undefined }, replace),
-      writable: () => rights().write,
       members: () => data.members.data ?? [],
       labels: () => data.labels.data ?? [],
       columns: data.columns,
