@@ -25,7 +25,8 @@ import {
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import KeyRound from "lucide-solid/icons/key-round"
-import { createSignal, createUniqueId, For, lazy, Match, Show, Suspense, Switch } from "solid-js"
+import { createSignal, createUniqueId, For, Match, Show, Suspense, Switch } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 import { applyChange, SettingsScreen, usePending } from "./frame.tsx"
 import { signInName } from "./sign-in-name.ts"
 

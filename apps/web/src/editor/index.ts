@@ -4,7 +4,7 @@
  * only shows rich text (`RichTextView`) never downloads it. `preloadEditor` starts the download
  * early, on the hover or focus of an Edit button. The live doc's editor comes in its own chunk.
  */
-import { lazy } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 
 const editors = () => import("./editors.ts")
 

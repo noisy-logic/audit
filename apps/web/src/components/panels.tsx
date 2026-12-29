@@ -13,7 +13,8 @@ import {
   restorePanel,
   togglePanel,
 } from "@audit/web-core/extensions/panels"
-import { createEffect, For, lazy, Show } from "solid-js"
+import { createEffect, For, Show } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 import { fromStore } from "../lib/reactive.ts"
 import { navIcon } from "../shell/nav.ts"
 

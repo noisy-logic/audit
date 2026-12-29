@@ -4,10 +4,10 @@
  * and the build would group it with code other pages load: the sign-in page fetched the explorer.
  * The routes' loaders start the download, so it comes with the doc's data.
  */
-import { lazy } from "solid-js"
+import { lazyPage } from "../lib/lazy.ts"
 
 export const loadDocsWorkspace = () => import("./workspace.tsx")
 
-export const DocsWorkspace = lazy(() =>
+export const DocsWorkspace = lazyPage(() =>
   loadDocsWorkspace().then((module) => ({ default: module.DocsWorkspace })),
 )

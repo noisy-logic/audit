@@ -2,7 +2,8 @@
  * Someone else saved this text while it was being edited here: both versions side by side, and
  * the person chooses. Closing without a choice goes back to the editing; nothing typed is lost.
  */
-import { createMemo, lazy, Show, Suspense, type JSX } from "solid-js"
+import { createMemo, Show, Suspense, type JSX } from "solid-js"
+import { lazy } from "./lazy.ts"
 
 export type ConflictChoice = "mine" | "theirs" | "both"
 

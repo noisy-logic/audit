@@ -7,7 +7,8 @@
 import type { Mounted, RichTextHost } from "@audit/component-sdk/web"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import { Skeleton } from "@audit/kit/skeleton"
-import { getOwner, type JSX, lazy, type Owner, runWithOwner, Suspense, untrack } from "solid-js"
+import { getOwner, type JSX, type Owner, runWithOwner, Suspense, untrack } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 import { createStore } from "solid-js/store"
 import { render } from "solid-js/web"
 

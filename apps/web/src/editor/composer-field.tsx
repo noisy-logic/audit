@@ -13,7 +13,8 @@ import { t } from "@lingui/core/macro"
 import type { Editor } from "@tiptap/core"
 import Paperclip from "lucide-solid/icons/paperclip"
 import SendHorizontal from "lucide-solid/icons/send-horizontal"
-import { createSignal, lazy, Show, Suspense, untrack } from "solid-js"
+import { createSignal, Show, Suspense, untrack } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 import type { ComposerControls, ComposerProps } from "./composer.tsx"
 
 const Loaded = lazy(() => import("./editors.ts").then((module) => ({ default: module.Composer })))

@@ -5,7 +5,8 @@
  */
 import { parseExternalKey } from "@audit/domain/components/links"
 import type { EnabledComponent } from "@audit/domain/components/schema"
-import { lazy, Show, Suspense, type ComponentProps } from "solid-js"
+import { Show, Suspense, type ComponentProps } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 import { fromStore } from "../lib/reactive.ts"
 import { enabledComponents } from "./watch.ts"
 
