@@ -197,13 +197,19 @@ export type SegmentedControlProps = {
   iconOnly?: boolean
   /** Stretches to its container, options sharing the width. */
   fill?: boolean
+  /** `sm` for a side pane: as tall as a small button. */
+  size?: "sm" | "base"
   class?: string
 }
 
 /** Switches between views of the same thing (board and list, saved views). */
 export const SegmentedControl = (props: SegmentedControlProps) => (
   <SegmentedBase
-    class={cx(segmented.track, props.fill ? "w-full" : "w-fit", props.class)}
+    class={cx(
+      props.size === "sm" ? segmented.trackSm : segmented.track,
+      props.fill ? "w-full" : "w-fit",
+      props.class,
+    )}
     value={props.value}
     onChange={(value) => props.onChange(value)}
     aria-label={props.label}
@@ -222,8 +228,19 @@ export const SegmentedControl = (props: SegmentedControlProps) => (
             class="peer"
             aria-label={props.iconOnly ? option.label : undefined}
           />
-          <SegmentedBase.ItemLabel class={cx(segmented.option, props.iconOnly && "px-2")}>
-            {option.icon && <option.icon size={16} aria-hidden="true" class="shrink-0" />}
+          <SegmentedBase.ItemLabel
+            class={cx(
+              props.size === "sm" ? segmented.optionSm : segmented.option,
+              props.iconOnly && "px-2",
+            )}
+          >
+            {option.icon && (
+              <option.icon
+                size={props.size === "sm" ? 14 : 16}
+                aria-hidden="true"
+                class="shrink-0"
+              />
+            )}
             <span class={props.iconOnly ? "sr-only" : "truncate"}>{option.label}</span>
           </SegmentedBase.ItemLabel>
         </SegmentedBase.Item>

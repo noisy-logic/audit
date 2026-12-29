@@ -181,10 +181,20 @@ export const navRail = cx(
 export const navIcon =
   "shrink-0 text-fg-subtle group-aria-[current=page]/nav:text-fg group-data-active/nav:text-fg"
 
+const segmentedTrack =
+  "inline-flex max-w-full items-center pointer-coarse:h-auto gap-0.5 rounded-lg bg-recessed p-0.5"
+const segmentedOption = cx(
+  "inline-flex w-full cursor-default select-none items-center justify-center whitespace-nowrap rounded-md text-fg-subtle",
+  "hover:text-fg peer-data-checked:bg-surface peer-data-checked:font-medium peer-data-checked:text-fg peer-data-checked:ring-1 peer-data-checked:ring-line peer-data-checked:shadow-xs",
+  "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-focus",
+  coarseSquare,
+)
+
 /** Segmented control: a `recessed` track, the chosen item white with a ring. */
 export const segmented = {
-  track:
-    "inline-flex h-9 max-w-full items-center pointer-coarse:h-auto gap-0.5 rounded-lg bg-recessed p-0.5",
+  track: cx(segmentedTrack, "h-9"),
+  /** The track of a small control (a side pane's): as tall as its options, small buttons. */
+  trackSm: segmentedTrack,
   /** A tab button (segmented tabs). */
   item: cx(
     "inline-flex h-8 shrink-0 cursor-default select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-base text-fg-subtle outline-none",
@@ -196,12 +206,8 @@ export const segmented = {
    * An option's visible label (segmented control). The radio input before it is visually hidden,
    * so the label draws the chosen state and the keyboard ring from the input (`peer`).
    */
-  option: cx(
-    "inline-flex h-8 w-full cursor-default select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-base text-fg-subtle",
-    "hover:text-fg peer-data-checked:bg-surface peer-data-checked:font-medium peer-data-checked:text-fg peer-data-checked:ring-1 peer-data-checked:ring-line peer-data-checked:shadow-xs",
-    "peer-focus-visible:outline-2 peer-focus-visible:outline-solid peer-focus-visible:outline-focus",
-    coarseSquare,
-  ),
+  option: cx(segmentedOption, "h-8 gap-1.5 px-3 text-base"),
+  optionSm: cx(segmentedOption, "h-6.5 gap-1 px-2 text-xs"),
 }
 
 /** Underline tabs: 30 px, muted until chosen, a 2 px accent indicator, `hairline` rule. */

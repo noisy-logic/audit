@@ -7115,6 +7115,7 @@ msgstr "Limit for {column}"
 
 #: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/docs/doc-properties.tsx
+#: ../../apps/web/src/docs/side-pane.tsx
 #: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Link"
@@ -7195,9 +7196,9 @@ msgstr "Link source"
 #~ msgstr "Link task"
 
 #. placeholder {0}: mention.sourceTitle
-#: ../../apps/web/src/components/docs/unlinked-mentions.tsx
-#~ msgid "Link the mention in {0}"
-#~ msgstr "Link the mention in {0}"
+#: ../../apps/web/src/docs/side-pane.tsx
+msgid "Link the mention in {0}"
+msgstr "Link the mention in {0}"
 
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #~ msgid "Link the new property to"

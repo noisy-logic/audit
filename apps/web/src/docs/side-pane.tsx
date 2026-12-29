@@ -4,7 +4,7 @@
  * (`registerDocsSideViews`) get a tab and a place named by their id, which they fill.
  */
 import type { DocId, EntityId } from "@audit/domain/ids"
-import type { Icon } from "@audit/kit/button"
+import { Button, type Icon } from "@audit/kit/button"
 import { Tabs, type TabItem } from "@audit/kit/tabs"
 import { cx } from "@audit/kit/recipes.ts"
 import { callApi } from "@audit/web-core/api"
@@ -13,7 +13,7 @@ import { docsSideView, rightViews } from "@audit/web-core/docs/workspace-layout"
 import { backlinkHref, docHref } from "@audit/web-core/entity-links"
 import { queryOptions } from "@audit/web-core/query"
 import { plural, t } from "@lingui/core/macro"
-import { useQuery } from "@tanstack/solid-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
 import type { Editor } from "@tiptap/core"
 import ArrowUpRight from "lucide-solid/icons/arrow-up-right"
 import FileClock from "lucide-solid/icons/file-clock"
@@ -21,7 +21,9 @@ import Link from "lucide-solid/icons/link"
 import ListTree from "lucide-solid/icons/list-tree"
 import MessageSquare from "lucide-solid/icons/message-square"
 import { createMemo, For, Show, type Accessor, type JSX } from "solid-js"
+import { ComponentSideView } from "../components/places.tsx"
 import { fromStore } from "../lib/reactive.ts"
+import { navIcon } from "../shell/nav.ts"
 import { CommentsView } from "./comments/comments-view.tsx"
 import { HistoryView } from "./history/history-view.tsx"
 
@@ -109,68 +111,117 @@ const Outline = (props: SidePaneProps) => {
   )
 }
 
+/** The snippet with the name it mentions marked. */
+const Snippet = (props: { readonly snippet: string; readonly text: string }) => {
+  const at = () => props.snippet.indexOf(props.text)
+  return (
+    <Show when={at() !== -1} fallback={props.snippet}>
+      {props.snippet.slice(0, at())}
+      <mark class="rounded-sm bg-tint text-fg">{props.text}</mark>
+      {props.snippet.slice(at() + props.text.length)}
+    </Show>
+  )
+}
+
 const Backlinks = (props: { docId: DocId }) => {
   const links = useQuery(() => backlinksQuery(props.docId as EntityId))
   const unlinked = useQuery(() => unlinkedQuery(props.docId))
+  const queryClient = useQueryClient()
+  // One click turns the source's first mention into a `[[wikilink]]`; both lists follow.
+  const link = useMutation(() => ({
+    mutationFn: (sourceId: DocId) =>
+      callApi((api) =>
+        api.docs.linkMention({ params: { docId: props.docId }, payload: { sourceId } }),
+      ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: unlinkedQuery(props.docId).queryKey })
+      void queryClient.invalidateQueries({
+        queryKey: backlinksQuery(props.docId as EntityId).queryKey,
+      })
+    },
+  }))
   return (
     <div class="flex flex-col">
-      <h3 class={sectionTitle}>{t`Linked mentions`}</h3>
-      <Show when={links.isSuccess} fallback={<Empty>{t`Loading…`}</Empty>}>
-        <Show
-          when={(links.data ?? []).some((group) => group.items.length > 0)}
-          fallback={<Empty>{t`Nothing links here yet.`}</Empty>}
-        >
-          <ul>
-            <For each={(links.data ?? []).flatMap((group) => group.items)}>
-              {(link) => {
-                const href = backlinkHref(link)
-                return (
-                  <li>
-                    <Show
-                      when={href}
-                      fallback={
-                        <div class={entry}>
-                          <span class="w-full truncate font-medium">{link.sourceTitle}</span>
-                        </div>
-                      }
-                    >
-                      {(path) => (
-                        <a href={path()} class={entry}>
-                          <span class="w-full truncate font-medium">{link.sourceTitle}</span>
-                          <span class="line-clamp-2 text-xs text-fg-subtle">{link.snippet}</span>
-                        </a>
-                      )}
+      <section aria-label={t`Linked mentions`}>
+        <h3 class={sectionTitle}>{t`Linked mentions`}</h3>
+        <Show when={links.isSuccess} fallback={<Empty>{t`Loading…`}</Empty>}>
+          <Show
+            when={(links.data ?? []).some((group) => group.items.length > 0)}
+            fallback={<Empty>{t`Nothing links here yet.`}</Empty>}
+          >
+            <ul>
+              <For each={(links.data ?? []).flatMap((group) => group.items)}>
+                {(link) => {
+                  const href = backlinkHref(link)
+                  return (
+                    <li>
+                      <Show
+                        when={href}
+                        fallback={
+                          <div class={entry}>
+                            <span class="w-full truncate font-medium">{link.sourceTitle}</span>
+                          </div>
+                        }
+                      >
+                        {(path) => (
+                          <a href={path()} class={entry}>
+                            <span class="w-full truncate font-medium">{link.sourceTitle}</span>
+                            <span class="line-clamp-2 text-xs text-fg-subtle">{link.snippet}</span>
+                          </a>
+                        )}
+                      </Show>
+                    </li>
+                  )
+                }}
+              </For>
+            </ul>
+          </Show>
+        </Show>
+      </section>
+      <section aria-label={t`Unlinked mentions`}>
+        <h3 class={sectionTitle}>{t`Unlinked mentions`}</h3>
+        <Show when={unlinked.isSuccess} fallback={<Empty>{t`Loading…`}</Empty>}>
+          <Show
+            when={(unlinked.data ?? []).length > 0}
+            fallback={<Empty>{t`No unlinked mentions.`}</Empty>}
+          >
+            <ul>
+              <For each={unlinked.data}>
+                {(mention) => (
+                  <li class="flex items-start gap-1">
+                    <div class={cx(entry, "min-w-0 flex-1")}>
+                      <a
+                        href={docHref(mention.sourceId, mention.projectSlug)}
+                        class="w-full truncate font-medium hover:underline"
+                      >
+                        {mention.sourceTitle}
+                      </a>
+                      <span class="line-clamp-2 text-xs text-fg-subtle">
+                        <Snippet snippet={mention.snippet} text={mention.text} />
+                      </span>
+                      <span class="text-xs text-fg-subtle">
+                        {plural(mention.count, { one: "# mention", other: "# mentions" })}
+                      </span>
+                    </div>
+                    <Show when={mention.canLink}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        class="mt-1 shrink-0"
+                        disabled={link.isPending}
+                        aria-label={t`Link the mention in ${mention.sourceTitle}`}
+                        onClick={() => link.mutate(mention.sourceId)}
+                      >
+                        {t`Link`}
+                      </Button>
                     </Show>
                   </li>
-                )
-              }}
-            </For>
-          </ul>
+                )}
+              </For>
+            </ul>
+          </Show>
         </Show>
-      </Show>
-      <h3 class={sectionTitle}>{t`Unlinked mentions`}</h3>
-      <Show when={unlinked.isSuccess} fallback={<Empty>{t`Loading…`}</Empty>}>
-        <Show
-          when={(unlinked.data ?? []).length > 0}
-          fallback={<Empty>{t`No unlinked mentions.`}</Empty>}
-        >
-          <ul>
-            <For each={unlinked.data}>
-              {(mention) => (
-                <li>
-                  <a href={docHref(mention.sourceId, mention.projectSlug)} class={entry}>
-                    <span class="w-full truncate font-medium">{mention.sourceTitle}</span>
-                    <span class="line-clamp-2 text-xs text-fg-subtle">{mention.snippet}</span>
-                    <span class="text-xs text-fg-subtle">
-                      {plural(mention.count, { one: "# mention", other: "# mentions" })}
-                    </span>
-                  </a>
-                </li>
-              )}
-            </For>
-          </ul>
-        </Show>
-      </Show>
+      </section>
     </div>
   )
 }
@@ -248,12 +299,20 @@ const SHOWN: Readonly<Record<string, Icon>> = {
   versions: FileClock,
 }
 
+/** A view's icon: the core's own, or the one its feature names. */
+const viewIcon = (view: string): Icon | undefined => {
+  const own = SHOWN[view]
+  if (own !== undefined) return own
+  const named = docsSideView(view)?.icon
+  return named === undefined ? undefined : navIcon(named)
+}
+
 export const SidePane = (props: SidePaneProps) => {
   const views = fromStore(rightViews)
   const shown = () =>
     views().filter((view) => SHOWN[view] !== undefined || docsSideView(view) !== undefined)
   const value = () => (shown().includes(props.view()) ? props.view() : "outline")
-  const content = (view: string, docId: DocId): JSX.Element => {
+  const content = (view: string, docId: DocId, projectId: () => string | null): JSX.Element => {
     switch (view) {
       case "outline":
         return <Outline {...props} />
@@ -274,7 +333,7 @@ export const SidePane = (props: SidePaneProps) => {
       case "versions":
         return <HistoryView docId={docId} />
       default:
-        return <div data-docs-side-view={view} data-doc-id={docId} />
+        return <ComponentSideView view={view} docId={docId} projectId={projectId()} />
     }
   }
   return (
@@ -301,7 +360,7 @@ export const SidePane = (props: SidePaneProps) => {
                 items={shown().map((view): TabItem => ({
                   value: view,
                   label: viewLabel(view),
-                  icon: SHOWN[view],
+                  icon: viewIcon(view),
                 }))}
               />
               <h2 class="px-1 pt-3 text-sm font-medium text-fg">{viewLabel(value())}</h2>
@@ -312,7 +371,7 @@ export const SidePane = (props: SidePaneProps) => {
                 class="min-h-0 flex-1 overflow-y-auto"
               >
                 <Show when={value()} keyed>
-                  {(view) => content(view, docId)}
+                  {(view) => content(view, docId, () => doc.data?.projectId ?? null)}
                 </Show>
               </div>
             </div>

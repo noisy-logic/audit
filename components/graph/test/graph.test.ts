@@ -415,11 +415,11 @@ describe("saved layouts", () => {
 })
 
 describe("the built-in graph's pages", () => {
-  test("lead to its page with the filters it understands", async () => {
+  test("lead to its pages with the filters they understand", async () => {
     const response = await fetch(`${server.origin}/p/engineering/graph?root=abc&evil=%3Cx%3E`, {
       redirect: "manual",
     })
     expect(response.status).toBe(302)
-    expect(response.headers.get("location")).toBe("/x/graph/?project=engineering&root=abc")
+    expect(response.headers.get("location")).toBe("/p/engineering/x/graph/graph?root=abc")
   })
 })

@@ -1,87 +1,110 @@
 /// <reference lib="webworker" />
 /**
- * Force layout off the main thread: ForceAtlas2 over the graph's nodes (by index) and edges, in
- * short batches, posting positions after each so the graph settles on screen while it stays
- * interactive. A `stop` message (or a new `start`) ends the run between batches; `pause` holds it
- * between batches (the view pauses it while the camera moves) until `resume`.
+ * Force layout off the main thread: ForceAtlas2's iteration over typed arrays, in short batches,
+ * posting positions after each so the graph settles on screen while it stays interactive. Only
+ * the iteration of `graphology-layout-forceatlas2` is used: the graph itself is two matrices, so
+ * neither Graphology nor its layout wrapper load here. A `stop` message (or a new `start`) ends the
+ * run between batches; `pause` holds it between batches (while the camera moves or the page is
+ * hidden) until `resume`. Once the iterations are spent the worker idles: nothing runs while the
+ * graph is settled.
  */
-import Graph from "graphology"
-import forceAtlas2 from "graphology-layout-forceatlas2"
-import type { LayoutControl, LayoutRequest, LayoutTick } from "./layout-protocol.ts"
+import iterate from "graphology-layout-forceatlas2/iterate.js"
+import {
+  type LayoutMessage,
+  type LayoutRequest,
+  type LayoutTick,
+  layoutMatrices,
+  layoutSettings,
+  pinNode,
+  positionsOf,
+} from "./layout-protocol.ts"
 
 declare const self: DedicatedWorkerGlobalScope
 
 /** Time one batch may take before positions are posted. */
 const BATCH_MS = 40
 
-let run = 0
+interface Run {
+  readonly id: number
+  /** The view's run number, echoed in ticks. */
+  readonly run: number
+  readonly nodes: Float32Array
+  readonly edges: Float32Array
+  readonly settings: ReturnType<typeof layoutSettings>
+  remaining: number
+  perBatch: number
+}
+
+let current: Run | null = null
+let runs = 0
 let paused = false
-/** The next batch of the current run, held while paused. */
-let resumeStep: (() => void) | null = null
+/** A batch is queued with `setTimeout`. */
+let queued = false
 
-const start = (request: LayoutRequest) => {
-  const current = ++run
-  const graph = new Graph({ type: "undirected", multi: false, allowSelfLoops: false })
-  for (let index = 0; index < request.count; index++) {
-    graph.addNode(index, {
-      x: request.positions[index * 2] ?? 0,
-      y: request.positions[index * 2 + 1] ?? 0,
-    })
-  }
-  for (let index = 0; index + 1 < request.edges.length; index += 2) {
-    const source = request.edges[index] ?? 0
-    const target = request.edges[index + 1] ?? 0
-    if (source !== target && !graph.hasEdge(source, target)) graph.addEdge(source, target)
-  }
-  const settings = { ...forceAtlas2.inferSettings(graph), linLogMode: false, gravity: 1 }
-  let remaining = request.iterations
-  let perBatch = 5
+const post = (run: Run, ms: number) => {
+  const positions = positionsOf(run.nodes)
+  const tick: LayoutTick = { run: run.run, positions, done: run.remaining <= 0, ms }
+  self.postMessage(tick, [positions.buffer])
+}
 
-  const step = () => {
-    if (current !== run) return
-    if (paused) {
-      resumeStep = step
-      return
-    }
-    const began = performance.now()
-    const iterations = Math.min(perBatch, remaining)
-    forceAtlas2.assign(graph, { iterations, settings })
-    remaining -= iterations
-    const elapsed = performance.now() - began
-    // Aim each batch at BATCH_MS, so small graphs settle fast and large ones still post often.
-    perBatch = Math.max(1, Math.round((iterations * BATCH_MS) / Math.max(elapsed, 1)))
-    const positions = new Float32Array(request.count * 2)
-    graph.forEachNode((node, attributes) => {
-      const index = Number(node)
-      positions[index * 2] = attributes["x"] as number
-      positions[index * 2 + 1] = attributes["y"] as number
-    })
-    const tick: LayoutTick = { run: request.run, positions, done: remaining <= 0, ms: elapsed }
-    self.postMessage(tick, [positions.buffer])
-    if (remaining > 0) setTimeout(step, 0)
-  }
+const step = () => {
+  queued = false
+  const run = current
+  if (run === null || paused || run.remaining <= 0) return
+  const began = performance.now()
+  const iterations = Math.min(run.perBatch, run.remaining)
+  for (let index = 0; index < iterations; index++) iterate(run.settings, run.nodes, run.edges)
+  run.remaining -= iterations
+  const elapsed = performance.now() - began
+  // Aim each batch at BATCH_MS, so small graphs settle fast and large ones still post often.
+  run.perBatch = Math.max(1, Math.round((iterations * BATCH_MS) / Math.max(elapsed, 1)))
+  post(run, elapsed)
+  if (run.remaining > 0) schedule()
+}
+
+const schedule = () => {
+  if (queued) return
+  queued = true
   setTimeout(step, 0)
 }
 
-self.onmessage = (event: MessageEvent<LayoutRequest | LayoutControl>) => {
-  switch (event.data.type) {
+const start = (request: LayoutRequest) => {
+  const { nodes, edges } = layoutMatrices(request)
+  current = {
+    id: ++runs,
+    run: request.run,
+    nodes,
+    edges,
+    settings: layoutSettings(request.count),
+    remaining: request.iterations,
+    perBatch: 5,
+  }
+  if (request.iterations <= 0) post(current, 0)
+  else schedule()
+}
+
+self.addEventListener("message", (event: MessageEvent<LayoutMessage>) => {
+  const message = event.data
+  switch (message.type) {
     case "start":
-      resumeStep = null
-      start(event.data)
+      start(message)
       return
     case "stop":
-      run++
-      resumeStep = null
+      current = null
       return
     case "pause":
       paused = true
       return
-    case "resume": {
+    case "resume":
       paused = false
-      const next = resumeStep
-      resumeStep = null
-      if (next !== null) setTimeout(next, 0)
+      if (current !== null && current.remaining > 0) schedule()
+      return
+    case "pin": {
+      if (current === null) return
+      pinNode(current.nodes, message.index, message.x, message.y)
+      current.remaining = Math.max(current.remaining, message.iterations)
+      if (current.remaining > 0) schedule()
       return
     }
   }
-}
+})

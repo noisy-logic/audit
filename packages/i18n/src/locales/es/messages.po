@@ -7111,6 +7111,7 @@ msgstr "Límite de {column}"
 
 #: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/docs/doc-properties.tsx
+#: ../../apps/web/src/docs/side-pane.tsx
 #: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Link"
@@ -7191,9 +7192,9 @@ msgstr "Origen del enlace"
 #~ msgstr "Vincular tarea"
 
 #. placeholder {0}: mention.sourceTitle
-#: ../../apps/web/src/components/docs/unlinked-mentions.tsx
-#~ msgid "Link the mention in {0}"
-#~ msgstr "Enlazar la mención en {0}"
+#: ../../apps/web/src/docs/side-pane.tsx
+msgid "Link the mention in {0}"
+msgstr "Enlazar la mención en {0}"
 
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #~ msgid "Link the new property to"

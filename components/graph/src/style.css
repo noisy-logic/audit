@@ -1,0 +1,346 @@
+/*
+ * The graph's own rules, scoped to its places by the builder. Colours, radii and type come from
+ * the app's tokens; sides are logical, so a right-to-left page mirrors the overlay.
+ */
+
+/*
+ * The page fills the content area as a board does: the header's row, then the graph, which takes
+ * the height left. Paddings are the board's (16, 32 and 40 px across, 12 px above).
+ */
+.graph-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 16px 16px;
+}
+
+@media (min-width: 768px) {
+  .graph-screen {
+    padding: 12px 32px 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .graph-screen {
+    padding-inline: 40px;
+  }
+}
+
+.graph-toolbar {
+  display: contents;
+}
+
+.graph-layout-name {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The graph's frame: a quiet surface with a hairline, as the board's columns sit on the page. */
+.graph-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 360px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.graph-view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The menu's area wraps the drawing and gives it the room. */
+.graph-menu-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.graph-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  outline: none;
+  touch-action: none;
+}
+
+.graph-canvas:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.graph-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.graph-arranging {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+}
+
+/* Over the graph, at its foot: the legend at the start, the count at the end. */
+.graph-overlay {
+  position: absolute;
+  inset-inline: 12px;
+  inset-block-end: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.graph-overlay > * {
+  pointer-events: auto;
+}
+
+/* Columns as wide as their widest entry: entries line up under each other whatever their names. */
+.graph-legend {
+  display: grid;
+  grid-template-columns: repeat(var(--legend-columns), minmax(0, max-content));
+  gap: 2px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+.graph-legend[hidden] {
+  display: none;
+}
+
+@media (max-width: 47.99rem) {
+  .graph-legend {
+    grid-template-columns: repeat(var(--legend-columns-narrow), minmax(0, max-content));
+  }
+}
+
+.graph-overlay .graph-legend {
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--surface) 92%, transparent);
+}
+
+/* Over a list the legend heads it, on the frame's surface, a hairline under it. */
+.graph-legend-bar {
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--line);
+}
+
+.graph-legend-bar:empty {
+  display: none;
+}
+
+.graph-legend-bar .graph-legend {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* On a phone: the button, and the legend above it once opened. */
+.graph-legend-fold {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.graph-legend-bar .graph-legend-fold {
+  flex-direction: column-reverse;
+}
+
+.graph-legend-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--fg);
+}
+
+.graph-legend-choice {
+  align-items: center;
+}
+
+.graph-legend-count {
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-swatch {
+  flex: none;
+}
+
+.graph-shown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--surface) 92%, transparent);
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+}
+
+.graph-empty {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 24px 24px 96px;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.graph-empty p {
+  margin: 0;
+}
+
+.graph-skeleton {
+  flex: 1;
+  margin: 12px;
+}
+
+.graph-note {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+}
+
+.graph-fallback {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The list: a row per node, its neighbours on a quiet second line. */
+.graph-list {
+  flex: 1;
+}
+
+.graph-list-page {
+  padding-block-end: 64px;
+}
+
+.graph-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-block-end: 1px solid var(--line);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.graph-row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.graph-row-title {
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+a.graph-row-title:hover {
+  text-decoration: underline;
+}
+
+a.graph-row-title:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.graph-row-near {
+  overflow: hidden;
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graph-row-type,
+.graph-row-links {
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 639px) {
+  .graph-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .graph-row-type {
+    display: none;
+  }
+}
+
+/* The side pane's graph: the reach, the drawing in the height left, the legend under it. */
+.graph-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 320px;
+  padding: 8px 4px;
+}
+
+.graph-side-view {
+  flex: 1;
+  min-height: 240px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.graph-side-skeleton {
+  flex: 1;
+  min-height: 240px;
+}
+
+.graph-side .graph-legend {
+  grid-template-columns: repeat(var(--legend-columns-narrow), minmax(0, max-content));
+  padding-inline: 4px;
+}

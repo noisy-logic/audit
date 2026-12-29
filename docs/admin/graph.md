@@ -17,7 +17,8 @@ There is nothing to configure: each person chooses their own defaults in their s
 
 ## Turning it off
 
-**Disable** stops the graph for everyone: its page, its routes and its saved layouts answer as if
+**Disable** stops the graph for everyone: its page, each project's **Graph**, the **Graph** tab of the
+docs' side pane, its routes and its saved layouts answer as if
 it did not exist, and the old addresses `/graph` and `/p/<project>/graph` stop leading to it. Links,
 backlinks and unlinked mentions are part of docs and stay. **Enable** brings it back with every
 layout. Starting the server with `COMPONENTS=false` (safe mode) has the same effect while it runs.

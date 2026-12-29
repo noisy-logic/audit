@@ -13,9 +13,40 @@
   "icon": "waypoints",
   "engines": { "audit": ">=2.1.0 <4" },
   "server": "dist/server.js",
+  "web": "web.js",
+  "style": "style.css",
   "migrations": "migrations",
   "permissions": ["members.read", "content.read"],
   "contributes": {
+    "navigation": [
+      {
+        "page": "/",
+        "label": { "en": "Graph", "es": "Grafo", "pt-BR": "Grafo" },
+        "icon": "waypoints",
+        "group": "workspace",
+        "after": "docs"
+      }
+    ],
+    "pages": [
+      { "path": "/", "title": { "en": "Graph", "es": "Grafo", "pt-BR": "Grafo" }, "layout": "full" }
+    ],
+    "sideViews": [
+      {
+        "id": "graph",
+        "title": { "en": "Graph", "es": "Grafo", "pt-BR": "Grafo" },
+        "icon": "waypoints"
+      }
+    ],
+    "projectViews": [
+      {
+        "id": "graph",
+        "title": { "en": "Graph", "es": "Grafo", "pt-BR": "Grafo" },
+        "icon": "waypoints"
+      }
+    ],
+    "events": {
+      "subscribe": [{ "type": "BacklinksChanged" }, { "type": "DocChanged" }]
+    },
     "settings": {
       "user": [
         {
