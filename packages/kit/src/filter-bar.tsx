@@ -22,6 +22,8 @@ export type FilterBarProps = {
   search: string
   onSearchChange: (value: string) => void
   searchLabel: string
+  /** What the field searches, shown while it is empty; the label by default. */
+  searchPlaceholder?: string
   filters: ReadonlyArray<FilterDefinition>
   active: ActiveFilters
   onActiveChange: (active: ActiveFilters) => void
@@ -95,7 +97,7 @@ export const FilterBar = (props: FilterBarProps) => {
         value={props.search}
         onValueChange={props.onSearchChange}
         aria-label={props.searchLabel}
-        placeholder={props.searchLabel}
+        placeholder={props.searchPlaceholder ?? props.searchLabel}
         class={
           props.searchWidth === "fixed"
             ? "max-w-70 min-w-40 flex-1 basis-40"

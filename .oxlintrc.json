@@ -27,9 +27,10 @@
   "overrides": [
     {
       "files": ["packages/kit/**/*.tsx", "apps/web/src/**/*.tsx"],
-      "jsPlugins": ["eslint-plugin-solid"],
+      "jsPlugins": ["eslint-plugin-solid", "./scripts/lint/typed-query.js"],
       "plugins": ["typescript", "unicorn", "oxc", "import", "jsx-a11y"],
       "rules": {
+        "audit/typed-query": "error",
         "solid/reactivity": "warn",
         "solid/no-destructure": "error",
         "solid/jsx-no-undef": "error",

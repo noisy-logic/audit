@@ -146,3 +146,23 @@ test("a passkey cancelled in the browser is no error", async () => {
   await flow.passkey()
   expect(flow.state()).toMatchObject({ _tag: "Choose", problem: null, busy: false })
 })
+
+test("a new attempt takes the last refusal away, so a second refusal in the same words is new", async () => {
+  const { flow, states } = flowWith({
+    credentials: async () => ({ _tag: "SecondFactor", methods: ["totp"] }),
+    secondFactor: async () => {
+      throw new ApiError("Unauthorized", { message: "That code did not work" })
+    },
+  })
+  await flow.start()
+  await flow.credentials("ana@example.test", "right")
+  await flow.secondFactor("totp", "000000", false)
+  const first = flow.state()
+  expect(first).toMatchObject({ _tag: "SecondStep", problem: { _tag: "Refused" } })
+  const sent = states.length
+  await flow.secondFactor("totp", "111111", false)
+  expect(states.slice(sent)).toMatchObject([
+    { _tag: "SecondStep", busy: true, problem: null },
+    { _tag: "SecondStep", busy: false, problem: { _tag: "Refused" } },
+  ])
+})

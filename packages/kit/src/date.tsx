@@ -186,11 +186,18 @@ const numericOrder = (locale?: string) =>
     .map((part) => part.type)
 
 /**
- * The reader's own locale, as the browser has it ("en-GB", "de-DE"): typed numbers follow its
- * order of day and month, whatever language the app speaks.
+ * The locale typed numbers follow: the reader's own variant of the language the app speaks, as the
+ * browser lists it ("en-GB" for English), so a British reader types the day first. A browser in
+ * another language does not decide: the app in Spanish shows "28 dic" and reads "5/1" as 5
+ * January, whatever order an "en-US" browser would use.
  */
-export const readerLocale = (fallback?: string): string | undefined =>
-  (typeof navigator === "undefined" ? undefined : navigator.language) || fallback
+export const readerLocale = (app?: string, own?: ReadonlyArray<string>): string | undefined => {
+  const listed =
+    own ?? (typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]))
+  if (app === undefined) return listed[0]
+  const language = new Intl.Locale(app).language
+  return listed.find((tag) => new Intl.Locale(tag).language === language) ?? app
+}
 
 /**
  * Reads a typed date. Understood: ISO "2026-03-14"; numbers in the order of `numbers` (the
@@ -305,8 +312,11 @@ export const TimeField = (props: TimeFieldProps) => {
         onInput={(event) => setText(event.currentTarget.value)}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key === "Enter") commit()
-          else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          if (event.key === "Enter") {
+            // Each Enter is a new attempt: a refusal is a new alert, said again in the same words.
+            setInvalid(false)
+            commit()
+          } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             event.preventDefault()
             step((event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? 15 : 1))
           }
@@ -539,7 +549,7 @@ export const DateField = (props: DateFieldProps) => {
       props.onChange(parsed)
     }
   }
-  // Words in the app's language; numbers in the reader's own order, and the example too.
+  // Words in the app's language; numbers in the reader's variant of it, and the example too.
   const numbers = () => readerLocale(props.locale)
   const parse = (typed: string) => parseDate(typed, props.locale, undefined, numbers())
   // Text that is not a date leaves the saved one as it was: the message names it, as the field
@@ -584,7 +594,12 @@ export const DateField = (props: DateFieldProps) => {
           setEditing(false)
           commit()
         }}
-        onKeyDown={(event) => event.key === "Enter" && commit()}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return
+          // Each Enter is a new attempt: a refusal is a new alert, said again in the same words.
+          setInvalid(false)
+          commit()
+        }}
         class={props.size === "row" ? "min-w-0 flex-1 pe-1" : "w-44 pe-1"}
         end={
           <Popover

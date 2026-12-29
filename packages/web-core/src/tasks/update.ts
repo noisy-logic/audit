@@ -10,7 +10,7 @@ import type { TaskId } from "@audit/domain/ids"
 import type { BoardView, TaskCard, TaskDetail, UpdateTaskInput } from "@audit/domain/tasks/schema"
 import { callApi } from "../api.ts"
 import { placeCard } from "../board/model.ts"
-import { errorKind } from "../errors.ts"
+import { errorKind, validationField } from "../errors.ts"
 import { keys, taskDetailQuery } from "../queries.ts"
 import { mutationOptions } from "../query.ts"
 import { toast } from "../toast.ts"
@@ -83,7 +83,10 @@ export const updateTaskMutation = (queryClient: QueryClient, taskId: TaskId) =>
     onMutate: async (patch: TaskPatch) => {
       await queryClient.cancelQueries({ queryKey: keys.task(taskId), exact: true })
       const before = queryClient.getQueryData<TaskDetail>(keys.task(taskId))
-      if (before !== undefined) {
+      // A task known to be gone stays gone: writing it back would take away the "deleted" its
+      // view shows, and the fields would come back for a change the server will refuse.
+      const gone = errorKind(queryClient.getQueryState(keys.task(taskId))?.error) === "notFound"
+      if (before !== undefined && !gone) {
         queryClient.setQueryData<TaskDetail>(keys.task(taskId), { ...before, ...patch })
       }
       return { before }
@@ -98,10 +101,14 @@ export const updateTaskMutation = (queryClient: QueryClient, taskId: TaskId) =>
       void queryClient.invalidateQueries({ queryKey: keys.mine })
     },
     onError: (error, patch, context) => {
-      if (context?.before !== undefined) queryClient.setQueryData(keys.task(taskId), context.before)
-      // Deleted meanwhile: the task's view asks again, learns it is gone, and says so.
-      if (errorKind(error) === "notFound")
+      // Deleted meanwhile, or its project closed to this person: the task's view and the project
+      // list ask again, learn which is gone, and say so. Nothing is written back first, which
+      // would show the fields again until that answer.
+      if (errorKind(error) === "notFound") {
         void queryClient.invalidateQueries({ queryKey: keys.task(taskId) })
+        void queryClient.invalidateQueries({ queryKey: keys.projects, exact: true })
+      } else if (context?.before !== undefined)
+        queryClient.setQueryData(keys.task(taskId), context.before)
       // A title keeps what was typed in its field, with this reason beside it.
       if (patch.title !== undefined) return
       toast({ tone: "error", title: saveErrorMessage(error) })
@@ -114,9 +121,13 @@ export const saveErrorMessage = (error: unknown): string => {
     case "forbidden":
       return t`You cannot edit this task.`
     case "validation":
-      return t`That value was not accepted.`
+      // The members list offers everyone in the workspace; a restricted project shows its tasks
+      // only to the people it or the board is shared with.
+      return validationField(error) === "assignees"
+        ? t`Not assigned: that person cannot see this task. Share its project or board with them first.`
+        : t`That value was not accepted.`
     case "notFound":
-      return t`This task was deleted.`
+      return t`This task was deleted, or you no longer have access to it.`
     case "network":
       return t`Not saved: no connection. It is kept here.`
     default:

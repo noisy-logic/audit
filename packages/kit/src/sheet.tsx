@@ -10,6 +10,7 @@ import { ResizeHandle } from "./resizable.tsx"
 import { passEscapeWhenClosed } from "./escape.ts"
 import { createReturnFocus } from "./return-focus.ts"
 import { createSheetDrag } from "./sheet-drag.ts"
+import { keepKeysPressedOutside } from "./pressed-keys.ts"
 import { useStrings } from "./strings.tsx"
 
 export type SidePanelProps = {
@@ -59,6 +60,7 @@ export const SidePanel = (props: SidePanelProps) => {
           ref={(element) => {
             drag.surface(element)
             closed.ref(element)
+            keepKeysPressedOutside(element)
           }}
           onEscapeKeyDown={closed.onEscapeKeyDown}
           // Its heading takes focus, so its name is read and its first control (the resize handle)
@@ -158,6 +160,7 @@ export const BottomSheet = (props: BottomSheetProps) => {
           ref={(element: HTMLElement) => {
             drag.surface(element)
             closed.ref(element)
+            keepKeysPressedOutside(element)
           }}
           onEscapeKeyDown={closed.onEscapeKeyDown}
           onCloseAutoFocus={returnFocus}

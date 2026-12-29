@@ -7,7 +7,8 @@ import { cx, fieldInput, quietField } from "@audit/kit/recipes.ts"
 import { Skeleton } from "@audit/kit/skeleton"
 import { useStrings } from "@audit/kit/strings"
 import { t } from "@lingui/core/macro"
-import { createVirtualizer, defaultRangeExtractor, type Range } from "@tanstack/solid-virtual"
+import { createVirtualRows } from "@audit/kit/virtualizer.ts"
+import { defaultRangeExtractor, type Range } from "@tanstack/solid-virtual"
 import Plus from "lucide-solid/icons/plus"
 import {
   createEffect,
@@ -85,7 +86,7 @@ export const ColumnView = (props: ColumnViewProps) => {
       return index < 0 || shown.includes(index) ? shown : [...shown, index].sort((a, b) => a - b)
     }
   })
-  const virtualizer = createVirtualizer({
+  const virtual = createVirtualRows<HTMLDivElement>({
     get count() {
       return ids().length
     },
@@ -99,6 +100,16 @@ export const ColumnView = (props: ColumnViewProps) => {
     },
     overscan: 6,
   })
+  const virtualizer = virtual.instance
+  /**
+   * Where the virtualizer has a card now, by the keys it was last given: the order it measures
+   * with, even while a new one waits in a transition (where `ids()` read here is still the old).
+   */
+  const placeOf = (id: string) => {
+    const { count, getItemKey } = virtualizer.options
+    for (let index = 0; index < count; index += 1) if (getItemKey(index) === id) return index
+    return -1
+  }
   // Rows are measured by the card they draw, from the observer's own entry. The virtualizer's
   // way reads a row's index from the DOM, which still holds the last order while a new one
   // comes in: a height then went to the card that took that place. Until its first entry, a row
@@ -106,7 +117,7 @@ export const ColumnView = (props: ColumnViewProps) => {
   const rows = new ResizeObserver((entries) => {
     for (const entry of entries) {
       const id = (entry.target as HTMLElement).dataset["rowFor"]
-      const index = id === undefined ? -1 : ids().indexOf(id)
+      const index = id === undefined ? -1 : placeOf(id)
       const size = entry.borderBoxSize[0]?.blockSize
       if (index >= 0 && size !== undefined) virtualizer.resizeItem(index, Math.round(size))
     }
@@ -163,7 +174,7 @@ export const ColumnView = (props: ColumnViewProps) => {
 
   // The next page loads before the last loaded card comes into view.
   createEffect(() => {
-    const last = virtualizer.getVirtualItems().at(-1)
+    const last = virtual.rows().at(-1)
     if (last === undefined || props.column.nextCursor === null || props.loadingMore) return
     if (last.index >= props.ids.length - AHEAD) props.onLoadMore()
   })
@@ -238,19 +249,19 @@ export const ColumnView = (props: ColumnViewProps) => {
       >
         <ul
           class="relative w-full shrink-0"
-          style={{ height: `${virtualizer.getTotalSize()}px` }}
+          style={{ height: `${virtual.total()}px` }}
           aria-label={props.column.name}
         >
           {/* Rows are keyed by card, not by the virtualizer's item objects (new on every
               measure): a card keeps its element, and the focus in it, while the list moves. */}
           <For
-            each={virtualizer
-              .getVirtualItems()
+            each={virtual
+              .rows()
               .filter((row) => drawn() || row.index === kept())
               .map((row) => String(row.key))}
           >
             {(id) => {
-              const row = () => virtualizer.getVirtualItems().find((item) => item.key === id)
+              const row = () => virtual.rows().find((item) => item.key === id)
               return (
                 <li
                   data-row-for={id}

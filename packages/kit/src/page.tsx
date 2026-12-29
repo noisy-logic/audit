@@ -161,7 +161,7 @@ export type BreadcrumbsProps = {
   /** The object's own page, when `page` follows it. */
   objectHref?: string
   /** A view of the object ("Board"), after it; it is then the current page. */
-  page?: string
+  page?: JSX.Element
   /** Other objects of the type, offered by the ⌃⌄ switcher. */
   siblings?: ReadonlyArray<Sibling>
   /**

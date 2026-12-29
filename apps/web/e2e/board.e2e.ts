@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test"
-import { anotherMember, api, BASE_URL, paragraph, unique } from "./helpers.ts"
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test"
+import { anotherMember, api, OWNER, BASE_URL, openBoard, paragraph, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
@@ -87,7 +87,8 @@ test("the New project dialog shows the address its name gives and creates the pr
   await page.goto("/projects?new=1")
   const projectDialog = page.getByRole("dialog", { name: "New project", exact: true })
   await projectDialog.getByLabel("Name", { exact: true }).fill(projectName)
-  await expect(projectDialog).toContainText(`/p/${slug}`)
+  // The address is isolated in its sentence (U+2068 … U+2069), so a right-to-left one stays whole.
+  await expect(projectDialog).toContainText(`/p/\u2068${slug}\u2069`)
   await projectDialog.getByRole("button", { name: "Create project", exact: true }).click()
   await expect(projectDialog).toBeHidden()
   await expect(page).toHaveURL(new RegExp(`/p/${slug}/board$`))
@@ -100,7 +101,7 @@ test("a keyboard drag announces the column the card lands in and keeps focus on 
   const { slug } = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
     name: unique("Keyboard drag"),
   })
-  await page.goto(`/p/${slug}/board`)
+  await openBoard(page, slug)
   const title = unique("Carry me")
   const add = page.getByRole("textbox", { name: "Add a task to To do", exact: true })
   await add.fill(title)
@@ -203,7 +204,7 @@ test("the cards are one tab stop: arrows move between cards and columns, Tab rea
   const { slug } = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
     name: unique("Board keys"),
   })
-  await page.goto(`/p/${slug}/board`)
+  await openBoard(page, slug)
   const todo = page.getByRole("region", { name: "To do", exact: true })
   const inProgress = page.getByRole("region", { name: "In progress", exact: true })
   const first = unique("Key one")
@@ -540,6 +541,112 @@ test("a task on a board shared alone opens by its id, its project named only as 
   await expect(page).toHaveURL(new RegExp(`/p/${board.slug}/t/${task.number}$`))
 })
 
+test("assignees are picked from the keyboard, and someone who cannot see the task is told why", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Assign keys", { visibility: "restricted" })
+  const task = await createTask(page.request, board, unique("Assign me"))
+  // A member of the workspace, not of this restricted project.
+  const someone = await anotherMember(page, browser)
+  await someone.context.close()
+  await page.goto(`/p/${board.slug}/board?task=${task.number}`)
+  const panel = page.getByRole("dialog", { name: new RegExp(`^#${task.number}\\b`) })
+  const field = panel.getByRole("button", { name: /^Assignees/ })
+  const find = page.getByRole("combobox", { name: "Find a person", exact: true })
+
+  // Typing leaves one person; Enter assigns them and the field keeps the focus.
+  await field.click()
+  await expect(find).toBeFocused()
+  await page.keyboard.type(OWNER.name.slice(0, 4))
+  await page.keyboard.press("Enter")
+  const me = page.getByRole("option", { name: OWNER.name, exact: true })
+  await expect(me).toHaveAttribute("aria-selected", "true")
+  await expect(find).toBeFocused()
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  await expect(field).toHaveAccessibleName(`Assignees ${OWNER.name}`)
+
+  // Arrows move through the list; Enter on someone who cannot see the task says why.
+  await field.click()
+  await page.keyboard.type(someone.name)
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("ArrowUp")
+  await expect(find).toHaveAttribute(
+    "aria-activedescendant",
+    (await page.getByRole("option", { name: someone.name, exact: true }).getAttribute("id"))!,
+  )
+  await page.keyboard.press("Enter")
+  await expect(page.getByText(/that person cannot see this task/)).toBeVisible()
+  await expect(page.getByRole("option", { name: someone.name, exact: true })).toHaveAttribute(
+    "aria-selected",
+    "false",
+  )
+})
+
+test("two projects of one name are told apart by their address, also when deleting", async ({
+  page,
+}) => {
+  const name = unique("Twin")
+  const first = await api<ProjectDetail>(page.request, "POST", "/api/projects", { name })
+  const second = await api<ProjectDetail>(page.request, "POST", "/api/projects", { name })
+  expect(second.slug).not.toBe(first.slug)
+
+  await page.goto("/projects")
+  const table = page.getByRole("table", { name: "Projects", exact: true })
+  for (const slug of [first.slug, second.slug]) {
+    await expect(table.getByRole("cell", { name: `${name} /p/${slug}`, exact: true })).toHaveCount(
+      1,
+    )
+  }
+  // Pinned, both are in the sidebar however many projects there are; each shows its address.
+  const sidebar = page.getByRole("navigation", { name: "Workspace", exact: true })
+  for (const slug of [first.slug, second.slug]) {
+    await page
+      .getByRole("button", { name: `More actions: ${name} /p/${slug}`, exact: true })
+      .click()
+    await page.getByRole("menuitem", { name: "Pin to the sidebar", exact: true }).click()
+  }
+  for (const slug of [first.slug, second.slug]) {
+    await expect(
+      sidebar.getByRole("link", { name: `${name} /p/${slug}`, exact: true }),
+    ).toBeVisible()
+  }
+  // The palette too.
+  await page.locator("body").press("ControlOrMeta+k")
+  await page.getByRole("combobox", { name: "Search or run a command" }).fill(name)
+  await expect(
+    page.getByRole("option", { name: new RegExp(`/p/${second.slug}\\b`) }).first(),
+  ).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  // Deleting one says which: its address, and how many open tasks go with it.
+  await page
+    .getByRole("button", { name: `More actions: ${name} /p/${second.slug}`, exact: true })
+    .click()
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
+  const confirm = page.getByRole("alertdialog")
+  await expect(confirm).toContainText(`/p/${second.slug} · 0 open tasks`)
+})
+
+test("a project's address and a slash in the palette offer the project itself first", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Slash first")
+  await createTask(page.request, board, unique("Slash task"))
+  await page.goto("/projects")
+  await expect(page.getByRole("navigation", { name: "Workspace", exact: true })).toBeVisible()
+  await page.locator("body").press("ControlOrMeta+k")
+  await page.getByRole("combobox", { name: "Search or run a command" }).fill(`${board.slug}/`)
+  const options = page.getByRole("option")
+  // Its tasks follow once the search answers; the project stays on top and is what Enter opens.
+  await expect(options.nth(1)).toBeVisible()
+  await expect(options.first()).toHaveAttribute("aria-selected", "true")
+  await expect(options.first()).toContainText("Project")
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new RegExp(`/p/${board.slug}/board$`))
+})
+
 test("the palette finds a task by its ref, and by its number inside its project", async ({
   page,
 }) => {
@@ -649,6 +756,77 @@ test("a title the server refuses stays in the field with the reason, and Enter s
     .toBe(typed)
 })
 
+test("a title that cannot be saved when the panel closes is offered again, not lost", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Closed unsaved")
+  const task = await createTask(page.request, board, unique("Before close"))
+  await page.goto(`/p/${board.slug}/board?task=${task.number}`)
+  const panel = page.getByRole("dialog", { name: new RegExp(`^#${task.number}\\b`) })
+  const title = panel.getByRole("textbox", { name: "Title", exact: true })
+  await expect(title).toBeVisible()
+  const failing = `**/api/tasks/${task.id}`
+  await page.route(failing, (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" })
+      : route.fallback(),
+  )
+  const typed = unique("Typed then closed")
+  await title.fill(typed)
+  await panel.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(panel).toHaveCount(0)
+
+  const kept = page
+    .getByRole("region", { name: "Notifications" })
+    .getByRole("status")
+    .filter({ hasText: typed })
+  await expect(kept).toContainText("Title not saved")
+  // Still offered after the usual few seconds of a notice.
+  await page.waitForTimeout(6_000)
+  await expect(kept).toBeVisible()
+  await page.unroute(failing)
+  await kept.getByRole("button", { name: "Try again", exact: true }).click()
+  await expect
+    .poll(
+      async () =>
+        (await api<{ title: string }>(page.request, "GET", `/api/tasks/${task.id}`)).title,
+    )
+    .toBe(typed)
+  await expect(kept).toHaveCount(0)
+})
+
+test("someone taken out of a project while typing a title is told the project is gone, not the task", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Closed to members")
+  const task = await createTask(page.request, board, unique("Shared for now"))
+  const someone = await anotherMember(page, browser)
+  try {
+    const theirs = someone.page
+    await theirs.goto(`/p/${board.slug}/board?task=${task.number}`)
+    const title = theirs.getByRole("textbox", { name: "Title", exact: true })
+    await title.click()
+    await theirs.keyboard.press("End")
+    const typed = `${await title.inputValue()} and mine`
+    await theirs.keyboard.type(" and mine")
+    // The owner closes the project to everyone not added to it.
+    await api(page.request, "POST", `/api/projects/${board.projectId}/restricted`, {
+      restricted: true,
+    })
+    await theirs.keyboard.press("Enter")
+    await expect(theirs.getByRole("heading", { name: "Project not found" })).toBeVisible()
+    await expect(theirs.getByText("press Enter to try again")).toHaveCount(0)
+    await expect(theirs.getByText("This task was deleted.", { exact: true })).toHaveCount(0)
+    // What was typed is not lost without a word.
+    await expect(
+      theirs.getByRole("region", { name: "Notifications" }).getByText(typed, { exact: false }),
+    ).toBeVisible()
+  } finally {
+    await someone.context.close()
+  }
+})
+
 test("a task deleted by someone else says so in the panel and on its page, with no field left to edit", async ({
   page,
   browser,
@@ -684,6 +862,147 @@ test("a task deleted by someone else says so in the panel and on its page, with 
     await expect(page).toHaveURL(new RegExp(`/p/${board.slug}/board`))
   } finally {
     await someone.context.close()
+  }
+})
+
+test("a title half typed when someone else deletes the task stays readable and copyable, and nothing goes blank", async ({
+  page,
+  browser,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  const errors: Array<string> = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  const board = await projectWithBoard(page.request, "Deleted while typing")
+  const someone = await anotherMember(page, browser)
+  try {
+    for (const where of ["panel", "page"] as const) {
+      const task = await createTask(someone.page.request, board, unique(`Typed ${where}`))
+      await page.goto(
+        where === "panel"
+          ? `/p/${board.slug}/board?task=${task.number}`
+          : `/p/${board.slug}/t/${task.number}`,
+      )
+      const title = page.getByRole("textbox", { name: "Title", exact: true })
+      await title.click()
+      await page.keyboard.press("End")
+      await page.keyboard.type(" and my half typed words")
+      const typed = (await title.inputValue()).trim()
+
+      const response = await someone.page.request.post(`/api/tasks/${task.id}/delete`, {
+        data: {},
+        headers: { origin: BASE_URL },
+      })
+      expect(response.ok()).toBe(true)
+      const notice = page.getByRole("alert").filter({ hasText: "This task was deleted." })
+      await expect(notice).toBeVisible({ timeout: 15_000 })
+      await expect(title).toHaveCount(0)
+      await expect(notice.getByText(typed, { exact: true })).toBeVisible()
+      await notice.getByRole("button", { name: "Copy what you typed", exact: true }).click()
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(typed)
+
+      // Keys and time change nothing: the notice and the page around it stay.
+      await page.keyboard.press("Enter")
+      await page.waitForTimeout(1_500)
+      await expect(notice.getByText(typed, { exact: true })).toBeVisible()
+      await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible()
+      if (where === "panel") {
+        await page.keyboard.press("Escape")
+        await expect(page).toHaveURL(new RegExp(`/p/${board.slug}/board$`))
+      }
+    }
+    expect(errors).toEqual([])
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("a title saved after an unnoticed delete gets the deleted notice with the title, never a blank", async ({
+  page,
+  browser,
+}) => {
+  const errors: Array<string> = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  const board = await projectWithBoard(page.request, "Saved after delete")
+  const someone = await anotherMember(page, browser)
+  try {
+    const task = await createTask(someone.page.request, board, unique("Unnoticed"))
+    await page.goto(`/p/${board.slug}/board?task=${task.number}`)
+    const title = page.getByRole("textbox", { name: "Title", exact: true })
+    await expect(title).toBeVisible()
+    // The page does not learn of the delete until it saves: the task still answers as it was.
+    const before = await (await page.request.get(`/api/tasks/${task.id}`)).text()
+    const stale = `**/api/tasks/${task.id}`
+    await page.route(stale, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ status: 200, contentType: "application/json", body: before })
+        : route.fallback(),
+    )
+    const response = await someone.page.request.post(`/api/tasks/${task.id}/delete`, {
+      data: {},
+      headers: { origin: BASE_URL },
+    })
+    expect(response.ok()).toBe(true)
+    const typed = unique("Saved too late")
+    await title.fill(typed)
+    await page.unroute(stale)
+    await title.press("Enter")
+
+    const notice = page.getByRole("alert").filter({ hasText: "This task was deleted." })
+    await expect(notice).toBeVisible()
+    await expect(notice.getByText(typed, { exact: true })).toBeVisible()
+    await page.waitForTimeout(1_500)
+    await expect(notice.getByText(typed, { exact: true })).toBeVisible()
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(page).toHaveURL(new RegExp(`/p/${board.slug}/board$`))
+    expect(errors).toEqual([])
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("a tag and a link search are typed in full, in the panel and on the task page, and run no shortcut", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Typed tags")
+  const task = await createTask(page.request, board, unique("Tagged"))
+  await createTask(page.request, board, unique("Linkable"))
+  // Suggestions that take a moment, as on a real network: the field must not wait for them.
+  const slowly = async (route: Route) => {
+    await Bun.sleep(400)
+    await route.fallback()
+  }
+  await page.route("**/api/tags/suggest**", slowly)
+  await page.route("**/api/projects/*/tasks**", slowly)
+  const tagsOf = async () =>
+    (await api<{ tags: ReadonlyArray<string> }>(page.request, "GET", `/api/tasks/${task.id}`)).tags
+
+  for (const [where, address] of [
+    ["panel", `/p/${board.slug}/board?task=${task.number}`],
+    ["page", `/p/${board.slug}/t/${task.number}`],
+  ] as const) {
+    await page.goto(address)
+    const tag = `zgpn${where}`
+    const field = page.getByRole("combobox", { name: "Tags", exact: true })
+    await field.click()
+    // `g p` goes to Projects and `n` starts a new task when they reach the page.
+    await page.keyboard.type(tag, { delay: 60 })
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue(tag)
+    await page.keyboard.press("Enter")
+    await expect(page.getByText(`#${tag}`, { exact: true })).toBeVisible()
+    await expect(page).toHaveURL((url) => url.href.endsWith(address))
+    await expect(page.getByRole("dialog", { name: "New task", exact: true })).toHaveCount(0)
+    await expect.poll(tagsOf).toContain(tag)
+
+    await page.getByRole("button", { name: "Link a task", exact: true }).click()
+    const find = page.getByRole("searchbox", { name: /^Find a task by title/ })
+    await find.click()
+    await page.keyboard.type("gplinkable", { delay: 60 })
+    await expect(find).toBeFocused()
+    await expect(find).toHaveValue("gplinkable")
+    await expect(page).toHaveURL((url) => url.href.endsWith(address))
+    await page.keyboard.press("Escape")
   }
 })
 
@@ -734,7 +1053,7 @@ test("moving selected cards says where they went and keeps focus on the first of
   const board = await projectWithBoard(page.request, "Bulk move")
   const one = await createTask(page.request, board, unique("Bulk one"))
   const two = await createTask(page.request, board, unique("Bulk two"))
-  await page.goto(`/p/${board.slug}/board`)
+  await openBoard(page, board.slug)
   const first = page.locator(`[data-task-id="${one.id}"] [data-card-title]`)
   await first.focus()
   await page.keyboard.press("x")
@@ -771,7 +1090,7 @@ test("when someone else moves the card you are on, focus stays in the column and
   const next = await createTask(page.request, board, unique("Staying"))
   const someone = await anotherMember(page, browser)
   try {
-    await page.goto(`/p/${board.slug}/board`)
+    await openBoard(page, board.slug)
     await page.locator(`[data-task-id="${gone.id}"] [data-card-title]`).focus()
     await api(someone.page.request, "POST", `/api/tasks/${gone.id}/move`, {
       columnId: board.columns.get("Done"),
@@ -840,7 +1159,7 @@ test("the card menu moves a card up, down, to the top and to the bottom of its c
   const tasks = []
   for (const label of ["First", "Second", "Third"])
     tasks.push(await createTask(page.request, board, unique(label)))
-  await page.goto(`/p/${board.slug}/board`)
+  await openBoard(page, board.slug)
   const backlog = page.getByRole("region", { name: "Backlog", exact: true })
   const order = () =>
     backlog
@@ -935,7 +1254,7 @@ test("a task added at the end of a long column comes into view", async ({ page }
   await Promise.all(
     Array.from({ length: 30 }, (_, index) => createTask(page.request, board, `Filler ${index}`)),
   )
-  await page.goto(`/p/${board.slug}/board`)
+  await openBoard(page, board.slug)
   // A column with cards shows its quick add under the pointer.
   await page.getByRole("region", { name: "Backlog", exact: true }).hover()
   const add = page.getByRole("textbox", { name: "Add a task to Backlog", exact: true })
@@ -965,6 +1284,39 @@ test("on a phone, a strip of the columns says which one is shown and jumps to an
     "aria-current",
     "true",
   )
+})
+
+test("on a phone, a column picked in the strip with the keyboard takes the keyboard along", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const board = await projectWithBoard(page.request, "Strip keys")
+  const names = [...board.columns.keys()]
+  const last = names.at(-1)!
+  await createTask(page.request, board, unique("First"), board.columns.get(names[0]!))
+  const done = await createTask(page.request, board, unique("Finished"), board.columns.get(last))
+  await openBoard(page, board.slug)
+  const strip = page.getByRole("navigation", { name: "Columns", exact: true })
+  const card = page.locator(`[data-task-id="${done.id}"] [data-card-title]`)
+
+  // A column with cards: its first card.
+  await strip.getByRole("button", { name: new RegExp(`^${last}`) }).focus()
+  await page.keyboard.press("Enter")
+  await expect(card).toBeFocused()
+  const region = page.getByRole("region", { name: last, exact: true })
+  await expect(region).toBeInViewport({ ratio: 0.9 })
+  // Tab goes on inside that card, and the board stays on its column.
+  await page.keyboard.press("Tab")
+  await expect(region.locator(":focus")).toHaveCount(1)
+  await expect(region).toBeInViewport({ ratio: 0.9 })
+
+  // An empty column: its "Add a task".
+  const empty = names[1]!
+  await strip.getByRole("button", { name: new RegExp(`^${empty}`) }).focus()
+  await page.keyboard.press("Enter")
+  await expect(
+    page.getByRole("textbox", { name: `Add a task to ${empty}`, exact: true }),
+  ).toBeFocused()
 })
 
 test("on a phone the top bar names the project and the strip the column, with its menu, once each", async ({
@@ -1020,6 +1372,8 @@ test("at 200 and 400 % zoom the page scrolls, the header scrolls away and a colu
   for (const [width, height] of [
     [720, 450],
     [320, 256],
+    // 1440 × 900 at 400 %.
+    [360, 225],
   ] as const) {
     await page.setViewportSize({ width, height })
     await page.goto(`/p/${board.slug}/board`)
@@ -1041,6 +1395,27 @@ test("at 200 and 400 % zoom the page scrolls, the header scrolls away and a colu
     expect(layout.scrolls, `${width}×${height}`).toBe(true)
     expect(layout.headingGone, `${width}×${height}`).toBe(true)
     expect(layout.columnShare, `${width}×${height}`).toBeGreaterThan(0.9)
+
+    // A card taken by the keyboard is whole in view, with nothing drawn over any part of it.
+    const card = column.locator("li[data-row-for]").first()
+    await card.locator("[data-card-title]").focus()
+    const shown = await card.evaluate((row) => {
+      const box = row.firstElementChild!.getBoundingClientRect()
+      const view = document.querySelector("main")!.getBoundingClientRect()
+      const inside = (x: number, y: number) => row.contains(document.elementFromPoint(x, y))
+      return {
+        height: box.height,
+        within: box.top >= view.top - 0.5 && box.bottom <= view.bottom + 0.5,
+        uncovered:
+          inside(box.left + 4, box.top + 4) &&
+          inside(box.right - 4, box.top + 4) &&
+          inside(box.left + 4, box.bottom - 4) &&
+          inside(box.right - 4, box.bottom - 4),
+      }
+    })
+    expect(shown.height, `${width}×${height}`).toBeGreaterThan(40)
+    expect(shown.within, `${width}×${height}`).toBe(true)
+    expect(shown.uncovered, `${width}×${height}`).toBe(true)
   }
 })
 
@@ -1155,7 +1530,7 @@ test("after a status change in the panel, Escape leaves focus on the task's card
 }) => {
   const board = await projectWithBoard(page.request, "Status focus")
   const task = await createTask(page.request, board, unique("Restatus"))
-  await page.goto(`/p/${board.slug}/board`)
+  await openBoard(page, board.slug)
   await page.locator(`[data-task-id="${task.id}"] [data-card-title]`).click()
   const panel = page.getByRole("dialog", { name: new RegExp(`^#${task.number}\\b`) })
   await panel.getByRole("button", { name: /^Status/ }).click()
@@ -1165,6 +1540,55 @@ test("after a status change in the panel, Escape leaves focus on the task's card
   await page.keyboard.press("Escape")
   await expect(panel).toBeHidden()
   await expect(done.locator(`[data-task-id="${task.id}"] [data-card-title]`)).toBeFocused()
+})
+
+test("on a board reached through the app, what closes gives focus back to what opened it", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Focus back")
+  const first = await createTask(page.request, board, unique("First"))
+  const second = await createTask(page.request, board, unique("Second"))
+  await openBoard(page, board.slug)
+  const card = (task: { readonly id: string }) =>
+    page.locator(`[data-task-id="${task.id}"] [data-card-title]`)
+  const dialog = page.getByRole("dialog")
+  /** Opens with `open`, closes with Escape, and expects focus back on `opener`. */
+  const roundTrip = async (opener: Locator, open: () => Promise<void>) => {
+    await open()
+    await expect(dialog.first()).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(dialog).toHaveCount(0)
+    await expect(opener).toBeFocused()
+    // And it stays there: nothing takes it once the overlay is gone.
+    await page.waitForTimeout(300)
+    await expect(opener).toBeFocused()
+  }
+
+  const newTask = page.getByRole("button", { name: "New task", exact: true })
+  await roundTrip(newTask, () => newTask.click())
+  await card(first).focus()
+  await roundTrip(card(first), () => page.keyboard.press("n"))
+  await roundTrip(card(first), () => page.keyboard.press("Shift+?"))
+  await roundTrip(card(first), () => page.keyboard.press("Control+k"))
+  const addColumn = page.getByRole("button", { name: "Add column", exact: true })
+  await roundTrip(addColumn, () => addColumn.click())
+  const menu = page.getByRole("button", { name: /^View: / })
+  await menu.click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menu).toBeFocused()
+  await page.waitForTimeout(300)
+  await expect(menu).toBeFocused()
+
+  // Deleting a card from its menu leaves focus on the card that takes its place; Undo, on the
+  // card it brings back.
+  await card(first).focus()
+  await page.keyboard.press("Shift+F10")
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
+  await expect(card(first)).toHaveCount(0)
+  await expect(card(second)).toBeFocused()
+  await page.getByRole("button", { name: "Undo", exact: true }).click()
+  await expect(card(first)).toBeFocused()
 })
 
 test("while the board first loads, its outline shows", async ({ page }) => {
@@ -1346,7 +1770,7 @@ test("rows keep their own heights after a filter is cleared, and the card menu k
       ...(index % 2 === 0 ? {} : { tags: ["area/one", "area/two", "area/three"] }),
     })
   }
-  await page.goto(`/p/${slug}/board`)
+  await openBoard(page, slug)
   const [first] = [...board.columns.keys()]
   const last = [...board.columns.keys()].at(-1)!
   const lane = page.getByRole("list", { name: first, exact: true })
@@ -1380,6 +1804,128 @@ test("rows keep their own heights after a filter is cleared, and the card menu k
   await expect(done.getByRole("button", { name: "Plain 0", exact: true })).toBeFocused()
 })
 
+/** Where a row does not start at the end of the one above it, in every column on screen. */
+const misplacedRows = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("main ul[aria-label]")].flatMap((list) => {
+      const boxes = [...list.querySelectorAll(":scope > li[data-row-for]")]
+        .map((row) => row.getBoundingClientRect())
+        .toSorted((a, b) => a.top - b.top)
+      return boxes.slice(1).flatMap((box, at) => {
+        const gap = Math.round(box.top - boxes[at]!.bottom)
+        return gap === 0 ? [] : [`${list.getAttribute("aria-label")} row ${at + 2}: ${gap} px`]
+      })
+    }),
+  )
+
+test("on a board of 400 tasks, cards never overlap after a due filter or a search is taken off", async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const board = await projectWithBoard(page.request, "Four hundred")
+  const objects = ["retry policy", "billing export for EU", "the vendor review", "calendar sync"]
+  const columns = [...board.columns.values()]
+  for (let start = 0; start < 400; start += 25) {
+    await Promise.all(
+      Array.from({ length: 25 }, (_, offset) => {
+        const index = start + offset
+        return api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, {
+          // One- to three-line titles: rows of different heights.
+          title: `${index} ${objects[index % 4]}${" and the follow-up it needs".repeat(index % 3)}`,
+          ...(index % 4 === 0
+            ? { dueAt: new Date(Date.now() + (index % 20) * 86_400_000).toISOString() }
+            : {}),
+          columnId: columns[index % columns.length],
+        })
+      }),
+    )
+  }
+  await openBoard(page, board.slug)
+  await expect(page.locator("main li[data-row-for]").first()).toBeVisible()
+  await expect.poll(() => misplacedRows(page)).toEqual([])
+
+  // The reviewer's steps: Due → Next 7 days, then the pill taken off; three times.
+  for (let round = 0; round < 3; round += 1) {
+    await page.getByRole("button", { name: "Filter", exact: true }).click()
+    await page.getByRole("menuitem", { name: "Due" }).click()
+    await page.getByRole("menuitemradio", { name: "Next 7 days" }).click()
+    const pill = page.getByRole("button", { name: /^Remove Due/ })
+    await expect(pill).toBeVisible()
+    await page.waitForTimeout(800)
+    await pill.click()
+    await expect(pill).toHaveCount(0)
+    await expect.poll(() => misplacedRows(page), { message: `due round ${round}` }).toEqual([])
+  }
+
+  // Then a search for `retry`, cleared.
+  const search = page.getByRole("searchbox", { name: "Search this board" })
+  for (let round = 0; round < 3; round += 1) {
+    await search.pressSequentially("retry", { delay: 70 })
+    await page.waitForTimeout(1_200)
+    await page.getByRole("button", { name: "Clear", exact: true }).click()
+    await expect(search).toHaveValue("")
+    await expect.poll(() => misplacedRows(page), { message: `search round ${round}` }).toEqual([])
+  }
+  // Still right once everything has settled.
+  await page.waitForTimeout(3_000)
+  expect(await misplacedRows(page)).toEqual([])
+})
+
+test("cards of many heights never overlap, however often a search is typed and cleared", async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  // A board shaped like the demo's: a long first column of one- and two-line titles, some with a
+  // due date, every priority, longer than the screen.
+  const board = await projectWithBoard(page.request, "Search rounds")
+  const verbs = ["Review", "Draft", "Fix", "Refactor", "Document", "Test", "Ship", "Plan", "Audit"]
+  const objects = [
+    "the billing export",
+    "the onboarding flow",
+    "search ranking",
+    "the invoice template",
+    "retry policy",
+    "the audit trail",
+    "mobile navigation",
+    "the release checklist",
+    "calendar sync",
+    "the vendor review",
+    "data retention",
+    "the metrics dashboard",
+  ]
+  const areas = ["for Q3", "before launch", "in staging", "with support", "for EU customers"]
+  const priorities = ["none", "low", "medium", "high", "urgent"]
+  const columns = [...board.columns.values()]
+  for (let index = 0, seed = 0; index < 70; index += 1) {
+    seed = (seed * 7 + 3) % 97
+    await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, {
+      title: `${verbs[seed % 9]} ${objects[(seed + index) % 12]} ${areas[index % 5]}`,
+      priority: priorities[(seed + index) % 5],
+      ...(index % 3 === 0
+        ? { dueAt: new Date(Date.now() + index * 86_400_000).toISOString() }
+        : {}),
+      columnId: columns[index % 3 === 0 ? 0 : index % columns.length],
+    })
+  }
+  await openBoard(page, board.slug)
+  const search = page.getByRole("searchbox", { name: "Search this board" })
+  const clear = page.getByRole("button", { name: "Clear", exact: true })
+  const misplaced = () => misplacedRows(page)
+  await expect(page.locator("main li[data-row-for]").first()).toBeVisible()
+  await expect.poll(misplaced).toEqual([])
+  for (let round = 0; round < 10; round += 1) {
+    await search.pressSequentially(round % 2 === 0 ? "vendor" : "audit", { delay: 70 })
+    // Cleared once the matching cards are in on most rounds, at once on the others.
+    if (round % 3 !== 2) await page.waitForTimeout(1_200)
+    if (round % 4 === 3) await search.fill("")
+    else await clear.click()
+    await expect(search).toHaveValue("")
+    await expect.poll(misplaced, { message: `round ${round}` }).toEqual([])
+  }
+})
+
 test("a search says how many of the board's tasks it shows once the total is in, and its end says the board is whole", async ({
   page,
 }) => {
@@ -1404,4 +1950,34 @@ test("a search says how many of the board's tasks it shows once the total is in,
   await expect(live).toContainText("Showing 1 of 3 tasks")
   await search.fill("")
   await expect(live).toContainText("Showing all 3 tasks")
+})
+
+test("a task's reference keeps a right-to-left address whole, its number after it", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "مشروع تجريبي שלום")
+  const task = await createTask(page.request, board, unique("Probe"))
+  await page.goto(`/p/${board.slug}/t/${task.number}`)
+  const crumb = page
+    .getByRole("navigation", { name: "Breadcrumb", exact: true })
+    .locator("[aria-current=page]")
+  await expect(crumb).toContainText(`#${task.number}`)
+  // The address is drawn as one piece, and the number to its right, not inside it.
+  const placed = await crumb.evaluate((element) => {
+    const address = element.querySelector("bdi")
+    const number = address?.nextSibling
+    if (address === null || number === null || number === undefined) return null
+    const range = document.createRange()
+    range.selectNodeContents(number)
+    return {
+      address: address.textContent,
+      addressEnd: address.getBoundingClientRect().right,
+      numberStart: range.getBoundingClientRect().left,
+      number: number.textContent,
+    }
+  })
+  expect(placed).not.toBeNull()
+  expect(placed!.address).toBe(board.slug)
+  expect(placed!.number).toBe(`#${task.number}`)
+  expect(placed!.numberStart).toBeGreaterThanOrEqual(placed!.addressEnd - 0.5)
 })

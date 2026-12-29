@@ -98,8 +98,11 @@ const filterConditions = (filter: TaskRowFilter) => {
   if (filter.category !== undefined) conditions.push(eq(boardColumns.category, filter.category))
   if (filter.dueAfter !== undefined) conditions.push(gte(tasks.dueAt, filter.dueAfter))
   if (filter.dueBefore !== undefined) conditions.push(lt(tasks.dueAt, filter.dueBefore))
-  if (filter.titleContains !== undefined) {
-    conditions.push(sql`${entities.title} ilike ${`%${escapeLike(filter.titleContains)}%`}`)
+  for (const word of filter.words ?? []) {
+    const inTitle = sql`${entities.title} ilike ${`%${escapeLike(word.text)}%`}`
+    conditions.push(
+      word.number === undefined ? inTitle : sql`(${inTitle} or ${tasks.number} = ${word.number})`,
+    )
   }
   if (filter.mentioning !== undefined) {
     const me = filter.mentioning

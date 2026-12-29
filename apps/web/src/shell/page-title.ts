@@ -40,32 +40,43 @@ const claimNavigation = (name: string) => {
 /**
  * Focuses the page's heading, or the main area until the heading is drawn. A page can mount before
  * its tree is in the document, so nothing is assumed to be there: every change of the document
- * asks again, until the next navigation. The first time, focus is taken from where the navigation
- * left it (`focusLeftBehind`). After that a heading drawn later, or drawn again once its data is
- * in, takes focus only from the main area or when it was lost to the page: focus the person moved
- * elsewhere stays there.
+ * asks again. The first time, focus is taken from where the navigation left it
+ * (`focusLeftBehind`). After that, only the element this gave focus to passes it on: from the main
+ * area to the heading once it is drawn, or from a heading that was drawn again (its data came in)
+ * to the new one. Focus anywhere else ends the watch for good, so a dialog, menu or card the person
+ * opened later gets focus back from its own code, never from here: while an overlay closes, focus
+ * rests on the page for a moment, and that is not a heading lost.
  */
 const focusHeading = (opener: Element | null) => {
   let settled = false
+  /** What this last focused: the heading or the main area. */
+  let held: HTMLElement | null = null
   const claim = () => {
     const main = document.getElementById("main")
     if (main === null) return
     const active = document.activeElement
-    const free =
-      active === null ||
-      active === document.body ||
-      active === main ||
-      (!settled && focusLeftBehind(opener))
+    const free = settled
+      ? active === held || (active === document.body && held?.isConnected === false)
+      : active === null || active === document.body || active === main || focusLeftBehind(opener)
     settled = true
-    if (free) {
-      const target = main.querySelector<HTMLElement>("[data-route-focus]") ?? main
-      if (target !== active) target.focus({ preventScroll: true })
-    }
+    if (!free) return stop()
+    const target = main.querySelector<HTMLElement>("[data-route-focus]") ?? main
+    held = target
+    if (target !== active) target.focus({ preventScroll: true })
   }
-  claim()
+  const moved = (event: FocusEvent) => {
+    if (event.target !== held) stop()
+  }
   const observer = new MutationObserver(claim)
+  const stop = () => {
+    observer.disconnect()
+    document.removeEventListener("focusin", moved)
+  }
+  stopWatching = stop
+  claim()
+  if (held === null && settled) return
   observer.observe(document.body, { childList: true, subtree: true })
-  stopWatching = () => observer.disconnect()
+  document.addEventListener("focusin", moved)
 }
 
 /**

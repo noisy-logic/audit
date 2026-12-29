@@ -16,7 +16,7 @@ import { PriorityMark } from "@audit/kit/board"
 import { Button } from "@audit/kit/button"
 import { SegmentedControl } from "@audit/kit/choice"
 import { DateField } from "@audit/kit/date"
-import { SearchField } from "@audit/kit/field"
+import { FieldError, SearchField } from "@audit/kit/field"
 import { Popover } from "@audit/kit/popover"
 import {
   cx,
@@ -48,6 +48,7 @@ import {
   type TaskPatch,
 } from "@audit/web-core/tasks/update"
 import { watchUnsentWrites } from "@audit/web-core/writes"
+import { errorKind } from "@audit/web-core/errors"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -64,10 +65,14 @@ import {
   onCleanup,
   onMount,
   Show,
+  useContext,
   type JSX,
 } from "solid-js"
+import { useTypedQuery } from "../lib/query-signal.ts"
 import { useOnline } from "../lib/reactive.ts"
 import { RichTextView } from "./rich-text-view.tsx"
+import { TaskGoneContext, unsavedTitleNotice } from "./task-loader.tsx"
+import { TaskRef } from "./task-ref.tsx"
 
 export interface TaskDetailProps {
   readonly task: TaskDetail
@@ -287,6 +292,12 @@ const AssigneesField = (props: {
         ? props.value.filter((other) => other !== userId)
         : [...props.value, userId],
     )
+  /** The person the arrow keys are on; the first again whenever the search changes. */
+  const [active, setActive] = createSignal(0)
+  const activePerson = () => {
+    const list = found()
+    return list[Math.min(active(), list.length - 1)]
+  }
   const summary = () => (
     <span id={`${id}-value`} class="flex min-w-0 flex-1 items-center gap-2">
       <Show
@@ -341,51 +352,88 @@ const AssigneesField = (props: {
           )}
         >
           <div class="flex flex-col gap-2">
+            {/* The field keeps focus: arrows move through the people, Enter adds or removes the
+                one they are on (the only one left, after typing). */}
             <SearchField
               size="sm"
               value={query()}
-              onValueChange={setQuery}
+              onValueChange={(text) => {
+                setQuery(text)
+                setActive(0)
+              }}
+              role="combobox"
+              aria-expanded="true"
+              aria-controls={`${id}-people`}
+              aria-autocomplete="list"
+              aria-activedescendant={
+                activePerson() === undefined ? undefined : `${id}-${activePerson()!.userId}`
+              }
               aria-label={t`Find a person`}
               placeholder={t`Find a person`}
+              onKeyDown={(event) => {
+                const count = found().length
+                if (count === 0) return
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  event.preventDefault()
+                  const step = event.key === "ArrowDown" ? 1 : -1
+                  setActive((at) => (Math.min(at, count - 1) + step + count) % count)
+                  document
+                    .getElementById(`${id}-${activePerson()!.userId}`)
+                    ?.scrollIntoView({ block: "nearest" })
+                } else if (event.key === "Enter" && !event.isComposing) {
+                  event.preventDefault()
+                  toggle(activePerson()!.userId)
+                }
+              }}
             />
-            <ul class="flex max-h-60 flex-col overflow-y-auto">
+            <div
+              id={`${id}-people`}
+              role="listbox"
+              aria-multiselectable="true"
+              aria-label={t`People`}
+              class="flex max-h-60 flex-col overflow-y-auto"
+            >
               <For
                 each={found()}
                 fallback={
-                  <li class="px-2 py-3 text-center text-sm text-fg-subtle">{t`Nobody found.`}</li>
+                  <p class="px-2 py-3 text-center text-sm text-fg-subtle">{t`Nobody found.`}</p>
                 }
               >
-                {(member) => {
+                {(member, index) => {
                   const chosen = () => props.value.includes(member.userId)
                   return (
-                    <li>
-                      <button
-                        type="button"
-                        role="checkbox"
-                        aria-checked={chosen()}
-                        class={item}
-                        onClick={() => toggle(member.userId)}
+                    // Options are reached from the field (aria-activedescendant), so they take neither focus nor keys.
+                    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus
+                    <div
+                      id={`${id}-${member.userId}`}
+                      role="option"
+                      aria-selected={chosen()}
+                      data-highlighted={activePerson()?.userId === member.userId ? "" : undefined}
+                      class={item}
+                      onPointerMove={() => setActive(index())}
+                      // The field keeps focus, so the keys go on working after a click.
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => toggle(member.userId)}
+                    >
+                      <span
+                        class={cx(
+                          "flex size-4 shrink-0 items-center justify-center rounded-sm ring-1 ring-inset forced-colors:border",
+                          chosen() ? "bg-checked text-checked-fg ring-checked" : "ring-control",
+                        )}
                       >
-                        <span
-                          class={cx(
-                            "flex size-4 shrink-0 items-center justify-center rounded-sm ring-1 ring-inset forced-colors:border",
-                            chosen() ? "bg-checked text-checked-fg ring-checked" : "ring-control",
-                          )}
-                        >
-                          <Show when={chosen()}>
-                            <Check size={12} stroke-width={3} aria-hidden="true" />
-                          </Show>
-                        </span>
-                        <Avatar name={member.displayName} size="xs" />
-                        <span class="min-w-0 truncate" dir="auto">
-                          {member.displayName}
-                        </span>
-                      </button>
-                    </li>
+                        <Show when={chosen()}>
+                          <Check size={12} stroke-width={3} aria-hidden="true" />
+                        </Show>
+                      </span>
+                      <Avatar name={member.displayName} size="xs" decorative />
+                      <span class="min-w-0 truncate" dir="auto">
+                        {member.displayName}
+                      </span>
+                    </div>
                   )
                 }}
               </For>
-            </ul>
+            </div>
           </div>
         </Popover>
       </Show>
@@ -464,6 +512,9 @@ const TitleField = (props: {
     const title = draft().trim()
     return title !== "" && title !== base && title !== sending()
   }
+  const taskGone = useContext(TaskGoneContext)
+  /** The field is gone (the panel closed, another task opened): a failure can no longer show here. */
+  let left = false
   const commit = (send = props.onSave) => {
     const title = draft().trim()
     if (title === "") return reset(props.value)
@@ -478,15 +529,28 @@ const TitleField = (props: {
         else base = title
       },
       (error: unknown) => {
+        if (left) return offerAgain(title, send, error)
         if (sending() === title) setSending(undefined)
-        setFailed(saveErrorMessage(error))
+        // Not found: the task or its project went away, and Enter would fail the same way.
+        setFailed(
+          errorKind(error) === "notFound"
+            ? saveErrorMessage(error)
+            : `${saveErrorMessage(error)} ${t`What you typed is kept; press Enter to try again.`}`,
+        )
       },
     )
   }
   // Leaving with a draft sends it: closing the panel, another task, the browser's Back, a reload
   // (`keepalive` lets that request outlive the page). Offline it cannot leave, so the browser
-  // asks before the page closes.
+  // asks before the page closes. A task that went away takes nothing more: the draft goes to the
+  // notice in its place, and nothing of the task's own may be read now.
   onCleanup(() => {
+    left = true
+    if (taskGone.gone()) {
+      const title = draft().trim()
+      if (title !== "" && title !== base) taskGone.keepUnsent(title)
+      return
+    }
     if (unsaved() && !props.readOnly) commit()
   })
   onMount(() => {
@@ -528,11 +592,7 @@ const TitleField = (props: {
         }}
       />
       <Show when={failed()}>
-        {(reason) => (
-          <p id={`${titleId}-error`} role="alert" class="text-sm text-danger">
-            {reason()} {t`What you typed is kept; press Enter to try again.`}
-          </p>
-        )}
+        {(reason) => <FieldError id={`${titleId}-error`}>{reason()}</FieldError>}
       </Show>
       <Show
         when={!props.online && (unsaved() || sending() !== undefined) && failed() === undefined}
@@ -565,6 +625,29 @@ const TitleField = (props: {
   )
 }
 
+/**
+ * A title whose field went away before the server took it: the notice holds it, with the reason,
+ * until it is saved or dismissed, and sends it again on request (not for a deleted task).
+ */
+const offerAgain = (
+  title: string,
+  send: (title: string) => Promise<unknown>,
+  error: unknown,
+): void =>
+  toast({
+    ...unsavedTitleNotice(title),
+    description: saveErrorMessage(error),
+    ...(errorKind(error) === "notFound"
+      ? {}
+      : {
+          action: {
+            label: t`Try again`,
+            onClick: () =>
+              void send(title).catch((again: unknown) => offerAgain(title, send, again)),
+          },
+        }),
+  })
+
 /** Tags as removable pills and a field that suggests the workspace's tags as you type. */
 const TagsField = (props: {
   tags: ReadonlyArray<string>
@@ -572,7 +655,7 @@ const TagsField = (props: {
   onChange: (tags: Array<string>) => void
 }) => {
   const [text, setText] = createSignal("")
-  const suggestions = useQuery(() => ({
+  const suggestions = useTypedQuery(() => ({
     ...tagSuggestQuery(text().replace(/^#/, "")),
     enabled: text().trim() !== "" && !props.readOnly,
   }))
@@ -749,9 +832,12 @@ const Subtasks = (props: {
                 >
                   {card.title}
                 </a>
-                <span class="shrink-0 font-mono text-xs text-fg-subtle">
-                  {displayTaskRef(card.projectSlug, card.number, props.task.projectSlug)}
-                </span>
+                <TaskRef
+                  slug={card.projectSlug}
+                  number={card.number}
+                  within={props.task.projectSlug}
+                  class="shrink-0 font-mono text-xs text-fg-subtle"
+                />
               </li>
             )}
           </For>
@@ -804,12 +890,12 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
   const [open, setOpen] = createSignal(false)
   const [query, setQuery] = createSignal("")
   const [kind, setKind] = createSignal<RelationKind>("relates")
-  const found = useQuery(() => ({
+  const found = useTypedQuery(() => ({
     ...taskListQuery(props.task.projectId, { text: query() }),
     enabled: open() && query().trim() !== "",
   }))
   const candidates = () =>
-    (found.data?.groups ?? [])
+    (query().trim() === "" ? [] : (found.data?.groups ?? []))
       .flatMap((group) => group.tasks)
       .filter((card) => card.id !== props.task.id)
       .slice(0, 8)
@@ -888,8 +974,8 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
             size="sm"
             value={query()}
             onValueChange={setQuery}
-            aria-label={t`Find a task by title or key`}
-            placeholder={t`Find a task by title or key`}
+            aria-label={t`Find a task by title or #number`}
+            placeholder={t`Find a task by title or #number`}
           />
           <ul class="flex max-h-60 flex-col overflow-y-auto">
             <For
@@ -903,9 +989,12 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
               {(card) => (
                 <li>
                   <button type="button" class={item} onClick={() => void add(card)}>
-                    <span class="shrink-0 font-mono text-xs text-fg-subtle">
-                      {displayTaskRef(card.projectSlug, card.number, props.task.projectSlug)}
-                    </span>
+                    <TaskRef
+                      slug={card.projectSlug}
+                      number={card.number}
+                      within={props.task.projectSlug}
+                      class="shrink-0 font-mono text-xs text-fg-subtle"
+                    />
                     <span class="min-w-0 truncate">{card.title}</span>
                   </button>
                 </li>
@@ -932,13 +1021,12 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
                     href={taskPageHref({ ...relation, id: relation.targetId })}
                     class={cx(link, "min-w-0 flex-1 truncate font-normal text-fg")}
                   >
-                    <span class="me-1.5 font-mono text-xs text-fg-subtle">
-                      {displayTaskRef(
-                        relation.projectSlug,
-                        relation.number,
-                        props.task.projectSlug,
-                      )}
-                    </span>
+                    <TaskRef
+                      slug={relation.projectSlug}
+                      number={relation.number}
+                      within={props.task.projectSlug}
+                      class="me-1.5 font-mono text-xs text-fg-subtle"
+                    />
                     {relation.title}
                   </a>
                   <Show when={props.editable}>

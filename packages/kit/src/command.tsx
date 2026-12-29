@@ -16,6 +16,7 @@ import {
 import type { Icon } from "./button.tsx"
 import { createReturnFocus } from "./return-focus.ts"
 import { cx, kbd } from "./recipes.ts"
+import { keepKeysPressedOutside } from "./pressed-keys.ts"
 import { useStrings } from "./strings.tsx"
 
 export type CommandItem = {
@@ -88,6 +89,24 @@ export const CommandPalette = (props: CommandPaletteProps) => {
   const flat = createMemo(() => groups().flatMap((group) => group.items))
   const more = () =>
     props.more === true && props.query.trim() !== "" && !props.busy && flat().length > 0
+  /** What the results come to: a new object for every query that settles, else the same one. */
+  const found = createMemo(
+    () => {
+      if (props.query.trim() === "" || props.busy) return undefined
+      const count = flat().length
+      return {
+        query: props.query.trim(),
+        text:
+          count === 0
+            ? strings.noResults
+            : more()
+              ? `${strings.results(count)}. ${strings.moreResults}`
+              : strings.results(count),
+      }
+    },
+    undefined,
+    { equals: (a, b) => a?.query === b?.query && a?.text === b?.text },
+  )
   const [active, setActive] = createSignal(0)
   const [moved, setMoved] = createSignal(false)
   const [waiting, setWaiting] = createSignal(false)
@@ -126,6 +145,7 @@ export const CommandPalette = (props: CommandPaletteProps) => {
         <Base.Overlay class="fixed inset-0 z-50 bg-backdrop" />
         <div class="fixed inset-0 z-50 flex items-start justify-center px-4 pt-(--dialog-top)">
           <Base.Content
+            ref={keepKeysPressedOutside}
             aria-label={props.label}
             onCloseAutoFocus={returnFocus}
             class="flex max-h-(--dialog-max) w-full max-w-dialog-lg flex-col overflow-hidden rounded-xl bg-elevated shadow-dialog ring-1 ring-line outline-none"
@@ -265,15 +285,12 @@ export const CommandPalette = (props: CommandPaletteProps) => {
               <Show when={more()}>
                 <p class="px-2 pt-1 pb-2 text-sm text-fg-subtle">{strings.moreResults}</p>
               </Show>
-              {/* How many results the query found, read once they are in. */}
+              {/* How many results the query found, read once they are in. A new node each time,
+                  so a second query with as many results is read too, not taken as no change. */}
               <p role="status" class="sr-only">
-                {props.query.trim() === "" || props.busy
-                  ? ""
-                  : flat().length === 0
-                    ? strings.noResults
-                    : more()
-                      ? `${strings.results(flat().length)}. ${strings.moreResults}`
-                      : strings.results(flat().length)}
+                <Show when={found()} keyed>
+                  {(count) => <span>{count.text}</span>}
+                </Show>
               </p>
             </div>
             <div class="flex h-11 shrink-0 items-center gap-4 px-4 text-xs text-fg-subtle max-sm:hidden">

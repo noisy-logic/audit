@@ -7,6 +7,7 @@ import {
   DateRangeField,
   parseDate,
   parseTime,
+  readerLocale,
   TimeField,
 } from "../src/date.tsx"
 import { expectFocus, render, settle } from "./dom.ts"
@@ -102,6 +103,18 @@ describe("parseDate", () => {
     expect(parseDate("2027.01.30", "en", today)).toBe("2027-01-30")
   })
 
+  test("typed numbers follow the app's language, in the reader's own variant of it", () => {
+    // The app in Spanish, the browser in American English: "5/1" is 5 January, as the cards show.
+    const spanish = readerLocale("es", ["en-US"])
+    expect(parseDate("5/1/2027", "es", "2026-12-27", spanish)).toBe("2027-01-05")
+    expect(dateExample(spanish, "2026-12-27")).toBe("27/12/2026")
+    // A British reader of the English app types the day first; an American one the month.
+    expect(readerLocale("en", ["fr-FR", "en-GB"])).toBe("en-GB")
+    expect(parseDate("5/1/2027", "en", "2026-12-27", readerLocale("en", ["en-US"]))).toBe(
+      "2027-05-01",
+    )
+  })
+
   test("the example a refused date offers is today's, in the locale's numbers", () => {
     expect(dateExample("en-US", "2026-12-26")).toBe("12/26/2026")
     expect(dateExample("pt-BR", "2026-12-26")).toBe("26/12/2026")
@@ -143,6 +156,23 @@ describe("TimeField", () => {
 })
 
 describe("DateField and Calendar", () => {
+  test("each Enter on text that is not a date says so again, as a new alert", async () => {
+    const { screen, user } = render(() => (
+      <DateField label="Due date" value="" onChange={() => {}} />
+    ))
+    const input = screen.getByRole("textbox", { name: "Due date" })
+    await user.click(input)
+    await user.keyboard("blah{Enter}")
+    const first = screen.getByRole("alert")
+    expect(input.getAttribute("aria-describedby")).toBe(first.id)
+    await user.clear(input)
+    await user.keyboard("blub{Enter}")
+    const second = screen.getByRole("alert")
+    expect(second).not.toBe(first)
+    expect(first.isConnected).toBe(false)
+    expect(second.textContent).toBe(first.textContent)
+  })
+
   test("the calendar opens from its button, moves with the arrows and picks with Enter", async () => {
     const [date, setDate] = createSignal("2026-03-14")
     const { screen, user } = render(() => (

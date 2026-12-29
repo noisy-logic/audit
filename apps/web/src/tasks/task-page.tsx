@@ -12,6 +12,7 @@ import { useTopBar } from "../shell/top-bar.tsx"
 import { TaskDetailView } from "./task-detail.tsx"
 import { createEffect, createSignal, onCleanup, Suspense } from "solid-js"
 import { TaskLoader, TaskSkeleton } from "./task-loader.tsx"
+import { TaskRef } from "./task-ref.tsx"
 
 /** A task on a page of its own: the address to share; the board opens it in its side panel. */
 export const TaskPage = (props: { number: number; comment?: string }) => {
@@ -34,7 +35,7 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
         type={{ label: t`Projects`, href: "/projects", icon: FolderKanban }}
         object={project().name!}
         objectHref={`/p/${project().slug!}/board`}
-        page={ref()}
+        page={<TaskRef slug={project().slug!} number={props.number} />}
       />
     ),
     phone: {
@@ -49,7 +50,7 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
   return (
     <div class={cx(page.frame, page.directory, "flex flex-col gap-4")}>
       <h1 class="sr-only" tabIndex={-1} data-route-focus="">
-        {ref()}
+        <TaskRef slug={project().slug!} number={props.number} />
       </h1>
       {/* Solid Query suspends while the task first loads: its outline shows meanwhile. */}
       <Suspense fallback={<TaskSkeleton />}>

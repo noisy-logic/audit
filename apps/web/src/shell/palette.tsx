@@ -11,14 +11,15 @@ import {
 import { setCommandPaletteOpen } from "@audit/web-core/palette/store"
 import type { SearchHit } from "@audit/domain/search/schema"
 import { quickFindQuery, searchResultsQuery } from "@audit/web-core/search"
+import { sharesName } from "@audit/web-core/projects/names"
 import { t } from "@lingui/core/macro"
-import { useQuery } from "@tanstack/solid-query"
 import { useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
 import CircleCheck from "lucide-solid/icons/circle-check"
 import FileText from "lucide-solid/icons/file-text"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import History from "lucide-solid/icons/rotate-ccw-clock"
 import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js"
+import { useTypedQuery } from "../lib/query-signal.ts"
 import { usePaletteOpen } from "../lib/reactive.ts"
 import { hasScreen, searchableTypes } from "./nav.ts"
 
@@ -77,11 +78,11 @@ export const Palette = (props: PaletteProps) => {
       ? undefined
       : props.projects().find((project) => project.slug === slug)
   }
-  const recents = useQuery(() => ({
+  const recents = useTypedQuery(() => ({
     ...quickFindQuery(""),
     enabled: open() && searched() === "",
   }))
-  const found = useQuery(() => {
+  const found = useTypedQuery(() => {
     // `#34` is a task of the open project; `engineering#34` and `engineering/…` name theirs.
     const within = searched().startsWith("#") ? openProject()?.id : undefined
     return {
@@ -121,22 +122,31 @@ export const Palette = (props: PaletteProps) => {
 
   const local = createMemo(() => {
     const words = query()
+    const shared = sharesName(props.projects())
     const projectItems: ReadonlyArray<CommandItem> = props.projects().map((project) => ({
       id: `project:${project.id}`,
       label: project.name!,
       icon: FolderKanban,
-      hint: t`Project`,
+      // Two projects of one name differ by their address.
+      hint: shared(project) ? `/p/${project.slug!}` : t`Project`,
       keywords: project.slug === null ? [] : [project.slug],
       onSelect: () => void navigate({ href: `/p/${project.slug!}/board` }),
     }))
-    const keep = (item: CommandItem) => matchesQuery([item.label, ...(item.keywords ?? [])], words)
+    // `engineering/` or `engineering#` names a project before its tasks: the project comes first.
+    const named = /^([^\s/#]+)[/#]$/.exec(words.trim().toLowerCase())?.[1]
+    const namedItem = projectItems.find((_, index) => props.projects()[index]?.slug === named)
+    const keep = (item: CommandItem) =>
+      item !== namedItem && matchesQuery([item.label, ...(item.keywords ?? [])], words)
     return {
       /** What the page offers (inside a project: that project's actions). */
       page: pageSources()
         .flatMap((source) => source())
         .filter(keep),
       commands: props.commands().filter(keep),
-      places: [...props.places(), ...projectItems].filter(keep),
+      places: [
+        ...(namedItem === undefined ? [] : [namedItem]),
+        ...[...props.places(), ...projectItems].filter(keep),
+      ],
     }
   })
 

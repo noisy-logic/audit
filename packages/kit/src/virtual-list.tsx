@@ -1,7 +1,7 @@
-import { createVirtualizer } from "@tanstack/solid-virtual"
 import { For, type JSX } from "solid-js"
 import { createAttachedRef } from "./attached.ts"
 import { cx } from "./recipes.ts"
+import { createVirtualRows } from "./virtualizer.ts"
 
 export type VirtualListProps<Item> = {
   items: ReadonlyArray<Item>
@@ -19,7 +19,7 @@ export type VirtualListProps<Item> = {
  */
 export const VirtualList = <Item,>(props: VirtualListProps<Item>) => {
   const [scroller, scrollerRef] = createAttachedRef<HTMLElement>()
-  const virtualizer = createVirtualizer({
+  const virtual = createVirtualRows<HTMLElement>({
     get count() {
       return props.items.length
     },
@@ -36,18 +36,21 @@ export const VirtualList = <Item,>(props: VirtualListProps<Item>) => {
       tabIndex={0}
       aria-label={props.label}
     >
-      <ul class="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
-        <For each={virtualizer.getVirtualItems()}>
-          {(row) => (
+      <ul class="relative w-full" style={{ height: `${virtual.total()}px` }}>
+        {/* Keyed by position in the list: a row keeps its element while it moves. */}
+        <For each={virtual.rows().map((row) => row.index)}>
+          {(index) => (
             <li
-              data-index={row.index}
-              ref={(element) => queueMicrotask(() => virtualizer.measureElement(element))}
+              data-index={index}
+              ref={(element) => queueMicrotask(() => virtual.instance.measureElement(element))}
               aria-setsize={props.items.length}
-              aria-posinset={row.index + 1}
+              aria-posinset={index + 1}
               class="absolute inset-x-0 top-0"
-              style={{ transform: `translateY(${row.start}px)` }}
+              style={{
+                transform: `translateY(${virtual.rows().find((row) => row.index === index)?.start ?? 0}px)`,
+              }}
             >
-              {props.children(props.items[row.index] as Item, row.index)}
+              {props.children(props.items[index] as Item, index)}
             </li>
           )}
         </For>

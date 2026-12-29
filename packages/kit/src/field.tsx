@@ -92,8 +92,14 @@ export const FieldHelp = (props: { id?: string; children: JSX.Element }) => (
   </p>
 )
 
+/**
+ * Every field error and every refusal of a form: an alert, said when it appears. A refusal said
+ * again in the same words must appear again, so whatever refuses clears its message when a new
+ * attempt starts (a submit, an Enter) and sets it once the answer is in: a new alert each time,
+ * never the old one left in place.
+ */
 export const FieldError = (props: { id?: string; children: JSX.Element }) => (
-  <p id={props.id} class={errorText} aria-live="polite">
+  <p id={props.id} class={errorText} role="alert">
     {props.children}
   </p>
 )
@@ -231,7 +237,7 @@ export type SearchFieldProps = Omit<InputProps, "type" | "icon" | "end" | "onInp
 /** Search: a magnifier, a clear button once there is text, Escape clears. */
 export const SearchField = (props: SearchFieldProps) => {
   const strings = useStrings()
-  const [local, rest] = splitProps(props, ["value", "onValueChange", "shortcut"])
+  const [local, rest] = splitProps(props, ["value", "onValueChange", "shortcut", "onKeyDown"])
   return (
     <Input
       type="search"
@@ -241,6 +247,9 @@ export const SearchField = (props: SearchFieldProps) => {
       value={local.value}
       onInput={(event) => local.onValueChange(event.currentTarget.value)}
       onKeyDown={(event) => {
+        // The page's own keys first (a list it drives); what it takes, the field leaves alone.
+        if (typeof local.onKeyDown === "function") local.onKeyDown(event)
+        if (event.defaultPrevented) return
         if (event.key === "Escape" && local.value !== "") {
           event.preventDefault()
           event.stopPropagation()

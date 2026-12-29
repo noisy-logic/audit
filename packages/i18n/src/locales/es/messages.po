@@ -49,6 +49,11 @@ msgstr ""
 #~ msgid "(you)"
 #~ msgstr "(tú)"
 
+#. placeholder {0}: project.activity?.openTaskCount ?? 0
+#: ../web-core/src/actions/projects.ts
+msgid "{0, plural, one {{address} · # open task. The project and its tasks and docs are removed.} other {{address} · # open tasks. The project and its tasks and docs are removed.}}"
+msgstr "{0, plural, one {{address} · # tarea abierta. Se eliminan el proyecto y sus tareas y documentos.} other {{address} · # tareas abiertas. Se eliminan el proyecto y sus tareas y documentos.}}"
+
 #. placeholder {0}: task.assignees.length
 #: ../../apps/web/src/components/list/task-rows.tsx
 #~ msgid "{0, plural, one {# assignee} other {# assignees}}"
@@ -1282,12 +1287,12 @@ msgstr "Añadir columna"
 #~ msgid "Added : "
 #~ msgstr ""
 
-#. placeholder {0}: taskName(task)
+#. placeholder {0}: shortTaskRef(task.number)
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Added {0}"
 msgstr "Añadida el {0}"
 
-#. placeholder {0}: taskName(task)
+#. placeholder {0}: shortTaskRef(task.number)
 #. placeholder {1}: task.title
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../web-core/src/board/mutations.ts
@@ -2896,6 +2901,10 @@ msgstr "Copiado"
 msgid "Copied as Markdown"
 msgstr "Copiado como Markdown"
 
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Copied what you typed"
+msgstr "Se copió lo que escribiste"
+
 #: ../../apps/web/src/components/ai/ai-text-dialog.tsx
 #: ../../apps/web/src/components/ai/assistant-parts.tsx
 #: ../../apps/web/src/components/ai/generated/library.tsx
@@ -2965,6 +2974,10 @@ msgstr "Copiar texto"
 #: ../../apps/web/src/components/docs/unsaved-source.tsx
 #~ msgid "Copy the text"
 #~ msgstr "Copiar el texto"
+
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Copy what you typed"
+msgstr "Copiar lo que escribiste"
 
 #: ../../apps/web/src/components/docs/doc-ai-menu.tsx
 #~ msgid "Corrected text"
@@ -4502,8 +4515,12 @@ msgid "Find a person"
 msgstr "Buscar una persona"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
-msgid "Find a task by title or key"
-msgstr "Busca una tarea por título o clave"
+msgid "Find a task by title or #number"
+msgstr "Busca una tarea por t�tulo o #n�mero"
+
+#: ../../apps/web/src/tasks/task-detail.tsx
+#~ msgid "Find a task by title or key"
+#~ msgstr "Busca una tarea por título o clave"
 
 #: ../../apps/web/src/components/editor/find-bar.tsx
 #~ msgid "Find and replace in note"
@@ -5307,8 +5324,8 @@ msgstr "No volverá a pedir un código aquí. No en un ordenador compartido."
 #~ msgid "Items you open show up here."
 #~ msgstr "Aquí aparecen los elementos que abres."
 
-#. placeholder {0}: slug()
-#. placeholder {1}: slug()
+#. placeholder {0}: isolated(slug())
+#. placeholder {1}: isolated(slug())
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 msgid "Its address: /p/{0}. Tasks are named {1}#12; a number is added when another project has it."
 msgstr "Su dirección: /p/{0}. Las tareas se llaman {1}#12; se añade un número si otro proyecto ya la tiene."
@@ -5777,6 +5794,10 @@ msgstr "Cargando"
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #~ msgid "Loading projects"
 #~ msgstr "Cargando proyectos"
+
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Loading task…"
+msgstr "Cargando la tarea…"
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Loading teams"
@@ -7172,6 +7193,10 @@ msgstr "Ninguno"
 msgid "Not a date, so it stays {saved}. Enter a date like {example}"
 msgstr "No es una fecha, así que sigue siendo {saved}. Escribe una fecha como {example}"
 
+#: ../web-core/src/tasks/update.ts
+msgid "Not assigned: that person cannot see this task. Share its project or board with them first."
+msgstr "Sin asignar: esa persona no puede ver esta tarea. Comparte antes con ella su proyecto o tablero."
+
 #: ../../apps/web/src/routes/_app.admin.email.tsx
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Not configured"
@@ -7934,6 +7959,7 @@ msgstr "Aquí no se puede restablecer la contraseña. Pregunta al propietario de
 #~ msgstr "Registros pendientes"
 
 #: ../../apps/web/src/projects/projects-page.tsx
+#: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/navigation.ts
 msgid "People"
 msgstr "Personas"
@@ -9288,6 +9314,10 @@ msgstr "Buscar proyectos"
 msgid "Search this board"
 msgstr "Buscar en este tablero"
 
+#: ../../apps/web/src/board/board-header.tsx
+msgid "Search titles and #numbers"
+msgstr "Buscar títulos y #números"
+
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #~ msgid "Search to link…"
 #~ msgstr "Buscar para enlazar…"
@@ -10622,8 +10652,8 @@ msgstr "La página se vuelve a cargar en cuanto vuelva la conexión."
 #~ msgstr "El proyecto y sus tableros y tareas vuelven a ser visibles."
 
 #: ../web-core/src/actions/projects.ts
-msgid "The project and its tasks and docs are removed."
-msgstr "Se eliminan el proyecto y sus tareas y documentos."
+#~ msgid "The project and its tasks and docs are removed."
+#~ msgstr "Se eliminan el proyecto y sus tareas y documentos."
 
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #~ msgid "The project becomes editable again."
@@ -10718,6 +10748,10 @@ msgstr "No se pudo cargar la tarea. Revisa tu conexión."
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "The tasks stay as they are."
 msgstr "Las tareas quedan como están."
+
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "The title you typed was not saved:"
+msgstr "El título que escribiste no se guardó:"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "The vault has more than {VAULT_MAX_ENTRIES} files and folders."
@@ -11017,8 +11051,11 @@ msgstr "Esta tarea cambió en otro lugar. El tablero se actualizó."
 #~ msgid "This task changed while you were editing"
 #~ msgstr "Esta tarea cambió mientras editabas"
 
-#: ../../apps/web/src/tasks/task-loader.tsx
 #: ../web-core/src/tasks/update.ts
+msgid "This task was deleted, or you no longer have access to it."
+msgstr "Esta tarea se eliminó, o ya no tienes acceso a ella."
+
+#: ../../apps/web/src/tasks/task-loader.tsx
 msgid "This task was deleted."
 msgstr "Esta tarea se eliminó."
 
@@ -11095,6 +11132,10 @@ msgstr "Cargo"
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "Title (Z to A)"
 #~ msgstr "Título (Z a A)"
+
+#: ../../apps/web/src/tasks/task-loader.tsx
+msgid "Title not saved: “{title}”"
+msgstr "Título no guardado: «{title}»"
 
 #: ../../apps/web/src/kit-strings.ts
 msgid "To"
@@ -11213,6 +11254,7 @@ msgstr "Confiar en este navegador durante 30 días"
 
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/sign-in.tsx
+#: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Try again"
 msgstr "Reintentar"
 

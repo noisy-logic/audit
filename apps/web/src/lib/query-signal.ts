@@ -10,9 +10,12 @@
  *
  * As with `useQuery`, reading `data` while the first result is on its way suspends the nearest
  * `Suspense`.
+ *
+ * `useTypedQuery` is the one for a query keyed by what someone types: it never suspends.
  */
 import {
   type DefaultError,
+  keepPreviousData,
   QueryObserver,
   type QueryKey,
   type QueryObserverOptions,
@@ -31,14 +34,17 @@ export interface QuerySignal<TData, TError = DefaultError> {
   readonly refetch: () => Promise<unknown>
 }
 
-export const useQuerySignal = <
-  TQueryFnData,
-  TError = DefaultError,
-  TData = TQueryFnData,
-  TQueryKey extends QueryKey = QueryKey,
->(
+export interface TypedQuery<TData> {
+  /** The answer to what was typed, or to the text before it while that answer is on its way. */
+  readonly data: TData | undefined
+  readonly isError: boolean
+  readonly isFetching: boolean
+}
+
+/** The observer's latest result as a signal. */
+const follow = <TQueryFnData, TError, TData, TQueryKey extends QueryKey>(
   options: () => QueryObserverOptions<TQueryFnData, TError, TData, TQueryFnData, TQueryKey>,
-): QuerySignal<TData, TError> => {
+) => {
   const queryClient = useQueryClient()
   const current = createMemo(() => {
     const defaulted = queryClient.defaultQueryOptions(options())
@@ -65,6 +71,47 @@ export const useQuerySignal = <
     ),
   )
   onCleanup(observer.subscribe((next) => setResult(next)))
+  return { result, observer }
+}
+
+/**
+ * A query keyed by what someone types (a search, suggestions for a field): it never suspends, so
+ * a `Suspense` above never swaps the field for its fallback while it is being typed in, which
+ * would take its focus and send the next keys to the page's shortcuts. The last answer stays
+ * until the next one is in. `useQuery` and `useQuerySignal` keyed by a text signal are refused
+ * by the `audit/typed-query` lint rule.
+ */
+export const useTypedQuery = <
+  TQueryFnData,
+  TError = DefaultError,
+  TData = TQueryFnData,
+  TQueryKey extends QueryKey = QueryKey,
+>(
+  options: () => QueryObserverOptions<TQueryFnData, TError, TData, TQueryFnData, TQueryKey>,
+): TypedQuery<TData> => {
+  const { result } = follow(() => ({ placeholderData: keepPreviousData, ...options() }))
+  return {
+    get data() {
+      return result().data
+    },
+    get isError() {
+      return result().isError
+    },
+    get isFetching() {
+      return result().isFetching
+    },
+  }
+}
+
+export const useQuerySignal = <
+  TQueryFnData,
+  TError = DefaultError,
+  TData = TQueryFnData,
+  TQueryKey extends QueryKey = QueryKey,
+>(
+  options: () => QueryObserverOptions<TQueryFnData, TError, TData, TQueryFnData, TQueryKey>,
+): QuerySignal<TData, TError> => {
+  const { result, observer } = follow(options)
   const data = createMemo(() => result().data)
   // Read while nothing has come yet, so `Suspense` shows its fallback; never resolved, it is let
   // go once the result is in (its source turns false).

@@ -29,6 +29,60 @@ const TYPING_OR_POPUP = [
   ".cm-editor",
 ].join(", ")
 
+/** Where text is typed. */
+const FIELD = "input, textarea, select, [contenteditable]:not([contenteditable='false'])"
+
+/**
+ * How long after a key typed in a field a key on the bare page still counts as the same typing,
+ * when that field went away under it.
+ */
+const TYPING_GAP_MS = 1000
+
+/** The field the last key was typed in, when; `lost` once it went away and typing went on. */
+let typing: { readonly field: Element; at: number; lost: boolean } | undefined
+/** Keys that reached the page only because the field they were typed for went away. */
+const strayed = new WeakSet<KeyboardEvent>()
+
+/**
+ * Follows typing, before any shortcut sees the key. A field that is taken away while it has focus
+ * (redrawn, hidden) leaves focus on `<body>`, and the next letters, meant for the field, would run
+ * shortcuts there (`g p` leaves the page, `n` opens New task): keys that go on reaching the bare
+ * page without a pause are typing, not shortcuts. A click ends it.
+ */
+const followTyping = (event: KeyboardEvent) => {
+  if (MODIFIERS[event.key] === true) return
+  const target = event.target
+  if (target instanceof Element && target.closest(FIELD) !== null) {
+    // Escape, Enter and Tab leave or close the field on purpose (the palette, a dialog): what is
+    // pressed after them is meant for the page.
+    typing =
+      event.key === "Escape" || event.key === "Enter" || event.key === "Tab"
+        ? undefined
+        : { field: target, at: event.timeStamp, lost: false }
+    return
+  }
+  const bare = target === document.body || target === document.documentElement
+  const going =
+    typing !== undefined &&
+    bare &&
+    event.timeStamp - typing.at < TYPING_GAP_MS &&
+    (typing.lost || !typing.field.isConnected || typing.field.getClientRects().length === 0)
+  if (!going || typing === undefined) {
+    typing = undefined
+    return
+  }
+  typing.lost = true
+  typing.at = event.timeStamp
+  strayed.add(event)
+}
+
+const stopTyping = () => {
+  typing = undefined
+}
+
+/** Whether `event` is typing that lost its field, not a shortcut (see `followTyping`). */
+export const isStrayTyping = (event: KeyboardEvent): boolean => strayed.has(event)
+
 /** A modal dialog that is open, not one playing its closing animation. */
 const OPEN_MODAL = "[role='dialog'][aria-modal='true']:not([data-ending-style]):not([data-closed])"
 
@@ -39,6 +93,7 @@ const OPEN_MODAL = "[role='dialog'][aria-modal='true']:not([data-ending-style]):
  */
 export function isShortcutBlocked(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing || event.repeat) return true
+  if (strayed.has(event)) return true
   if (event.ctrlKey || event.metaKey || event.altKey) return true
   const target = event.target
   if (target instanceof HTMLElement && target.isContentEditable) return true
@@ -150,6 +205,7 @@ class Phase {
 }
 
 const phases = { capture: new Phase(), bubble: new Phase() }
+let following = false
 
 /**
  * Registers `shortcut` until the returned function is called. Shortcuts of one phase run in the
@@ -158,6 +214,12 @@ const phases = { capture: new Phase(), bubble: new Phase() }
 export const registerShortcut = (shortcut: Shortcut): (() => void) => {
   const capture = shortcut.capture === true
   const phase = capture ? phases.capture : phases.bubble
+  // First, and for good: it must see every key before a shortcut does.
+  if (!following) {
+    following = true
+    window.addEventListener("keydown", followTyping, true)
+    window.addEventListener("pointerdown", stopTyping, true)
+  }
   if (phase.bindings.length === 0) window.addEventListener("keydown", phase.onKeyDown, capture)
   phase.bindings.push(shortcut)
   return () => {

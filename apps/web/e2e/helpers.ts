@@ -82,6 +82,19 @@ export const signIn = async (page: Page, email: string, password: string) => {
   await expect(page).toHaveURL(/\/projects$/)
 }
 
+/**
+ * Opens a project's board the way a person does: from the project list, through its link, so the
+ * app navigates in place. Loading a page by its address skips what an in-app navigation leaves
+ * behind (the claim of the new page on focus), so focus checks start here.
+ */
+export const openBoard = async (page: Page, slug: string) => {
+  await page.goto("/projects")
+  await page.getByRole("searchbox", { name: "Search projects", exact: true }).fill(slug)
+  await page.locator(`main a[href="/p/${slug}/board"]`).click()
+  await expect(page).toHaveURL(new RegExp(`/p/${slug}/board$`))
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused()
+}
+
 /** A ProseMirror document with one paragraph, the body shape chat messages and docs use. */
 export const paragraph = (text: string) => ({
   type: "doc",
