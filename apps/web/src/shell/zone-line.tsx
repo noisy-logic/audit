@@ -45,13 +45,23 @@ const ZoneLine = (props: { readonly zone: string }) => {
         >
           {t`Times in ${zoneName(props.zone)}. Use ${zoneName(device)}?`}
         </p>
-        <Button size="sm" loading={busy()} onClick={() => void switchZone()}>
+        {/* Named in full, starting with the word shown, so speaking "Yes" still presses it. */}
+        <Button
+          size="sm"
+          loading={busy()}
+          aria-label={t`Yes, use ${zoneName(device)}`}
+          onClick={() => void switchZone()}
+        >
           {t`Yes`}
-          <span class="sr-only">{t`, use ${zoneName(device)}`}</span>
         </Button>
-        <Button size="sm" variant="ghost" onClick={keep} disabled={busy()}>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={t`No, keep ${zoneName(props.zone)}`}
+          onClick={keep}
+          disabled={busy()}
+        >
           {t`No`}
-          <span class="sr-only">{t`, keep ${zoneName(props.zone)}`}</span>
         </Button>
       </section>
     </Show>
