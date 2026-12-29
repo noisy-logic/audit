@@ -45,21 +45,24 @@ export type SettingsRowProps = {
   for?: string
   /** Id given to the label, for controls named with aria-labelledby. */
   labelId?: string
-  /** The control, on the right; it wraps under the text on narrow screens. */
+  /** The control, on the right; it goes under the text where both do not fit beside each other. */
   children: JSX.Element
   /** Stacks the control under the text at every width (wide text fields). */
   stacked?: boolean
 }
 
-/** Label and help on the left, the control on the right. */
+/**
+ * Label and help on the left, the control on the right. The text keeps at least 192 px: in a
+ * narrower card (a tablet with the sidebar open) the control goes under it instead of over it.
+ */
 export const SettingsRow = (props: SettingsRowProps) => (
   <div
     class={cx(
       "flex flex-col gap-3 px-4 py-3",
-      !props.stacked && "sm:flex-row sm:items-center sm:justify-between sm:gap-6",
+      !props.stacked && "sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6",
     )}
   >
-    <div class="min-w-0 flex-1">
+    <div class={cx("min-w-0 flex-1", !props.stacked && "sm:basis-48")}>
       <label for={props.for} id={props.labelId} class="block text-base font-medium text-fg">
         {props.label}
       </label>
