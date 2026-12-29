@@ -72,13 +72,15 @@ export const formatRange = (
       dateOf(first),
     )
   }
-  return formatter(
-    locale,
-    "UTC",
-    short
-      ? { month: "short", day: "numeric" }
-      : { month: "short", day: "numeric", year: "numeric" },
-  ).formatRange(dateOf(first), dateOf(last))
+  // Short, the years stay out even across New Year, which `formatRange` would add to both ends.
+  if (short) {
+    const day = formatter(locale, "UTC", { month: "short", day: "numeric" })
+    return `${day.format(dateOf(first))} – ${day.format(dateOf(last))}`
+  }
+  return formatter(locale, "UTC", { month: "short", day: "numeric", year: "numeric" }).formatRange(
+    dateOf(first),
+    dateOf(last),
+  )
 }
 
 /** `30 min`, `2 h`, `1 d`: how long before an event a reminder rings. */
@@ -94,4 +96,24 @@ export const formatLead = (minutes: number, locale: string): string => {
     unit: unit.unit,
     unitDisplay: "long",
   }).format(unit.value)
+}
+
+/**
+ * A day as the agenda heads it beside its big number: `Mon, Dec`, the reader's order, without the
+ * number a second time.
+ */
+export const formatDayHead = (date: string, locale: string): string => {
+  const parts = formatter(locale, "UTC", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).formatToParts(dateOf(date))
+  const at = parts.findIndex((part) => part.type === "day")
+  // The number goes with the separator after it, or before it when it ends the text.
+  const cut = at === parts.length - 1 ? [at - 1, at] : [at, at + 1]
+  return parts
+    .filter((_, index) => !cut.includes(index))
+    .map((part) => part.value)
+    .join("")
+    .trim()
 }

@@ -261,6 +261,12 @@ const AppSection = (props: { readonly app: App }) => {
         </Badge>
       </SettingsRow>
       <SettingsRow label={t("installations")} stacked>
+        {/* The row's own action first, apart from the installations' Remove buttons below it. */}
+        <div class="gh-form-actions gh-start">
+          <Button size="sm" loading={busy() === "install"} onClick={() => void install()}>
+            {t("install")}
+          </Button>
+        </div>
         <Show
           when={props.app.installations.length > 0}
           fallback={<p class="gh-help">{t("noInstallations")}</p>}
@@ -315,7 +321,8 @@ const AppSection = (props: { readonly app: App }) => {
                   </Show>
                   <Button
                     size="sm"
-                    variant="ghost"
+                    variant="secondary-destructive"
+                    aria-label={t("removeInstallation", { account: installation.account })}
                     loading={busy() === `remove-${installation.id}`}
                     onClick={() => void removeInstallation(installation)}
                   >
@@ -326,11 +333,6 @@ const AppSection = (props: { readonly app: App }) => {
             </For>
           </ul>
         </Show>
-        <div class="gh-form-actions gh-start">
-          <Button size="sm" loading={busy() === "install"} onClick={() => void install()}>
-            {t("install")}
-          </Button>
-        </div>
       </SettingsRow>
       <SettingsRow label={t("deliveries")} stacked>
         <div class="gh-form-actions gh-start">

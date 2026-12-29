@@ -73,6 +73,12 @@
     display: none;
   }
 
+  /* Never cut: short as it is, it wraps under the arrows sooner than it loses its end. */
+  .cal-range {
+    white-space: normal;
+    overflow: visible;
+  }
+
   .cal-range-short {
     display: inline;
   }
@@ -874,6 +880,11 @@
   gap: 16px;
 }
 
+/* In a settings card the form keeps the card's own inset, as its rows do. */
+.cal-project-settings .cal-form {
+  padding: 12px 16px 16px;
+}
+
 .cal-form-when,
 .cal-form-group {
   display: flex;
@@ -1418,6 +1429,23 @@
 
 /* Phones: larger targets, the hours narrower. */
 
+/*
+ * A phone's header row holds only the actions (the top bar names the page): the view picker takes
+ * the row's width before them, so the row is not half empty.
+ */
+@media (max-width: 767px) {
+  .cal-header > div > div:last-child {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+  }
+
+  .cal-views-narrow {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+}
+
 @media (max-width: 639px) {
   .cal-range {
     font-size: var(--text-base);
@@ -1453,4 +1481,41 @@
   .cal-list-toggle {
     min-height: 44px;
   }
+}
+
+/* Forced colours drop the accent's fill: today keeps an edge of the text's colour. */
+@media (forced-colors: active) {
+  .cal-dayhead[data-today] .cal-dayhead-number,
+  .cal-daynum[aria-current="date"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+
+  .cal-agenda-date[data-today] .cal-agenda-number {
+    text-decoration: underline;
+  }
+}
+
+/* Where an event's sheet starts reading; focus there draws nothing. */
+.cal-sheet-start {
+  outline: none;
+}
+
+/* The event's own times, in its own zone, under the reader's. */
+.cal-detail-also {
+  display: block;
+}
+
+/* "Task  engineering#12 Review data retention  Linked when saved" under Scheduled for. */
+.cal-scheduled-for {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+}
+
+/* Go to a date: the field above the month. */
+.cal-goto {
+  margin-bottom: 12px;
 }

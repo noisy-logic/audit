@@ -38,7 +38,7 @@ import {
   searchOfLayout,
   writeGraphSearch,
 } from "./search.ts"
-import { GraphView, Legend, NodeList } from "./view.tsx"
+import { canDraw, GraphView, Legend, NodeList } from "./view.tsx"
 
 /** How long the graph waits after a change of its links before it asks again. */
 const LIVE_DELAY_MS = 1500
@@ -204,6 +204,27 @@ export const GraphScreen = (props: {
   const phone = createMedia(PHONE)
   const [legendOpen, setLegendOpen] = createSignal(false)
   const legendId = createUniqueId()
+  /** A list, asked for or where this browser cannot draw: legend and count head it, in the flow. */
+  const listed = () => search().view === "list" || !canDraw()
+  /** How many of the matches show, when not all do, and the way to show more. */
+  const shownLine = () => (
+    <Show when={data()?.truncated === true}>
+      <p class="graph-shown">
+        {data()!.matched === undefined
+          ? null
+          : t(data()!.matched!.exact ? "shown" : "shownMore", {
+              shown: app.count(data()!.nodes.length),
+              total: app.count(data()!.matched!.count),
+            })}
+        <Show when={search().limit < MAX_LIMIT}>
+          {" "}
+          <Button size="sm" variant="ghost" onClick={() => set({ limit: MAX_LIMIT })}>
+            {t("showMore", { count: app.count(MAX_LIMIT) })}
+          </Button>
+        </Show>
+      </p>
+    </Show>
+  )
   /** The legend; on a phone behind its button, opening up over the graph or down over a list. */
   const legend = (opensUp: boolean) => (
     // An empty graph of the default types has nothing to tell apart or to choose back.
@@ -327,8 +348,11 @@ export const GraphScreen = (props: {
       />
       <div class="graph-body">
         {/* Over a list the legend would cover its last rows: there it heads the list. */}
-        <Show when={search().view === "list"}>
-          <div class="graph-legend-bar">{legend(false)}</div>
+        <Show when={listed()}>
+          <div class="graph-legend-bar">
+            {legend(false)}
+            {shownLine()}
+          </div>
         </Show>
         <Show
           when={!graph().isError}
@@ -376,22 +400,9 @@ export const GraphScreen = (props: {
             </Show>
           </Show>
           <div class="graph-overlay">
-            <Show when={search().view === "graph"}>{legend(true)}</Show>
-            <Show when={data()?.truncated === true}>
-              <p class="graph-shown">
-                {data()!.matched === undefined
-                  ? null
-                  : t(data()!.matched!.exact ? "shown" : "shownMore", {
-                      shown: app.count(data()!.nodes.length),
-                      total: app.count(data()!.matched!.count),
-                    })}
-                <Show when={search().limit < MAX_LIMIT}>
-                  {" "}
-                  <Button size="sm" variant="ghost" onClick={() => set({ limit: MAX_LIMIT })}>
-                    {t("showMore", { count: app.count(MAX_LIMIT) })}
-                  </Button>
-                </Show>
-              </p>
+            <Show when={!listed()}>
+              {legend(true)}
+              {shownLine()}
             </Show>
           </div>
         </Show>

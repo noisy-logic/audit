@@ -24,9 +24,10 @@ import type {
   UpdateEventInput,
 } from "../types.ts"
 import { calendarApi, keys } from "./api.ts"
-import { refusal } from "./actions.ts"
+import { answerKey, refusal } from "./actions.ts"
 import { createQuery, fetchInvitable, useCalendar } from "./app.tsx"
 import { LinkButton, LinkedItems } from "./links.tsx"
+import { calendarName } from "./names.ts"
 import {
   addDays,
   allDayDate,
@@ -297,9 +298,16 @@ export type EventDraft =
       readonly end: Date
       readonly allDay: boolean
       readonly calendarId?: string | undefined
-      readonly link?: { readonly kind: EventLinkKind; readonly id: string } | undefined
-      /** Its times were picked on the board: they win over those of a kept draft. */
-      readonly picked?: boolean
+      /** Its title to start with (the task's it is scheduled for). */
+      readonly title?: string | undefined
+      readonly link?:
+        | {
+            readonly kind: EventLinkKind
+            readonly id: string
+            /** How the form names it: `engineering#12 Review data retention`. */
+            readonly label?: string
+          }
+        | undefined
     }
   | { readonly mode: "edit"; readonly event: EventOccurrence }
 
@@ -321,6 +329,14 @@ interface FormState {
 }
 
 const attendeeKey = (attendee: AttendeeInput) => `${attendee.principalType}:${attendee.principalId}`
+
+/** The words of a description: every `text` of the editor's JSON, in order. */
+const descriptionWords = (value: unknown): string => {
+  if (typeof value !== "object" || value === null) return ""
+  const { text, content } = value as { readonly text?: unknown; readonly content?: unknown }
+  if (typeof text === "string") return text
+  return Array.isArray(content) ? content.map(descriptionWords).join("\n") : ""
+}
 
 const attendeeOf = (key: string): AttendeeInput => {
   const [type = "user", id = ""] = key.split(":")
@@ -351,7 +367,7 @@ export const EventDialog = (props: {
         ? { date: allDayDate(draft.end), time: "10:00" }
         : toWall(draft.end, timezone)
       return {
-        title: "",
+        title: draft.title ?? "",
         calendarId: draft.calendarId ?? writable()[0]?.id ?? "",
         allDay: draft.allDay,
         timezone,
@@ -399,43 +415,39 @@ export const EventDialog = (props: {
   const [busy, setBusy] = createSignal(false)
   const [asking, setAsking] = createSignal<((scope: EventScope | null) => void) | null>(null)
   /**
-   * What was typed in a new event closed without saving (Escape, Cancel, a click outside): the
-   * next new event opens with it, as New task does, until one is saved.
+   * The form as it opened, to tell whether anything changed since. The description counts by its
+   * words: the editor writes its empty text back in its own shape as it starts.
    */
-  let unsaved: FormState | null = null
-  const typed = (state: FormState) =>
-    state.title.trim() !== "" ||
-    state.location.trim() !== "" ||
-    state.attendees.length > 0 ||
-    state.reminders.length > 0 ||
-    state.links.length > 0 ||
-    JSON.stringify(state.description ?? null).includes('"text"')
-  const close = () => {
-    if (props.draft?.mode === "new" && typed(form)) unsaved = structuredClone(unwrap(form))
+  let opened = ""
+  const snapshot = (state: FormState) =>
+    JSON.stringify({ ...state, description: descriptionWords(state.description) })
+  // Escape, the close button or a click outside: changes are not thrown away without asking.
+  // Cancel is the person's own choice and closes at once.
+  let confirming = false
+  const leave = async () => {
+    if (confirming) return
+    if (snapshot(unwrap(form)) !== opened) {
+      confirming = true
+      const discard = await context
+        .confirm({
+          title: t("discardTitle"),
+          description: t("discardText"),
+          confirmLabel: t("discard"),
+          danger: true,
+        })
+        .finally(() => (confirming = false))
+      if (!discard) return
+    }
     props.onClose()
   }
-  // A new draft is a new form, or the kept one: the description editor starts from its text.
   createEffect(
     on(
       () => props.draft,
       (draft) => {
         if (draft === null) return
         const fresh = initial(draft)
-        const draftKept = draft.mode === "new" ? unsaved : null
-        setForm(
-          draftKept === null
-            ? fresh
-            : draft.mode === "new" && draft.picked === true
-              ? {
-                  ...draftKept,
-                  allDay: fresh.allDay,
-                  startDate: fresh.startDate,
-                  startTime: fresh.startTime,
-                  endDate: fresh.endDate,
-                  endTime: fresh.endTime,
-                }
-              : draftKept,
-        )
+        setForm(fresh)
+        opened = snapshot(fresh)
         setErrors({ title: undefined, end: undefined, form: undefined })
       },
     ),
@@ -524,7 +536,6 @@ export const EventDialog = (props: {
           ...form.links.filter((link) => link.id !== draft.link?.id),
         ]
         for (const link of links) await api.link(created.eventId, link.kind, link.id)
-        unsaved = null
         host.toast.success(
           t("eventAdded", {
             when: form.allDay
@@ -591,7 +602,10 @@ export const EventDialog = (props: {
   }
 
   const calendarOptions = () =>
-    writable().map((calendar) => ({ value: calendar.id, label: calendar.name }))
+    writable().map((calendar) => ({
+      value: calendar.id,
+      label: calendarName(calendar, app.calendars() ?? [], t),
+    }))
   const attendeeOptions = () =>
     (invitable().data ?? []).map((person) => ({
       value: `${person.type}:${person.id}`,
@@ -620,8 +634,9 @@ export const EventDialog = (props: {
         if (open) return
         const pending = asking()
         if (pending !== null) pending(null)
-        else close()
+        else void leave()
       }}
+      // The form asks itself before changes go (`leave`): the kit's check sees typed text only.
       keepsDraft
       size={asking() === null ? "lg" : "sm"}
       title={
@@ -634,7 +649,7 @@ export const EventDialog = (props: {
       description={asking() === null ? undefined : t("editRecurringDescription")}
       footer={
         <Show when={asking() === null}>
-          <Button onClick={close}>{t("cancel")}</Button>
+          <Button onClick={() => props.onClose()}>{t("cancel")}</Button>
           <Button variant="primary" type="submit" form="event-form" loading={busy()}>
             {t("save")}
           </Button>
@@ -855,13 +870,20 @@ export const EventDialog = (props: {
               />
               <Show when={props.draft?.mode === "new" ? props.draft.link : undefined}>
                 {(link) => (
-                  <p class="cal-muted">
-                    {t(link().kind)} · {t("linkedOnSave")}
+                  <p class="cal-scheduled-for">
+                    <span class="cal-muted">{t(link().kind)}</span>
+                    <span class="cal-link-title">{link().label ?? ""}</span>
+                    <span class="cal-muted">{t("linkedOnSave")}</span>
                   </p>
                 )}
               </Show>
               <LinkButton
                 links={form.links}
+                also={
+                  props.draft?.mode === "new" && props.draft.link !== undefined
+                    ? [props.draft.link.id]
+                    : []
+                }
                 onPick={(link) => setForm("links", (links) => [...links, link])}
               />
             </div>
@@ -887,13 +909,3 @@ export const EventDialog = (props: {
     </Dialog>
   )
 }
-
-/** The word for an attendee's answer. */
-export const answerKey = (response: EventOccurrence["attendees"][number]["response"]) =>
-  response === "accepted"
-    ? ("going" as const)
-    : response === "declined"
-      ? ("notGoing" as const)
-      : response === "tentative"
-        ? ("maybe" as const)
-        : ("notAnswered" as const)

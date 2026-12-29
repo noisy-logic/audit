@@ -7,6 +7,401 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: pt-BR\n"
 
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.invite_accepted"
+#~ msgstr "{actor} aceitou o convite"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.task_assigned"
+#~ msgstr "{actor} atribuiu {title} a você"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.mention"
+#~ msgstr "{actor} mencionou você em {title}"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.account_linked"
+#~ msgstr "{actor} agora entra com {title}. A senha antiga, as chaves de acesso e o segundo fator da conta não funcionam mais, e as outras sessões foram encerradas."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.task_unassigned"
+#~ msgstr "{actor} removeu você de {title}"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.task_due_soon"
+#~ msgstr "{title} vence em breve"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.task_overdue"
+#~ msgstr "{title} está atrasada"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.doc_review_due"
+#~ msgstr "{title} precisa de revisão"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.task_changed"
+#~ msgstr "{title} foi atualizada"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.hiddenLink"
+#~ msgstr "um item vinculado"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.identity_linked"
+#~ msgstr "Um acesso em {title} foi vinculado à conta de {actor}. Se ninguém esperava isso, remova o vínculo nas configurações de segurança."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "email.invite_body"
+#~ msgstr "Aceite seu convite: {url}"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.assistant.title"
+#~ msgstr "Agir como o assistente"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "role.admin.name"
+#~ msgstr "Administrador"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.content.write.title"
+#~ msgstr "Alterar conteúdo"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.members.manage.description"
+#~ msgstr "Alterar o papel dos membros, desativá-los, encerrar suas sessões e redefinir a senha ou o segundo fator."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.workspace.settings.description"
+#~ msgstr "Alterar o nome, a aparência, o cadastro, a segurança e a retenção do espaço de trabalho."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.access.override.description"
+#~ msgstr "Alterar quem pode ver um projeto ou item sem ter um papel nele."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.ai.configure.title"
+#~ msgstr "Configurar a IA"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.network.title"
+#~ msgstr "Contatar outros servidores"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.teams.manage.description"
+#~ msgstr "Criar e renomear equipes e alterar os membros de qualquer equipe."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.roles.manage.description"
+#~ msgstr "Criar papéis personalizados e dar papéis a pessoas e equipes."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.projects.create.title"
+#~ msgstr "Criar projetos"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.channels.create_public.title"
+#~ msgstr "Criar canais públicos"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.content.write.description"
+#~ msgstr "Cria e altera projetos, tarefas, documentos, chats e eventos para a pessoa que o usa."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.members.delete.title"
+#~ msgstr "Excluir membros"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.workspace.delete.title"
+#~ msgstr "Excluir o espaço de trabalho"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.workspace.delete.description"
+#~ msgstr "Excluir o espaço de trabalho e tudo o que ele contém."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "role.guest.name"
+#~ msgstr "Convidado"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.workspace.transfer.description"
+#~ msgstr "Passar o espaço de trabalho para outro membro."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "role.owner.description"
+#~ msgstr "Tem todas as permissões, inclusive as que só o proprietário tem."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.components.manage.description"
+#~ msgstr "Instalar, atualizar, ativar e remover componentes, que rodam com as permissões do servidor."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.invites.create.description"
+#~ msgstr "Convidar membros e convidados, quando o espaço de trabalho permite que membros convidem."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.invites.create.title"
+#~ msgstr "Convidar pessoas"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.secrets.title"
+#~ msgstr "Guardar segredos"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.assistant.description"
+#~ msgstr "Faz alterações como a IA em nome de uma pessoa. O histórico e o registro de auditoria as mostram como da IA; ela não pode conceder acesso, excluir nem editar mensagens de ninguém."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.components.manage.title"
+#~ msgstr "Gerenciar componentes"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.invites.manage.title"
+#~ msgstr "Gerenciar convites"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.members.manage.title"
+#~ msgstr "Gerenciar membros"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.roles.manage.title"
+#~ msgstr "Gerenciar papéis"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.teams.manage.title"
+#~ msgstr "Gerenciar equipes"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "role.member.name"
+#~ msgstr "Membro"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.comment_added"
+#~ msgstr "Novo comentário em {title}"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.direct_message"
+#~ msgstr "Nova mensagem de {actor}"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.thread_reply"
+#~ msgstr "Nova resposta de {actor}"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.private.read.description"
+#~ msgstr "Abrir documentos e canais restritos para revisão; cada leitura fica registrada."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.access.override.title"
+#~ msgstr "Sobrepor o acesso"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "role.owner.name"
+#~ msgstr "Proprietário"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permissions.enforcement"
+#~ msgstr "As permissões são verificadas pela API do host, não por um sandbox. Sem “Ler tudo”, “Agir como o assistente” ou “Contatar outros servidores”, o host recusa essas chamadas; as demais descrevem o que o componente diz que faz. O código dele roda dentro do servidor e pode fazer tudo o que o servidor pode: instale só o que você confia tanto quanto no próprio servidor."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.content.read.title"
+#~ msgstr "Ler conteúdo"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.content.read_all.title"
+#~ msgstr "Ler tudo"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.members.read.title"
+#~ msgstr "Ler membros"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.private.read.title"
+#~ msgstr "Ler conteúdo privado"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.trail.read.title"
+#~ msgstr "Ler o registro de auditoria"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.members.read.description"
+#~ msgstr "Lê os nomes, endereços de e-mail e papéis dos membros do espaço de trabalho."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.content.read.description"
+#~ msgstr "Lê os projetos, tarefas, documentos, chats e eventos da pessoa que o usa."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.content.read_all.description"
+#~ msgstr "Lê o texto de cada item do espaço de trabalho, incluindo os privados, e fica sabendo quando mudam, para responder a cada pessoa só com o que ela pode ler."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.members.delete.description"
+#~ msgstr "Remover um membro de vez e anonimizá-lo."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "email.reset_subject"
+#~ msgstr "Redefinir sua senha"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "role.admin.description"
+#~ msgstr "Administra o espaço de trabalho: membros, equipes, configurações e papéis."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.invites.manage.description"
+#~ msgstr "Ver e revogar todos os convites, e convidar para equipes e projetos."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.trail.read.description"
+#~ msgstr "Ver o registro de auditoria do espaço de trabalho e verificar sua integridade."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "role.guest.description"
+#~ msgstr "Só vê o que é compartilhado com ele; nunca tem papéis no espaço de trabalho inteiro."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.notifications.title"
+#~ msgstr "Enviar notificações"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.notifications.description"
+#~ msgstr "Envia notificações aos membros."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.network.description"
+#~ msgstr "Envia solicitações a servidores na internet e aos endereços privados que o operador do servidor listou para ele."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.ai.configure.description"
+#~ msgstr "Configurar provedores e modelos de IA e quem pode usar o assistente."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.channels.create_public.description"
+#~ msgstr "Criar canais que todos os membros podem encontrar e entrar."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.projects.create.description"
+#~ msgstr "Iniciar novos projetos."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.secrets.description"
+#~ msgstr "Guarda senhas ou tokens de outros serviços, criptografados."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.workspace.transfer.title"
+#~ msgstr "Transferir a propriedade"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.media.title"
+#~ msgstr "Usar câmera e microfone"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "email.reset_body"
+#~ msgstr "Use este link para redefinir sua senha: {url}"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "component.permission.media.description"
+#~ msgstr "Usa a câmera, o microfone ou o compartilhamento de tela no navegador, quando a pessoa permite."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "role.member.description"
+#~ msgstr "Trabalha no espaço de trabalho: cria projetos e canais e convida pessoas."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+#~ msgid "permission.workspace.settings.title"
+#~ msgstr "Configurações do espaço de trabalho"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "notify.fallback"
+#~ msgstr "Você tem uma nova notificação"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "email.footer"
+#~ msgstr "Você recebe este e-mail porque as notificações por e-mail estão ativas. Altere isso nas suas configurações."
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+#~ msgid "email.invite_subject"
+#~ msgstr "Você foi convidado para {workspace}"
+
 #. placeholder {0}: zoneName(props.zone)
 #: ../../apps/web/src/shell/zone-line.tsx
 #~ msgid ", keep {0}"
@@ -859,31 +1254,6 @@ msgstr "{0}: sem resultado"
 msgid "{0}+click or X adds a card, Shift+click a run"
 msgstr "{0}+clique ou X adiciona um cartão, Shift+clique um trecho"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.invite_accepted"
-msgstr "{actor} aceitou o convite"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.task_assigned"
-msgstr "{actor} atribuiu {title} a você"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.mention"
-msgstr "{actor} mencionou você em {title}"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.account_linked"
-msgstr "{actor} agora entra com {title}. A senha antiga, as chaves de acesso e o segundo fator da conta não funcionam mais, e as outras sessões foram encerradas."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.task_unassigned"
-msgstr "{actor} removeu você de {title}"
-
 #: ../../apps/web/src/store/component-events.tsx
 msgid "{attempts, plural, one {Failed after # attempt, {when}} other {Failed after # attempts, {when}}}"
 msgstr "{attempts, plural, one {Falhou após # tentativa, {when}} other {Falhou após # tentativas, {when}}}"
@@ -1147,26 +1517,6 @@ msgstr "{seconds, plural, one {Tentativas demais. Tente de novo em # segundo.} o
 #~ msgid "{title} ({name}) failed: {0}"
 #~ msgstr "{title} ({name}) falhou: {0}"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.task_due_soon"
-msgstr "{title} vence em breve"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.task_overdue"
-msgstr "{title} está atrasada"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.doc_review_due"
-msgstr "{title} precisa de revisão"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.task_changed"
-msgstr "{title} foi atualizada"
-
 #. placeholder {0}: node.title
 #: ../web-core/src/graph/canvas.ts
 #~ msgid "{type}: {0}, {links, plural, one {# link} other {# links}}"
@@ -1367,11 +1717,6 @@ msgstr "Já existe uma etiqueta com esse nome."
 msgid "A link to finish joining is on its way. Open it on this device."
 msgstr "Enviamos um link para concluir a entrada. Abra-o neste dispositivo."
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.hiddenLink"
-msgstr "um item vinculado"
-
 #: ../../apps/web/src/shell/shortcuts-help.tsx
 msgid "A message's buttons, then the message field"
 msgstr "Os botões de uma mensagem e depois o campo da mensagem"
@@ -1413,11 +1758,6 @@ msgstr "Uma sessão sem uso por esse tempo é encerrada."
 #: ../../apps/web/src/components/docs/daily-note.tsx
 #~ msgid "A shared note for each day, in the project's Daily notes folder, visible to everyone with access to the project. Personal daily notes stay private either way."
 #~ msgstr "Uma nota compartilhada por dia, na pasta Notas diárias do projeto, visível para todos com acesso ao projeto. As notas diárias pessoais continuam privadas."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.identity_linked"
-msgstr "Um acesso em {title} foi vinculado à conta de {actor}. Se ninguém esperava isso, remova o vínculo nas configurações de segurança."
 
 #. placeholder {0}: text(entry.title)
 #: ../../apps/web/src/store/store-page.tsx
@@ -1464,11 +1804,6 @@ msgstr "Cor de destaque salva"
 msgid "Accept new permissions"
 msgstr "Aceitar novas permissões"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "email.invite_body"
-msgstr "Aceite seu convite: {url}"
-
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #~ msgid "Accepted"
 #~ msgstr "Aceito"
@@ -1512,11 +1847,6 @@ msgstr "Conta"
 #: ../../apps/web/src/shell/user-menu.tsx
 msgid "Account: {0}"
 msgstr "Conta: {0}"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.assistant.title"
-msgstr "Agir como o assistente"
 
 #: ../../apps/web/src/settings/privacy-page.tsx
 msgid "Acting for you"
@@ -1838,11 +2168,6 @@ msgstr "Endereço: /p/{0}"
 #: ../web-core/src/actions/members.ts
 #: ../web-core/src/navigation.ts
 msgid "Admin"
-msgstr "Administrador"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "role.admin.name"
 msgstr "Administrador"
 
 #: ../../apps/web/src/components/palette/command-palette.tsx
@@ -2981,16 +3306,6 @@ msgstr "Altere uma função, desconecte alguém ou desative a pessoa pelo menu d
 #~ msgid "Change assignees"
 #~ msgstr "Alterar responsáveis"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.content.write.title"
-msgstr "Alterar conteúdo"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.members.manage.description"
-msgstr "Alterar o papel dos membros, desativá-los, encerrar suas sessões e redefinir a senha ou o segundo fator."
-
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 #: ../../apps/web/src/routes/_app.p.$key.list.tsx
 #~ msgid "Change or clear the filters to see more tasks."
@@ -3012,16 +3327,6 @@ msgstr "Mudar a ordem"
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 #~ msgid "Change the password you sign in with. You need the current one."
 #~ msgstr "Altere a senha que você usa para entrar. Você precisa da atual."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.workspace.settings.description"
-msgstr "Alterar o nome, a aparência, o cadastro, a segurança e a retenção do espaço de trabalho."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.access.override.description"
-msgstr "Alterar quem pode ver um projeto ou item sem ter um papel nele."
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 #~ msgid "changed"
@@ -3754,11 +4059,6 @@ msgstr "Componentes que esta pessoa deixou trabalhar por ela, como sincronizar a
 msgid "Components you allowed to act in your name. Revoking stops them at once."
 msgstr "Componentes que você autorizou a agir em seu nome. Revogar os interrompe na hora."
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.ai.configure.title"
-msgstr "Configurar a IA"
-
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Configured"
 #~ msgstr "Configurado"
@@ -3822,11 +4122,6 @@ msgstr "Conexão"
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Connection works ({0} ms)"
 #~ msgstr "Conexão funcionando ({0} ms)"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.network.title"
-msgstr "Contatar outros servidores"
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Contacts other servers"
@@ -4228,11 +4523,6 @@ msgstr "Criar conta e entrar"
 msgid "Create an account"
 msgstr "Criar uma conta"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.teams.manage.description"
-msgstr "Criar e renomear equipes e alterar os membros de qualquer equipe."
-
 #: ../../apps/web/src/settings/project-boards.tsx
 msgid "Create board"
 msgstr "Criar quadro"
@@ -4244,11 +4534,6 @@ msgstr "Criar quadro"
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 msgid "Create channel"
 msgstr "Criar canal"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.roles.manage.description"
-msgstr "Criar papéis personalizados e dar papéis a pessoas e equipes."
 
 #: ../../apps/web/src/components/chat/thread-panel.tsx
 #~ msgid "Create doc"
@@ -4295,16 +4580,6 @@ msgstr "Criar link de redefinição de senha"
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 msgid "Create project"
 msgstr "Criar projeto"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.projects.create.title"
-msgstr "Criar projetos"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.channels.create_public.title"
-msgstr "Criar canais públicos"
 
 #: ../../apps/web/src/admin/roles-page.tsx
 msgid "Create role"
@@ -4364,11 +4639,6 @@ msgstr "Data de criação (mais nova primeiro)"
 #: ../../apps/web/src/docs/explorer-rows.ts
 msgid "Created time (old to new)"
 msgstr "Data de criação (mais antiga primeiro)"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.content.write.description"
-msgstr "Cria e altera projetos, tarefas, documentos, chats e eventos para a pessoa que o usa."
 
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Creates or changes projects, tasks, docs, chats or events"
@@ -4608,11 +4878,6 @@ msgstr "Excluir etiqueta"
 msgid "Delete member"
 msgstr "Excluir membro"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.members.delete.title"
-msgstr "Excluir membros"
-
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Delete project"
 msgstr "Excluir projeto"
@@ -4657,16 +4922,6 @@ msgstr "Excluir a etiqueta {0}?"
 #: ../../apps/web/src/board/board-dialogs.tsx
 msgid "Delete the view “{0}”?"
 msgstr "Excluir a visualização “{0}”?"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.workspace.delete.title"
-msgstr "Excluir o espaço de trabalho"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.workspace.delete.description"
-msgstr "Excluir o espaço de trabalho e tudo o que ele contém."
 
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 #~ msgid "Delete this and following"
@@ -6379,19 +6634,9 @@ msgstr "Grupos de pessoas que recebem acesso a projetos em conjunto."
 msgid "Guest"
 msgstr "Convidado"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "role.guest.name"
-msgstr "Convidado"
-
 #: ../../apps/web/src/admin/invites-page.tsx
 msgid "Guests see only the projects and channels they are added to."
 msgstr "Convidados veem apenas os projetos e canais aos quais foram adicionados."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.workspace.transfer.description"
-msgstr "Passar o espaço de trabalho para outro membro."
 
 #: ../../apps/web/src/editor/pickers.tsx
 msgid "Heading"
@@ -6475,11 +6720,6 @@ msgstr "Destacar"
 msgid "History"
 msgstr "Histórico"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "role.owner.description"
-msgstr "Tem todas as permissões, inclusive as que só o proprietário tem."
-
 #: ../../apps/web/src/home/home-page.tsx
 #: ../web-core/src/navigation.ts
 msgid "Home"
@@ -6497,6 +6737,16 @@ msgstr "Manutenção"
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "How {0} is named, who is in it and how its board is laid out."
 msgstr "Como {0} se chama, quem faz parte e como o quadro está organizado."
+
+#. placeholder {0}: name()
+#: ../../apps/web/src/components/component-settings.tsx
+msgid "How {0} works for you."
+msgstr "Como {0} funciona para você."
+
+#. placeholder {0}: name()
+#: ../../apps/web/src/components/component-settings.tsx
+msgid "How {0} works in the workspace."
+msgstr "Como {0} funciona no espaço de trabalho."
 
 #: ../../apps/web/src/store/schema-form.tsx
 msgid "How it works for you."
@@ -6876,11 +7126,6 @@ msgstr "Instale abaixo um dos que vieram com o servidor."
 msgid "Install only components you trust, as you would any program on the server. The permissions they list inform you; they do not restrict what the code can do."
 msgstr "Instale apenas componentes em que você confia, como faria com qualquer programa no servidor. As permissões listadas servem para informar você; elas não restringem o que o código pode fazer."
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.components.manage.description"
-msgstr "Instalar, atualizar, ativar e remover componentes, que rodam com as permissões do servidor."
-
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Installed"
 msgstr "Instalados"
@@ -6921,16 +7166,6 @@ msgstr "Convite criado"
 #: ../../apps/web/src/admin/invites-page.tsx
 msgid "Invite link"
 msgstr "Link de convite"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.invites.create.description"
-msgstr "Convidar membros e convidados, quando o espaço de trabalho permite que membros convidem."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.invites.create.title"
-msgstr "Convidar pessoas"
 
 #: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/home/first-steps.tsx
@@ -7323,11 +7558,6 @@ msgstr "Continuar editando"
 #: ../../apps/web/src/lib/text-conflict-body.tsx
 msgid "Keep mine"
 msgstr "Manter o meu"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.secrets.title"
-msgstr "Guardar segredos"
 
 #. placeholder {0}: value.length
 #: ../../apps/web/src/board/board-dialogs.tsx
@@ -7990,43 +8220,13 @@ msgstr "Faça a alteração de novo para concluí-la. Ela será aplicada sem per
 msgid "Make your profile yours"
 msgstr "Deixe o perfil com a sua cara"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.assistant.description"
-msgstr "Faz alterações como a IA em nome de uma pessoa. O histórico e o registro de auditoria as mostram como da IA; ela não pode conceder acesso, excluir nem editar mensagens de ninguém."
-
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Manage access"
 #~ msgstr "Gerenciar acesso"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.components.manage.title"
-msgstr "Gerenciar componentes"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.invites.manage.title"
-msgstr "Gerenciar convites"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.members.manage.title"
-msgstr "Gerenciar membros"
-
 #: ../../apps/web/src/admin/teams-page.tsx
 msgid "Manage members"
 msgstr "Gerenciar membros"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.roles.manage.title"
-msgstr "Gerenciar papéis"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.teams.manage.title"
-msgstr "Gerenciar equipes"
 
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Manage who belongs to this team."
@@ -8135,11 +8335,6 @@ msgstr "Notas de reunião"
 #: ../../apps/web/src/admin/teams-page.tsx
 #: ../web-core/src/actions/members.ts
 msgid "Member"
-msgstr "Membro"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "role.member.name"
 msgstr "Membro"
 
 #: ../../apps/web/src/admin/trail-words.ts
@@ -8812,11 +9007,6 @@ msgstr "Nova coluna"
 msgid "New comment"
 msgstr "Novo comentário"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.comment_added"
-msgstr "Novo comentário em {title}"
-
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #~ msgid "New conversation"
 #~ msgstr "Nova conversa"
@@ -8900,11 +9090,6 @@ msgstr "Novas menções e atribuições aparecerão aqui."
 msgid "New message"
 msgstr "Nova mensagem"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.direct_message"
-msgstr "Nova mensagem de {actor}"
-
 #: ../../apps/web/src/chat/timeline.tsx
 msgid "New messages"
 msgstr "Novas mensagens"
@@ -8940,11 +9125,6 @@ msgstr "Nome da nova propriedade"
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #~ msgid "New property type"
 #~ msgstr "Tipo da nova propriedade"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.thread_reply"
-msgstr "Nova resposta de {actor}"
 
 #: ../../apps/web/src/admin/roles-page.tsx
 msgid "New role"
@@ -10382,11 +10562,6 @@ msgstr "Abrir canal privado"
 #~ msgid "Open profile"
 #~ msgstr "Abrir perfil"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.private.read.description"
-msgstr "Abrir documentos e canais restritos para revisão; cada leitura fica registrada."
-
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Open security"
 #~ msgstr "Abrir segurança"
@@ -10602,20 +10777,10 @@ msgstr "atrasada"
 msgid "Overdue"
 msgstr "Atrasada"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.access.override.title"
-msgstr "Sobrepor o acesso"
-
 #: ../../apps/web/src/admin/overview-page.tsx
 #: ../web-core/src/navigation.ts
 msgid "Overview"
 msgstr "Visão geral"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "role.owner.name"
-msgstr "Proprietário"
 
 #: ../../apps/web/src/admin/people-shared.tsx
 msgid "Owner"
@@ -10855,11 +11020,6 @@ msgstr "Permissões"
 #: ../../apps/web/src/admin/roles-page.tsx
 msgid "Permissions accepted"
 msgstr "Permissões aceitas"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permissions.enforcement"
-msgstr "As permissões são verificadas pela API do host, não por um sandbox. Sem “Ler tudo”, “Agir como o assistente” ou “Contatar outros servidores”, o host recusa essas chamadas; as demais descrevem o que o componente diz que faz. O código dele roda dentro do servidor e pode fazer tudo o que o servidor pode: instale só o que você confia tanto quanto no próprio servidor."
 
 #: ../../apps/web/src/admin/access-page.tsx
 #: ../../apps/web/src/admin/sign-in-provider.tsx
@@ -11435,21 +11595,6 @@ msgstr "Reativar"
 msgid "Read"
 msgstr "Lidas"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.content.read.title"
-msgstr "Ler conteúdo"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.content.read_all.title"
-msgstr "Ler tudo"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.members.read.title"
-msgstr "Ler membros"
-
 #: ../../apps/web/src/docs/pane-bar.tsx
 msgid "Read only"
 msgstr "Somente leitura"
@@ -11457,16 +11602,6 @@ msgstr "Somente leitura"
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 #~ msgid "read or unread"
 #~ msgstr "lida ou não lida"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.private.read.title"
-msgstr "Ler conteúdo privado"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.trail.read.title"
-msgstr "Ler o registro de auditoria"
 
 #: ../../apps/web/src/routes/_app.admin.channels.$channelId.tsx
 #~ msgid "Read-only"
@@ -11495,21 +11630,6 @@ msgstr "Lendo o cofre"
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Reads projects, tasks, docs, chats or events"
 #~ msgstr "Lê projetos, tarefas, documentos, chats ou eventos"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.members.read.description"
-msgstr "Lê os nomes, endereços de e-mail e papéis dos membros do espaço de trabalho."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.content.read.description"
-msgstr "Lê os projetos, tarefas, documentos, chats e eventos da pessoa que o usa."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.content.read_all.description"
-msgstr "Lê o texto de cada item do espaço de trabalho, incluindo os privados, e fica sabendo quando mudam, para responder a cada pessoa só com o que ela pode ler."
 
 #: ../../apps/web/src/admin/maintenance-page.tsx
 msgid "Ready"
@@ -11755,11 +11875,6 @@ msgstr "Remover {tag}"
 #: ../../apps/web/src/docs/doc-properties.tsx
 msgid "Remove {value}"
 msgstr "Remover {value}"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.members.delete.description"
-msgstr "Remover um membro de vez e anonimizá-lo."
 
 #: ../web-core/src/actions/docs.ts
 #~ msgid "Remove bookmark"
@@ -12091,11 +12206,6 @@ msgstr "Redefinir dois fatores"
 #: ../web-core/src/actions/members.ts
 msgid "Reset two-factor for {0}?"
 msgstr "Redefinir a autenticação em dois fatores de {0}?"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "email.reset_subject"
-msgstr "Redefinir sua senha"
 
 #: ../../apps/web/src/sign-in.tsx
 msgid "Reset your password"
@@ -12476,11 +12586,6 @@ msgstr "Runbook"
 msgid "Running"
 msgstr "Em execução"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "role.admin.description"
-msgstr "Administra o espaço de trabalho: membros, equipes, configurações e papéis."
-
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Safe mode"
 msgstr "Modo seguro"
@@ -12592,6 +12697,7 @@ msgstr "Salvar visualização"
 #: ../../apps/web/src/docs/daily-notes-setting.tsx
 #: ../../apps/web/src/docs/doc-review.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
+#: ../../apps/web/src/store/schema-form.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
 msgstr "Salvas"
@@ -12844,16 +12950,6 @@ msgstr "Segurança e conformidade"
 msgid "Security settings saved"
 msgstr "Configurações de segurança salvas"
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.invites.manage.description"
-msgstr "Ver e revogar todos os convites, e convidar para equipes e projetos."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.trail.read.description"
-msgstr "Ver o registro de auditoria do espaço de trabalho e verificar sua integridade."
-
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "See who"
 #~ msgstr "Ver quem"
@@ -12861,11 +12957,6 @@ msgstr "Ver o registro de auditoria do espaço de trabalho e verificar sua integ
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 #~ msgid "See who can reach an item, and what a person can reach. Read only."
 #~ msgstr "Veja quem pode acessar um item e o que uma pessoa pode acessar. Somente leitura."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "role.guest.description"
-msgstr "Só vê o que é compartilhado com ele; nunca tem papéis no espaço de trabalho inteiro."
 
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 #~ msgid "select"
@@ -12976,11 +13067,6 @@ msgstr "Enviar de novo"
 msgid "Send it to the person yourself. It works once and expires."
 msgstr "Envie você mesmo para a pessoa. Funciona uma vez e expira."
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.notifications.title"
-msgstr "Enviar notificações"
-
 #: ../../apps/web/src/routes/forgot-password.tsx
 #~ msgid "Send reset link"
 #~ msgstr "Enviar link de redefinição"
@@ -13000,16 +13086,6 @@ msgstr "Enviando…"
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Sends notifications"
 #~ msgstr "Envia notificações"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.notifications.description"
-msgstr "Envia notificações aos membros."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.network.description"
-msgstr "Envia solicitações a servidores na internet e aos endereços privados que o operador do servidor listou para ele."
 
 #: ../../apps/web/src/components/ai/generated/library.tsx
 #~ msgid "Sends: “{message}”"
@@ -13110,11 +13186,6 @@ msgstr "definiu a data de início para {0}"
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Set up"
 msgstr "Configurar"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.ai.configure.description"
-msgstr "Configurar provedores e modelos de IA e quem pode usar o assistente."
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 #~ msgid "Set up two-factor"
@@ -13732,11 +13803,6 @@ msgstr "Início"
 msgid "Start a channel for a subject, or a direct message with someone."
 msgstr "Crie um canal para um assunto, ou uma mensagem direta com alguém."
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.channels.create_public.description"
-msgstr "Criar canais que todos os membros podem encontrar e entrar."
-
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 msgid "Start conversation"
 msgstr "Iniciar conversa"
@@ -13749,11 +13815,6 @@ msgstr "Iniciar conversa"
 #: ../../apps/web/src/components/docs/new-doc-dialog.tsx
 #~ msgid "Start from a blank page or a template, or import a Markdown file."
 #~ msgstr "Comece com uma página em branco ou um modelo, ou importe um arquivo Markdown."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.projects.create.description"
-msgstr "Iniciar novos projetos."
 
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #~ msgid "Start time"
@@ -13822,11 +13883,6 @@ msgstr "Armazenamento usado"
 #: ../../apps/web/src/settings/profile-page.tsx
 msgid "Stored on this device only."
 msgstr "Salvo apenas neste dispositivo."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.secrets.description"
-msgstr "Guarda senhas ou tokens de outros serviços, criptografados."
 
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
 msgid "Storing attachments"
@@ -15099,6 +15155,10 @@ msgstr "Esta conversa não carregou"
 msgid "This could not load"
 msgstr "Não foi possível carregar"
 
+#: ../../apps/web/src/components/overlay.ts
+msgid "This could not open."
+msgstr "Não foi possível abrir."
+
 #: ../../apps/web/src/docs/daily-note-panel.tsx
 msgid "This day"
 msgstr "Este dia"
@@ -15562,11 +15622,6 @@ msgstr "Transferir"
 #: ../web-core/src/actions/members.ts
 msgid "Transfer ownership"
 msgstr "Transferir propriedade"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.workspace.transfer.title"
-msgstr "Transferir a propriedade"
 
 #. placeholder {0}: member.displayName
 #: ../web-core/src/actions/members.ts
@@ -16115,11 +16170,6 @@ msgstr "Use pelo menos 10 caracteres."
 #~ msgid "Use at most {max} characters."
 #~ msgstr "Use no máximo {max} caracteres."
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.media.title"
-msgstr "Usar câmera e microfone"
-
 #: ../../apps/web/src/components/tags/tag-field.tsx
 #~ msgid "Use letters, digits, _ and -, with / between levels."
 #~ msgstr "Use letras, dígitos, _ e -, com / entre níveis."
@@ -16139,11 +16189,6 @@ msgstr "Usar o app autenticador"
 #: ../../apps/web/src/sign-in.tsx
 msgid "Use the setup token printed by the server when it first started."
 msgstr "Use o token de configuração impresso pelo servidor na primeira inicialização."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "email.reset_body"
-msgstr "Use este link para redefinir sua senha: {url}"
 
 #: ../../apps/web/src/admin/invites-page.tsx
 #: ../../apps/web/src/admin/storage-page.tsx
@@ -16169,11 +16214,6 @@ msgstr "Nome de usuário"
 #: ../../apps/web/src/components/extensions/admin/permissions.tsx
 #~ msgid "Uses the camera, microphone or screen in the browser"
 #~ msgstr "Usa a câmera, o microfone ou a tela no navegador"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "component.permission.media.description"
-msgstr "Usa a câmera, o microfone ou o compartilhamento de tela no navegador, quando a pessoa permite."
 
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
 msgid "Vault .zip file"
@@ -16555,11 +16595,6 @@ msgstr "Sem ele, a primeira linha da mensagem é o título."
 msgid "Work goes faster with the people it is for. Invite them by email."
 msgstr "O trabalho anda mais rápido com as pessoas para quem ele é. Convide-as por e-mail."
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "role.member.description"
-msgstr "Trabalha no espaço de trabalho: cria projetos e canais e convida pessoas."
-
 #: ../../apps/web/src/admin/workspace-page.tsx
 #: ../../apps/web/src/routes/_app.docs.tsx
 #: ../../apps/web/src/shell/sidebar-nav.tsx
@@ -16622,11 +16657,6 @@ msgstr "Papel no espaço de trabalho"
 #: ../../apps/web/src/admin/trail-words.ts
 msgid "Workspace set up"
 msgstr "Espaço de trabalho configurado"
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/permission-messages.ts
-msgid "permission.workspace.settings.title"
-msgstr "Configurações do espaço de trabalho"
 
 #: ../../apps/web/src/shell/app-shell.tsx
 msgid "Workspace settings"
@@ -16879,11 +16909,6 @@ msgstr "Você não tem permissão para fazer isso."
 msgid "You go to {0}, sign in with your own account and come back here. It signs nobody in and counts for 15 minutes."
 msgstr "Você vai para {0}, entra com sua própria conta e volta para cá. Isso não faz ninguém entrar e vale por 15 minutos."
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "notify.fallback"
-msgstr "Você tem uma nova notificação"
-
 #: ../../apps/web/src/shell/user-menu.tsx
 msgid "You have doc edits not saved yet."
 msgstr "Você tem edições em documentos ainda não salvas."
@@ -16928,11 +16953,6 @@ msgstr "Você entrou em #{0}"
 msgid "You leave this page for the sign-in provider and come back here to finish."
 msgstr "Você sai desta página para o provedor de entrada e volta aqui para concluir."
 
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "email.footer"
-msgstr "Você recebe este e-mail porque as notificações por e-mail estão ativas. Altere isso nas suas configurações."
-
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "You signed in again while the test was under way. Start it again."
 msgstr "Você entrou de novo enquanto o teste estava em andamento. Comece de novo."
@@ -16948,11 +16968,6 @@ msgstr "Você entrou lá como outra pessoa. Nada foi alterado."
 #: ../../apps/web/src/sign-in.tsx
 msgid "You signed out while offline. The session ends as soon as the server can be reached."
 msgstr "Você saiu enquanto estava offline. A sessão termina assim que o servidor puder ser alcançado."
-
-#. js-lingui-explicit-id
-#: ../../apps/server/src/notify-messages.ts
-msgid "email.invite_subject"
-msgstr "Você foi convidado para {workspace}"
 
 #: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts

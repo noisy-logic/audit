@@ -186,7 +186,7 @@ export const createActions = (deps: {
               input: { docId: doc.id, sourceId: mention.sourceId },
               summary: `Link "${doc.title}" in "${mention.sourceTitle}"`,
               fields: [
-                { label: "Document", value: mention.sourceTitle },
+                { label: "Doc", value: mention.sourceTitle },
                 { label: "Links to", value: doc.title },
                 { label: "Text", value: mention.snippet },
               ],

@@ -16,6 +16,7 @@ import { Popover } from "@audit/kit/popover"
 import { Skeleton } from "@audit/kit/skeleton"
 import { ChevronDown } from "lucide-solid"
 import {
+  createEffect,
   createMemo,
   createSignal,
   createUniqueId,
@@ -24,13 +25,12 @@ import {
   Match,
   mergeProps,
   onCleanup,
-  onMount,
   Show,
   Switch,
 } from "solid-js"
 import { wallAt } from "./dates.ts"
 import { createCalendarDrag, type DragState } from "./drag.ts"
-import { formatDay, formatHour, formatTime } from "./format.ts"
+import { formatDay, formatDayHead, formatHour, formatTime } from "./format.ts"
 import type { Translate } from "./i18n.ts"
 import {
   type CalendarEntry,
@@ -91,6 +91,10 @@ interface BoardContext extends BoardProps {
   /** Id of the words that say how Alt+arrows move an event. */
   readonly moveHint: string
 }
+
+/** A day's tasks folded into one row: "62 tasks due". */
+const dueText = (t: Translate, count: number) =>
+  count === 1 ? t("dueOne") : t("dueCount", { count })
 
 /** An entry's time as a list row shows it: its hours, "All day" or "due". */
 const rowTime = (props: BoardProps, entry: CalendarEntry) =>
@@ -373,11 +377,9 @@ const Bar = (props: {
         entries={() => [props.entry]}
         class="cal-chip cal-bar"
         style={props.style}
-        text={props.board.t("dueCount", { count: props.entry.tasks?.length ?? 0 })}
+        text={dueText(props.board.t, props.entry.tasks?.length ?? 0)}
       >
-        <span class="cal-chip-title">
-          {props.board.t("dueCount", { count: props.entry.tasks?.length ?? 0 })}
-        </span>
+        <span class="cal-chip-title">{dueText(props.board.t, props.entry.tasks?.length ?? 0)}</span>
       </DayList>
     }
   >
@@ -519,9 +521,24 @@ const TimeGrid = (props: BoardContext) => {
     const wall = wallAt(now(), props.timeZone)
     return wall.hour * 60 + wall.minute
   }
-  onMount(() => {
-    // Mornings in view: the hours before 7 are rarely used. Its label shows whole above its line.
-    if (scroller !== undefined) scroller.scrollTop = 7 * HOUR - LINE / 2
+  // Mornings in view: the hours before 7 are rarely used. An event that starts earlier shows whole,
+  // an hour's room above it. Set again as the days change and as their events come in, until the
+  // person scrolls themselves. Its label shows whole above its line.
+  let days = ""
+  let placedAt = -1
+  createEffect(() => {
+    const shown = props.days.join()
+    const earliest = Math.min(
+      7 * 60,
+      ...props.entries
+        .filter((entry) => !entry.spansDays && props.days.includes(entry.startDate))
+        .map((entry) => entry.startMinute - 60),
+    )
+    if (scroller === undefined) return
+    if (shown === days && scroller.scrollTop !== placedAt) return
+    days = shown
+    scroller.scrollTop = Math.max(0, (Math.max(0, earliest) / 60) * HOUR - LINE / 2)
+    placedAt = scroller.scrollTop
   })
   const hours = Array.from({ length: 24 }, (_, hour) => hour)
   // The columns' template is the stylesheet's (`data-days`): set inline and changed later, WebKit
@@ -593,7 +610,8 @@ const TimeGrid = (props: BoardContext) => {
           </For>
         </div>
       </div>
-      <div class="cal-time-body" ref={(element) => (scroller = element)}>
+      {/* Not a Tab stop of its own: the board moves by its arrows and keeps what has focus in view. */}
+      <div class="cal-time-body" tabIndex={-1} ref={(element) => (scroller = element)}>
         <div class="cal-hours" aria-hidden="true">
           <For each={hours}>
             {(hour) => (
@@ -816,9 +834,9 @@ const AgendaDue = (props: { readonly board: BoardContext; readonly entry: Calend
         onClick={() => setOpen(!open())}
       >
         <span class="cal-dot" aria-hidden="true" />
-        <span class="cal-agenda-time">{props.board.t("due")}</span>
+        <span class="cal-agenda-time" />
         <span class="cal-agenda-title">
-          {props.board.t("dueCount", { count: props.entry.tasks?.length ?? 0 })}
+          {dueText(props.board.t, props.entry.tasks?.length ?? 0)}
         </span>
         <ChevronDown class="cal-agenda-chevron" aria-hidden="true" size={16} />
       </button>
@@ -873,7 +891,7 @@ const Agenda = (props: BoardContext) => {
                 <span class="cal-agenda-number">
                   {formatDay(group.day, props.locale, "number")}
                 </span>
-                <span>{formatDay(group.day, props.locale, "short")}</span>
+                <span>{formatDayHead(group.day, props.locale)}</span>
               </h3>
               <ul class="cal-agenda-list">
                 <For each={group.entries}>

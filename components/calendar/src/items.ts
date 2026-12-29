@@ -18,7 +18,7 @@ export const defineItems = (host: ServerHost): void => {
     routes: async (ids) =>
       (await db.events(ids)).map((row) => ({
         id: row.id,
-        href: `/?event=${row.id}&date=${row.startsAt.toISOString().slice(0, 10)}`,
+        href: `/event/${row.id}`,
         startsAt: row.startsAt,
       })),
     index: async (ids) => {

@@ -157,6 +157,11 @@ export const calendarRoutes = (host: ServerHost, calendar: CalendarService, feed
     json(await calendar.eventOccurrence(user.id, idParam(params, "eventId"))),
   )
 
+  // A task or a doc a new event is scheduled for: its title, its ref and its project.
+  route("GET", "/schedule/:itemId", async ({ params, user }) =>
+    json(await calendar.scheduleTarget(user.id, idParam(params, "itemId"))),
+  )
+
   // The events scheduled for a task or a doc, for its section.
   route("GET", "/linked/:itemId", async ({ params, user }) =>
     json(await calendar.linkedEvents(user.id, idParam(params, "itemId"))),

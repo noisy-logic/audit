@@ -91,7 +91,7 @@ export const eventWrites = (context: CalendarContext) => {
     rsvp: (event: EventOccurrence, response: ResponseStatus) =>
       run(
         () => api.rsvp(event.eventId, response),
-        () => host.toast.success(t("rsvpUpdated")),
+        () => host.toast.success(t("rsvpUpdated", { answer: t(answerKey(response)) })),
       ),
   }
 }
@@ -211,7 +211,7 @@ export const eventActions = (
         id: "copy-link",
         label: t("copyLink"),
         icon: "copy",
-        run: () => copyPageLink(context, `/?event=${event.eventId}`),
+        run: () => copyPageLink(context, `/event/${event.eventId}`),
       },
     ],
     [deleteItem],
@@ -272,3 +272,13 @@ export const calendarActions = (
     ],
   ]
 }
+
+/** The word for an attendee's answer. */
+export const answerKey = (response: EventOccurrence["attendees"][number]["response"]) =>
+  response === "accepted"
+    ? ("going" as const)
+    : response === "declined"
+      ? ("notGoing" as const)
+      : response === "tentative"
+        ? ("maybe" as const)
+        : ("notAnswered" as const)

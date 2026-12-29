@@ -42,6 +42,9 @@ through read tools:
 
 Read tools return only what you could see yourself. If you later lose access to an item a past
 result was about, that result is hidden in the conversation and is no longer sent to the model.
+**Looked at** under an answer names what it read ("your tasks", "a search"); what it proposes shows
+as a proposal of its own. Once an answer is complete, a screen reader hears its first sentence
+("Assistant: …").
 
 Each reply can use up to six model steps.
 
@@ -145,8 +148,8 @@ you change that.
   propose an event.
 
 When a request is refused, the result says what to do: the monthly budget is used up (an admin can
-raise it), the provider refused (try again, or ask an admin to test the provider), or you are
-offline.
+raise it), the provider refused (try again, or ask an admin to test the provider), the assistant
+cannot reach its provider (an admin can check it in **Admin → Assistant**), or you are offline.
 
 ## Digest
 

@@ -28,6 +28,18 @@ import {
 import { applyChange, usePending } from "../settings/frame.tsx"
 import { ChannelPicker } from "./channel-picker.tsx"
 
+/** The "None" of a column picker: the kit's select reads an empty value as nothing chosen. */
+const NO_COLUMN = "none"
+
+/** Fields typed into: they wait for the card's Save. Every other kind applies at once. */
+const TYPED: ReadonlySet<SettingField["type"]> = new Set([
+  "string",
+  "text",
+  "url",
+  "number",
+  "secret",
+])
+
 /**
  * The settings a component declares in its manifest for one scope, drawn by the host from the
  * schema and saved together. Draws nothing when the component declares none for the scope. A
@@ -62,7 +74,7 @@ export const SchemaSettingsForm = (props: {
   const columnOptions = () => {
     const list = (boards.isPending ? undefined : boards.data) ?? []
     return [
-      { value: "", label: t`None` },
+      { value: NO_COLUMN, label: t`None` },
       ...list.flatMap((board) =>
         board.columns.map((column) => ({
           value: column.id,
@@ -75,6 +87,38 @@ export const SchemaSettingsForm = (props: {
     field.key in typed() ? typed()[field.key] : (loaded()?.values[field.key] ?? field.default)
   const set = (key: string, value: unknown) => setTyped((current) => ({ ...current, [key]: value }))
   const text = (value: SettingField["label"]) => localized(value, i18n.locale)
+
+  // A switch or a picker applies at once and says so; typed text waits for Save.
+  const applyNow = (key: string, value: unknown) => {
+    // A picker redrawn with new options says its value again: what is stored is not saved again.
+    const stored = loaded()?.values[key] ?? fields().find((field) => field.key === key)?.default
+    if (!(key in typed()) && JSON.stringify(stored ?? null) === JSON.stringify(value ?? null))
+      return
+    set(key, value)
+    void run(async () => {
+      await applyChange(
+        () =>
+          saveComponentSettings(
+            props.scope,
+            props.componentId,
+            { [key]: value },
+            props.projectId,
+          ).then((saved) =>
+            queryClient.setQueryData(
+              componentSettingsQuery(props.scope, props.componentId, props.projectId).queryKey,
+              saved,
+            ),
+          ),
+        t`Saved`,
+      )
+      // Saved, the stored value shows; refused, it goes back to it.
+      setTyped((current) => {
+        const rest = { ...current }
+        delete rest[key]
+        return rest
+      })
+    })
+  }
 
   const save = (event: SubmitEvent) => {
     event.preventDefault()
@@ -114,14 +158,16 @@ export const SchemaSettingsForm = (props: {
                 : t`How it works in the workspace.`
           }
           footer={
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={Object.keys(typed()).length === 0}
-              loading={pending()}
-            >
-              {t`Save`}
-            </Button>
+            <Show when={fields().some((field) => TYPED.has(field.type))}>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={Object.keys(typed()).length === 0}
+                loading={pending()}
+              >
+                {t`Save`}
+              </Button>
+            </Show>
           }
         >
           <For each={fields()}>
@@ -166,7 +212,7 @@ export const SchemaSettingsForm = (props: {
                         label={text(field.label)}
                         hideLabel
                         checked={valueOf(field) === true}
-                        onChange={(on) => set(field.key, on)}
+                        onChange={(on) => applyNow(field.key, on)}
                       />
                     </Match>
                     <Match when={field.type === "text"}>
@@ -194,9 +240,11 @@ export const SchemaSettingsForm = (props: {
                         label={text(field.label)}
                         hideLabel
                         class="sm:w-72"
-                        value={String(valueOf(field) ?? "")}
+                        value={String(valueOf(field) ?? NO_COLUMN)}
                         options={columnOptions()}
-                        onChange={(value) => set(field.key, value === "" ? null : value)}
+                        onChange={(value) =>
+                          applyNow(field.key, value === NO_COLUMN ? null : value)
+                        }
                       />
                     </Match>
                     <Match when={field.type === "select"}>
@@ -206,7 +254,7 @@ export const SchemaSettingsForm = (props: {
                         class="sm:w-60"
                         value={valueOf(field) as string | undefined}
                         options={options()}
-                        onChange={(value) => set(field.key, value)}
+                        onChange={(value) => applyNow(field.key, value)}
                       />
                     </Match>
                     <Match when={field.type === "multiselect"}>
@@ -216,7 +264,7 @@ export const SchemaSettingsForm = (props: {
                         class="sm:w-72"
                         value={(valueOf(field) as ReadonlyArray<string> | undefined) ?? []}
                         options={options()}
-                        onChange={(value) => set(field.key, value)}
+                        onChange={(value) => applyNow(field.key, value)}
                       />
                     </Match>
                     <Match when={field.type === "channel"}>
@@ -224,7 +272,7 @@ export const SchemaSettingsForm = (props: {
                         label={text(field.label)}
                         class="sm:w-72"
                         value={(valueOf(field) as string | null | undefined) ?? undefined}
-                        onChange={(value) => set(field.key, value ?? null)}
+                        onChange={(value) => applyNow(field.key, value ?? null)}
                       />
                     </Match>
                     <Match when={field.type === "member" || field.type === "project"}>
@@ -245,7 +293,7 @@ export const SchemaSettingsForm = (props: {
                                 .filter((project) => project.name !== null)
                                 .map((project) => ({ value: project.id, label: project.name! }))
                         }
-                        onChange={(value) => set(field.key, value)}
+                        onChange={(value) => applyNow(field.key, value)}
                       />
                     </Match>
                   </Choose>

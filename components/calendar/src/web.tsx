@@ -10,7 +10,7 @@ import { openingReads } from "./web/opening.ts"
 const section = lazy(() => import("./web/section.tsx"))
 const settings = lazy(() => import("./web/settings.tsx"))
 
-const event = (target: { readonly entityId: string }) => `/x/calendar/?event=${target.entityId}`
+const event = (target: { readonly entityId: string }) => `/x/calendar/event/${target.entityId}`
 
 export default defineWeb({
   pages: {
@@ -30,8 +30,11 @@ export default defineWeb({
   settings: { user: settings, project: settings },
   commands: { "new-event": (context) => context.navigate("/?new=1") },
   menus: {
+    // The form over the page the person is on, not the calendar.
     schedule: (target, context) =>
-      context.navigate(`/?new=1&link=${target.kind === "doc" ? "doc" : "task"}:${target.id}`),
+      context.overlay(
+        lazy(() => import("./web/schedule.tsx").then((module) => module.scheduleSlot(target.id))),
+      ),
   },
   notifications: {
     event_invited: event,

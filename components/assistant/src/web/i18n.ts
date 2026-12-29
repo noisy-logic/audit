@@ -39,9 +39,19 @@ export const en = {
   send: "Send",
   stop: "Stop",
   replied: "The assistant replied.",
+  repliedWith: "Assistant: {answer}",
   thinking: "Reading…",
   stopped: "Stopped. What arrived stays.",
   usedTools: "Looked at: {tools}",
+  tool_search_workspace: "a search",
+  tool_my_tasks: "your tasks",
+  tool_get_task: "a task",
+  tool_get_item: "an item",
+  tool_whoami: "your profile",
+  tool_list_projects: "the projects",
+  tool_list_calendars: "the calendars",
+  tool_list_events: "events",
+  tool_get_event: "an event",
   copyAnswer: "Copy answer",
   answerCopied: "Answer copied",
   copied: "Copied",
@@ -61,6 +71,8 @@ export const en = {
   failedProvider:
     "The AI provider refused the request. Retry; if it goes on, ask an admin to test the provider.",
   failedUnavailable: "AI is not available for you right now. An admin can tell you why.",
+  failedUnreachable:
+    "The assistant cannot reach its provider. An admin can check it in Admin, Assistant.",
   failedOther: "The answer stopped with an error. Retry in a moment.",
   // Generated blocks
   generatedContent: "Generated content",

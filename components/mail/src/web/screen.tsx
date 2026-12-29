@@ -1095,7 +1095,12 @@ export const MailScreen = (props: {
               data-alone={!showReader() || undefined}
               aria-label={title()}
             >
-              <Show when={box() !== "outbox" && rows().length > 0}>
+              {/* On a phone the head shows only while a selection is made: rows have their boxes. */}
+              <Show
+                when={
+                  box() !== "outbox" && rows().length > 0 && (!narrow() || chosenRows().length > 0)
+                }
+              >
                 <div class="mail-list-head">
                   <div class="mail-list-tools">
                     <label class="mail-row-check mail-select-all">

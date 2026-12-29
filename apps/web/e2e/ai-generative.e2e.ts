@@ -34,7 +34,7 @@ const ask = async (page: Page, text: string) => {
   const composer = page.getByRole("textbox", { name: "Message the assistant", exact: true })
   await composer.fill(text)
   await composer.press("Enter")
-  await expect(page.getByText("The assistant replied.", { exact: true })).toBeAttached()
+  await expect(page.getByText(/^Assistant: /)).toBeAttached()
 }
 
 /** Opens the assistant on the home page; from 1024 px it may still be docked open from before. */
@@ -164,8 +164,8 @@ test("answers with a generated table, chart and button; each switch turns them o
     await page.goto("/admin/x/assistant")
     await page.getByRole("heading", { name: "Answers" }).scrollIntoViewIfNeeded()
     await shoot(page, "settings-admin")
+    // The switch applies at once.
     await page.getByRole("switch", { name: "Generated answers", exact: true }).press("Space")
-    await page.getByRole("button", { name: "Save", exact: true }).click()
     await expect(page.getByText("AI settings saved", { exact: true })).toBeVisible()
     await page.goto("/settings/x/assistant")
     await expect(page.getByText(/Generated answers are off for this workspace/)).toBeVisible()

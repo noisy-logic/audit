@@ -28,7 +28,9 @@ assistant something, or you test a provider.
   provider, the roles allowed to use it (default `owner`, `admin`, `member`; guests are excluded),
   each feature, an optional monthly token budget and how long idle conversations are kept (1–3650
   days, default 90). **Generated answers** (on by default) lets answers include tables, charts,
-  figures and buttons; turned off, every answer is text for everyone.
+  figures and buttons; turned off, every answer is text for everyone. Switches, pickers and roles
+  apply as soon as you change them; the budget and the retention keep a **Save** of their own, in
+  the **Budget** card.
 - **Providers**: add, edit, delete and test providers (`openai`, `anthropic`, `google`,
   `openrouter`, `openai_compatible`). A key is sealed as the assistant's secret; only its last four
   characters are shown. Moving a provider to another address needs its key again. A failed test
@@ -42,6 +44,10 @@ assistant something, or you test a provider.
 The assistant reaches public `https` providers only. To use a model server on your own network
 (Ollama, vLLM, a proxy), list its host and port for the assistant in `COMPONENT_PRIVATE_HOSTS`, such
 as `assistant=ollama:11434`, and restart; plain `http` is then allowed to that host and port only.
+A provider at a private address that is not listed is marked failed as soon as you save it, and its
+test says the same, with the value to add (`assistant=<host>:<port>`). Until then, people asking
+the assistant read "The assistant cannot reach its provider. An admin can check it in Admin,
+Assistant."
 `AI_ALLOW_PRIVATE_BASE_URL` is no longer read: a server that still has it set says so at start.
 
 ### Passages waiting for their vector

@@ -11,15 +11,16 @@ import { Dialog } from "@audit/kit/dialog"
 import { Copy, Pencil, Trash2 } from "lucide-solid"
 import { createEffect, createSignal, For, type JSX, on, Show } from "solid-js"
 import type { EventLink, EventOccurrence, EventScope, ResponseStatus } from "../types.ts"
-import { eventWrites, refusal } from "./actions.ts"
+import { answerKey, eventWrites, refusal } from "./actions.ts"
 import { calendarApi, keys } from "./api.ts"
 import { createQuery, fetchInvitable, useCalendar } from "./app.tsx"
 import { whenText } from "./cards.tsx"
 import { allDayDate, parseRecurrence } from "./dates.ts"
-import { answerKey, ScopeDialog } from "./event-form.tsx"
+import { ScopeDialog } from "./event-form.tsx"
 import { formatLead } from "./format.ts"
 import { ItemActions } from "./item-actions.tsx"
 import { LinkButton, LinkedItems } from "./links.tsx"
+import { calendarName } from "./names.ts"
 import { fetchRange } from "./model.ts"
 
 const Row = (props: { readonly label: string; readonly children: JSX.Element }) => (
@@ -82,8 +83,14 @@ export const EventFacts = (props: { readonly event: EventOccurrence }) => {
       <dl class="cal-detail-list">
         <Row label={t("when")}>
           {whenText(props.event, context.locale, context.timeZone, t("allDay"))}
+          {/* Set in another zone: the reader's times name the reader's zone, and the event's own
+              times follow in its zone, so neither reads as the other. */}
           <Show when={!props.event.allDay && props.event.timezone !== context.timeZone}>
-            <span class="cal-muted"> ({props.event.timezone.replaceAll("_", " ")})</span>
+            <span class="cal-muted"> ({context.timeZone.replaceAll("_", " ")})</span>
+            <span class="cal-detail-also cal-muted">
+              {whenText(props.event, context.locale, props.event.timezone, t("allDay"))} (
+              {props.event.timezone.replaceAll("_", " ")})
+            </span>
           </Show>
         </Row>
         <Show when={repeats()}>{(rule) => <Row label={t("repeat")}>{rule()}</Row>}</Show>
@@ -95,7 +102,7 @@ export const EventFacts = (props: { readonly event: EventOccurrence }) => {
                 style={{ "--cal-color": found().color }}
                 aria-hidden="true"
               />
-              {found().name}
+              {calendarName(found(), app.calendars() ?? [], t)}
             </Row>
           )}
         </Show>
@@ -197,7 +204,7 @@ export const EventActions = (props: {
         icon={Copy}
         variant="ghost"
         onClick={() =>
-          void host.copy(host.pageUrl(`/?event=${props.event.eventId}`)).then(
+          void host.copy(host.pageUrl(`/event/${props.event.eventId}`)).then(
             () => host.toast.success(t("linkCopied")),
             () => host.toast.error(t("copyFailed")),
           )
@@ -265,7 +272,15 @@ export const EventSheet = (props: {
       <Show when={props.event}>
         {(event) => (
           <Scoped>
-            <EventFacts event={event()} />
+            {/* Opening starts on the event's facts, read first, not on a control in the middle. */}
+            <section
+              class="cal-sheet-start"
+              tabIndex={-1}
+              data-autofocus
+              aria-label={event().title}
+            >
+              <EventFacts event={event()} />
+            </section>
             <EventActions
               event={event()}
               onEdit={() => props.onEdit(event())}

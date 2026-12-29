@@ -389,7 +389,7 @@ export const workspaceTools = (host: ServerHost, retrieval: Retrieval): Assistan
         return {
           kind: "proposal",
           summary: `Replace the content of "${doc.title}"`,
-          fields: [{ label: "Document", value: doc.title }],
+          fields: [{ label: "Doc", value: doc.title }],
           // The doc's text as the person may read it, as the diff's before.
           diff: { before: doc.markdown, after: markdown },
           // Accepting refuses the edit once the doc changed since.

@@ -305,10 +305,19 @@ test("a tracked issue moves its task to the chosen column after GitHub's webhook
     )
   )[0]!.columns
   const target = columns[1]!
+  // Opening the settings saves nothing: a picker drawn again with its options is no change.
+  const writes: Array<string> = []
+  page.on("request", (request) => {
+    if (request.method() !== "GET" && request.url().includes("/api/component-settings/"))
+      writes.push(request.url())
+  })
   await page.goto(`/p/${projectSlug}/settings`)
+  await expect(page.getByRole("button", { name: /Move it to/ })).toBeVisible()
+  await page.waitForLoadState("networkidle")
+  expect(writes).toEqual([])
   await page.getByRole("button", { name: /Move it to/ }).click()
+  // A picker applies at once.
   await page.getByRole("option", { name: target.name, exact: true }).click()
-  await page.getByRole("button", { name: "Save" }).last().click()
   await expect
     .poll(
       async () =>
@@ -326,7 +335,7 @@ test("a tracked issue moves its task to the chosen column after GitHub's webhook
   const task = await newTask(page, title)
   await page.goto(`/p/${projectSlug}/t/${task.number}`)
   await page.getByLabel("Issue or pull request").fill(address(pub, items.tracked!))
-  await page.getByRole("button", { name: "Track" }).click()
+  await page.getByLabel("Issue or pull request").press("Enter")
   const row = page.getByRole("list", { name: "Tracked issues and pull requests" })
   await expect(row.getByText(items.tracked!.title)).toBeVisible()
   await expect(row.getByText("Open", { exact: true })).toBeVisible()
@@ -361,7 +370,7 @@ test("the tracker of a private item may share its title with the task; others le
   const task = await newTask(page, title)
   await page.goto(`/p/${projectSlug}/t/${task.number}`)
   await page.getByLabel("Issue or pull request").fill(address(vault, items.secret!))
-  await page.getByRole("button", { name: "Track" }).click()
+  await page.getByLabel("Issue or pull request").press("Enter")
   const list = page.getByRole("list", { name: "Tracked issues and pull requests" })
   await expect(list.getByText(items.secret!.title)).toBeVisible()
   const share = list.getByRole("switch", { name: "Share its title and assignees with the task" })
@@ -397,7 +406,7 @@ test("tracking pauses, and says why, when the tracker's account loses access", a
   const task = await newTask(page, unique("Loses access"))
   await page.goto(`/p/${projectSlug}/t/${task.number}`)
   await page.getByLabel("Issue or pull request").fill(address(vault, items.secretTracked!))
-  await page.getByRole("button", { name: "Track" }).click()
+  await page.getByLabel("Issue or pull request").press("Enter")
   await expect(
     page
       .getByRole("list", { name: "Tracked issues and pull requests" })
@@ -452,13 +461,13 @@ test("pictures of the cards, a task's section, the set-up and an account", async
   })
   await page.goto(`/p/${projectSlug}/t/${task.number}`)
   await page.getByLabel("Issue or pull request").fill(address(pub, items.open!))
-  await page.getByRole("button", { name: "Track" }).click()
+  await page.getByLabel("Issue or pull request").press("Enter")
   await expect(page.getByText(/Tracking acme\/api#/)).toBeVisible()
   // A task tracking a private item: its tracker sees the sharing switch, others a quiet line.
   const secret = await newTask(page, unique("Private work"))
   await page.goto(`/p/${projectSlug}/t/${secret.number}`)
   await page.getByLabel("Issue or pull request").fill(address(vault, items.secret!))
-  await page.getByRole("button", { name: "Track" }).click()
+  await page.getByLabel("Issue or pull request").press("Enter")
   await expect(page.getByRole("switch", { name: /Share its title/ })).toBeVisible()
 
   const member = await newMember(page, browser, "Viewer")

@@ -371,3 +371,8 @@ a.graph-row-title:focus-visible {
   grid-template-columns: repeat(var(--legend-columns-narrow), minmax(0, max-content));
   padding-inline: 4px;
 }
+
+/* The list's keys sit around it without a box of their own. */
+.graph-list-keys {
+  display: contents;
+}

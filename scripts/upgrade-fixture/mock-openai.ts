@@ -162,8 +162,10 @@ export interface MockOpenAi {
   readonly baseUrl: string
   /** Requests answered, all of which carried the fixture's key. */
   readonly served: () => number
-  /** Requests the mock refused because they did not carry the fixture's key. */
+  /** Requests the mock refused because they carried another key than the fixture's. */
   readonly refused: () => number
+  /** Requests without any key: a look at whether the address can be reached at all. */
+  readonly keyless: () => number
   /** The next chat turns offered this tool call it; `null` answers with text. */
   readonly script: (next: ToolScript | null) => void
   /** Stops the mock and lets the next run on this machine have the port. */
@@ -232,12 +234,15 @@ const serveMock = (release: () => Promise<void>): MockOpenAi => {
   let script: ToolScript | null = null
   let served = 0
   let refused = 0
+  let keyless = 0
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: MOCK_PORT,
     async fetch(req) {
-      if (req.headers.get("authorization") !== `Bearer ${MOCK_API_KEY}`) {
-        refused += 1
+      const key = req.headers.get("authorization")
+      if (key !== `Bearer ${MOCK_API_KEY}`) {
+        if (key === null) keyless += 1
+        else refused += 1
         return Response.json({ error: { message: "invalid api key" } }, { status: 401 })
       }
       served += 1
@@ -267,6 +272,7 @@ const serveMock = (release: () => Promise<void>): MockOpenAi => {
     baseUrl: `http://127.0.0.1:${MOCK_PORT}/v1`,
     served: () => served,
     refused: () => refused,
+    keyless: () => keyless,
     script: (next) => {
       script = next
     },

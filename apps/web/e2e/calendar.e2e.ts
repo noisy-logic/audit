@@ -278,7 +278,7 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
       // Mouse: a click on a menu item used to reach the grid and open New event.
       await chip.click({ button: "right" })
       await page.getByRole("menuitem", { name: "Copy link", exact: true }).click()
-      await expect.poll(copied).toContain(`/x/calendar/?event=${event.eventId}`)
+      await expect.poll(copied).toContain(`/x/calendar/event/${event.eventId}`)
       await chip.click({ button: "right" })
       await page.getByRole("menuitem", { name: "Open", exact: true }).click()
       await expect(details).toBeVisible()
@@ -293,7 +293,7 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
       await expect(copyItem).toBeVisible()
       await expect(details).toHaveCount(0)
       await copyItem.tap()
-      await expect.poll(copied).toContain(`/x/calendar/?event=${event.eventId}`)
+      await expect.poll(copied).toContain(`/x/calendar/event/${event.eventId}`)
       await expect(newEvent).toHaveCount(0)
       await longPress(page, chip)
       await page.getByRole("menuitem", { name: "Open", exact: true }).tap()
@@ -393,14 +393,29 @@ test("the title and the agenda's toolbar fit on one row at 1440 px, with the cal
   expect(Math.abs((await middle(title)) - (await middle(today)))).toBeLessThan(4)
 })
 
-test("Go to a date moves the calendar to the day picked in its month", async ({ page }) => {
+test("Go to a date moves the calendar to a date typed, or to the day picked in its month", async ({
+  page,
+}) => {
   await page.goto("/x/calendar/?view=day&date=2026-12-24")
   const go = page.getByRole("button", { name: "Go to a date", exact: true })
   await go.click()
+  // Its field takes a date typed, for one far away; one that is not a date says so.
+  const field = page.getByRole("textbox", { name: "Date", exact: true })
+  await expect(field).toBeFocused()
+  await field.fill("someday")
+  await field.press("Enter")
+  await expect(page.getByText("“someday” is not a date.")).toBeVisible()
+  await field.fill("2031-03-03")
+  await field.press("Enter")
+  await expect(page).toHaveURL(/[?&]date=2031-03-03(&|$)/)
+  await expect(go).toBeFocused()
+
   // The month opens on the day shown; the arrows move a day and Enter picks it.
+  await go.click()
+  await page.keyboard.press("Tab")
   await page.keyboard.press("ArrowRight")
   await page.keyboard.press("Enter")
-  await expect(page).toHaveURL(/[?&]date=2026-12-25(&|$)/)
+  await expect(page).toHaveURL(/[?&]date=2031-03-04(&|$)/)
   await expect(go).toBeFocused()
 })
 
@@ -502,8 +517,8 @@ test("home lists the invitations waiting; an answer keeps the focus, says so and
   await expect(going).toHaveAttribute("aria-pressed", "false")
   // The answer can also be given on the event.
   await section.getByRole("link", { name: title }).click()
-  await expect(page).toHaveURL(/\/x\/calendar\/?\?event=/)
-  await expect(page.getByRole("dialog")).toContainText(title)
+  await expect(page).toHaveURL(/\/x\/calendar\/event\//)
+  await expect(page.getByRole("main")).toContainText(title)
 })
 
 // From everyday-flows.e2e.ts, whose other parts wait for their screens.
@@ -602,7 +617,7 @@ test("a crowded week keeps its hours in view: a day's tasks fold into one chip, 
   await page.goto(`/p/${project.slug}/x/calendar/calendar?view=week&date=${day}`)
   const board = page.locator("[data-calendar-board]")
   // Three lanes and "+N more" at most: the hours start well inside the window.
-  const due = board.getByRole("button", { name: /^12 due, / })
+  const due = board.getByRole("button", { name: /^12 tasks due, / })
   await expect(due).toBeVisible()
   await expect(board.getByRole("button", { name: /^\+\d more, / })).toBeVisible()
   const allDay = await page.locator(".cal-allday").boundingBox()
@@ -626,7 +641,7 @@ test("a crowded week keeps its hours in view: a day's tasks fold into one chip, 
   await page.goto(`/x/calendar/?view=week&date=${day}`)
   await page
     .locator("[data-calendar-board]")
-    .getByRole("button", { name: /^12 due, / })
+    .getByRole("button", { name: /^12 tasks due, / })
     .click()
   await expect(page.getByRole("dialog").locator(".cal-chip-ref").first()).toHaveText(
     new RegExp(`^${project.slug}#\\d+$`),
@@ -637,7 +652,7 @@ test("a crowded week keeps its hours in view: a day's tasks fold into one chip, 
   await page.goto(`/x/calendar/?view=agenda&date=${day}`)
   const agendaDay = page.getByRole("region", { name: new RegExp(day.slice(0, 4)) }).first()
   const agendaRows = agendaDay.locator(".cal-agenda-row")
-  await expect(agendaRows.last()).toHaveText(/12 due/)
+  await expect(agendaRows.last()).toHaveText(/12 tasks due/)
   await expect(agendaRows.first()).not.toHaveText(/due/)
   await agendaRows.last().click()
   await expect(agendaRows.last()).toHaveAccessibleName(/^due, Crowded task 12/)
@@ -708,7 +723,7 @@ test("the board is one Tab stop: arrows move, Alt+arrows move the event and focu
     .toBe(true)
 })
 
-test("a new event starts on the hour, keeps what was typed when closed, its date picker by keyboard", async ({
+test("a new event starts on the hour, asks before what was typed goes, its date picker by keyboard", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -736,11 +751,19 @@ test("a new event starts on the hour, keeps what was typed when closed, its date
   await page.keyboard.press("Escape")
   await expect(startDate).toBeFocused()
 
-  // Escape closes the dialog; New event opens it again with what was typed.
+  // Escape with something typed asks first; Cancel keeps the form as it was.
   await page.keyboard.press("Escape")
+  const ask = page.getByRole("alertdialog", { name: "Discard changes?" })
+  await expect(ask).toBeVisible()
+  await ask.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(title)
+  // Discarded, the next New event starts empty.
+  await page.keyboard.press("Escape")
+  await ask.getByRole("button", { name: "Discard", exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await page.getByRole("button", { name: "New event", exact: true }).click()
-  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(title)
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("")
+  await dialog.getByLabel("Title", { exact: true }).fill(title)
   await dialog.locator("button[type=submit][form=event-form]").click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText(/^Event added, /)).toBeVisible()
@@ -819,6 +842,65 @@ test("a task's events: Schedule an event reads as the panel's other Add rows", a
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(32)
 })
 
+test("Schedule an event opens over the task, filled in, and Save leaves you where you were", async ({
+  page,
+}) => {
+  const project = await createProject(page.request, "Schedule over")
+  const calendar = await calendarOf(page, project.id)
+  const title = unique("Plan the launch")
+  const task = await createTask(page.request, project, title)
+  const newEvent = page.getByRole("dialog", { name: "New event" })
+  const schedule = async (where: Locator, named: string) => {
+    await where.getByRole("button", { name: "Schedule an event", exact: true }).click()
+    await expect(newEvent).toBeVisible()
+    await expect(newEvent.getByLabel("Title", { exact: true })).toHaveValue(title)
+    await expect(newEvent.getByRole("button", { name: /^Calendar/ })).toContainText(calendar.name)
+    await expect(newEvent.locator(".cal-scheduled-for")).toContainText(`#${task.number} ${title}`)
+    await newEvent.getByLabel("Title", { exact: true }).fill(named)
+    await newEvent.locator("button[type=submit][form=event-form]").click()
+    await expect(newEvent).toHaveCount(0)
+  }
+
+  // From the task's page: the page stays, and its Events lists the new one.
+  const onPage = `/p/${project.slug}/t/${task.number}`
+  await page.goto(onPage)
+  const first = unique("Launch sync")
+  await schedule(page.getByRole("main"), first)
+  await expect(page).toHaveURL(new RegExp(`${onPage}$`))
+  await expect(page.getByRole("main").getByText(first)).toBeVisible()
+
+  // Untouched, the form just closes; changed, the X asks first and Discard keeps nothing.
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Schedule an event", exact: true })
+    .click()
+  await expect(newEvent.getByLabel("Title", { exact: true })).toHaveValue(title)
+  await page.keyboard.press("Escape")
+  await expect(newEvent).toHaveCount(0)
+  await expect(page.getByRole("alertdialog")).toHaveCount(0)
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Schedule an event", exact: true })
+    .click()
+  await expect(newEvent.getByLabel("Title", { exact: true })).toHaveValue(title)
+  await newEvent.getByLabel("Title", { exact: true }).fill(unique("Thrown away"))
+  await newEvent.getByRole("button", { name: "Close", exact: true }).click()
+  const ask = page.getByRole("alertdialog", { name: "Discard changes?" })
+  await expect(ask).toBeVisible()
+  await ask.getByRole("button", { name: "Discard", exact: true }).click()
+  await expect(newEvent).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(`${onPage}$`))
+
+  // From the board's panel: the board and the panel stay.
+  await page.goto(`/p/${project.slug}/board?task=${task.number}`)
+  const panel = page.getByRole("dialog").filter({ hasText: title }).first()
+  await expect(panel).toBeVisible()
+  const second = unique("Launch review")
+  await schedule(panel, second)
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/board\\?task=${task.number}$`))
+  await expect(panel.getByText(second)).toBeVisible()
+})
+
 test("an event links a task and a doc from the app's picker, and each lists the event back", async ({
   page,
 }) => {
@@ -875,7 +957,7 @@ test("an event links a task and a doc from the app's picker, and each lists the 
       .getByRole("main")
       .getByRole("link", { name: title, exact: true })
       .and(page.locator(`[href="/x/calendar/event/${event.eventId}"]`)),
-  ).toBeVisible()
+  ).toHaveCount(2)
   await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   await page.getByRole("tab", { name: "Backlinks", exact: true }).click()
   await expect(

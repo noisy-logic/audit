@@ -18,6 +18,7 @@ import {
   type OfferedAction,
   type OpenContext,
   type OpenItem,
+  type OverlayProps,
   type PickedItem,
   type PickItemOptions,
   type SlotSource,
@@ -270,6 +271,22 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
     pickItem: async (asked) => {
       picks.push(asked)
       return options.pick?.(asked) ?? null
+    },
+    // Drawn into an element of its own at the end of the document, gone once it calls `close`.
+    overlay: async (source) => {
+      const slot = await resolveSlot(source)
+      const element = document.createElement("div")
+      document.body.append(element)
+      const { promise, resolve } = Promise.withResolvers<void>()
+      let mounted: Mounted<OverlayProps> | undefined
+      const close = () =>
+        queueMicrotask(() => {
+          mounted?.unmount()
+          element.remove()
+          resolve()
+        })
+      mounted = slot(element, { close }, context)
+      return promise
     },
     openDailyNote: async (date, open) => {
       dailyNotes.push({ date, projectId: open?.projectId ?? null })

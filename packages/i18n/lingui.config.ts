@@ -4,9 +4,8 @@ import { formatter } from "@lingui/format-po"
 const po = formatter({ lineNumbers: false })
 
 /**
- * What `compile` reads: the `.po` files keep the strings of screens that do not exist yet
- * (docs/decisions/0005), and nobody should download them. Never for `extract`, which writes the
- * files back and would lose them.
+ * What `compile` reads: `extract` keeps a string nothing uses any more, marked obsolete, and nobody
+ * should download it. Never for `extract` itself, which writes the files back and would lose it.
  */
 const used: typeof po = {
   ...po,
@@ -25,11 +24,12 @@ export default defineConfig({
   catalogs: [
     {
       path: "<rootDir>/src/locales/{locale}/messages",
-      include: [
-        "<rootDir>/../../apps/web/src",
-        "<rootDir>/../web-core/src",
-        "<rootDir>/../../apps/server/src",
-      ],
+      include: ["<rootDir>/../../apps/web/src", "<rootDir>/../web-core/src"],
+    },
+    // What only the server says (emails, notifications, permissions): no browser downloads it.
+    {
+      path: "<rootDir>/src/locales/{locale}/server",
+      include: ["<rootDir>/../../apps/server/src"],
     },
   ],
   format: process.env.AUDIT_I18N_USED_ONLY === "1" ? used : po,

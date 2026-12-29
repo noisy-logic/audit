@@ -11,9 +11,7 @@ import { solid } from "@audit/component-sdk/web/solid"
 import { Banner } from "@audit/kit/banner"
 import { Button, IconButton } from "@audit/kit/button"
 import { Switch } from "@audit/kit/choice"
-import { Input } from "@audit/kit/field"
-import Plus from "lucide-solid/icons/plus"
-import Search from "lucide-solid/icons/search"
+import { SearchField } from "@audit/kit/field"
 import X from "lucide-solid/icons/x"
 import { createMemo, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js"
 import {
@@ -138,7 +136,6 @@ const Tracking = (props: { readonly taskId: string }) => {
     readonly url: string
     readonly title: string
   }> | null>(null)
-  const inputId = createUniqueId()
   const errorId = createUniqueId()
 
   const track = async (url: string) => {
@@ -255,32 +252,23 @@ const Tracking = (props: { readonly taskId: string }) => {
         </ul>
         <p class="gh-help">{t("readOnly")}</p>
       </Show>
+      {/* The app's search field, as every other: Enter tracks an address, or searches words. */}
       <form class="gh-add" onSubmit={(event) => void submit(event)}>
-        <label class="gh-sr" for={inputId}>
-          {t("addressOrWords")}
-        </label>
-        <Input
-          id={inputId}
-          size="sm"
+        <SearchField
           class="gh-add-input"
           value={text()}
+          aria-label={t("addressOrWords")}
           placeholder={t("trackHint")}
           aria-describedby={error() === null ? undefined : errorId}
+          aria-busy={busy()}
           invalid={error() !== null}
-          onInput={(event) => {
-            setText(event.currentTarget.value)
+          onValueChange={(value) => {
+            setText(value)
             setError(null)
           }}
         />
-        <Button
-          type="submit"
-          size="sm"
-          icon={/^https?:\/\//i.test(text().trim()) ? Plus : Search}
-          loading={busy()}
-        >
-          {/^https?:\/\//i.test(text().trim()) ? t("track") : t("search")}
-        </Button>
       </form>
+      <output class="gh-sr">{busy() ? t("searching") : ""}</output>
       <Show when={error()}>
         {(message) => (
           <p class="gh-error" id={errorId} role="alert">

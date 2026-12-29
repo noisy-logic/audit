@@ -152,6 +152,14 @@ export interface PickItemOptions {
   readonly types: ReadonlyArray<string>
   /** The dialog's title ("Link a task or doc"); "Choose an item" when left out. */
   readonly title?: string
+  /** Ids of items already linked: left out, so the picker offers only what adds a link. */
+  readonly linked?: ReadonlyArray<string>
+}
+
+/** What a component draws over the page (`context.overlay`). */
+export interface OverlayProps {
+  /** Takes it away: call it once its dialog has closed. */
+  readonly close: () => void
 }
 
 /** The item the person picked, with what the picker showed of it. */
@@ -320,6 +328,12 @@ export interface WebContext {
    * may see, recent ones first. The item picked, or `null` when they closed it.
    */
   readonly pickItem: (options: PickItemOptions) => Promise<PickedItem | null>
+  /**
+   * Draws one of its own slots over the page, where the person is (a dialog a menu entry or a
+   * section's button opens), with the app's words and cache, until it calls `close`. Resolves
+   * then, and when the slot failed to load.
+   */
+  readonly overlay: (slot: SlotSource<OverlayProps>) => Promise<void>
   /**
    * Opens the daily note of `date` (`YYYY-MM-DD`): the person's own, or with `projectId` the
    * project's shared one. The first time, the app makes it from the daily template in the "Daily

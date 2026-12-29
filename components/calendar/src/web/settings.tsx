@@ -14,6 +14,7 @@ import { fetchFeed, keys } from "./api.ts"
 import { CalendarScope, createQuery, useCalendar } from "./app.tsx"
 import { calendarPrefs, setShowTasks } from "./prefs.ts"
 import { CalendarForm } from "./calendar-form.tsx"
+import { calendarName } from "./names.ts"
 
 /** The person's feed address: made, shown once, made again or turned off. */
 const Feed = () => {
@@ -119,12 +120,14 @@ const ProjectSettings = (props: { readonly projectId: string }) => {
   const mine = () =>
     (app.calendars() ?? []).filter((calendar) => calendar.projectId === props.projectId)
   return (
-    <div class="cal-settings">
+    <div class="cal-settings cal-project-settings">
       <For each={mine()}>
         {(calendar) => (
           <SettingsSection
-            title={calendar.name}
-            description={calendar.access.manage ? undefined : t("readOnly")}
+            title={t("calendarNamed", {
+              name: calendarName(calendar, app.calendars() ?? [], t),
+            })}
+            description={calendar.access.manage ? t("calendarCardDescription") : t("readOnly")}
           >
             <Show when={calendar.access.manage}>
               <Show when={done() >= 0} keyed>

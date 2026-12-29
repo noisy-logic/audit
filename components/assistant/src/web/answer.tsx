@@ -59,11 +59,25 @@ type Part =
       readonly index: number
     }
 
+/** The read tools whose name has words; another component's tool reads as its name. */
+const TOOL_WORDS: Readonly<Partial<Record<string, Word>>> = {
+  search_workspace: "tool_search_workspace",
+  my_tasks: "tool_my_tasks",
+  get_task: "tool_get_task",
+  get_item: "tool_get_item",
+  whoami: "tool_whoami",
+  list_projects: "tool_list_projects",
+  list_calendars: "tool_list_calendars",
+  list_events: "tool_list_events",
+  get_event: "tool_get_event",
+}
+
 const FAILURE_WORDS: Readonly<Record<Failure["kind"], Word>> = {
   offline: "failedOffline",
   budget: "failedBudget",
   provider: "failedProvider",
   unavailable: "failedUnavailable",
+  unreachable: "failedUnreachable",
   other: "failedOther",
 }
 
@@ -107,9 +121,16 @@ export const AnswerView = (props: {
       <Show when={props.answer.tools.length > 0}>
         <p class="ai-quiet ai-tools">
           {t("usedTools", {
-            tools: [...new Set(props.answer.tools)]
-              .map((name) => (name.split(/[.:]/).at(-1) ?? name).replaceAll("_", " "))
-              .join(", "),
+            tools: [
+              ...new Set(
+                props.answer.tools.map((name) => {
+                  // `<component>__<tool>` for a component's tools.
+                  const own = name.split("__").at(-1) ?? name
+                  const word = TOOL_WORDS[own]
+                  return word === undefined ? own.replaceAll("_", " ") : t(word)
+                }),
+              ),
+            ].join(", "),
           })}
         </p>
       </Show>

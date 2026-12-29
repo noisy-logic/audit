@@ -27,6 +27,7 @@ const contextWith = (navigated: Array<string>) =>
       navigate: (path) => navigated.push(path),
       confirm: async () => true,
       pickItem: async () => null,
+      overlay: async () => {},
       richText: createTestContext().context.richText,
     },
   )

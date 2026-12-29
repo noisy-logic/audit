@@ -42,6 +42,11 @@ export interface ContextDeps {
   readonly navigate: (path: string, options?: { readonly replace?: boolean }) => void
   readonly confirm: WebContext["confirm"]
   readonly pickItem: WebContext["pickItem"]
+  /** Draws a component's own slot over the page under the app's owner, with its context. */
+  readonly overlay: (
+    slot: Parameters<WebContext["overlay"]>[0],
+    context: WebContext,
+  ) => Promise<void>
   readonly richText: WebContext["richText"]
 }
 
@@ -212,66 +217,71 @@ export const createWebContext = (
   component: Pick<EnabledComponent, "id">,
   availability: Readable<unknown>,
   deps: ContextDeps,
-): WebContext => ({
-  componentId: component.id,
-  get locale() {
-    return deps.locale()
-  },
-  get timeZone() {
-    return deps.timeZone()
-  },
-  get user() {
-    return deps.user()
-  },
-  api: apiOf(component.id),
-  onRealtime: (topic, handler) => onComponentRealtime(component.id, topic, handler),
-  queryClient: deps.queryClient,
-  messages: (catalogs) => (key) => {
-    const texts = pickCatalog(catalogs, deps.locale())
-    return texts[key] ?? catalogs.en[key]
-  },
-  theme: themeStore,
-  token: (name) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim(),
-  toast: (options) =>
-    toast({
-      title: options.title,
-      ...(options.description === undefined ? {} : { description: options.description }),
-      ...(options.tone === undefined ? {} : { tone: options.tone }),
-      ...(options.action === undefined ? {} : { action: options.action }),
-    }),
-  confirm: deps.confirm,
-  href: (path) => componentHref(component.id, path),
-  navigate: (path, options) => deps.navigate(componentHref(component.id, path), options),
-  open: (target) => {
-    const href = typeof target === "string" ? target : itemHrefOf(target)
-    // Only the app's own paths: a component opens outside pages with a link of its own.
-    if (href !== undefined && href.startsWith("/") && !href.startsWith("//")) deps.navigate(href)
-  },
-  itemHref: itemHrefOf,
-  pickItem: deps.pickItem,
-  openDailyNote: async (date, options) => {
-    const doc = await callApi((api) =>
-      api.docs.openDaily({
-        payload: {
-          date,
-          ...(options?.projectId === undefined
-            ? {}
-            : { projectId: options.projectId as ProjectId }),
-        },
+): WebContext => {
+  const context: WebContext = {
+    componentId: component.id,
+    get locale() {
+      return deps.locale()
+    },
+    get timeZone() {
+      return deps.timeZone()
+    },
+    get user() {
+      return deps.user()
+    },
+    api: apiOf(component.id),
+    onRealtime: (topic, handler) => onComponentRealtime(component.id, topic, handler),
+    queryClient: deps.queryClient,
+    messages: (catalogs) => (key) => {
+      const texts = pickCatalog(catalogs, deps.locale())
+      return texts[key] ?? catalogs.en[key]
+    },
+    theme: themeStore,
+    token: (name) =>
+      getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim(),
+    toast: (options) =>
+      toast({
+        title: options.title,
+        ...(options.description === undefined ? {} : { description: options.description }),
+        ...(options.tone === undefined ? {} : { tone: options.tone }),
+        ...(options.action === undefined ? {} : { action: options.action }),
       }),
-    )
-    placeNewDoc(deps.queryClient, doc)
-    deps.navigate(docHref(doc.id, null))
-  },
-  withProof: (action, request) => {
-    if (!Schema.is(ReauthAction)(action))
-      return Promise.reject(new Error(`${action} is not an action the server confirms`))
-    return withProof(action, request)
-  },
-  availability,
-  panels: panelsOf(component.id),
-  openContext,
-  actionsFor,
-  richText: deps.richText,
-  links: linksOf(component.id),
-})
+    confirm: deps.confirm,
+    href: (path) => componentHref(component.id, path),
+    navigate: (path, options) => deps.navigate(componentHref(component.id, path), options),
+    open: (target) => {
+      const href = typeof target === "string" ? target : itemHrefOf(target)
+      // Only the app's own paths: a component opens outside pages with a link of its own.
+      if (href !== undefined && href.startsWith("/") && !href.startsWith("//")) deps.navigate(href)
+    },
+    itemHref: itemHrefOf,
+    pickItem: deps.pickItem,
+    overlay: (slot) => deps.overlay(slot, context),
+    openDailyNote: async (date, options) => {
+      const doc = await callApi((api) =>
+        api.docs.openDaily({
+          payload: {
+            date,
+            ...(options?.projectId === undefined
+              ? {}
+              : { projectId: options.projectId as ProjectId }),
+          },
+        }),
+      )
+      placeNewDoc(deps.queryClient, doc)
+      deps.navigate(docHref(doc.id, null))
+    },
+    withProof: (action, request) => {
+      if (!Schema.is(ReauthAction)(action))
+        return Promise.reject(new Error(`${action} is not an action the server confirms`))
+      return withProof(action, request)
+    },
+    availability,
+    panels: panelsOf(component.id),
+    openContext,
+    actionsFor,
+    richText: deps.richText,
+    links: linksOf(component.id),
+  }
+  return context
+}

@@ -32,6 +32,8 @@ const Picker = (props: {
   let timer: number | undefined
   onCleanup(() => window.clearTimeout(timer))
   const types = new Set(props.options.types)
+  // What is linked already is not offered again: picking it would do nothing.
+  const linked = new Set(props.options.linked ?? [])
   const recents = useTypedQuery(() => ({ ...quickFindQuery(""), enabled: searched() === "" }))
   const found = useTypedQuery(() => ({
     ...searchResultsQuery({ q: searched(), types: [...types].join(","), limit: 20 }),
@@ -40,9 +42,10 @@ const Picker = (props: {
   }))
   const projects = useQuery(() => projectsQuery)
   const hits = createMemo(() =>
-    searched() === ""
+    (searched() === ""
       ? (recents.data ?? NO_HITS).filter((hit) => types.has(hit.type))
-      : (found.data?.hits ?? NO_HITS),
+      : (found.data?.hits ?? NO_HITS)
+    ).filter((hit) => !linked.has(hit.entityId)),
   )
   let picked: PickedItem | null = null
   // The palette closes before it runs the row chosen: the answer waits for that row.

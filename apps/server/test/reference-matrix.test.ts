@@ -801,7 +801,8 @@ test("a moved target keeps every link and backlink", async () => {
     expect({ kind, size }).toEqual({ kind, size: listedBefore.get(kind)! })
   }
   const refs = await resolve(server.ownerCookie, [targets.event.id])
-  expect(refs[targets.event.id]!.href).toContain("2027-03-12")
+  // Its address names the event, not the day: a link kept from before the move opens it still.
+  expect(refs[targets.event.id]!.href).toBe(`/x/calendar/event/${targets.event.id}`)
   expect(await preview("Mx-h")).toContain("Aims")
 }, 120_000)
 

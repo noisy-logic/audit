@@ -183,7 +183,11 @@ const Panel = (props: PanelProps) => {
     ),
   )
   const streaming = () => state.turns.some((turn) => turn.answer?.status === "streaming")
-  const sendOptions = () => ({ context, open: kept(), replied: t("replied") })
+  const sendOptions = () => ({
+    context,
+    open: kept(),
+    replied: (gist: string) => (gist === "" ? t("replied") : t("repliedWith", { answer: gist })),
+  })
   const submit = () => {
     const text = draft().trim()
     if (text === "" || streaming()) return

@@ -151,6 +151,14 @@ export interface EventOccurrence {
   readonly links: ReadonlyArray<EventLink>
 }
 
+/** What a new event is scheduled for, with what the form fills in from it. */
+export interface ScheduleTarget extends EventLink {
+  /** A task's `engineering#34`; `null` for a doc, or when the person may not see its project. */
+  readonly ref: string | null
+  /** Its project, whose calendar the event goes to. */
+  readonly projectId: string | null
+}
+
 /** A task due in the window, as the calendar shows it beside the events. */
 export interface DueTask {
   readonly id: string

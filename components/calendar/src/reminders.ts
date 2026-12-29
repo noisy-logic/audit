@@ -196,7 +196,7 @@ export const createReminders = (
         itemId: data.eventId,
         title: notificationTitle(series?.title ?? ""),
         body: notificationBody(person.locale, "reminder", start),
-        path: `/?event=${data.eventId}&date=${data.startsAt.slice(0, 10)}`,
+        path: `/event/${data.eventId}`,
         groupKey: `event_reminder:${data.eventId}:${start.getTime()}:${data.minutesBefore}`,
       })
       await host.db.query(

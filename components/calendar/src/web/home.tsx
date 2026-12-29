@@ -45,7 +45,7 @@ const openOnClick = (navigate: (path: string) => void, path: string) => (event: 
 /** An event's row: its calendar's colour, its time, its title; opens it on the calendar. */
 const EventRow = (props: { readonly entry: CalendarEntry; readonly day: string }) => {
   const { context, t } = useCalendar()
-  const path = () => `/?event=${props.entry.occurrence?.eventId ?? ""}`
+  const path = () => `/event/${props.entry.occurrence?.eventId ?? ""}`
   // A timed event that began the day before has no start on this day: it reads as all day.
   const time = () =>
     props.entry.allDay || props.entry.startDate !== props.day
@@ -74,7 +74,7 @@ const Invitation = (props: {
   readonly onAnswer: (response: Answer) => void
 }) => {
   const { context, t } = useCalendar()
-  const path = () => `/?event=${props.event.eventId}`
+  const path = () => `/event/${props.event.eventId}`
   // Someone else's calendar, usually one the person does not list: no colour of its own.
   return (
     <li class="cal-home-invite">

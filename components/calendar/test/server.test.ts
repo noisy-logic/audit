@@ -470,6 +470,32 @@ describe("event links", () => {
     expect(await backlinkSources(owner, task.id)).not.toContain(eventId)
   })
 
+  test("scheduling for a task names it to a reader; a task one may not see gives nothing away", async () => {
+    const task = await as(owner)(
+      createTask.execute({ boardId: await boardOf(openProject), title: "Plan the launch" }),
+    )
+    const seen = await call(person("mia"), "GET", `/schedule/${task.id}`)
+    expect(seen.status).toBe(200)
+    expect(seen.body).toEqual({
+      kind: "task",
+      id: task.id,
+      title: "Plan the launch",
+      ref: expect.stringMatching(/#\d+$/),
+      projectId: openProject,
+    })
+
+    const secret = await as(owner)(
+      createTask.execute({ boardId: await boardOf(hiddenProject), title: "Vault plan" }),
+    )
+    const hidden = await call(person("bob"), "GET", `/schedule/${secret.id}`)
+    const missing = await call(person("bob"), "GET", `/schedule/${crypto.randomUUID()}`)
+    // The same answer as for an id that names nothing: not its title, its ref or its project.
+    expect(hidden).toEqual(missing)
+    expect(hidden.status).toBe(404)
+    expect(JSON.stringify(hidden.body)).not.toContain("Vault")
+    expect(JSON.stringify(hidden.body)).not.toContain(hiddenProject)
+  })
+
   test("items the viewer cannot read are left out, as if never linked", async () => {
     const secret = await as(owner)(
       createTask.execute({ boardId: await boardOf(hiddenProject), title: "Top secret" }),
@@ -636,10 +662,8 @@ describe("search, links and names", () => {
   const hits = async (q: string, types: string) =>
     (await searchAs(owner, q, types)).map((hit) => [hit.type, hit.url])
 
-  test("an event opens its details on its day, a calendar opens itself", async () => {
-    expect(await hits("Quokkaevent", "event")).toEqual([
-      ["event", `/x/calendar/?event=${eventId}&date=2026-03-01`],
-    ])
+  test("an event opens its own page, a calendar opens itself", async () => {
+    expect(await hits("Quokkaevent", "event")).toEqual([["event", `/x/calendar/event/${eventId}`]])
     expect(await hits("Quokkacal", "calendar")).toEqual([
       ["calendar", `/x/calendar/?calendar=${calendarId}`],
     ])

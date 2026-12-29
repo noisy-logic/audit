@@ -71,6 +71,16 @@ afterAll(async () => {
 test("a model server on the own network is reached only where the operator listed it", async () => {
   const good = await provider(listed.port!)
   const bad = await provider(unlisted.port!)
+  // Saving says it at once, naming the setting and the value to put in it.
+  const setting = `assistant=127.0.0.1:${unlisted.port}`
+  const views = await json<ReadonlyArray<{ id: string; status: string; lastTestError: string }>>(
+    await owner("GET", `${BASE}/admin/providers`),
+  )
+  expect(views.find((view) => view.id === good.id)?.status).toBe("untested")
+  const saved = views.find((view) => view.id === bad.id)
+  expect(saved?.status).toBe("failed")
+  expect(saved?.lastTestError).toContain("COMPONENT_PRIVATE_HOSTS")
+  expect(saved?.lastTestError).toContain(setting)
   const check = async (id: string) =>
     json<{ ok: boolean; message: string }>(
       await owner("POST", `${BASE}/admin/providers/${id}/test`),
@@ -78,6 +88,7 @@ test("a model server on the own network is reached only where the operator liste
   expect(await check(good.id)).toMatchObject({ ok: true, message: "OK" })
   const refused = await check(bad.id)
   expect(refused.ok).toBe(false)
+  expect(refused.message).toContain(setting)
   const before = model.prompts.length
   await check(bad.id)
   expect(model.prompts.length).toBe(before)

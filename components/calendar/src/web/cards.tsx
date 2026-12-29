@@ -3,6 +3,7 @@
  * doc's section and home show; they load this and the calendar's shared parts, nothing of the
  * calendar's page or its forms.
  */
+import { lazy } from "@audit/component-sdk/web"
 import { Button } from "@audit/kit/button"
 import { EmptyState } from "@audit/kit/empty"
 import { Skeleton } from "@audit/kit/skeleton"
@@ -53,14 +54,14 @@ export const EventCard = (props: { readonly event: EventOccurrence }) => {
     <a
       class="cal-card"
       aria-label={props.event.title}
-      href={context.href(`/?event=${props.event.eventId}`)}
+      href={context.href(`/event/${props.event.eventId}`)}
       style={{
         "--cal-color": useCalendar().calendar(props.event.calendarId)?.color ?? "var(--accent)",
       }}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return
         event.preventDefault()
-        context.navigate(`/?event=${props.event.eventId}`)
+        context.navigate(`/event/${props.event.eventId}`)
       }}
     >
       <span class="cal-card-bar" aria-hidden="true" />
@@ -88,7 +89,7 @@ export const EventEmbed = (props: { readonly id: string }) => {
 }
 
 /** The events a task or a doc is scheduled for, and a way to schedule another. */
-export const LinkedEvents = (props: { readonly on: "task" | "doc"; readonly id: string }) => {
+export const LinkedEvents = (props: { readonly id: string }) => {
   const { context, host, t } = useCalendar()
   const linked = createQuery(context, () => ({
     queryKey: [...keys.events, "linked", props.id] as const,
@@ -116,7 +117,11 @@ export const LinkedEvents = (props: { readonly on: "task" | "doc"; readonly id: 
         variant="ghost"
         icon={CalendarPlus}
         class="cal-add-row"
-        onClick={() => context.navigate(`/?new=1&link=${props.on}:${props.id}`)}
+        onClick={() =>
+          void context.overlay(
+            lazy(() => import("./schedule.tsx").then((module) => module.scheduleSlot(props.id))),
+          )
+        }
       >
         {t("scheduleEvent")}
       </Button>
