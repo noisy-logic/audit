@@ -393,6 +393,19 @@ test("the title and the agenda's toolbar fit on one row at 1440 px, with the cal
   expect(Math.abs((await middle(title)) - (await middle(today)))).toBeLessThan(4)
 })
 
+test("under forced colours the event form's date buttons keep an edge", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" })
+  await page.goto("/x/calendar/?view=agenda&date=2026-12-24")
+  await page.getByRole("button", { name: "New event", exact: true }).click()
+  const start = page.getByRole("button", { name: /^Start date, / })
+  await expect(start).toBeVisible()
+  await expect(start).toHaveCSS("outline-style", "solid")
+  await expect(page.getByRole("button", { name: /^End date, / })).toHaveCSS(
+    "outline-style",
+    "solid",
+  )
+})
+
 test("Go to a date moves the calendar to a date typed, or to the day picked in its month", async ({
   page,
 }) => {

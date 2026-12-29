@@ -227,6 +227,7 @@ const DateButton = (props: {
           id={props.id}
           type="button"
           class="cal-date-button"
+          data-edge=""
           aria-label={`${props.label}, ${formatDay(props.value, context.locale)}`}
         >
           {formatDay(props.value, context.locale, "medium")}
@@ -753,6 +754,7 @@ export const EventDialog = (props: {
                       <button
                         type="button"
                         class="cal-weekday-toggle"
+                        data-edge=""
                         aria-pressed={form.recurrence.weekdays.includes(day)}
                         onClick={() =>
                           setRecurrence({
