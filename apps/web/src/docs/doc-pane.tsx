@@ -51,6 +51,7 @@ import {
 import { fromStore, useOnline } from "../lib/reactive.ts"
 import { preloadEditor } from "../editor/index.ts"
 import { anchorOf, setPendingComment, setShownComment } from "./comments/comment-state.ts"
+import { holdPlace } from "./hold-place.ts"
 import { caretColour } from "@audit/web-core/editor/caret-colours"
 import { DailyNotePanel } from "./daily-note-panel.tsx"
 import { DocPropertiesPanel } from "./doc-properties.tsx"
@@ -472,7 +473,15 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
         // Not on the screen in this frame: the editor just took the saved text's place, or the
         // page is still loading. Scrolled now, it would count as shown and stay out of view.
         if (target !== undefined && target.getClientRects().length === 0) return show()
-        target?.scrollIntoView({ block: "start" })
+        if (target !== undefined) {
+          target.scrollIntoView({ block: "start" })
+          const scroller = target.closest("[data-doc-scroll]")
+          if (scroller !== null)
+            holdPlace(
+              target,
+              target.getBoundingClientRect().top - scroller.getBoundingClientRect().top,
+            )
+        }
         props.onHeadingShown?.()
       })
     }

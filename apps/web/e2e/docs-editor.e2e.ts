@@ -133,3 +133,54 @@ test("Alt+F10 moves to the formatting toolbar once; Escape and Tab give the text
   await page.keyboard.type("!")
   await expect(editor).toContainText("Format these words!")
 })
+
+test.describe("without the service worker, which would answer from what it stored", () => {
+  test.use({ serviceWorkers: "block" })
+
+  test("a place read in the saved text stays when the editor takes over, and a press there puts the caret there", async ({
+    page,
+  }) => {
+    const project = await createProject(page)
+    const doc = await createDoc(page, project.id, unique("Long note"))
+    const path = `/p/${project.slug}/docs/${doc.id}`
+    await page.goto(path)
+    const editor = page.locator(".ProseMirror").first()
+    await editor.click()
+    for (let line = 1; line <= 90; line++) {
+      await page.keyboard.type(`Line ${line} of it`)
+      await page.keyboard.press("Enter")
+    }
+    await page.keyboard.type("The end of it")
+    await expect
+      .poll(
+        async () => JSON.stringify(await api(page.request, "GET", `/api/docs/${doc.id}/text`)),
+        {
+          timeout: 20_000,
+        },
+      )
+      .toContain("The end of it")
+
+    // The editor's code held back: the saved text is read, and scrolled, first.
+    const arrive = Promise.withResolvers<void>()
+    await page.route("**/assets/collab-*.js", async (route) => {
+      await arrive.promise
+      await route.continue()
+    })
+    await page.reload()
+    const saved = page.locator("[data-doc-saved]").getByText("Line 60 of it", { exact: true })
+    await expect(saved).toHaveCount(1)
+    await saved.evaluate((element) => element.scrollIntoView({ block: "center" }))
+    await page.waitForTimeout(500)
+    const before = (await saved.boundingBox())!
+    await saved.click({ position: { x: 5, y: before.height / 2 } })
+    arrive.resolve()
+    const line = editor.getByText("Line 60 of it", { exact: true })
+    await expect(line).toBeInViewport()
+    await expect(editor).toBeFocused()
+    await page.waitForTimeout(500)
+    expect(Math.abs((await line.boundingBox())!.y - before.y)).toBeLessThanOrEqual(2)
+    await page.keyboard.press("Home")
+    await page.keyboard.type("Here: ")
+    await expect(editor.getByText("Here: Line 60 of it", { exact: true })).toBeInViewport()
+  })
+})

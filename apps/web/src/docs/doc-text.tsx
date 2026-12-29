@@ -51,6 +51,7 @@ import {
   type CollabEditorProps,
 } from "../editor/index.ts"
 import { createIdleStart } from "../lib/reactive.ts"
+import { keepPlaceIn, pointIn, textBlocks } from "./hold-place.ts"
 
 export interface DocTextProps {
   readonly docId: DocId
@@ -78,8 +79,8 @@ export interface DocTextProps {
 }
 
 /** The doc's saved text, read-only, for someone who only reads, until its live copy is drawn. */
-const SavedText = (props: { text: unknown }) => (
-  <div data-doc-saved="" role="document">
+const SavedText = (props: { text: unknown; ref: (element: HTMLElement) => void }) => (
+  <div data-doc-saved="" role="document" ref={props.ref}>
     <RichTextView doc={props.text} />
   </div>
 )
@@ -94,6 +95,7 @@ const DocReader = (props: {
   onChange: () => void
 }) => {
   const fragment = props.ydoc.getXmlFragment(TEXT_FIELD)
+  let savedElement: HTMLElement | undefined
   // Bumped a moment after a change to the text, so a burst of edits redraws once.
   const [version, setVersion] = createSignal(0)
   const json = createMemo(() => {
@@ -119,17 +121,21 @@ const DocReader = (props: {
       when={props.synced() || fragment.length > 0}
       fallback={
         <Show when={props.saved()} fallback={<SkeletonText lines={6} />}>
-          {(text) => <SavedText text={text()} />}
+          {(text) => <SavedText text={text()} ref={(element) => (savedElement = element)} />}
         </Show>
       }
     >
       <div
         data-doc-reader=""
-        ref={(element) =>
+        ref={(element) => {
+          // Drawn in the saved text's place, which is still there.
+          const keep = savedElement?.isConnected === true ? keepPlaceIn(savedElement) : undefined
+          savedElement = undefined
+          if (keep !== undefined) queueMicrotask(() => keep(element))
           requestAnimationFrame(() =>
             props.onSurface(element.querySelector<HTMLElement>(".rich-text") ?? element),
           )
-        }
+        }}
       >
         <RichTextView doc={json()} linkCards />
       </div>
@@ -199,8 +205,8 @@ export const DocText = (props: DocTextProps) => {
           liveAtStart || folded,
         )
         let savedElement: HTMLElement | undefined
-        // Where the person pressed on the saved text, from its top left, until they press elsewhere.
-        let point: { readonly x: number; readonly y: number } | undefined
+        // Where the person pressed on the saved text, until they press elsewhere.
+        let point: ReturnType<typeof pointIn>
         // Letters typed after that press were meant for the text: they run none of the page's
         // shortcuts on the doc's scroller (`g h` would leave the page).
         let release: (() => void) | undefined
@@ -230,8 +236,10 @@ export const DocText = (props: DocTextProps) => {
             holder === null ||
             holder === document.body ||
             (savedElement !== undefined && holder.contains(savedElement))
+          const keep = savedElement === undefined ? undefined : keepPlaceIn(savedElement)
           setTookOver(true)
           announce(ready)
+          if (keep !== undefined) queueMicrotask(() => ready.isDestroyed || keep(ready.view.dom))
           if (!pressed || !props.canWrite || props.reading) {
             releaseKeys()
             return
@@ -246,11 +254,11 @@ export const DocText = (props: DocTextProps) => {
               requestAnimationFrame(place)
               return
             }
-            const box = ready.view.dom.getBoundingClientRect()
-            const position = ready.view.posAtCoords({
-              left: box.left + point.x,
-              top: box.top + point.y,
-            })
+            const box = textBlocks(ready.view.dom)[point.block]?.getBoundingClientRect()
+            const position =
+              box === undefined
+                ? null
+                : ready.view.posAtCoords({ left: box.left + point.x, top: box.top + point.y })
             // At once: TipTap's own focus waits a frame, and keys typed until then go nowhere.
             ready.view.focus()
             if (position !== null) ready.commands.setTextSelection(position.pos)
@@ -272,11 +280,8 @@ export const DocText = (props: DocTextProps) => {
                 }}
                 data-doc-saved=""
                 onPointerDown={(event) => {
-                  const box = (
-                    savedElement?.querySelector(".rich-text") ?? savedElement
-                  )?.getBoundingClientRect()
-                  if (box === undefined) return
-                  point = { x: event.clientX - box.left, y: event.clientY - box.top }
+                  if (savedElement === undefined) return
+                  point = pointIn(savedElement, event.clientX, event.clientY)
                   release ??= holdTyping()
                   document.addEventListener("pointerdown", pressAway, true)
                   wake()
