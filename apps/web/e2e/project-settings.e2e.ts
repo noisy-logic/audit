@@ -195,6 +195,33 @@ test("a person given less than the workspace gives them is told their role adds 
   ).toHaveCount(1)
 })
 
+test("settings read again leave the row someone is typing in", async ({ page }) => {
+  const project = await api<{ id: string; slug: string; defaultBoardId: string }>(
+    page.request,
+    "POST",
+    "/api/projects",
+    { name: unique("Read again") },
+  )
+  await page.goto(`/p/${project.slug}/settings`)
+  const name = page.getByLabel(/^Name of column 1 \(Backlog\)$/)
+  await name.click()
+  await page.keyboard.press("End")
+  await page.keyboard.type(" and ide")
+  // Someone adds a column meanwhile: the list is read again.
+  const listed = page.waitForResponse((response) =>
+    response.url().endsWith(`/projects/${project.id}/boards`),
+  )
+  await api(page.request, "POST", `/api/boards/${project.defaultBoardId}/columns`, {
+    name: "Someone's",
+    category: "todo",
+  })
+  await listed
+  await expect(page.getByLabel(/\(Someone's\)$/)).toBeVisible()
+  await expect(name).toBeFocused()
+  await page.keyboard.type("as")
+  await expect(name).toHaveValue("Backlog and ideas")
+})
+
 test("moving a column keeps the focus on its button and says where it went", async ({ page }) => {
   const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
     name: unique("Columns project"),

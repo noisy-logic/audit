@@ -18,6 +18,7 @@ import Plus from "lucide-solid/icons/plus"
 import { createSignal, createUniqueId, For, Show } from "solid-js"
 import { useProject } from "../projects/project-context.tsx"
 import { applyChange } from "./frame.tsx"
+import { holdFocus } from "../lib/hold-focus.ts"
 
 /** The roles a person or team may get on a board, weakest first. */
 export const roleOptions = (): ReadonlyArray<{
@@ -36,9 +37,8 @@ export const roleOptions = (): ReadonlyArray<{
  * dialog has given its focus back. A table is named by its caption; stacked on a phone it is a
  * list named by its label.
  */
-export const focusInRow = (table: string, name: string) => {
-  let tries = 30
-  const attempt = () => {
+export const focusInRow = (table: string, name: string) =>
+  holdFocus(() => {
     const container = [...document.querySelectorAll<HTMLElement>("table, ul")].find(
       (candidate) =>
         (candidate instanceof HTMLTableElement
@@ -48,14 +48,10 @@ export const focusInRow = (table: string, name: string) => {
     const row = [...(container?.querySelectorAll<HTMLElement>("tr, li") ?? [])].find(
       (candidate) => candidate.textContent?.includes(name) === true,
     )
-    const control = row?.querySelector<HTMLElement>(
+    return row?.querySelector<HTMLElement>(
       "button:not([disabled]), input:not([disabled]), [role=switch]",
     )
-    if (control !== null && control !== undefined) control.focus()
-    else if (tries-- > 0) requestAnimationFrame(attempt)
-  }
-  requestAnimationFrame(() => requestAnimationFrame(attempt))
-}
+  })
 
 /** The name of a new or renamed board, with its own Save. */
 const NameDialog = (props: {

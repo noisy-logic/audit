@@ -22,6 +22,7 @@ import {
   Suspense,
   type Accessor,
 } from "solid-js"
+import { holdFocus } from "../lib/hold-focus.ts"
 import { lazy } from "../lib/lazy.ts"
 import { useOnline } from "../lib/reactive.ts"
 import { projectRights, ProjectSkeleton, useProject } from "../projects/project-context.tsx"
@@ -49,9 +50,6 @@ const PageViewers = lazy(() =>
   import("./presence.tsx").then((module) => ({ default: module.PageViewers })),
 )
 
-/** How long the switch of a board just picked takes the focus: while its screen is being drawn. */
-const SWITCH_FOCUS_MS = 2_000
-
 export interface BoardPageProps {
   readonly search: Accessor<BoardSearch>
   /** Changes the address: filters, the open task, the new-task request. */
@@ -65,9 +63,6 @@ export const BoardPage = (props: BoardPageProps) => {
   const [openTitle, setOpenTitle] = createSignal<string>()
   const [boardTitle, setBoardTitle] = createSignal<string>()
   usePageTitle(() => openTitle() ?? boardTitle() ?? t`${project().name!} board`)
-  // A board picked in the switch: the next board's switch takes the focus, since the screen and
-  // its top bar are drawn again for it.
-  const switched = { until: 0 }
   return (
     <Show
       when={props.search().board ?? project().defaultBoardId}
@@ -93,7 +88,6 @@ export const BoardPage = (props: BoardPageProps) => {
               boardId={boardId as BoardId}
               onTitle={setOpenTitle}
               onBoardTitle={setBoardTitle}
-              switched={switched}
             />
           </StayShown>
         </Suspense>
@@ -113,7 +107,6 @@ const BoardScreen = (
       onTitle: (title: string | undefined) => void
       /** Names the board for the tab and the heading, once the project has several. */
       onBoardTitle: (title: string | undefined) => void
-      switched: { until: number }
     },
 ) => {
   const online = useOnline()
@@ -154,8 +147,15 @@ const BoardScreen = (
   const switchTo = (board: string) => {
     const name = boards.data?.find((candidate) => candidate.id === board)?.name
     if (name !== undefined) announce(t`${name} board`)
-    props.switched.until = performance.now() + SWITCH_FOCUS_MS
     props.setSearch(board === props.project.defaultBoardId ? {} : { board })
+    // The screen and its top bar are drawn again for the board picked: its switch takes the focus
+    // the menu would have given back to the one that is gone. The phone's and the trail's are both
+    // there, one of them hidden.
+    holdFocus(() =>
+      [...document.querySelectorAll<HTMLElement>("[data-board-switch]")].find(
+        (element) => element.getClientRects().length > 0,
+      ),
+    )
   }
   const selection = createBoardSelection({ key: props.boardId }, data)
   const reorder = createBoardReorder(data, selection)
@@ -209,12 +209,7 @@ const BoardScreen = (
     after: () =>
       boardName() === undefined ? undefined : (
         <Suspense>
-          <BoardSwitch
-            projectId={props.project.id}
-            current={props.boardId}
-            focus={props.switched}
-            onChange={switchTo}
-          />
+          <BoardSwitch projectId={props.project.id} current={props.boardId} onChange={switchTo} />
         </Suspense>
       ),
     phoneTitle: () => (
@@ -227,7 +222,6 @@ const BoardScreen = (
           projectId={props.project.id}
           current={props.boardId}
           title={props.project.name!}
-          focus={props.switched}
           onChange={switchTo}
         />
       </Suspense>

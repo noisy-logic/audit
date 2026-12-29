@@ -40,6 +40,8 @@ import { SchemaSettingsForm } from "../store/schema-form.tsx"
 import { roleName } from "../admin/people-shared.tsx"
 import { Allowed, applyChange, SettingsScreen, usePending } from "./frame.tsx"
 import { BoardPicker, BoardsSection, focusInRow, roleOptions } from "./project-boards.tsx"
+import { EachById } from "../lib/each-by-id.tsx"
+import { holdFocus } from "../lib/hold-focus.ts"
 
 /** The lead's picker value for "no lead". */
 const NO_LEAD = "none"
@@ -562,7 +564,7 @@ const ColumnsSection = () => {
     ])
   const move = (column: BoardColumn, by: -1 | 1) => {
     const all = columns()
-    const index = all.indexOf(column)
+    const index = all.findIndex((other) => other.id === column.id)
     // Moving up puts it after the column two before; moving down, after the next one.
     const after = by === -1 ? (all[index - 2]?.id ?? null) : (all[index + 1]?.id ?? null)
     const position = index + by + 1
@@ -577,13 +579,12 @@ const ColumnsSection = () => {
       t`${column.name} moved to position ${position} of ${all.length}`,
     ).then((moved) => {
       if (!moved) return
-      // The rows are drawn again: the focus stays on the moved column's same button, or on its
-      // other one at the edge.
-      requestAnimationFrame(() => {
+      // On the moved column's same button, or on its other one at the edge.
+      holdFocus(() => {
         const row = document.querySelector<HTMLElement>(`[data-column-id="${column.id}"]`)
         const buttons = [...(row?.querySelectorAll<HTMLButtonElement>("[data-move]") ?? [])]
         const same = buttons.find((button) => button.dataset["move"] === String(by))
-        ;(same?.disabled === false ? same : buttons.find((button) => !button.disabled))?.focus()
+        return same?.disabled === false ? same : buttons.find((button) => !button.disabled)
       })
     })
   }
@@ -625,52 +626,52 @@ const ColumnsSection = () => {
       }
     >
       <BoardPicker boards={boards.data ?? []} value={board()?.id} onChange={setChosen} />
-      <For each={columns()}>
+      <EachById each={columns()}>
         {(column, index) => (
-          <div data-column-id={column.id} class="flex flex-wrap items-center gap-2 px-4 py-2">
+          <div data-column-id={column().id} class="flex flex-wrap items-center gap-2 px-4 py-2">
             <Input
-              aria-label={t`Name of column ${index() + 1} (${column.name})`}
+              aria-label={t`Name of column ${index() + 1} (${column().name})`}
               class="min-w-0 flex-1 sm:max-w-64"
-              value={column.name}
+              value={column().name}
               maxLength={120}
               onChange={(event) => {
                 const next = event.currentTarget.value.trim()
-                if (next !== "" && next !== column.name) change(column, { name: next })
+                if (next !== "" && next !== column().name) change(column(), { name: next })
               }}
             />
             <Select
-              label={t`Kind of ${column.name}`}
+              label={t`Kind of ${column().name}`}
               hideLabel
               class="w-40"
-              value={column.category}
+              value={column().category}
               options={categoryOptions()}
-              onChange={(value) => change(column, { category: value as ColumnCategory })}
+              onChange={(value) => change(column(), { category: value as ColumnCategory })}
             />
             <span class="ms-auto flex items-center gap-1">
               <IconButton
                 icon={ArrowUp}
-                label={t`Move ${column.name} left`}
+                label={t`Move ${column().name} left`}
                 data-move="-1"
                 disabled={index() === 0}
-                onClick={() => move(column, -1)}
+                onClick={() => move(column(), -1)}
               />
               <IconButton
                 icon={ArrowDown}
-                label={t`Move ${column.name} right`}
+                label={t`Move ${column().name} right`}
                 data-move="1"
                 disabled={index() === columns().length - 1}
-                onClick={() => move(column, 1)}
+                onClick={() => move(column(), 1)}
               />
               <IconButton
                 icon={Trash}
-                label={t`Delete ${column.name}`}
+                label={t`Delete ${column().name}`}
                 disabled={columns().length === 1}
-                onClick={() => setRemoving(column)}
+                onClick={() => setRemoving(column())}
               />
             </span>
           </div>
         )}
-      </For>
+      </EachById>
       <ConfirmDialog
         open={removing() !== null}
         onOpenChange={(open) => {
@@ -769,13 +770,13 @@ const LabelsSection = () => {
     ).then((added) => {
       if (!added) return
       // Its name takes the focus, chosen, ready to be typed over.
-      requestAnimationFrame(() => {
-        const field = [
-          ...document.querySelectorAll<HTMLInputElement>("input[data-label-name]"),
-        ].find((input) => input.value === name)
-        field?.focus()
-        field?.select()
-      })
+      holdFocus(
+        () =>
+          [...document.querySelectorAll<HTMLInputElement>("input[data-label-name]")].find(
+            (input) => input.value === name,
+          ),
+        (field) => (field as HTMLInputElement).select(),
+      )
     })
   }
 
@@ -789,7 +790,7 @@ const LabelsSection = () => {
         </Button>
       }
     >
-      <For
+      <EachById
         each={labels.data}
         fallback={<p class="px-4 py-3 text-sm text-fg-subtle">{t`No labels yet.`}</p>}
       >
@@ -797,31 +798,31 @@ const LabelsSection = () => {
           <div class="flex items-center gap-2 px-4 py-2">
             <input
               type="color"
-              aria-label={t`Colour of ${label.name}`}
+              aria-label={t`Colour of ${label().name}`}
               class="h-9 w-11 shrink-0 cursor-pointer rounded-md ring-1 ring-line"
-              value={label.color}
-              onChange={(event) => change(label, { color: event.currentTarget.value })}
+              value={label().color}
+              onChange={(event) => change(label(), { color: event.currentTarget.value })}
             />
             <Input
-              aria-label={t`Name of the label ${label.name}`}
+              aria-label={t`Name of the label ${label().name}`}
               data-label-name=""
               class="min-w-0 flex-1 sm:max-w-64"
-              value={label.name}
+              value={label().name}
               maxLength={120}
               onChange={(event) => {
                 const next = event.currentTarget.value.trim()
-                if (next !== "" && next !== label.name) change(label, { name: next })
+                if (next !== "" && next !== label().name) change(label(), { name: next })
               }}
             />
             <IconButton
               class="ms-auto"
               icon={Trash}
-              label={t`Delete ${label.name}`}
-              onClick={() => setRemoving(label)}
+              label={t`Delete ${label().name}`}
+              onClick={() => setRemoving(label())}
             />
           </div>
         )}
-      </For>
+      </EachById>
       <ConfirmDialog
         open={removing() !== null}
         onOpenChange={(open) => {

@@ -3514,7 +3514,7 @@ msgstr "Collapse the sidebar"
 #~ msgid "Colour"
 #~ msgstr "Colour"
 
-#. placeholder {0}: label.name
+#. placeholder {0}: label().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Colour of {0}"
 msgstr "Colour of {0}"
@@ -4512,8 +4512,8 @@ msgstr "Delete “{name}”?"
 msgid "Delete “{title}”?"
 msgstr "Delete “{title}”?"
 
-#. placeholder {0}: column.name
-#. placeholder {0}: label.name
+#. placeholder {0}: column().name
+#. placeholder {0}: label().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Delete {0}"
 msgstr "Delete {0}"
@@ -7301,7 +7301,7 @@ msgstr "Keyboard shortcuts"
 msgid "Kind"
 msgstr "Kind"
 
-#. placeholder {0}: column.name
+#. placeholder {0}: column().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Kind of {0}"
 msgstr "Kind of {0}"
@@ -8339,12 +8339,12 @@ msgstr "Move"
 #~ msgid "Move {0} down"
 #~ msgstr "Move {0} down"
 
-#. placeholder {0}: column.name
+#. placeholder {0}: column().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Move {0} left"
 msgstr "Move {0} left"
 
-#. placeholder {0}: column.name
+#. placeholder {0}: column().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Move {0} right"
 msgstr "Move {0} right"
@@ -8588,12 +8588,12 @@ msgstr "Name"
 #~ msgstr "Name for a new passkey (optional)"
 
 #. placeholder {0}: index() + 1
-#. placeholder {1}: column.name
+#. placeholder {1}: column().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Name of column {0} ({1})"
 msgstr "Name of column {0} ({1})"
 
-#. placeholder {0}: label.name
+#. placeholder {0}: label().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Name of the label {0}"
 msgstr "Name of the label {0}"

@@ -3514,7 +3514,7 @@ msgstr "Contraer la barra lateral"
 #~ msgid "Colour"
 #~ msgstr "Color"
 
-#. placeholder {0}: label.name
+#. placeholder {0}: label().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Colour of {0}"
 msgstr "Color de {0}"
@@ -4512,8 +4512,8 @@ msgstr "¿Eliminar «{name}»?"
 msgid "Delete “{title}”?"
 msgstr "¿Eliminar “{title}”?"
 
-#. placeholder {0}: column.name
-#. placeholder {0}: label.name
+#. placeholder {0}: column().name
+#. placeholder {0}: label().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Delete {0}"
 msgstr "Eliminar {0}"
@@ -7297,7 +7297,7 @@ msgstr "Atajos de teclado"
 msgid "Kind"
 msgstr "Tipo"
 
-#. placeholder {0}: column.name
+#. placeholder {0}: column().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Kind of {0}"
 msgstr "Tipo de {0}"
@@ -8335,12 +8335,12 @@ msgstr "Mover"
 #~ msgid "Move {0} down"
 #~ msgstr "Mover {0} hacia abajo"
 
-#. placeholder {0}: column.name
+#. placeholder {0}: column().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Move {0} left"
 msgstr "Mover {0} a la izquierda"
 
-#. placeholder {0}: column.name
+#. placeholder {0}: column().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Move {0} right"
 msgstr "Mover {0} a la derecha"
@@ -8584,12 +8584,12 @@ msgstr "Nombre"
 #~ msgstr "Nombre de la nueva clave de acceso (opcional)"
 
 #. placeholder {0}: index() + 1
-#. placeholder {1}: column.name
+#. placeholder {1}: column().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Name of column {0} ({1})"
 msgstr "Nombre de la columna {0} ({1})"
 
-#. placeholder {0}: label.name
+#. placeholder {0}: label().name
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Name of the label {0}"
 msgstr "Nombre de la etiqueta {0}"
