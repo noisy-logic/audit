@@ -12,6 +12,7 @@ import { For, Show } from "solid-js"
 import type { EventOccurrence } from "../types.ts"
 import { keys } from "./api.ts"
 import { createQuery, fetchEvent, fetchLinked, useCalendar } from "./app.tsx"
+import type { CalendarHost } from "./host.ts"
 import { addDays, allDayDate } from "./dates.ts"
 import { formatDay, formatTime } from "./format.ts"
 
@@ -88,14 +89,20 @@ export const EventEmbed = (props: { readonly id: string }) => {
   )
 }
 
+/**
+ * Made here, not in the part: the cache keeps a query's last options, and a `queryFn` made in the
+ * part would keep the page it was on (a whole doc with its editor) after it left.
+ */
+const linkedQuery = (host: CalendarHost, id: string) => ({
+  queryKey: [...keys.events, "linked", id] as const,
+  queryFn: () => fetchLinked(host, id),
+  staleTime: 10_000,
+})
+
 /** The events a task or a doc is scheduled for, and a way to schedule another. */
 export const LinkedEvents = (props: { readonly id: string }) => {
   const { context, host, t } = useCalendar()
-  const linked = createQuery(context, () => ({
-    queryKey: [...keys.events, "linked", props.id] as const,
-    queryFn: () => fetchLinked(host, props.id),
-    staleTime: 10_000,
-  }))
+  const linked = createQuery(context, () => linkedQuery(host, props.id))
   return (
     <div class="cal-section">
       <Show when={!linked().isPending} fallback={<Skeleton class="h-9 w-full" />}>
