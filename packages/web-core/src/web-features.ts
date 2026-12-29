@@ -26,6 +26,7 @@ import { type FeatureNavEntry, registerFeatureEntries } from "./navigation.ts"
 import { type FeatureCommand, registerFeatureCommands } from "./palette/commands.ts"
 import { type RealtimeFeature, registerRealtimeFeature } from "./realtime/cache.ts"
 import { registerShortcut, type Shortcut } from "./shortcuts/keys.ts"
+import { type FeatureTaskMarks, registerTaskMarks } from "./tasks/marks.ts"
 import { registerTaskViews } from "./tasks/queries.ts"
 
 export interface WebFeature {
@@ -53,6 +54,8 @@ export interface WebFeature {
   readonly shortcuts?: ReadonlyArray<Shortcut>
   /** The doc editor's slash commands. */
   readonly slashCommands?: ReadonlyArray<FeatureSlashCommand>
+  /** Signs on tasks' cards. */
+  readonly taskMarks?: ReadonlyArray<FeatureTaskMarks>
 }
 
 const registered = new Map<string, () => void>()
@@ -73,6 +76,7 @@ export const registerWebFeature = (feature: WebFeature): (() => void) => {
     registerFeatureCommands(feature.commands ?? []),
     ...(feature.shortcuts ?? []).map(registerShortcut),
     registerFeatureSlashCommands(feature.slashCommands ?? []),
+    registerTaskMarks(feature.taskMarks ?? []),
   ]
   let done = false
   const release = () => {

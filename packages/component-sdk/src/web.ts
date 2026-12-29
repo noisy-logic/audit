@@ -23,6 +23,45 @@ export interface Readable<T> {
   readonly subscribe: (listener: () => void) => () => void
 }
 
+/** The icons a task mark may show; the app draws them, so a mark costs the board no download. */
+export const TASK_MARK_ICONS = [
+  "circle-dot",
+  "circle-check",
+  "circle-x",
+  "git-pull-request",
+  "git-pull-request-draft",
+  "git-pull-request-closed",
+  "git-merge",
+  "pause",
+  "triangle-alert",
+  "clock",
+  "link",
+] as const
+export type TaskMarkIcon = (typeof TASK_MARK_ICONS)[number]
+
+/**
+ * A small sign on a task's card (the board, My tasks) and row (the task list): an icon in the
+ * card's quiet colour, tinted by `tone`, with `label` read out and shown on hover. The icon alone
+ * must tell states apart: the tint is never the only difference.
+ */
+export interface TaskMark {
+  readonly icon: TaskMarkIcon
+  /** What it says, in the reader's language: `Pull request merged`. At most 120 characters. */
+  readonly label: string
+  /** `neutral` without one. */
+  readonly tone?: "neutral" | "info" | "success" | "warning" | "danger"
+}
+
+/**
+ * The marks of the tasks in `taskIds`, at most 100 of them: those whose cards are in view, or
+ * about to be. Followed while the cards are; a task without a mark is left out of the map. Patch
+ * it as things change (on `onRealtime`); the app redraws only the cards whose marks changed.
+ */
+export type TaskMarks = (
+  context: WebContext,
+  taskIds: ReadonlyArray<string>,
+) => Readable<ReadonlyMap<string, TaskMark>>
+
 /** What a mounted slot gives back to the host. */
 export interface Mounted<P> {
   /** The same place shows other props; without it the host mounts again. */
@@ -150,6 +189,70 @@ export interface RichTextHost {
   readonly view: (element: HTMLElement, props: RichTextViewProps) => Mounted<RichTextViewProps>
 }
 
+/** The colour a link card's status takes. */
+export type LinkTone = "open" | "progress" | "done" | "closed" | "draft" | "danger" | "neutral"
+
+/**
+ * A card its server's link provider resolved, as one reader sees it: the component's own words
+ * (`kind`, the status label, field labels) already in the reader's language, texts cut and
+ * cleaned, avatars through the server.
+ */
+export interface LinkCardData {
+  readonly kind: string
+  readonly title: string
+  readonly subtitle?: string
+  readonly url: string
+  readonly icon?: string
+  readonly status?: { readonly label: string; readonly tone: LinkTone }
+  readonly people?: ReadonlyArray<{
+    readonly name: string
+    readonly avatarUrl?: string
+    readonly role?: string
+  }>
+  readonly labels?: ReadonlyArray<{ readonly name: string; readonly color?: string }>
+  readonly fields?: ReadonlyArray<{ readonly label: string; readonly value: string }>
+  readonly updatedAt?: string
+}
+
+/**
+ * What one reader may know of an address: its card, nothing (it may not exist, or they may not
+ * see it: the two look the same), or that they must first connect an account on `path`, one of
+ * the component's pages.
+ */
+export type LinkView =
+  | { readonly state: "visible"; readonly card: LinkCardData }
+  | { readonly state: "hidden" }
+  | { readonly state: "connect"; readonly label: string; readonly path: string }
+
+/** An address one of its providers recognises: its stored key and what the reader may see. */
+export interface LinkPreview {
+  readonly url: string
+  /** `<component id>:<link id>:<the provider's own key>`. */
+  readonly key: string
+  readonly view: LinkView
+}
+
+/**
+ * Its own link providers, as the signed-in person sees them, through the host: the same answers,
+ * caches and per-person limits as the app's cards. A provider's keys changing (its server calls
+ * `host.links.invalidate`) arrive as `links.changed` with `{ keys }` on `onRealtime`.
+ */
+export interface ComponentLinks {
+  /** What the person may see of up to 20 addresses; addresses of other components are left out. */
+  readonly preview: (addresses: ReadonlyArray<string>) => Promise<ReadonlyArray<LinkPreview>>
+  /** Its provider `link`'s `search` for `query`; only cards the person may see. */
+  readonly search: (
+    link: string,
+    query: string,
+    limit?: number,
+  ) => Promise<
+    ReadonlyArray<{ readonly url: string; readonly key: string; readonly card: LinkCardData }>
+  >
+}
+
+/** The realtime topic on which the host says which of its keys to ask for again. */
+export const LINKS_CHANGED = "links.changed"
+
 /** Everything the host offers a component's web code; one per component. */
 export interface WebContext {
   readonly componentId: string
@@ -199,6 +302,8 @@ export interface WebContext {
   readonly availability: Readable<unknown>
   /** The app's rich text editor and reader, loaded when first drawn. */
   readonly richText: RichTextHost
+  /** Its link providers' cards and search, as the person sees them. */
+  readonly links: ComponentLinks
 }
 
 // The props of each place.
@@ -242,10 +347,19 @@ export interface SectionProps {
   readonly projectId: string | null
 }
 
-/** A link it recognises (`contributes.links` with `card`), drawn as a card. */
+/**
+ * An address it recognises (`contributes.links` with `card`), drawn by the component for every
+ * answer: a card, a neutral line when the reader may not see it (the same whether it exists or
+ * not), or the offer to connect an account. `inline` is the compact form of short texts (comments,
+ * messages); `card` the full one under a description or a doc. A new answer (the thing changed, or
+ * what the reader may see did) comes as an update.
+ */
 export interface LinkCardProps {
   readonly link: string
   readonly url: string
+  readonly key: string
+  readonly view: LinkView
+  readonly variant: "card" | "inline"
 }
 
 export interface SignInProps {
@@ -313,6 +427,8 @@ export interface ComponentWeb {
   readonly sideViews?: Readonly<Record<string, SlotSource<SideViewProps>>>
   /** By view id (`contributes.projectViews`). */
   readonly projectViews?: Readonly<Record<string, SlotSource<ProjectViewProps>>>
+  /** Signs on tasks' cards, by id (`contributes.taskMarks`). */
+  readonly taskMarks?: Readonly<Record<string, TaskMarks>>
   /** The count beside a navigation entry, by its page (`navigation` with `badge`). */
   readonly badges?: Readonly<Record<string, (context: WebContext) => Readable<number>>>
   /** By command id (`contributes.commands`); shortcuts run commands too. */

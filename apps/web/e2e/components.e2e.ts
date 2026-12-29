@@ -160,6 +160,177 @@ test("a component that throws shows a readable failure with a retry", async ({ p
   await expect(sidebarEntry(page)).toBeVisible()
 })
 
+/** A project with `count` tasks, made through the API; the last ones are assigned to `assignee`. */
+const projectWithTasks = async (page: Page, name: string, count: number, assignee?: string) => {
+  const project = await api<{ id: string; slug: string; defaultBoardId: string }>(
+    page.request,
+    "POST",
+    "/api/projects",
+    { name: unique(name) },
+  )
+  for (let start = 0; start < count; start += 25) {
+    await Promise.all(
+      Array.from({ length: Math.min(25, count - start) }, (_, index) =>
+        api(page.request, "POST", `/api/boards/${project.defaultBoardId}/tasks`, {
+          title: `${name} ${start + index}`,
+          ...(assignee === undefined ? {} : { assignees: [assignee] }),
+        }),
+      ),
+    )
+  }
+  return project
+}
+
+const marksAsked = (page: Page) =>
+  api<{ calls: number; tasks: number; largest: number }>(
+    page.request,
+    "GET",
+    "/api/components/probe/marks/asked",
+  )
+
+test("its marks show on cards in the board, My tasks and the task list, read out, and change live", async ({
+  page,
+}) => {
+  const me = await api<{ id: string }>(page.request, "GET", "/api/components/probe/me")
+  const project = await projectWithTasks(page, "Marked", 3, me.id)
+  const marks = page.locator('[data-task-mark="probe:status"]')
+
+  await page.goto(`/p/${project.slug}/board`)
+  const card = page.getByRole("listitem").filter({ hasText: "Marked 0" })
+  const first = card.locator('[data-task-mark="probe:status"]')
+  await expect(first).toHaveAttribute("title", /^Probe mark \d+$/)
+  const before = Number(((await first.getAttribute("title")) ?? "").split(" ").at(-1))
+  // Read out with the card, not only drawn.
+  await expect(card).toContainText(`Probe mark ${before}`)
+  await expect(marks).toHaveCount(3)
+
+  // A realtime push from its server changes the marks in place.
+  await post(page, "/api/components/probe/marks/next")
+  await expect(first).toHaveAttribute("title", `Probe mark ${before + 1}`)
+  await expect(card).toContainText(`Probe mark ${before + 1}`)
+
+  await page.goto(`/p/${project.slug}/list`)
+  await expect(
+    page
+      .getByRole("row")
+      .filter({ hasText: "Marked 1" })
+      .locator('[data-task-mark="probe:status"]'),
+  ).toHaveAttribute("title", `Probe mark ${before + 1}`)
+
+  await page.goto("/my-tasks")
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: "Marked 2" })
+      .locator('[data-task-mark="probe:status"]'),
+  ).toHaveAttribute("title", `Probe mark ${before + 1}`)
+
+  // Turned off, its marks go with it.
+  await page.goto(`/p/${project.slug}/board`)
+  await expect(marks).toHaveCount(3)
+  await turnOff(page.request, "probe")
+  await expect(marks).toHaveCount(0)
+})
+
+test("marks on a board of 2,000 cards are asked only for the cards in view and cost no visible time at 4x CPU", async ({
+  page,
+}) => {
+  test.setTimeout(400_000)
+  const project = await projectWithTasks(page, "Weighed", 2000)
+  const backlog = page.getByRole("region", { name: "Backlog", exact: true })
+
+  interface Run {
+    readonly p95: number
+    readonly long: number
+    readonly busyMs: number
+  }
+  /**
+   * While the column scrolls through its cards at a quarter of the CPU's speed: the frames' times
+   * and how long the page's main thread was busy.
+   */
+  const scrollFrames = async (): Promise<Run> => {
+    await page.goto(`/p/${project.slug}/board`)
+    await expect(backlog.locator("[data-card-title]").first()).toBeVisible()
+    await page.waitForTimeout(500)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send("Performance.enable")
+    const busy = async () =>
+      (await cdp.send("Performance.getMetrics")).metrics.find(
+        (metric) => metric.name === "TaskDuration",
+      )?.value ?? 0
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
+    const busyBefore = await busy()
+    await page.evaluate(() => {
+      const frames: Array<number> = []
+      ;(window as unknown as { frames_: Array<number> }).frames_ = frames
+      let last = performance.now()
+      const tick = (now: number) => {
+        frames.push(now - last)
+        last = now
+        if (frames.length < 5000) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    await backlog.locator("[data-card-title]").first().hover()
+    for (let turn = 0; turn < 30; turn++) {
+      await page.mouse.wheel(0, 600)
+      await page.waitForTimeout(60)
+    }
+    await page.waitForTimeout(800)
+    const frames = await page.evaluate(() =>
+      (window as unknown as { frames_: Array<number> }).frames_.slice(1),
+    )
+    const busyMs = Math.round(((await busy()) - busyBefore) * 1000)
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 })
+    await cdp.detach()
+    const sorted = frames.toSorted((a, b) => a - b)
+    return {
+      p95: sorted[Math.floor(sorted.length * 0.95)] ?? 0,
+      long: frames.filter((frame) => frame > 50).length,
+      busyMs,
+    }
+  }
+
+  // The same component either way, its marks on or off. The runs take turns, so neither gains
+  // more from a warm cache, and each side keeps its best: other work on the machine only ever
+  // adds time, so the least each side took is the nearest to its own cost.
+  const mode = (on: boolean) => post(page, "/api/components/probe/marks/mode", { on })
+  const runs: Record<"marked" | "plain", Array<Run>> = { marked: [], plain: [] }
+  const asked = await marksAsked(page)
+  let after = asked
+  for (const on of [true, false, true, false, true, false]) {
+    await mode(on)
+    runs[on ? "marked" : "plain"].push(await scrollFrames())
+    if (!on) continue
+    await expect(backlog.locator('[data-task-mark="probe:status"]').first()).toBeVisible()
+    if (after === asked) after = await marksAsked(page)
+  }
+  await mode(true)
+  const pick = (list: ReadonlyArray<Run>, of: (...values: Array<number>) => number) => ({
+    p95: of(...list.map((run) => run.p95)),
+    long: of(...list.map((run) => run.long)),
+    busyMs: of(...list.map((run) => run.busyMs)),
+  })
+  const marked = pick(runs.marked, Math.min)
+  const plain = pick(runs.plain, Math.min)
+  const plainWorst = pick(runs.plain, Math.max)
+  console.log(
+    `[marks] 2,000 cards at 4x CPU: with marks ${JSON.stringify(runs.marked)}, without ${JSON.stringify(runs.plain)}; one scroll asked ${after.tasks - asked.tasks} tasks in ${after.calls - asked.calls} calls`,
+  )
+
+  // Only the cards near the view were asked for, at most 100 at a time.
+  expect(after.largest).toBeLessThanOrEqual(100)
+  expect(after.tasks - asked.tasks).toBeLessThan(600)
+  // No visible cost: frames and long tasks stay as they are without marks (a frame is 16.7 ms).
+  // All work together may grow by less than half; other work on the machine alone moves identical
+  // runs by a third.
+  expect(marked.busyMs).toBeLessThanOrEqual(Math.max(plainWorst.busyMs, plain.busyMs * 1.5))
+  expect(marked.p95).toBeLessThanOrEqual(Math.max(plainWorst.p95, plain.p95 + 17))
+  expect(marked.long).toBeLessThanOrEqual(
+    Math.max(plainWorst.long, Math.round(plain.long * 1.5) + 3),
+  )
+})
+
 test("turned off while its page is open, it says so, and its places are gone", async ({ page }) => {
   await page.goto("/x/probe")
   await expect(page.getByRole("heading", { name: "Probe", level: 1 })).toBeVisible()

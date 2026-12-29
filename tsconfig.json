@@ -43,6 +43,9 @@
     "components/calendar/src/web",
     "components/calendar/src/web.tsx",
     "components/calendar/test/web",
+    "components/github/src/web",
+    "components/github/src/web.tsx",
+    "components/github/test/web",
     "components/graph/src/web",
     "components/graph/test/web",
     // The probe's browser module: checked with packages/web-core.

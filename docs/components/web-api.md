@@ -135,9 +135,18 @@ in one quiet line.
 
 ### A link card
 
+The app asks the component's link provider what the reader may see of the address and hands the
+answer to the card: `view` is `visible` with the card, `hidden` (it may not exist, or the reader may
+not see it; draw a line that says nothing of it), or `connect` with the page where the reader links
+an account. `variant` is `card` under a description or a doc and `inline`, one compact row, in
+comments and messages. When the thing changes (the provider's server calls
+`host.links.invalidate`), the app asks again and the card gets the new `view` as an update.
+
 ```tsx
 linkCards: {
-  issue: solid((props: LinkCardProps) => <IssueCard url={props.url} />)
+  issue: solid((props: LinkCardProps) =>
+    props.view.state === "visible" ? <IssueCard card={props.view.card} /> : <a href={props.url}>{props.url}</a>,
+  ),
 }
 ```
 
@@ -193,6 +202,7 @@ const page: Slot<PageProps> = (element, props, context) => {
 | `menus`         | `menus[]` (`on`: item kinds) | an entry in those items' menus: `(target, context) => void`          |
 | `slashCommands` | `slashCommands[]`            | the doc editor's `/` menu: `(context) => Markdown or null`           |
 | `notifications` | `notifications[].kind`       | where one of its notifications opens: `(target) => app path or null` |
+| `taskMarks`     | `taskMarks[].id`             | a sign on tasks' cards: `(context, taskIds) => Readable<Map>`        |
 
 ````ts
 badges: {
@@ -215,6 +225,77 @@ menus: { "add-to-calendar": (target, context) => context.navigate(`/new?task=${t
 slashCommands: { today: () => "```calendar.agenda\ntoday\n```\n" },
 notifications: { reminder: (target) => `/x/calendar/?event=${target.entityId}` },
 ````
+
+### Marks on tasks' cards
+
+A board can hold thousands of cards, so a mark is data, not a slot: the component answers, the app
+draws. The board, My tasks (both layouts) and the task list draw each mark as one 14 px icon in the
+card's facts line (in a row, after the title), in the card's quiet colour or its `tone`, with
+`label` read out by screen readers and, in the list, shown on hover.
+
+```ts
+type TaskMarks = (
+  context: WebContext,
+  taskIds: ReadonlyArray<string>,
+) => Readable<ReadonlyMap<string, TaskMark>>
+
+interface TaskMark {
+  icon: TaskMarkIcon // "circle-dot", "circle-check", "git-merge", "pause", … (TASK_MARK_ICONS)
+  label: string // "Pull request merged", in the reader's language; at most 120 characters
+  tone?: "neutral" | "info" | "success" | "warning" | "danger"
+}
+```
+
+What a component author must know:
+
+- **Only cards in view are asked.** Lists are virtual: a card that is drawn asks, and the cards that
+  came into view within 60 ms are asked in one call of at most 100 tasks. Expect many calls of a few
+  dozen ids as the person scrolls, never the whole board; answer each with one request to the
+  server (`POST` the ids), not one per task.
+- **`subscribe` starts the work, its return stops it.** The app subscribes when it calls, and
+  unsubscribes 20 s after the last of those cards left the view; scrolling back within that time
+  asks nothing. Fetch on subscribe, follow `onRealtime` while subscribed, and patch: a change of
+  one task asks for that task alone. The app compares marks by value and redraws only the cards
+  whose mark changed, so a new `Map` with the same marks costs nothing.
+- **Leave out tasks without a mark**; the map may hold only some of `taskIds`.
+- **The answer is per reader.** The server route checks that the person may read each task and
+  gives only what they may see of it: the mark is on everyone's board.
+- **The icon tells the state.** Give each state its own icon; the tint is only a second hint
+  (WCAG 1.4.1). A mark with an unknown icon or an empty label is dropped, an unknown tone is
+  `neutral`, and nothing of the component's markup reaches the card.
+- **Keep it out of `web.js`.** The function is in the entry module, but what it needs can load on
+  the first `subscribe` with `import()`, as GitHub's does.
+
+```ts
+taskMarks: {
+  tracking: (context, taskIds) => {
+    const marks = writable<ReadonlyMap<string, TaskMark>>(new Map())
+    const ask = (ids: ReadonlyArray<string>) =>
+      void context.api
+        .json<Record<string, TaskMark>>("POST", "/marks", { taskIds: ids })
+        .then((answer) => {
+          const kept = [...marks.get()].filter(([id]) => !ids.includes(id))
+          marks.set(new Map([...kept, ...Object.entries(answer)]))
+        })
+    return {
+      get: marks.get,
+      subscribe: (listener) => {
+        const stops = [
+          marks.subscribe(listener),
+          context.onRealtime("changed", (data) => {
+            if (typeof data === "string" && taskIds.includes(data)) ask([data])
+          }),
+        ]
+        ask(taskIds)
+        return () => stops.forEach((stop) => stop())
+      },
+    }
+  },
+},
+```
+
+The probe test component marks every card; `components.e2e.ts` measures a board of 2,000 cards at
+4x CPU slowdown with and without marks.
 
 ## Whether its places apply: `available`
 
@@ -261,6 +342,7 @@ available: (context) => {
 | `withProof`    | runs a request and, when the server asks the person to confirm it is them, asks and runs it again with `Reauth-Proof`                                                                                                                   |
 | `availability` | what its server's `host.http.availability` said for this person                                                                                                                                                                         |
 | `richText`     | the app's rich text: `edit(element, props)` draws its editor, `view(element, { value })` its reader; loaded the first time one is drawn                                                                                                 |
+| `links`        | its own link providers as the person sees them: `preview(addresses)` (at most 20) and `search(link, query, limit?)`, with the app's caches and limits. `links.changed` on `onRealtime` names keys to ask for again                      |
 
 ### Rich text
 
@@ -372,7 +454,8 @@ markup from server data into the page as HTML; a component that does is responsi
 ## Testing
 
 `mountSlot(slot, props, options)` from `@audit/component-sdk/testing/web` mounts a slot into the
-test's document with a context held in memory: `routes` answers its API calls, and the result
+test's document with a context held in memory: `routes` answers its API calls, `links` and
+`linkSearch` what `context.links` answers, and the result
 records toasts and navigations, delivers realtime messages with `publish`, and counts realtime
 handlers still subscribed (`listeners()`), so a test can check that `unmount` left nothing behind.
 See the example's [web test](first-component.md#the-test).

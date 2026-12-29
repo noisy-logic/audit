@@ -44,6 +44,10 @@ export interface FakeItem {
   review: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null
   updatedAt: string
   closedAt: string | null
+  /** A pull request's size. */
+  additions?: number
+  deletions?: number
+  changedFiles?: number
 }
 
 export interface FakeRepo {
@@ -1073,6 +1077,11 @@ export class FakeGitHub {
       },
       author: who(item.author),
       assignees: { nodes: item.assignees.map(who) },
+      comments: {
+        totalCount: [...repo.comments.values()].filter(
+          (comment) => comment.number === item.number && !comment.review,
+        ).length,
+      },
       labels: {
         nodes:
           item.labels.length === 0
@@ -1087,6 +1096,9 @@ export class FakeGitHub {
           isDraft: item.draft,
           merged: item.merged,
           reviewDecision: item.review,
+          additions: item.additions ?? 0,
+          deletions: item.deletions ?? 0,
+          changedFiles: item.changedFiles ?? 0,
           commits: {
             nodes: [
               {

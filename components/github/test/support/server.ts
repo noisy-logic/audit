@@ -63,6 +63,11 @@ export const startGitHubServer = async (
   await mkdir(join(dir, "src"), { recursive: true })
   await cp(join(ROOT, "audit-component.json"), join(dir, "audit-component.json"))
   await cp(join(ROOT, "migrations"), join(dir, "migrations"), { recursive: true })
+  await cp(join(ROOT, "src/style.css"), join(dir, "src/style.css"))
+  await Bun.write(
+    join(dir, "src/web.tsx"),
+    `export { default } from ${JSON.stringify(join(ROOT, "src/web.tsx"))}\n`,
+  )
   await Bun.write(
     join(dir, "src/server.ts"),
     `import { createGitHubServer } from ${JSON.stringify(join(ROOT, "src/github.ts"))}

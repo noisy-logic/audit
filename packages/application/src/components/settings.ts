@@ -9,11 +9,12 @@ import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import type { ComponentId, SettingField } from "@audit/domain/components/manifest"
 import { type ComponentSettingsView, settingValueProblem } from "@audit/domain/components/settings"
 import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
-import { EntityId, ProjectId, UserId } from "@audit/domain/ids"
+import { ColumnId, EntityId, ProjectId, UserId } from "@audit/domain/ids"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
+import { ProjectReads, ProjectStore } from "../projects/ports.ts"
 import { InstanceSignals } from "../shared/signals.ts"
 import { record } from "../trail.ts"
 import { openSecret, sealSecret } from "./host.ts"
@@ -123,10 +124,24 @@ export const componentSettingsValues = (id: ComponentId, owner: SettingsOwner) =
     return (yield* valuesOf(component, owner, { secrets: true })).values
   })
 
-/** A member, project or channel the person changing the form may see. */
-const referenceProblem = (field: SettingField, value: string) =>
+/** A member, project or channel the person changing the form may see, or a column of its project. */
+const referenceProblem = (field: SettingField, value: string, owner: SettingsOwner) =>
   Effect.gen(function* () {
     const authz = yield* Authz
+    if (field.type === "column") {
+      // A column of one of the project's live boards: the picker offers no other.
+      const column = Schema.is(ColumnId)(value)
+        ? yield* (yield* ProjectStore).findColumn(value)
+        : undefined
+      const [board] =
+        column === undefined ? [] : yield* (yield* ProjectReads).listBoards([column.boardId])
+      return owner.scope === "project" &&
+        board !== undefined &&
+        board.deletedAt === null &&
+        board.projectId === owner.projectId
+        ? null
+        : `${field.key} names no column of this project's boards`
+    }
     if (field.type === "member") {
       return Schema.is(UserId)(value) && (yield* authz.workspaceRole(value)) !== null
         ? null
@@ -176,8 +191,11 @@ const updateSettings = Command.make("component.settings.update", {
         } else {
           const problem =
             settingValueProblem(field, value) ??
-            (field.type === "member" || field.type === "project" || field.type === "channel"
-              ? yield* referenceProblem(field, value as string)
+            (field.type === "member" ||
+            field.type === "project" ||
+            field.type === "channel" ||
+            field.type === "column"
+              ? yield* referenceProblem(field, value as string, owner)
               : null)
           if (problem !== null) return yield* new ValidationError({ field: key, message: problem })
         }

@@ -340,7 +340,10 @@ export const RichTextView = (props: {
                 <Nodes nodes={childrenOf(doc())} variant={props.variant ?? "doc"} />
               </div>
               <Show when={addresses().length > 0}>
-                <LinkCards addresses={addresses()} />
+                <LinkCards
+                  addresses={addresses()}
+                  variant={props.variant === "compact" ? "inline" : "card"}
+                />
               </Show>
             </div>
           </DocRendererContext.Provider>

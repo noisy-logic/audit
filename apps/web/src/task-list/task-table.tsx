@@ -18,6 +18,7 @@ import type { BoardKeyboard } from "../board/board-keyboard.ts"
 import type { TaskKey } from "../board/board-panel.tsx"
 import type { BoardSelection } from "../board/board-selection.ts"
 import { dueLabel } from "../board/dates.ts"
+import { TaskMarks } from "../board/task-marks.tsx"
 import { ROWS, type TaskRows } from "./list-data.ts"
 
 /** Each row's height: one line, and a 44 px target on touch screens. */
@@ -240,25 +241,28 @@ export const TaskTable = (props: {
                               </Show>
                             </div>
                             <div role="cell" class={cx(cell, "flex flex-col")}>
-                              <button
-                                type="button"
-                                id={`board-card-${id()}`}
-                                tabIndex={isTabStop(id()) ? 0 : -1}
-                                aria-current={isOpen(props.keyOf(shown())) ? "true" : undefined}
-                                dir="auto"
-                                class="min-w-0 truncate rounded-sm text-start font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus"
-                                onFocus={() => props.selection.setActive(id())}
-                                onKeyDown={(event) => props.keyboard.titleKey(event, id())}
-                                onClick={(event) => {
-                                  if (props.editable && (event.ctrlKey || event.metaKey))
-                                    props.selection.toggle(id(), !isSelected(id()))
-                                  else if (props.editable && event.shiftKey)
-                                    props.selection.selectRun(id())
-                                  else props.onOpen(shown())
-                                }}
-                              >
-                                {shown().title}
-                              </button>
+                              <div class="flex min-w-0 items-center gap-2">
+                                <button
+                                  type="button"
+                                  id={`board-card-${id()}`}
+                                  tabIndex={isTabStop(id()) ? 0 : -1}
+                                  aria-current={isOpen(props.keyOf(shown())) ? "true" : undefined}
+                                  dir="auto"
+                                  class="min-w-0 truncate rounded-sm text-start font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                                  onFocus={() => props.selection.setActive(id())}
+                                  onKeyDown={(event) => props.keyboard.titleKey(event, id())}
+                                  onClick={(event) => {
+                                    if (props.editable && (event.ctrlKey || event.metaKey))
+                                      props.selection.toggle(id(), !isSelected(id()))
+                                    else if (props.editable && event.shiftKey)
+                                      props.selection.selectRun(id())
+                                    else props.onOpen(shown())
+                                  }}
+                                >
+                                  {shown().title}
+                                </button>
+                                <TaskMarks taskId={id()} class="shrink-0" />
+                              </div>
                               <Show when={props.projectName?.(shown())}>
                                 {(project) => (
                                   <span class="truncate text-xs text-fg-subtle">{project()}</span>

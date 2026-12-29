@@ -32,7 +32,14 @@ interface Task {
 
 interface Tracking {
   readonly paused: string | null
-  readonly items: Array<{ key: string; url: string }>
+  readonly items: Array<{
+    id: string
+    visible: boolean
+    key?: string
+    url?: string
+    private?: boolean
+    shared?: boolean
+  }>
   readonly suggestions: Array<{ key: string; url: string }>
 }
 
@@ -116,6 +123,12 @@ afterAll(async () => {
   fake?.stop()
 })
 
+test("the finish column is one of the project's own columns, never another's", async () => {
+  await expect(setProject({ finish_column: crypto.randomUUID() })).rejects.toThrow(/422/)
+  await setProject({ finish_column: column("in_progress") })
+  await setProject({ finish_column: null })
+})
+
 test("only someone whose own GitHub account sees the item may track it", async () => {
   const item = fake.item(vault, { title: "Private work" })
   const task = await newTask("Ship it")
@@ -126,15 +139,85 @@ test("only someone whose own GitHub account sees the item may track it", async (
   expect((await tracking(task.id)).items.map((tracked) => tracked.url)).toEqual([
     issue(vault, item),
   ])
-  // Bo sees that the task tracks something (the address), not what it is: its card stays hidden.
-  const keys = (await tracking(task.id, bo)).items.map((tracked) => tracked.key)
-  const views = await github.json<Record<string, { state: string }>>(
-    "POST",
-    "/api/links/resolve",
-    bo.cookie,
-    { keys },
-  )
-  expect(Object.values(views)).toEqual([{ state: "hidden" }])
+  // Bo sees that the task tracks something, by an id of its own: not its address, nor its key.
+  expect((await tracking(task.id, bo)).items).toEqual([{ id: expect.any(String), visible: false }])
+})
+
+test("someone who may not see a private item gets nothing of it from any route; shared, its title alone", async () => {
+  const item = fake.item(vault, {
+    title: "PRIVATE-TITLE leak probe",
+    labels: [{ name: "secret-label", color: "d73a4a" }],
+  })
+  const url = issue(vault, item)
+  const task = await newTask("Leak probe")
+  expect((await track(task.id, url)).status).toBe(201)
+  const mine = (await tracking(task.id)).items
+  expect(mine).toMatchObject([{ visible: true, url, private: true, shared: false }])
+  const secrets = ["PRIVATE-TITLE", "leak probe", "secret-label", "vault", `/issues/${item.number}`]
+  const clean = (text: string) => {
+    for (const secret of secrets) expect(text).not.toContain(secret)
+  }
+  // A preview repeats the address and key the person asked with; what it adds is its view.
+  const views = (preview: string) =>
+    (JSON.parse(preview) as Array<{ view: Record<string, unknown> }>).map((one) => {
+      // `connect` adds where to connect an account, and what to call it.
+      expect(
+        Object.keys(one.view).filter((key) => !["state", "path", "label"].includes(key)),
+      ).toEqual([])
+      clean(JSON.stringify(one.view))
+      return one.view["state"]
+    })
+  const answers = async (person: Member) => {
+    const routes: Array<[string, string, unknown?]> = [
+      ["GET", `/api/components/github/tasks/${task.id}/tracking`],
+      ["POST", "/api/components/github/marks", { taskIds: [task.id] }],
+      ["POST", "/api/links/preview", { addresses: [url] }],
+      ["GET", "/api/links/search?component=github&link=item&q=leak%20probe"],
+      ["GET", `/api/tasks/${task.id}`],
+    ]
+    const texts: Array<string> = []
+    for (const [method, path, body] of routes) {
+      const response = await github.call(method, path, person.cookie, body)
+      expect(response.status).toBe(200)
+      texts.push(await response.text())
+    }
+    return texts
+  }
+  for (const person of [bo, cy]) {
+    const [view, marks, preview, search, taskJson] = await answers(person)
+    for (const text of [view!, marks!, search!, taskJson!]) clean(text)
+    expect(views(preview!)).toEqual([expect.stringMatching(/^(hidden|connect)$/)])
+    expect(JSON.parse(view!).items).toEqual([{ id: mine[0]!.id, visible: false }])
+    expect(JSON.parse(marks!)).toEqual({})
+    expect(JSON.parse(search!)).toEqual([])
+  }
+  // Mia sees its mark: one open issue.
+  expect(
+    await github.json("POST", "/api/components/github/marks", mia.cookie, { taskIds: [task.id] }),
+  ).toEqual({ [task.id]: { paused: null, items: [{ kind: "issue", state: "open" }] } })
+
+  // Shared, with the project's title following: the title reaches Bo, and nothing more.
+  await setProject({ follow_title: true })
+  expect(
+    (
+      await github.call(
+        "PUT",
+        `/api/components/github/tasks/${task.id}/tracking/${mine[0]!.id}/share`,
+        mia.cookie,
+        { share: true },
+      )
+    ).status,
+  ).toBe(204)
+  await settle(task.id, (now) => now.title === "PRIVATE-TITLE leak probe")
+  const [view, marks, preview, search, taskJson] = await answers(bo)
+  expect((JSON.parse(taskJson!) as Task).title).toBe("PRIVATE-TITLE leak probe")
+  for (const text of [view!, marks!, search!]) clean(text)
+  expect(views(preview!)).toEqual(["hidden"])
+  expect(taskJson).not.toContain("secret-label")
+  expect(taskJson).not.toContain("vault")
+  expect(JSON.parse(view!).items).toEqual([{ id: mine[0]!.id, visible: false }])
+  expect(JSON.parse(marks!)).toEqual({})
+  await setProject({ follow_title: false })
 })
 
 test("the tracker's export holds no title of a private item they track", async () => {
@@ -304,10 +387,11 @@ test("a private item's title follows only once its tracker agreed, shown who see
   expect(audience.people.map((person) => person.id)).toEqual(
     expect.arrayContaining([mia.userId, bo.userId, github.owner.userId]),
   )
+  const [tracked] = (await tracking(task.id)).items
   const share = (person: Member) =>
     github.call(
       "PUT",
-      `/api/components/github/tasks/${task.id}/tracking/github.com/${vault.id}/${item.number}/share`,
+      `/api/components/github/tasks/${task.id}/tracking/${tracked!.id}/share`,
       person.cookie,
       { share: true },
     )
@@ -383,7 +467,7 @@ test("a finishing column that is deleted falls back to the first column of its c
   fake.touch(two, { state: "CLOSED" })
   await fake.deliver("issues", payload(api, two, "closed"))
   await settle(next.id, (now) => now.columnId === column("done"))
-  await setProject({ finish_column: "" })
+  await setProject({ finish_column: null })
 })
 
 test("an item naming the task's ref is suggested, never tracked by itself", async () => {

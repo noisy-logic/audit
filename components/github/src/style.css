@@ -1,0 +1,508 @@
+/*
+ * GitHub's own rules, scoped to its places by the builder. Colours, radii and type come from the
+ * app's tokens, so cards sit beside the app's own as one family; sides are logical, so a
+ * right-to-left page mirrors them. A state's colour is never its only sign: each has its glyph
+ * and its word.
+ */
+
+.gh-page,
+.gh-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.gh-stack {
+  gap: 24px;
+}
+
+.gh-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.gh-help {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  color: var(--fg-subtle);
+}
+
+.gh-pad {
+  padding: 12px 16px;
+}
+
+.gh-error {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  color: var(--danger);
+}
+
+.gh-link {
+  color: var(--link);
+  font-weight: var(--font-weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.gh-value {
+  color: var(--fg);
+  font-weight: var(--font-weight-medium);
+}
+
+.gh-muted-icon {
+  flex: none;
+  color: var(--fg-subtle);
+}
+
+/* --- Cards ------------------------------------------------------------------------------------ */
+
+/* Part of the text around it: no fill of its own, a thin edge, tight padding; its one action
+   sits at the end of its first row, not on a row of its own. */
+.gh-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.gh-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gh-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gh-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--fg-subtle);
+}
+
+.gh-state[data-tone="open"] {
+  color: var(--success);
+}
+
+.gh-state[data-tone="done"] {
+  color: var(--accent);
+}
+
+.gh-state[data-kind="pull"][data-tone="closed"] {
+  color: var(--danger);
+}
+
+.gh-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: var(--font-weight-medium);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.gh-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.gh-title:focus-visible,
+.gh-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* The full form lets a long title take two lines before it is cut. */
+.gh-card .gh-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.gh-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  color: var(--fg-subtle);
+}
+
+.gh-ref,
+.gh-subtitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+}
+
+.gh-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-when {
+  white-space: nowrap;
+}
+
+.gh-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 20px;
+  padding-inline: 8px;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  color: var(--fg);
+  background: var(--fill);
+}
+
+.gh-badge[data-tone="open"] {
+  color: var(--success);
+  background: var(--success-tint);
+}
+
+.gh-badge[data-tone="done"] {
+  color: var(--accent);
+  background: var(--tint);
+}
+
+.gh-badge[data-kind="pull"][data-tone="closed"],
+.gh-badge[data-tone="danger"] {
+  color: var(--danger);
+  background: var(--danger-tint);
+}
+
+.gh-people {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gh-people > li + li {
+  margin-inline-start: -4px;
+}
+
+.gh-more {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 4px;
+  font-size: var(--text-xs);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+}
+
+.gh-labels,
+.gh-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: 28px;
+  list-style: none;
+  min-width: 0;
+}
+
+.gh-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 16rem;
+  height: 20px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: var(--text-xs);
+  color: var(--fg);
+}
+
+.gh-label-dot,
+.gh-lang-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+
+.gh-lang-dot {
+  background: var(--fg-subtle);
+}
+
+.gh-label-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gh-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.gh-fact + .gh-fact::before {
+  content: "·";
+  margin-inline-end: 4px;
+  color: var(--fg-subtle);
+}
+
+.gh-fact[data-tone="success"] {
+  color: var(--success);
+}
+
+.gh-fact[data-tone="danger"] {
+  color: var(--danger);
+}
+
+.gh-fact[data-tone="warning"] {
+  color: var(--warning);
+}
+
+.gh-fact-label {
+  color: var(--fg-subtle);
+}
+
+.gh-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-block: -4px;
+}
+
+/* One row: a comment's address, a tracked item. Its height is the neutral line's. */
+.gh-inline,
+.gh-neutral {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 28px;
+  margin: 0;
+}
+
+.gh-inline .gh-title {
+  flex: 0 1 auto;
+}
+
+.gh-inline .gh-ref {
+  flex: 0 1 auto;
+}
+
+.gh-neutral {
+  font-size: var(--text-sm);
+  color: var(--fg-subtle);
+}
+
+.gh-neutral-card {
+  padding: 6px 12px;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.gh-neutral-text {
+  white-space: nowrap;
+}
+
+/* --- A task's section and lists ------------------------------------------------------------- */
+
+.gh-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gh-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gh-results {
+  gap: 8px;
+}
+
+.gh-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 32px;
+}
+
+.gh-row-card {
+  flex: 1;
+  min-width: 0;
+}
+
+.gh-tracked {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* The sharing switch of a private item, under its row: its sentence says who will see what. */
+.gh-share {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block-end: 4px;
+  /* Under the item it belongs to, aligned with its title. */
+  padding-inline-start: 26px;
+}
+
+.gh-steps-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  color: var(--fg);
+}
+
+.gh-steps-intro p {
+  margin: 0;
+}
+
+.gh-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: decimal;
+}
+
+.gh-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gh-add {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gh-add-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.gh-subhead {
+  margin: 8px 0 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--fg-subtle);
+}
+
+/* --- Forms and set-up ------------------------------------------------------------------------ */
+
+.gh-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.gh-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.gh-start {
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+
+.gh-deliveries {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gh-delivery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding-block: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.gh-delivery-event {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--fg);
+}
+
+.gh-delivery-error {
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .gh-row {
+    min-height: 44px;
+  }
+}
+
+/* A banner's text with its link on the line below. */
+.gh-banner-text {
+  margin: 0 0 4px;
+}

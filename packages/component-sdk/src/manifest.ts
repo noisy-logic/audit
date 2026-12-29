@@ -92,6 +92,8 @@ export type SettingType =
   | "member"
   | "project"
   | "channel"
+  /** A column of one of the project's boards; project settings only. */
+  | "column"
 
 export interface SettingField {
   readonly key: string
@@ -169,6 +171,8 @@ export interface ComponentContributions {
     readonly on: "task" | "doc" | "home"
     readonly title: LocalizedText
   }>
+  /** Signs it puts on tasks' cards in the board, My tasks and the task list (`taskMarks`). */
+  readonly taskMarks?: ReadonlyArray<{ readonly id: string }>
   /** Views of the docs workspace's side pane (`sideViews`). */
   readonly sideViews?: ReadonlyArray<ComponentView>
   /** Views it adds to every project, under `/p/<project>/<id>` (`projectViews`). */

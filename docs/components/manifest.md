@@ -42,6 +42,7 @@ Every key is optional. What the server module registers must be exactly what the
 | `commands`          | Command palette entries: `{ id, title, keywords? }`.                                                                                                                                                                                                                                                                                                                                                             | —                                   |
 | `shortcuts`         | Keys that run one of its `commands`: `{ command, keys }`, keys like `g h` or `Mod+Shift+H`.                                                                                                                                                                                                                                                                                                                      | —                                   |
 | `menus`             | Entries in the menus of items: `{ id, on, title }`, `on` the kinds (`task`, `doc`, its own types).                                                                                                                                                                                                                                                                                                               | —                                   |
+| `taskMarks`         | Signs on tasks' cards in the board, My tasks and the task list: `{ id }`, at most 5; its web module answers them ([web API](web-api.md#marks-on-tasks-cards)).                                                                                                                                                                                                                                                   | —                                   |
 | `sections`          | Sections beside a task or a doc, or on home: `{ id, on, title }`, `on` is `task`, `doc` or `home` (there `id` is the person's own and `projectId` null).                                                                                                                                                                                                                                                         | —                                   |
 | `sideViews`         | Views of the docs workspace's side pane: `{ id, title, icon }`.                                                                                                                                                                                                                                                                                                                                                  | —                                   |
 | `projectViews`      | Views of every project, under `/p/<project>/x/<id>/<view>`: `{ id, title, icon }`.                                                                                                                                                                                                                                                                                                                               | —                                   |
@@ -70,17 +71,18 @@ Every key is optional. What the server module registers must be exactly what the
 
 Each field of a `settings` form is `{ key, label, help?, type, default?, options?, required? }`.
 
-| `type`                         | Value                                                              |
-| ------------------------------ | ------------------------------------------------------------------ |
-| `boolean`                      | `true` or `false`                                                  |
-| `string`                       | text up to 1,000 characters                                        |
-| `text`                         | text up to 20,000 characters                                       |
-| `number`                       | a finite number                                                    |
-| `select`                       | one of `options` (`{ value, label }`)                              |
-| `multiselect`                  | a list of `options` values                                         |
-| `url`                          | an `http` or `https` address                                       |
-| `secret`                       | text, stored encrypted, never sent back to a browser; no `default` |
-| `member`, `project`, `channel` | the id of one the person changing it may see                       |
+| `type`                         | Value                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| `boolean`                      | `true` or `false`                                                        |
+| `string`                       | text up to 1,000 characters                                              |
+| `text`                         | text up to 20,000 characters                                             |
+| `number`                       | a finite number                                                          |
+| `select`                       | one of `options` (`{ value, label }`)                                    |
+| `multiselect`                  | a list of `options` values                                               |
+| `url`                          | an `http` or `https` address                                             |
+| `secret`                       | text, stored encrypted, never sent back to a browser; no `default`       |
+| `member`, `project`, `channel` | the id of one the person changing it may see                             |
+| `column`                       | a column of one of the project's boards, picked from them; projects only |
 
 The workspace's form is changed by people with the workspace settings right (owners and admins);
 the owner alone for a `phase: "boot"` component. A project's form needs that project's settings

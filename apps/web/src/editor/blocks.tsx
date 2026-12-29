@@ -5,7 +5,7 @@
  */
 import type { EmbedContent } from "@audit/domain/docs/schema"
 import type { EntityId, TaskId } from "@audit/domain/ids"
-import type { LinkTone } from "@audit/domain/components/links"
+import type { LinkTone, LinkView } from "@audit/domain/components/links"
 import { badge, cx, type Tone } from "@audit/kit/recipes.ts"
 import { codeGrammar, loadGrammar, loadedGrammar } from "@audit/web-core/editor/code-highlight"
 import { linkCardsQuery } from "@audit/web-core/editor/link-cards"
@@ -27,6 +27,7 @@ import {
   createMemo,
   createSignal,
   For,
+  Index,
   Match,
   Show,
   Switch,
@@ -35,6 +36,9 @@ import {
   type JSX,
 } from "solid-js"
 import { Dynamic } from "solid-js/web"
+import { ComponentLinkCard, linkCardOwner } from "../components/lazy-places.tsx"
+import { enabledComponents } from "../components/watch.ts"
+import { fromStore } from "../lib/reactive.ts"
 import { hasScreen } from "../shell/nav.ts"
 import { TaskRef } from "../tasks/task-ref.tsx"
 import { MentionChip, RichTextScopeContext } from "./chips.tsx"
@@ -451,18 +455,56 @@ const LINK_TONES: Readonly<Record<LinkTone, Tone>> = {
   neutral: "neutral",
 }
 
-/** Cards for the outside addresses of a text, under it, where a link provider recognises them. */
-export const LinkCards = (props: { readonly addresses: ReadonlyArray<string> }) => {
+const visibleCard = (view: LinkView) => (view.state === "visible" ? view.card : undefined)
+
+/**
+ * Cards for the outside addresses of a text, under it, where a link provider recognises them. A
+ * component that draws its own cards gets every answer (a card, nothing, connect) in the form the
+ * text asks for; others show visible cards only.
+ */
+export const LinkCards = (props: {
+  readonly addresses: ReadonlyArray<string>
+  readonly variant?: "card" | "inline"
+}) => {
   const cards = useQuery(() => ({
     ...linkCardsQuery(props.addresses),
     enabled: props.addresses.length > 0,
   }))
+  const components = fromStore(enabledComponents)
+  const shown = createMemo(() =>
+    (cards.data ?? []).flatMap((preview) => {
+      const drawn = linkCardOwner(components(), preview.key)
+      return drawn !== null || preview.view.state === "visible" ? [{ preview, drawn }] : []
+    }),
+  )
   return (
-    <Show when={(cards.data?.length ?? 0) > 0}>
-      <ul aria-label={t`Link previews`} class="mt-2 flex flex-col gap-2">
-        <For each={cards.data}>
-          {(preview) => (
-            <Show when={preview.view.state === "visible" && preview.view.card}>
+    <Show when={shown().length > 0}>
+      <ul
+        aria-label={t`Link previews`}
+        class={cx("mt-2 flex flex-col", props.variant === "inline" ? "gap-1" : "gap-2")}
+      >
+        {/* By position: a new answer for the same address updates its card instead of drawing it again. */}
+        <Index each={shown()}>
+          {(entry) => (
+            <Show
+              when={entry().drawn === null && visibleCard(entry().preview.view)}
+              fallback={
+                <Show when={entry().drawn}>
+                  {(owner) => (
+                    <li>
+                      <ComponentLinkCard
+                        componentId={owner().componentId}
+                        link={owner().link}
+                        url={entry().preview.url}
+                        linkKey={entry().preview.key}
+                        view={entry().preview.view}
+                        variant={props.variant ?? "card"}
+                      />
+                    </li>
+                  )}
+                </Show>
+              }
+            >
               {(card) => (
                 <li class={cx(CARD, "items-start")}>
                   <span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -505,7 +547,7 @@ export const LinkCards = (props: { readonly addresses: ReadonlyArray<string> }) 
               )}
             </Show>
           )}
-        </For>
+        </Index>
       </ul>
     </Show>
   )

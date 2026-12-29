@@ -177,6 +177,7 @@ export const SettingType = Schema.Literals([
   "member",
   "project",
   "channel",
+  "column",
 ])
 export type SettingType = typeof SettingType.Type
 
@@ -295,6 +296,10 @@ export const ComponentContributions = Schema.Struct({
         title: LocalizedText,
       }),
     ).check(Schema.isMaxLength(10)),
+  ),
+  /** Signs on tasks' cards: its web module answers them for the cards in view (`taskMarks`). */
+  taskMarks: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ id: OwnName })).check(Schema.isMaxLength(5)),
   ),
   /** Views of the docs workspace's side pane. */
   sideViews: Schema.optionalKey(Schema.Array(TitledView).check(Schema.isMaxLength(5))),
@@ -657,6 +662,7 @@ const manifestProblem = (manifest: typeof ManifestFields.Type): string | undefin
     ["pages", contributes.pages?.map((page) => page.path) ?? []],
     ["menus", contributes.menus?.map((menu) => menu.id) ?? []],
     ["sections", contributes.sections?.map((section) => section.id) ?? []],
+    ["taskMarks", contributes.taskMarks?.map((mark) => mark.id) ?? []],
     ["sideViews", contributes.sideViews?.map((view) => view.id) ?? []],
     ["projectViews", contributes.projectViews?.map((view) => view.id) ?? []],
     ["shortcuts", contributes.shortcuts?.map((entry) => entry.keys) ?? []],

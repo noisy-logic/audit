@@ -3,6 +3,8 @@
  * shows them costs nothing in a workspace without components (`places.tsx` and the runtime come in
  * their own chunk, the first time a place is drawn).
  */
+import { parseExternalKey } from "@audit/domain/components/links"
+import type { EnabledComponent } from "@audit/domain/components/schema"
 import { lazy, Show, type ComponentProps } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
 import { enabledComponents } from "./watch.ts"
@@ -10,6 +12,28 @@ import { enabledComponents } from "./watch.ts"
 const Sections = lazy(() =>
   import("./places.tsx").then((places) => ({ default: places.ComponentSections })),
 )
+
+/** An address a component recognises, drawn by it; its code loads with the first one. */
+export const ComponentLinkCard = lazy(() =>
+  import("./places.tsx").then((places) => ({ default: places.ComponentLinkCard })),
+)
+
+/**
+ * The component that draws the card of a stored link key itself (its manifest's link has
+ * `card`), and that link's id; `null` when none does and the app draws visible cards.
+ */
+export const linkCardOwner = (
+  components: ReadonlyArray<EnabledComponent> | undefined,
+  key: string,
+): { readonly componentId: string; readonly link: string } | null => {
+  const parts = parseExternalKey(key)
+  if (parts === null) return null
+  const component = components?.find((candidate) => candidate.id === parts.componentId)
+  const declared = component?.contributes.links?.some(
+    (link) => link.id === parts.linkId && link.card === true,
+  )
+  return declared === true ? { componentId: parts.componentId, link: parts.linkId } : null
+}
 
 /** The sections installed components add beside a task or a doc. */
 export const ComponentSections = (props: ComponentProps<typeof Sections>) => {

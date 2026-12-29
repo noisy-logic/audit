@@ -273,6 +273,8 @@ export type BoardCardProps = {
   subtasks?: { done: number; total: number }
   /** The task this one is a subtask of, named (`Subtask of OPS-40`). */
   parent?: string
+  /** Other features' signs (a linked pull request's state), after the counts. */
+  marks?: JSX.Element
   /** Chosen (opened in the side panel, or part of a selection): a tint and an accent edge. */
   selected?: boolean
   /** Lifted while it is being dragged. */
@@ -392,6 +394,7 @@ export const BoardCard = (props: BoardCardProps) => {
             </span>
           )}
         </Show>
+        {props.marks}
         {/* The people sit flush at the end and always show. The "…" appears just before them,
             under the pointer or with focus, over space the line leaves empty: it takes no room,
             so nothing moves or wraps. Touch has no hover: there it always shows, in the line. */}
