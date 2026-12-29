@@ -1979,14 +1979,20 @@ test("a task's reference keeps a right-to-left address whole, its number after i
   page,
 }) => {
   const board = await projectWithBoard(page.request, "مشروع تجريبي שלום")
-  const task = await createTask(page.request, board, unique("Probe"))
-  await page.goto(`/p/${board.slug}/t/${task.number}`)
-  const crumb = page
-    .getByRole("navigation", { name: "Breadcrumb", exact: true })
-    .locator("[aria-current=page]")
-  await expect(crumb).toContainText(`#${task.number}`)
+  const title = unique("Probe")
+  const task = await createTask(page.request, board, title)
+  // Inside its project a task is `#7`; the whole reference shows from another project's task.
+  const elsewhere = await projectWithBoard(page.request, "Elsewhere")
+  const from = await createTask(page.request, elsewhere, unique("Linking"))
+  await api(page.request, "POST", `/api/tasks/${from.id}/links`, {
+    targetId: task.id,
+    kind: "relates",
+  })
+  await page.goto(`/p/${elsewhere.slug}/t/${from.number}`)
+  const reference = page.locator("a", { hasText: title }).locator("span[dir=ltr]")
+  await expect(reference).toContainText(`#${task.number}`)
   // The address is drawn as one piece, and the number to its right, not inside it.
-  const placed = await crumb.evaluate((element) => {
+  const placed = await reference.evaluate((element) => {
     const address = element.querySelector("bdi")
     const number = address?.nextSibling
     if (address === null || number === null || number === undefined) return null

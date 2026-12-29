@@ -60,7 +60,7 @@ test("opening a note from the tree or a tab focuses it, and docs shortcuts work 
   const second = await createDoc(page, project.id, unique("Focus two"))
 
   await page.goto(`/p/${project.slug}/docs/${first.id}`)
-  const tree = page.getByRole("tree", { name: "Documents", exact: true })
+  const tree = page.getByRole("tree", { name: "Docs", exact: true })
   const editor = page.locator(".ProseMirror").first()
   await expect(editor).toHaveAttribute("contenteditable", "true")
 
@@ -76,7 +76,7 @@ test("opening a note from the tree or a tab focuses it, and docs shortcuts work 
     .click({ modifiers: ["ControlOrMeta"] })
   await expect(page).toHaveURL(new RegExp(first.id))
   await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
-  const tabs = page.getByRole("navigation", { name: "Open documents" })
+  const tabs = page.getByRole("navigation", { name: "Open docs" })
   await tabs.getByRole("link", { name: second.title }).focus()
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(new RegExp(second.id))
@@ -95,4 +95,41 @@ test("opening a note from the tree or a tab focuses it, and docs shortcuts work 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press("ControlOrMeta+e")
   await expect(editor).toHaveAttribute("contenteditable", "true")
+})
+
+test("Alt+F10 moves to the formatting toolbar once; Escape and Tab give the text its focus back", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Toolbar keys"))
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+  await editor.click()
+  await page.keyboard.type("Format these words")
+  await page.keyboard.press("Shift+Home")
+
+  const toolbar = page.getByRole("toolbar", { name: "Formatting", exact: true })
+  const bold = toolbar.getByRole("button", { name: "Bold" })
+  await page.keyboard.press("Alt+F10")
+  await expect(bold).toBeFocused()
+  await page.keyboard.press("ArrowRight")
+  await expect(toolbar.getByRole("button", { name: "Italic" })).toBeFocused()
+
+  // Back in the text, a change of the selection leaves the focus there.
+  await page.keyboard.press("Escape")
+  await expect(editor).toBeFocused()
+  await page.keyboard.press("Shift+ArrowLeft")
+  await expect(toolbar).toBeVisible()
+  await expect(editor).toBeFocused()
+
+  await page.keyboard.press("Alt+F10")
+  await expect(bold).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(editor).toBeFocused()
+  await page.keyboard.press("Shift+ArrowLeft")
+  await expect(editor).toBeFocused()
+  await page.keyboard.press("End")
+  await page.keyboard.type("!")
+  await expect(editor).toContainText("Format these words!")
 })

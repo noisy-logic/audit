@@ -35,12 +35,12 @@ export const ExplorerToolbar = (props: ExplorerToolbarProps) => {
   const more = (): ReadonlyArray<MenuEntry> => [
     ...(props.newEntries.length > 0
       ? [
-          { type: "group" as const, label: t`New document`, entries: props.newEntries },
+          { type: "group" as const, label: t`New doc`, entries: props.newEntries },
           { type: "separator" as const },
         ]
       : []),
     {
-      label: t`Reveal the open document`,
+      label: t`Reveal the open doc`,
       icon: Crosshair,
       disabled: !props.canReveal,
       onSelect: () => props.onReveal(),
@@ -49,10 +49,10 @@ export const ExplorerToolbar = (props: ExplorerToolbarProps) => {
   ]
   return (
     <div class="flex h-11 shrink-0 items-center gap-0.5 px-2">
-      <h2 class="min-w-0 flex-1 truncate ps-1 text-sm font-semibold text-fg-subtle">{t`Files`}</h2>
+      <h2 class="min-w-0 flex-1 truncate ps-1 text-sm font-medium text-fg-subtle">{t`Docs`}</h2>
       <Show when={props.writable}>
         <IconButton
-          label={t`New document`}
+          label={t`New doc`}
           icon={SquarePen}
           size="sm"
           shortcut="Ctrl Alt N"

@@ -283,7 +283,7 @@ export const DocText = (props: DocTextProps) => {
                 <Suspense fallback={drawSaved() ? undefined : <SkeletonText lines={6} />}>
                   <CollabEditor
                     source={{ ydoc: props.ydoc, provider: props.provider, user: props.user }}
-                    label={t`Document content`}
+                    label={t`Doc text`}
                     editable={props.canWrite && !props.reading}
                     docId={props.docId}
                     docTitle={props.title}

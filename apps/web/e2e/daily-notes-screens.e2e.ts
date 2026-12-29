@@ -14,7 +14,7 @@ interface CreatedDoc {
 test("the calendar's daily note button opens today's note", async ({ page }) => {
   await enableCalendar(page.request)
   await page.goto("/docs")
-  await expect(page.getByRole("button", { name: "New document" }).first()).toBeVisible()
+  await expect(page.getByRole("button", { name: "New doc" }).first()).toBeVisible()
   await page.locator("body").press("ControlOrMeta+Shift+D")
   await expect(page).toHaveURL(/\/docs\/[0-9a-f-]{36}/)
   const id = /\/docs\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? ""

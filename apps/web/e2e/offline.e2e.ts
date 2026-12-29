@@ -191,7 +191,7 @@ test("edits typed offline survive opening another doc, and reach others once bac
     await page.keyboard.type(typed)
     // Another doc, in the app: the first one's edits wait, and the status bar says so.
     await page
-      .getByRole("tree", { name: "Documents", exact: true })
+      .getByRole("tree", { name: "Docs", exact: true })
       .getByRole("link", { name: second.title, exact: true })
       .click()
     await expect(page).toHaveURL(new RegExp(`/docs/${second.id}$`))
@@ -248,7 +248,7 @@ test("an edit typed just before leaving a doc online still reaches the server", 
   await page.keyboard.type(typed)
   // Straight away, before the server confirmed it.
   await page
-    .getByRole("tree", { name: "Documents", exact: true })
+    .getByRole("tree", { name: "Docs", exact: true })
     .getByRole("link", { name: second.title, exact: true })
     .click()
   await expect(page).toHaveURL(new RegExp(`/docs/${second.id}$`))

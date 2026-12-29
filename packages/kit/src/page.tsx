@@ -83,6 +83,8 @@ export const PageHeader = (props: PageHeaderProps) => {
       <div
         class={cx(
           "flex min-h-9 min-w-0 items-center",
+          // A title kept for the phone's top bar leaves no empty row behind when nothing else is in it.
+          props.phoneTitle === false && "max-md:min-h-0",
           // One row when compact: the toolbar wraps inside itself, once the title has given way.
           // Where the header itself is narrow (a phone, a tablet with the sidebar open), the
           // toolbar takes a row of its own under the title and the actions.

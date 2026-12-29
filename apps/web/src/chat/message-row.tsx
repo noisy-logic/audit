@@ -24,6 +24,7 @@ import {
 } from "@audit/web-core/text-conflict"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
+import Bookmark from "lucide-solid/icons/bookmark"
 import CornerDownRight from "lucide-solid/icons/corner-down-right"
 import Ellipsis from "lucide-solid/icons/ellipsis"
 import Pin from "lucide-solid/icons/pin"
@@ -165,16 +166,23 @@ export const MessageRow = (props: MessageRowProps) => {
         props.highlighted && "bg-warning-tint hover:bg-warning-tint",
       )}
     >
-      <div class="w-8 shrink-0">
+      <div class="relative w-8 shrink-0">
         <Show
           when={!props.compact}
           fallback={
-            <time
-              dateTime={new Date(props.message.createdAt).toISOString()}
-              class="-ms-3 block pt-0.5 text-end text-xs leading-5 whitespace-nowrap text-fg-subtle opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100"
-            >
-              {time("short")}
-            </time>
+            <>
+              <time
+                dateTime={new Date(props.message.createdAt).toISOString()}
+                class="-ms-3 block pt-0.5 text-end text-xs leading-5 whitespace-nowrap text-fg-subtle opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100"
+              >
+                {time("short")}
+              </time>
+              {/* A message that continues a group has no name line: its marks stand in the
+                  gutter, where its time shows on hover. */}
+              <span class="absolute inset-x-0 top-0 flex h-6 items-center justify-end gap-0.5 group-hover/message:hidden group-focus-within/message:hidden">
+                <Marks message={props.message} />
+              </span>
+            </>
           }
         >
           <Avatar name={props.message.author.name} size="base" class="mt-0.5" />
@@ -197,9 +205,7 @@ export const MessageRow = (props: MessageRowProps) => {
             >
               {time("short")}
             </time>
-            <Show when={props.message.pinned}>
-              <Pin size={12} class="shrink-0 text-fg-subtle" aria-label={t`Pinned`} />
-            </Show>
+            <Marks message={props.message} />
           </p>
         </Show>
         <Show
@@ -347,6 +353,18 @@ export const MessageRow = (props: MessageRowProps) => {
     </article>
   )
 }
+
+/** Pinned for everyone, saved for the person: each a small mark with its name. */
+const Marks = (props: { message: Message }) => (
+  <>
+    <Show when={props.message.pinned}>
+      <Pin size={12} class="shrink-0 text-fg-subtle" aria-label={t`Pinned`} role="img" />
+    </Show>
+    <Show when={props.message.saved}>
+      <Bookmark size={12} class="shrink-0 text-fg-subtle" aria-label={t`Saved`} role="img" />
+    </Show>
+  </>
+)
 
 /**
  * One of a row's actions: a plain button until the pointer comes to the row, then the kit's, with

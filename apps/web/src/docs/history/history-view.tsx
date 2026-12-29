@@ -108,7 +108,7 @@ export const HistoryView = (props: { readonly docId: DocId }) => {
         </Match>
         <Match when={(versions.data ?? []).length === 0}>
           <p class="px-2 py-6 text-center text-sm text-fg-subtle">
-            {t`No versions yet. Versions are saved as the doc changes, and you can name one.`}
+            {t`No versions yet. While the doc changes, one version a day is kept, one before each edit by the assistant, and those you save here.`}
           </p>
         </Match>
         <Match when={true}>
@@ -217,9 +217,11 @@ const VersionDialog = (props: {
       current === undefined ||
       (props.previous !== undefined && earlier === undefined)
       ? undefined
-      : lib.diffLines(
-          props.previous === undefined ? [] : lib.contentLines(earlier?.content),
-          lib.contentLines(current.content),
+      : lib.markWords(
+          lib.diffLines(
+            props.previous === undefined ? [] : lib.contentLines(earlier?.content),
+            lib.contentLines(current.content),
+          ),
         )
   }
   const changed = () => diff()?.filter((line) => line.kind !== "same").length ?? 0
@@ -287,7 +289,7 @@ const VersionDialog = (props: {
                       ? t`The first version: everything in it is new.`
                       : changed() === 0
                         ? t`No changes to the text since the version before.`
-                        : t`Changes since the version before. Added lines are marked +, removed lines −.`}
+                        : t`Changes since the version before: added lines are marked +, removed lines −, and changed lines ~ with their words marked.`}
                   </p>
                   <ol
                     aria-label={t`Changes`}
@@ -300,20 +302,58 @@ const VersionDialog = (props: {
                             "flex gap-2 px-3 py-0.5 break-words whitespace-pre-wrap",
                             line.kind === "added" && "bg-success-tint text-fg",
                             line.kind === "removed" && "bg-danger-tint text-fg line-through",
+                            line.kind === "changed" && "text-fg",
                             line.kind === "same" && "text-fg-subtle",
                           )}
                         >
                           <span aria-hidden="true" class="w-3 shrink-0 font-mono">
-                            {line.kind === "added" ? "+" : line.kind === "removed" ? "−" : ""}
+                            {line.kind === "added"
+                              ? "+"
+                              : line.kind === "removed"
+                                ? "−"
+                                : line.kind === "changed"
+                                  ? "~"
+                                  : ""}
                           </span>
                           <span class="sr-only">
                             {line.kind === "added"
                               ? t`Added:`
                               : line.kind === "removed"
                                 ? t`Removed:`
-                                : ""}
+                                : line.kind === "changed"
+                                  ? t`Changed:`
+                                  : ""}
                           </span>
-                          <span class="min-w-0">{line.text === "" ? " " : line.text}</span>
+                          <Show
+                            when={line.kind === "changed" && line.parts}
+                            fallback={
+                              <span class="min-w-0">
+                                {"text" in line && line.text !== "" ? line.text : " "}
+                              </span>
+                            }
+                          >
+                            {(parts) => (
+                              <span class="min-w-0">
+                                <For each={parts()}>
+                                  {(part) =>
+                                    part.kind === "added" ? (
+                                      <ins class="rounded-sm bg-success-tint no-underline">
+                                        <span class="sr-only">{t`added`} </span>
+                                        {part.text}
+                                      </ins>
+                                    ) : part.kind === "removed" ? (
+                                      <del class="rounded-sm bg-danger-tint">
+                                        <span class="sr-only">{t`removed`} </span>
+                                        {part.text}
+                                      </del>
+                                    ) : (
+                                      part.text
+                                    )
+                                  }
+                                </For>
+                              </span>
+                            )}
+                          </Show>
                         </li>
                       )}
                     </For>

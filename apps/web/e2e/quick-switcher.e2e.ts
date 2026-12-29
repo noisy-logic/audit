@@ -39,11 +39,11 @@ test("the quick switcher opens docs by title and heading, and creates missing on
 
   await page.goto(`/docs/${start.id}`)
   await expect(page.locator(".ProseMirror").first()).toBeVisible()
-  const tabs = page.getByRole("navigation", { name: "Open documents" })
+  const tabs = page.getByRole("navigation", { name: "Open docs" })
 
   // Enter opens the match in the current tab.
   await page.keyboard.press("ControlOrMeta+o")
-  const input = page.getByRole("combobox", { name: "Find a document" })
+  const input = page.getByRole("combobox", { name: "Find a doc" })
   await input.fill(`target ${tag}`)
   await expect(
     page.getByRole("option", { name: new RegExp(`Switcher target ${tag}`) }),
@@ -77,7 +77,7 @@ test("the quick switcher opens docs by title and heading, and creates missing on
 
 test("the quick switcher is listed in the shortcuts help", async ({ page }) => {
   await page.goto("/docs")
-  await expect(page.getByRole("button", { name: "New document" }).first()).toBeVisible()
+  await expect(page.getByRole("button", { name: "New doc" }).first()).toBeVisible()
   await page.locator("body").press("?")
   await expect(
     page.getByText("Quick switcher: open a doc by title, alias or heading", { exact: true }),

@@ -50,7 +50,7 @@ const Readers = (props: { readonly docId: string }) => {
       </Match>
       <Match when={review.data}>
         {(data) => (
-          <ul aria-label={t`People who can open this document`} class="flex flex-col">
+          <ul aria-label={t`People who can open this doc`} class="flex flex-col">
             <For each={data().effective}>
               {(person) => (
                 <li class="flex min-h-7 items-center justify-between gap-3 text-sm">
@@ -81,8 +81,7 @@ export const DocAccess = (props: {
     restrict.mutate(
       { kind: "doc", id: props.doc.id, restricted },
       {
-        onError: () =>
-          toast({ tone: "error", title: t`The document's access could not be changed.` }),
+        onError: () => toast({ tone: "error", title: t`The doc's access could not be changed.` }),
       },
     )
   // Last in the properties and on one line: the text comes first, access is rarely changed.

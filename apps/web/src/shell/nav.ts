@@ -10,6 +10,7 @@ import CircleCheck from "lucide-solid/icons/circle-check"
 import EyeOff from "lucide-solid/icons/eye-off"
 import FileText from "lucide-solid/icons/file-text"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
+import GitPullRequest from "lucide-solid/icons/git-pull-request"
 import HardDrive from "lucide-solid/icons/hard-drive"
 import Hash from "lucide-solid/icons/hash"
 import House from "lucide-solid/icons/house"
@@ -45,6 +46,7 @@ const ICONS: Readonly<Record<NavIconName, Icon>> = {
   "eye-off": EyeOff,
   "file-text": FileText,
   "folder-kanban": FolderKanban,
+  "git-pull-request": GitPullRequest,
   "hard-drive": HardDrive,
   hash: Hash,
   house: House,

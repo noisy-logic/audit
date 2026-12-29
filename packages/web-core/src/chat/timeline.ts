@@ -24,7 +24,7 @@ export interface DayLabels {
 }
 
 /** Calendar-day label in the profile's zone: Today, Yesterday, or the full date. */
-const dayLabel = (day: string, current: string, labels: DayLabels): string => {
+export const dayLabel = (day: string, current: string, labels: DayLabels): string => {
   if (day === current) return labels.today
   if (day === addDays(current, -1)) return labels.yesterday
   return formatDay(day, { dateStyle: "full" })

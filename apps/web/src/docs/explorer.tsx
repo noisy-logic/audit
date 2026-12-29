@@ -48,6 +48,7 @@ import {
   Show,
   untrack,
   type Accessor,
+  type JSX,
 } from "solid-js"
 import { createTreeDrag } from "./explorer-drag.ts"
 import { itemMenuEntries } from "./explorer-menu.ts"
@@ -88,6 +89,8 @@ export interface ExplorerProps {
   readonly toolEntries?: Accessor<ReadonlyArray<MenuEntry>>
   /** More entries for one item's menu, before Delete (Export). */
   readonly itemEntries?: (item: ExplorerItem) => ReadonlyArray<MenuEntry>
+  /** Drawn under the tree, in its scroll (where the projects' docs are, on `/docs`). */
+  readonly footer?: JSX.Element
 }
 
 const ROW = 34
@@ -410,7 +413,7 @@ export const Explorer = (props: ExplorerProps) => {
           size="sm"
           value={filter()}
           onValueChange={setFilter}
-          aria-label={t`Filter documents`}
+          aria-label={t`Filter docs`}
           placeholder={t`Filter`}
         />
       </div>
@@ -428,7 +431,7 @@ export const Explorer = (props: ExplorerProps) => {
         >
           <Show when={rows().length > 0 || filter() !== ""} fallback={<ExplorerEmpty />}>
             <ContextMenu
-              label={t`Document actions`}
+              label={t`Doc actions`}
               entries={menuEntries()}
               accepts={(target) => {
                 const id = target.closest<HTMLElement>("[data-row-id]")?.dataset.rowId
@@ -440,7 +443,7 @@ export const Explorer = (props: ExplorerProps) => {
               <div
                 role="tree"
                 tabIndex={-1}
-                aria-label={t`Documents`}
+                aria-label={t`Docs`}
                 aria-multiselectable="true"
                 class="relative w-full"
                 style={{ height: `${rows().length * rowHeight()}px` }}
@@ -453,9 +456,10 @@ export const Explorer = (props: ExplorerProps) => {
               </div>
             </ContextMenu>
             <Show when={filter() !== "" && rows().length === 0}>
-              <p class="px-2 py-3 text-sm text-fg-subtle">{t`No documents match.`}</p>
+              <p class="px-2 py-3 text-sm text-fg-subtle">{t`No docs match.`}</p>
             </Show>
           </Show>
+          <Show when={filter() === ""}>{props.footer}</Show>
         </Show>
       </div>
       <p class="sr-only" aria-live="polite">

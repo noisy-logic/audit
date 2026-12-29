@@ -84,9 +84,9 @@ test("a doc without access and a deleted doc", async ({ page, browser }) => {
       const sockets = collabSockets(member.page)
       await member.page.goto(`/docs/${doc.id}`)
       await expect(member.page.getByText("That item no longer exists.")).toHaveCount(0)
-      await expect(member.page.getByText("You can’t open this document")).toBeVisible()
+      await expect(member.page.getByText("You can’t open this doc")).toBeVisible()
       await expect(
-        member.page.getByRole("navigation", { name: "Open documents" }).getByText("Untitled"),
+        member.page.getByRole("navigation", { name: "Open docs" }).getByText("Untitled"),
       ).toHaveCount(0)
       await member.page.waitForTimeout(1500)
       expect(reads).toHaveLength(1)
@@ -159,7 +159,7 @@ test("a key typed right after Enter in a new note's title goes to the note, on a
         title: "Untitled",
       })
       await page.goto(`/docs/${doc.id}`)
-      const title = page.getByRole("textbox", { name: "Document title" })
+      const title = page.getByRole("textbox", { name: "Doc title" })
       await title.click()
       await page.keyboard.press("ControlOrMeta+a")
       await page.keyboard.type("Slow title")
@@ -183,7 +183,7 @@ test.describe("docs everyday", () => {
         await api<Created>(page.request, "POST", "/api/docs", { parentId: created.id, title }),
       )
     await page.goto(`/p/${created.slug}/docs/${docs[0]?.id}`)
-    const tree = page.getByRole("tree", { name: "Documents", exact: true })
+    const tree = page.getByRole("tree", { name: "Docs", exact: true })
     const row = (title: string) => tree.getByRole("treeitem", { name: title, exact: true })
     const from = (await row(titles[2] ?? "").boundingBox())!
     const to = (await row(titles[0] ?? "").boundingBox())!
@@ -235,7 +235,7 @@ test.describe("docs everyday", () => {
       }),
       vault,
     )
-    const tree = page.getByRole("tree", { name: "Documents" })
+    const tree = page.getByRole("tree", { name: "Docs" })
     await tree.getByRole("button", { name: `Actions for ${vault}`, exact: true }).click()
     await page.getByRole("menuitem", { name: "Export", exact: true }).click()
     const download = page.waitForEvent("download")
@@ -298,7 +298,7 @@ test.describe("docs everyday", () => {
     await expect(page.locator(".ProseMirror").first()).toContainText("One.")
     await page.goto(`/docs/${second.id}`)
     await expect(page.locator(".ProseMirror").first()).toContainText("Two.")
-    const tabs = page.getByRole("navigation", { name: "Open documents" })
+    const tabs = page.getByRole("navigation", { name: "Open docs" })
     await tabs.getByRole("link", { name: first.title }).click({ button: "right" })
     const menu = page.getByRole("menu")
     await expect(menu).toBeVisible()

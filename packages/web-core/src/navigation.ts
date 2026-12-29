@@ -21,6 +21,7 @@ export const NAV_ICON_NAMES = [
   "eye-off",
   "file-text",
   "folder-kanban",
+  "git-pull-request",
   "hard-drive",
   "hash",
   "house",

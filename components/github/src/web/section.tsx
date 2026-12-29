@@ -261,6 +261,7 @@ const Tracking = (props: { readonly taskId: string }) => {
         </label>
         <Input
           id={inputId}
+          size="sm"
           class="gh-add-input"
           value={text()}
           placeholder={t("trackHint")}
@@ -273,7 +274,7 @@ const Tracking = (props: { readonly taskId: string }) => {
         />
         <Button
           type="submit"
-          size="base"
+          size="sm"
           icon={/^https?:\/\//i.test(text().trim()) ? Plus : Search}
           loading={busy()}
         >

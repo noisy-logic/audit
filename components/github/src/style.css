@@ -313,6 +313,23 @@
   margin-block: -4px;
 }
 
+/* A narrow card (a phone, a panel) keeps its title whole: the action goes under the details. */
+.gh-card {
+  container-type: inline-size;
+}
+
+@container (max-width: 26rem) {
+  .gh-head {
+    flex-wrap: wrap;
+  }
+
+  .gh-actions {
+    flex-basis: 100%;
+    margin-block: 0;
+    padding-inline-start: 28px;
+  }
+}
+
 /* One row: a comment's address, a tracked item. Its height is the neutral line's. */
 .gh-inline,
 .gh-neutral {

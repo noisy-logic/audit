@@ -268,7 +268,7 @@ export const DocPropertiesPanel = (props: {
   }
 
   return (
-    <section aria-label={t`Properties`} class="mb-4">
+    <section aria-label={t`Properties`} class="mb-6">
       <button
         type="button"
         aria-expanded={open()}

@@ -107,6 +107,21 @@ const styledText = (text: string, marks: NonNullable<JsonNode["marks"]>): JSX.El
 }
 
 /**
+ * A web address written out, with a place to break after each `/`, `?`, `&` and `#`: a long one
+ * wraps between its parts instead of inside a word (`onboardin` / `g`).
+ */
+const addressText = (text: string): JSX.Element =>
+  text
+    .split(/(?<=[/?&#])/)
+    .flatMap((part, index) => (index === 0 ? [part] : [document.createElement("wbr"), part]))
+
+/** A link's text: an address written out breaks between its parts, other text as it is. */
+const linkText = (text: string, marks: NonNullable<JsonNode["marks"]>): JSX.Element =>
+  marks.every((mark) => mark.type === "link") && /^https?:\/\/\S+$/i.test(text)
+    ? addressText(text)
+    : styledText(text, marks)
+
+/**
  * Text in its marks, the link outermost so the whole styled run is one link. A bare web address
  * outside code is a link too, as GitHub reads it; the stored text stays as written. Built once:
  * stored text never changes in place (an edit brings new nodes), so nothing here follows anything.
@@ -115,7 +130,7 @@ const renderText = (node: JsonNode): JSX.Element => {
   const marks = node.marks ?? []
   const text = node.text ?? ""
   const href = marks.find((mark) => mark.type === "link")?.attrs?.["href"]
-  if (typeof href === "string") return <RichLink href={href}>{styledText(text, marks)}</RichLink>
+  if (typeof href === "string") return <RichLink href={href}>{linkText(text, marks)}</RichLink>
   const links = marks.some((mark) => mark.type === "code") ? [] : bareLinks(text)
   if (links.length === 0) return styledText(text, marks)
   const parts: JSX.Element[] = []
@@ -123,7 +138,7 @@ const renderText = (node: JsonNode): JSX.Element => {
   for (const link of links) {
     if (link.from > at) parts.push(styledText(text.slice(at, link.from), marks))
     parts.push(
-      <RichLink href={link.href}>{styledText(text.slice(link.from, link.to), marks)}</RichLink>,
+      <RichLink href={link.href}>{linkText(text.slice(link.from, link.to), marks)}</RichLink>,
     )
     at = link.to
   }
@@ -243,7 +258,17 @@ const renderNode = (node: JsonNode, variant: RichTextVariant): JSX.Element => {
     case "image": {
       const src = text("src")
       const alt = text("alt")
-      return STORED_FILE_SRC.test(src) ? <img src={src} alt={alt} loading="lazy" /> : null
+      // Opened whole in a tab of its own: the text shows it framed and no taller than a screen.
+      return STORED_FILE_SRC.test(src) ? (
+        <a href={src} target="_blank" rel="noopener" class="rich-image">
+          <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            onLoad={(event) => (event.currentTarget.dataset.loaded = "")}
+          />
+        </a>
+      ) : null
     }
     case "table": {
       const rows = nested()

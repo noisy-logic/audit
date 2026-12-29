@@ -10,8 +10,12 @@ import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import { Breadcrumbs, PageHeader } from "@audit/kit/page"
 import { SkeletonText } from "@audit/kit/skeleton"
 import { entityActions } from "@audit/web-core/actions/entity"
-import { formatFullDateTime, formatTime } from "@audit/web-core/time"
+import { formatDateTime, formatFullDateTime, formatTime } from "@audit/web-core/time"
+import { channelTitle } from "@audit/web-core/chat/channel-title"
+import { isRoom } from "@audit/web-core/chat/model"
 import { savedQuery, threadsQuery } from "@audit/web-core/chat/queries"
+import { IconButton } from "@audit/kit/button"
+import BookmarkX from "lucide-solid/icons/bookmark-x"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import { Link } from "@tanstack/solid-router"
@@ -23,7 +27,7 @@ import { actionEntries } from "../actions/entity-menu.tsx"
 import { RichTextGroup, RichTextScopeContext, RichTextView } from "../editor/index.ts"
 import { usePageTitle } from "../shell/page-title.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
-import { useActionContext, useMe } from "./chat-data.ts"
+import { useActionContext, useChannels, useMe } from "./chat-data.ts"
 
 /**
  * The page around a list: "Chat / Threads" in the top bar, the compact header of the other list
@@ -51,17 +55,20 @@ const ListPage = (props: { title: string; count?: number; children: JSX.Element 
   )
 }
 
-const useMessageMenu = () => {
+const useMessageActions = () => {
   const context = useActionContext()
   const me = useMe()
-  return (message: Message): ReadonlyArray<MenuEntry> =>
-    actionEntries(
-      entityActions(
-        context,
-        { kind: "message", message, channelId: message.channelId, canPin: false },
-        { me: me() },
-      ),
+  return (message: Message) =>
+    entityActions(
+      context,
+      { kind: "message", message, channelId: message.channelId, canPin: false },
+      { me: me() },
     )
+}
+
+const useMessageMenu = () => {
+  const actions = useMessageActions()
+  return (message: Message): ReadonlyArray<MenuEntry> => actionEntries(actions(message))
 }
 
 export const ThreadsPage = () => {
@@ -159,6 +166,14 @@ export const ThreadsPage = () => {
 export const SavedPage = () => {
   const saved = useQuery(() => savedQuery)
   const menu = useMessageMenu()
+  const actions = useMessageActions()
+  const channels = useChannels()
+  /** `#design`, or the people of a direct conversation; nothing for one the person left. */
+  const placeOf = (message: Message) => {
+    const channel = channels.data?.find((candidate) => candidate.id === message.channelId)
+    if (channel === undefined) return undefined
+    return isRoom(channel) ? `#${channel.name}` : channelTitle(channel)
+  }
   let menuFor: Message | undefined
   return (
     <ListPage title={t`Saved`} count={saved.data?.length}>
@@ -203,11 +218,23 @@ export const SavedPage = () => {
                           >
                             <Avatar name={message.author.name} size="sm" decorative />
                             <div class="min-w-0 flex-1">
-                              <p class="flex items-baseline gap-2 text-xs text-fg-subtle">
+                              <p class="flex min-w-0 flex-wrap items-baseline gap-x-2 pe-10 text-xs text-fg-subtle">
+                                <Show when={placeOf(message)}>
+                                  {(place) => (
+                                    <span class="font-medium text-fg-strong" dir="auto">
+                                      {place()}
+                                    </span>
+                                  )}
+                                </Show>
                                 <span class="font-semibold text-fg-strong">
                                   {message.author.name}
                                 </span>
-                                <span>{formatFullDateTime(message.createdAt)}</span>
+                                <time
+                                  dateTime={new Date(message.createdAt).toISOString()}
+                                  class="whitespace-nowrap"
+                                >
+                                  {formatDateTime(message.createdAt)}
+                                </time>
                               </p>
                               <div class="text-sm" dir="auto">
                                 <RichTextView doc={message.body} variant="compact" />
@@ -223,6 +250,21 @@ export const SavedPage = () => {
                                 {t`Open in conversation`}
                               </Link>
                             </div>
+                            {/* Above the link's cover, which takes the rest of the row. */}
+                            <IconButton
+                              icon={BookmarkX}
+                              size="sm"
+                              label={t`Remove from saved`}
+                              class="absolute end-2 top-2 z-10"
+                              // The message's own Save action, as in its menu: it says so and
+                              // asks the list again.
+                              onClick={() =>
+                                actions(message)
+                                  .flat()
+                                  .find((action) => action.id === "save")
+                                  ?.run?.()
+                              }
+                            />
                           </article>
                         )}
                       </For>

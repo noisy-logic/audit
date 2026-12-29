@@ -35,7 +35,7 @@ test("split panes open by keyboard or by dragging a tab, and come back after a r
   await expect(page.locator(".ProseMirror")).toHaveCount(1)
 
   // Dragging a tab to the editor's right edge opens it to the side.
-  const tabs = page.getByRole("navigation", { name: "Open documents" })
+  const tabs = page.getByRole("navigation", { name: "Open docs" })
   const tab = tabs.getByRole("link", { name: second.title })
   await tab.hover()
   await page.mouse.down()

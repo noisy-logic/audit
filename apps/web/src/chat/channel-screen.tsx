@@ -461,6 +461,11 @@ const Conversation = (
             onReply={canWrite() ? (message, button) => openThread(message, button) : undefined}
             onEditEnd={endEdit}
             onReadNewest={markRead}
+            onType={(text) => {
+              if (!canWrite() || composer === undefined || composer.isDestroyed) return false
+              composer.chain().focus("end").insertContent(text).run()
+              return true
+            }}
           />
           <Show when={canWrite()}>
             <div

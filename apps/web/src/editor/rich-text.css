@@ -15,6 +15,11 @@
     line-height: 1.65;
     color: var(--fg);
   }
+  /* A link wraps at its own breaks (an address after each `/`), inside a word only when a part is
+     longer than the line. */
+  .rich-text .rich-link {
+    overflow-wrap: break-word;
+  }
   .rich-text > * + *,
   .rich-text :is(blockquote, aside, li, td, th, [data-footnote]) > * + * {
     margin-top: var(--rt-space);
@@ -219,6 +224,25 @@
     height: auto;
     border-radius: var(--radius-md);
   }
+  /* A picture of the text (a stored file) is framed, so a screenshot of the app never reads as
+     the app itself, and no taller than most of a screen; the reader opens it whole on a press. */
+  .rich-text img[src^="/files/"] {
+    max-height: min(32rem, 70vh);
+    width: auto;
+    border: 1px solid var(--line);
+  }
+  .rich-text .rich-image {
+    display: inline-block;
+    max-width: 100%;
+    border-radius: var(--radius-md);
+    cursor: zoom-in;
+  }
+  /* Until it is in, a picture holds a quiet box rather than nothing. */
+  .rich-text img[src^="/files/"]:not([data-loaded]) {
+    min-width: 12rem;
+    min-height: 6rem;
+    background: var(--recessed);
+  }
   .rich-text img.ProseMirror-selectednode,
   .rich-text .ProseMirror-selectednode > [data-block-card] {
     outline: 2px solid var(--focus);
@@ -284,6 +308,15 @@
   }
   .rich-text aside[data-callout]:dir(rtl) {
     box-shadow: inset -3px 0 0 var(--callout);
+  }
+  /* A callout with only a title is as tall as its title. In the reader its empty line goes; in
+     the editor it lies under the title until the caret comes in (`callout-blank.ts`), so the
+     arrows and a click still reach it. */
+  .rich-text:not(.ProseMirror) aside[data-callout][data-title] > p:only-child:empty {
+    display: none;
+  }
+  .rich-text aside[data-callout][data-blank] > p:only-child {
+    margin-top: -1lh;
   }
   .rich-text aside[data-callout]:is([data-title], [data-foldable])::before {
     display: block;

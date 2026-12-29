@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { contentLines, diffLines } from "./diff.ts"
+import { contentLines, diffLines, markWords } from "./diff.ts"
 
 const text = (value: string, marks?: ReadonlyArray<unknown>) => ({
   type: "text",
@@ -45,5 +45,27 @@ describe("contentLines", () => {
       content: [paragraph(text("One")), paragraph(), paragraph(text("Two")), paragraph()],
     }
     expect(contentLines(doc)).toEqual(["One", "Two"])
+  })
+})
+
+describe("markWords", () => {
+  test("words added to a line are marked alone, the rest of the line kept", () => {
+    const before = ["The release ships on Friday."]
+    const after = ["The release ships with the new search on Friday."]
+    expect(markWords(diffLines(before, after))).toEqual([
+      {
+        kind: "changed",
+        parts: [
+          { kind: "same", text: "The release ships " },
+          { kind: "added", text: "with the new search " },
+          { kind: "same", text: "on Friday." },
+        ],
+      },
+    ])
+  })
+
+  test("a line rewritten from scratch stays removed and added", () => {
+    const lines = diffLines(["Old plan for the launch"], ["Something else entirely now"])
+    expect(markWords(lines)).toEqual(lines)
   })
 })

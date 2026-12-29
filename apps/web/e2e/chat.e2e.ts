@@ -1010,3 +1010,53 @@ const inView = (row: Locator) =>
       return view !== undefined && box.bottom > view.top && box.top < view.bottom
     }),
   )
+
+test("the messages are one Tab stop: arrows inside, a message's buttons, then the field; typing writes there", async ({
+  page,
+}) => {
+  const name = unique("one stop").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name,
+    kind: "public",
+  })
+  for (const text of ["First of many", "Second of many", "Third of many"])
+    await api(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
+      body: paragraph(text),
+    })
+  await page.goto(`/c/${channel.id}`)
+  const region = page.getByRole("region", { name: `Messages in #${name}`, exact: true })
+  const field = page.getByRole("textbox", { name: `Message #${name}`, exact: true })
+  await expect(region.getByText("Third of many")).toBeVisible()
+
+  // From the region, Tab passes every message's buttons and reaches the field.
+  await region.focus()
+  await page.keyboard.press("Tab")
+  if (!(await field.evaluate((element) => element.contains(document.activeElement))))
+    await page.keyboard.press("Tab")
+  await expect(field).toBeFocused()
+  // Back with Shift+Tab: the region, not the newest message's last button.
+  await page.keyboard.press("Shift+Tab")
+  if (!(await region.evaluate((element) => element === document.activeElement)))
+    await page.keyboard.press("Shift+Tab")
+  await expect(region).toBeFocused()
+
+  // The arrows go into the messages; Tab reaches the focused one's buttons, then leaves.
+  await page.keyboard.press("ArrowUp")
+  const newest = region.getByRole("article").filter({ hasText: "Third of many" })
+  await expect(newest).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await expect(region.getByRole("article").filter({ hasText: "Second of many" })).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(
+    region
+      .getByRole("article")
+      .filter({ hasText: "Second of many" })
+      .getByRole("button", { name: "Add reaction" }),
+  ).toBeFocused()
+
+  // A letter typed on a message starts a message in the field.
+  await page.keyboard.press("Shift+Tab")
+  await page.keyboard.type("hi")
+  await expect(field).toBeFocused()
+  await expect(field).toHaveText("hi")
+})

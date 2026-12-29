@@ -159,7 +159,7 @@ test("open to the side shows two editors, and close split leaves one", async ({ 
   await page.goto(`/p/${project.slug}/docs/${main.id}`)
   await expect(page.locator(".ProseMirror").first()).toBeVisible()
   await page
-    .getByRole("tree", { name: "Documents", exact: true })
+    .getByRole("tree", { name: "Docs", exact: true })
     .getByRole("button", { name: `Actions for ${side.title}`, exact: true })
     .click()
   await page.getByRole("menuitem", { name: /^Open to the side/ }).click()
@@ -239,7 +239,7 @@ test("Ctrl+. hides the sidebar and tree, and Escape restores them", async ({ pag
   const doc = await createDoc(page, project.id, unique("Focus doc"))
 
   await page.goto(`/p/${project.slug}/docs/${doc.id}`)
-  const tree = page.getByRole("tree", { name: "Documents", exact: true })
+  const tree = page.getByRole("tree", { name: "Docs", exact: true })
   await expect(tree).toBeVisible()
   const editor = page.locator(".ProseMirror").first()
   await editor.click()
@@ -260,7 +260,7 @@ test("dragging a folder with its selected child moves only the folder, child ins
   const target = await createFolder(page, project.id, unique("Target"))
 
   await page.goto(`/p/${project.slug}/docs/${target.id}`)
-  const tree = page.getByRole("tree", { name: "Documents", exact: true })
+  const tree = page.getByRole("tree", { name: "Docs", exact: true })
   const row = (title: string) =>
     tree.getByRole("treeitem", { name: title, exact: true }).getByRole("link", {
       name: title,
@@ -300,7 +300,7 @@ test("dragging two selected docs moves both, in order, as one change", async ({ 
   const target = await createFolder(page, project.id, unique("Target"))
 
   await page.goto(`/p/${project.slug}/docs/${target.id}`)
-  const tree = page.getByRole("tree", { name: "Documents", exact: true })
+  const tree = page.getByRole("tree", { name: "Docs", exact: true })
   const row = (title: string) =>
     tree.getByRole("treeitem", { name: title, exact: true }).getByRole("link", {
       name: title,
@@ -341,7 +341,7 @@ test("a new note's title, Enter and typing straight away save both, with no conf
   await page.locator(".ProseMirror").first().click()
 
   await page.keyboard.press("ControlOrMeta+Alt+n")
-  const title = page.getByRole("textbox", { name: "Document title" })
+  const title = page.getByRole("textbox", { name: "Doc title" })
   await expect(title).toBeFocused()
   const name = unique("Quick note")
   await page.keyboard.type(name)
@@ -430,7 +430,7 @@ test("the docs tree is one tab stop with the tree keys, and focus stays on its r
   const last = await createDoc(page, project.id, unique("Keys last"))
 
   await page.goto(`/p/${project.slug}/docs`)
-  const tree = page.getByRole("tree", { name: "Documents", exact: true })
+  const tree = page.getByRole("tree", { name: "Docs", exact: true })
   const item = (title: string) => tree.getByRole("treeitem", { name: title, exact: true })
   // Folders start closed, as in Obsidian.
   await expect(item(folder.title)).toHaveAttribute("aria-expanded", "false")
@@ -481,7 +481,7 @@ test("the docs tree is one tab stop with the tree keys, and focus stays on its r
   await item(last.title).focus()
   await page.keyboard.press("F2")
   const renamed = unique("Keys renamed")
-  await expect(tree.getByRole("textbox", { name: "Rename document" })).toBeFocused()
+  await expect(tree.getByRole("textbox", { name: "Rename doc" })).toBeFocused()
   await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.type(renamed)
   await page.keyboard.press("Enter")

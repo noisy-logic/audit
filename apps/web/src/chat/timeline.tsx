@@ -8,6 +8,7 @@
 import type { Message } from "@audit/domain/chat/schema"
 import type { FileRef } from "@audit/domain/files/schema"
 import type { MessageId } from "@audit/domain/ids"
+import { Avatar } from "@audit/kit/avatar"
 import { Button } from "@audit/kit/button"
 import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import { createAttachedRef } from "@audit/kit/attached.ts"
@@ -78,7 +79,21 @@ const createPacer = () => {
   }
 }
 
-type TimelineRow = Row | { readonly kind: "outgoing"; readonly item: Outgoing }
+/**
+ * A message still being sent. `compact` when it follows the person's own message or another
+ * unsent one: else it starts a group under their name, never under the previous author's.
+ */
+type TimelineRow =
+  | Row
+  | { readonly kind: "outgoing"; readonly item: Outgoing; readonly compact: boolean }
+
+/** What Tab may reach, in document order. */
+const TABBABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
+const tabbables = (within: ParentNode) =>
+  [...within.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (element) => element.tabIndex >= 0 && element.getClientRects().length > 0,
+  )
 
 const keyOf = (row: TimelineRow): string => {
   switch (row.kind) {
@@ -157,6 +172,11 @@ export interface TimelineProps {
   readonly upload?: (file: File) => Promise<FileRef>
   /** The newest message is in view, the page is visible: what the screen marks read. */
   readonly onReadNewest?: (message: Message) => void
+  /**
+   * A character typed on the messages: the message field takes focus with it, as typing does in
+   * any chat. Answers whether it was taken.
+   */
+  readonly onType?: (text: string) => boolean
   readonly ref?: (element: HTMLElement) => void
 }
 
@@ -182,9 +202,20 @@ export const Timeline = (props: TimelineProps) => {
     const built = props.noUnread ? all.filter((row) => row.kind !== "divider") : all
     if (current.hasNewer) return built
     const mine = pending().filter((item) => item.channelId === props.window.channelId)
-    return mine.length === 0
-      ? built
-      : [...built, ...mine.map((item) => ({ kind: "outgoing" as const, item }))]
+    if (mine.length === 0) return built
+    const last = built.at(-1)
+    const afterMine =
+      last?.kind === "message" &&
+      last.message.author.id === props.meId &&
+      last.message.deletedAt === null
+    return [
+      ...built,
+      ...mine.map((item, index) => ({
+        kind: "outgoing" as const,
+        item,
+        compact: index > 0 || afterMine,
+      })),
+    ]
   })
   // Changes only when rows come, go or move: a flag or a loading state rebuilds the rows with the
   // same keys, and must not lay the list out again or put the view back where it was read.
@@ -440,6 +471,60 @@ export const Timeline = (props: TimelineProps) => {
     )
   }
 
+  /**
+   * Tab passes the messages in one stop, as a list box does: from the region or a message's
+   * last button it goes on to what follows the messages (the message field), and Shift+Tab goes
+   * back from a message's first button to the message, then to the region. A message's own
+   * buttons and links are reached from it with Tab; the others' never are.
+   */
+  const tabThrough = (event: KeyboardEvent, region: HTMLElement) => {
+    const target = event.target
+    if (!(target instanceof HTMLElement) || target.isContentEditable) return
+    const article = target.closest<HTMLElement>("article[data-message-id]")
+    if (event.shiftKey) {
+      if (article === null || target === region) return
+      event.preventDefault()
+      const inside = tabbables(article)
+      if (target === article) region.focus({ preventScroll: true })
+      else if (target === inside[0]) article.focus({ preventScroll: true })
+      else inside[inside.indexOf(target) - 1]?.focus()
+      return
+    }
+    if (article !== null && target !== region) {
+      const inside = tabbables(article)
+      const at = target === article ? -1 : inside.indexOf(target)
+      if (at < inside.length - 1) {
+        event.preventDefault()
+        inside[at + 1]?.focus()
+        return
+      }
+    }
+    const all = tabbables(document)
+    const next = all.find(
+      (element) =>
+        !region.contains(element) &&
+        region.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    if (next === undefined) return
+    event.preventDefault()
+    next.focus()
+  }
+
+  /** From the region itself, the arrows go into the messages: the newest or oldest in view. */
+  const enterMessages = (event: KeyboardEvent, region: HTMLElement) => {
+    const box = region.getBoundingClientRect()
+    const shown = [...region.querySelectorAll<HTMLElement>("article[data-message-id]")].filter(
+      (article) => {
+        const rect = article.getBoundingClientRect()
+        return rect.bottom > box.top && rect.top < box.bottom
+      },
+    )
+    const target = event.key === "ArrowUp" ? shown.at(-1) : shown[0]
+    if (target === undefined) return
+    event.preventDefault()
+    target.focus({ preventScroll: true })
+  }
+
   let openMenu: ((anchor: HTMLElement, fromKeyboard: boolean) => void) | undefined
   let menuFor: Message | undefined
   /** The shared menu offers the reactions (Add reaction) rather than the message's actions. */
@@ -478,30 +563,25 @@ export const Timeline = (props: TimelineProps) => {
           </div>
         )
       case "day":
-        return (
-          <div class="flex items-center gap-3 px-5 py-2" role="separator" aria-label={first.label}>
-            <span class="h-px flex-1 bg-hairline" />
-            <span class="text-xs font-medium text-fg-subtle">{first.label}</span>
-            <span class="h-px flex-1 bg-hairline" />
-          </div>
-        )
+        return <DaySeparator label={first.label} />
       case "divider":
+        // Neutral and strong: red means late or dangerous elsewhere in the app.
         return (
           <div
             class="flex items-center gap-3 px-5 py-1"
             role="separator"
             aria-label={t`New messages`}
           >
-            <span class="h-px flex-1 bg-danger" />
-            <span class="text-xs font-semibold text-danger">{t`New`}</span>
+            <span class="h-px flex-1 bg-control" />
+            <span class="text-xs font-semibold text-fg-strong">{t`New`}</span>
           </div>
         )
       case "outgoing": {
-        const item = () => {
-          const current = row()
-          return current?.kind === "outgoing" ? current.item : first.item
+        const current = () => {
+          const now = row()
+          return now?.kind === "outgoing" ? now : first
         }
-        return <OutgoingRow item={item()} name={props.meName} />
+        return <OutgoingRow item={current().item} compact={current().compact} name={props.meName} />
       }
       case "message": {
         const current = () => {
@@ -567,6 +647,23 @@ export const Timeline = (props: TimelineProps) => {
             const moved = () => (readerAt = performance.now())
             for (const type of ["wheel", "touchmove", "keydown", "pointerdown"])
               element.addEventListener(type, moved, { passive: true })
+            // Shift+Tab from the message field lands on the region, one stop, not on the last
+            // button of the newest message. Focus handed to a button (a thread that closes)
+            // stays where it is sent.
+            let tabbing = false
+            const onTab = (event: KeyboardEvent) => {
+              if (event.key !== "Tab") return
+              tabbing = true
+              setTimeout(() => (tabbing = false), 0)
+            }
+            document.addEventListener("keydown", onTab, true)
+            onCleanup(() => document.removeEventListener("keydown", onTab, true))
+            element.addEventListener("focusin", (event) => {
+              const from = event.relatedTarget
+              if (!tabbing || event.target === element || !(from instanceof Node)) return
+              if (element.contains(from)) return
+              element.focus({ preventScroll: true })
+            })
             props.ref?.(element)
           }}
           aria-label={t`Messages in ${props.title}`}
@@ -589,7 +686,29 @@ export const Timeline = (props: TimelineProps) => {
               event.currentTarget.scrollTop = 0
               return
             }
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") stepMessage(event)
+            if (event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey) {
+              tabThrough(event, event.currentTarget)
+              return
+            }
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              if (event.target === event.currentTarget) enterMessages(event, event.currentTarget)
+              else stepMessage(event)
+              return
+            }
+            // A character typed on the messages goes to the message field, with focus.
+            const target = event.target as HTMLElement
+            if (
+              event.key.length === 1 &&
+              event.key !== " " &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.altKey &&
+              !event.isComposing &&
+              !target.isContentEditable &&
+              !(target instanceof HTMLInputElement) &&
+              props.onType?.(event.key) === true
+            )
+              event.preventDefault()
           }}
           class="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-inset [overflow-anchor:none]"
         >
@@ -661,10 +780,31 @@ export const Timeline = (props: TimelineProps) => {
   )
 }
 
-const OutgoingRow = (props: { item: Outgoing; name: string }) => (
-  <article aria-label={t`${props.name}, not sent yet`} class="flex gap-3 px-5 py-0.5">
-    <div class="w-8 shrink-0" />
+/** The line before the first message of a day, in a conversation and in a thread. */
+export const DaySeparator = (props: { label: string }) => (
+  <div class="flex items-center gap-3 px-5 py-2" role="separator" aria-label={props.label}>
+    <span class="h-px flex-1 bg-hairline" />
+    <span class="text-xs font-medium text-fg-subtle">{props.label}</span>
+    <span class="h-px flex-1 bg-hairline" />
+  </div>
+)
+
+const OutgoingRow = (props: { item: Outgoing; compact: boolean; name: string }) => (
+  <article
+    aria-label={t`${props.name}, not sent yet`}
+    class={cx("flex gap-3 px-5", props.compact ? "py-0.5" : "pt-2 pb-0.5")}
+  >
+    <div class="w-8 shrink-0">
+      <Show when={!props.compact}>
+        <Avatar name={props.name} size="base" class="mt-0.5" />
+      </Show>
+    </div>
     <div class="min-w-0 flex-1">
+      <Show when={!props.compact}>
+        <p class="truncate text-sm font-semibold text-fg-strong" aria-hidden="true">
+          {props.name}
+        </p>
+      </Show>
       <div
         dir="auto"
         class={cx("text-sm", props.item.state === "sending" ? "text-fg-subtle" : "text-fg")}

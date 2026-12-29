@@ -20,7 +20,9 @@ import {
   withNewestPage,
   type ThreadPages,
 } from "@audit/web-core/chat/queries"
+import { dayLabel } from "@audit/web-core/chat/timeline"
 import { putMessage } from "@audit/web-core/chat/window"
+import { dayOf, today } from "@audit/web-core/time"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useInfiniteQuery, useQueryClient } from "@tanstack/solid-query"
@@ -30,11 +32,21 @@ import BellPlus from "lucide-solid/icons/bell-plus"
 import FilePlus from "lucide-solid/icons/file-plus"
 import MessageSquareOff from "lucide-solid/icons/message-square-off"
 import X from "lucide-solid/icons/x"
-import { createEffect, createMemo, createSignal, For, on, Show, Suspense } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  on,
+  onCleanup,
+  Show,
+  Suspense,
+} from "solid-js"
 import { Composer, RichTextGroup } from "../editor/index.ts"
 import { claimConnectionNotice } from "../shell/connection-notice.tsx"
 import { uploadTo } from "./chat-data.ts"
 import { MessageRow } from "./message-row.tsx"
+import { DaySeparator } from "./timeline.tsx"
 
 const WIDTH_KEY = "audit.threadPanel.width"
 const readWidth = () => {
@@ -58,6 +70,25 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
   // The offline notice stays clear of the reply box; on a phone it is the only one in view.
   const [composerBox, setComposerBox] = createSignal<HTMLElement>()
   claimConnectionNotice({ above: composerBox })
+  // Toasts come in at the bottom end, where the reply box is: they stand above it instead.
+  createEffect(() => {
+    const box = composerBox()
+    if (box === undefined) return
+    const root = document.documentElement
+    const place = () =>
+      root.style.setProperty(
+        "--toast-bottom",
+        `${Math.max(0, window.innerHeight - box.getBoundingClientRect().top) + 8}px`,
+      )
+    const watch = new ResizeObserver(place)
+    watch.observe(box)
+    window.addEventListener("resize", place)
+    onCleanup(() => {
+      watch.disconnect()
+      window.removeEventListener("resize", place)
+      root.style.removeProperty("--toast-bottom")
+    })
+  })
   const navigate = useNavigate()
   const thread = useInfiniteQuery(() => threadQuery(props.rootId))
   // Not read while pending: that suspends the page around the panel, which took the conversation off
@@ -312,24 +343,39 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
                     <For each={view().replies.messages}>
                       {(message, index) => {
                         const previous = () => view().replies.messages[index() - 1]
+                        // A reply on another day than the one before it (the root for the
+                        // first) follows that day's line, as in the conversation.
+                        const day = () => {
+                          const at = dayOf(message.createdAt)
+                          return at === dayOf((previous() ?? view().root).createdAt)
+                            ? undefined
+                            : dayLabel(at, today(), {
+                                today: t`Today`,
+                                yesterday: t`Yesterday`,
+                              })
+                        }
                         const compact = () =>
+                          day() === undefined &&
                           previous()?.author.id === message.author.id &&
                           new Date(message.createdAt).getTime() -
                             new Date(previous()?.createdAt ?? 0).getTime() <
                             300_000
                         return (
-                          <MessageRow
-                            message={message}
-                            compact={compact()}
-                            inThread
-                            readOnly={!props.canWrite}
-                            editing={props.editingId === message.id}
-                            upload={uploadTo(channelId())}
-                            onMore={(button, fromKeyboard) =>
-                              props.onMore(message, button, fromKeyboard)
-                            }
-                            onEditEnd={() => props.onEditEnd(message)}
-                          />
+                          <>
+                            <Show when={day()}>{(label) => <DaySeparator label={label()} />}</Show>
+                            <MessageRow
+                              message={message}
+                              compact={compact()}
+                              inThread
+                              readOnly={!props.canWrite}
+                              editing={props.editingId === message.id}
+                              upload={uploadTo(channelId())}
+                              onMore={(button, fromKeyboard) =>
+                                props.onMore(message, button, fromKeyboard)
+                              }
+                              onEditEnd={() => props.onEditEnd(message)}
+                            />
+                          </>
                         )
                       }}
                     </For>

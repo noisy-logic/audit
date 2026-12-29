@@ -353,6 +353,7 @@ const AppSection = (props: { readonly app: App }) => {
 
 export const Setup = (props: { readonly admin: AdminView }) => {
   const { context, t } = useGitHub()
+  const [registering, setRegistering] = createSignal(false)
   const [notice, setNotice] = createSignal<{ tone: "success" | "danger"; text: string } | null>(
     null,
   )
@@ -371,7 +372,19 @@ export const Setup = (props: { readonly admin: AdminView }) => {
         {t("readOnlyText")}
       </Banner>
       <For each={props.admin.apps}>{(app) => <AppSection app={app} />}</For>
-      <Register hosts={props.admin.hosts} />
+      {/* With an app set up, registering one more is rare: it waits behind a button. */}
+      <Show
+        when={props.admin.apps.length === 0 || registering()}
+        fallback={
+          <div class="gh-form-actions gh-start">
+            <Button size="sm" variant="secondary" onClick={() => setRegistering(true)}>
+              {t("registerAnother")}
+            </Button>
+          </div>
+        }
+      >
+        <Register hosts={props.admin.hosts} />
+      </Show>
       <p class="gh-help">{t("enterpriseHint")}</p>
     </div>
   )

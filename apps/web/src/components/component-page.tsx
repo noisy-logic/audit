@@ -67,7 +67,7 @@ export const ComponentPage = (props: {
     return navIcon(
       state.status === "off"
         ? "puzzle"
-        : (state.component.contributes.navigation?.[0]?.icon ?? "puzzle"),
+        : (state.component.contributes.navigation?.[0]?.icon ?? state.component.icon ?? "puzzle"),
     )
   }
   useTopBar({
