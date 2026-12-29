@@ -49,6 +49,9 @@ const PageViewers = lazy(() =>
   import("./presence.tsx").then((module) => ({ default: module.PageViewers })),
 )
 
+/** How long the switch of a board just picked takes the focus: while its screen is being drawn. */
+const SWITCH_FOCUS_MS = 2_000
+
 export interface BoardPageProps {
   readonly search: Accessor<BoardSearch>
   /** Changes the address: filters, the open task, the new-task request. */
@@ -64,7 +67,7 @@ export const BoardPage = (props: BoardPageProps) => {
   usePageTitle(() => openTitle() ?? boardTitle() ?? t`${project().name!} board`)
   // A board picked in the switch: the next board's switch takes the focus, since the screen and
   // its top bar are drawn again for it.
-  const switched = { focus: false }
+  const switched = { until: 0 }
   return (
     <Show
       when={props.search().board ?? project().defaultBoardId}
@@ -110,7 +113,7 @@ const BoardScreen = (
       onTitle: (title: string | undefined) => void
       /** Names the board for the tab and the heading, once the project has several. */
       onBoardTitle: (title: string | undefined) => void
-      switched: { focus: boolean }
+      switched: { until: number }
     },
 ) => {
   const online = useOnline()
@@ -151,7 +154,7 @@ const BoardScreen = (
   const switchTo = (board: string) => {
     const name = boards.data?.find((candidate) => candidate.id === board)?.name
     if (name !== undefined) announce(t`${name} board`)
-    props.switched.focus = true
+    props.switched.until = performance.now() + SWITCH_FOCUS_MS
     props.setSearch(board === props.project.defaultBoardId ? {} : { board })
   }
   const selection = createBoardSelection({ key: props.boardId }, data)

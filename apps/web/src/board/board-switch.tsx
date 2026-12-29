@@ -13,8 +13,8 @@ interface BoardSwitchProps {
   projectId: ProjectId
   current: string
   onChange: (boardId: string) => void
-  /** Set when a board was just picked here: the switch drawn for it takes the focus, once. */
-  focus: { focus: boolean }
+  /** Until when the switch drawn for a board just picked here takes the focus. */
+  focus: { until: number }
 }
 
 /**
@@ -26,15 +26,23 @@ const useBoards = (props: BoardSwitchProps) => {
   const several = () =>
     (boards.data?.length ?? 0) > 1 && boards.data!.some((board) => board.id === props.current)
   // The board's screen, its top bar with it, is drawn again for the board picked: its switch
-  // takes the focus the menu would have given back to the one that is gone.
-  // Once drawn: the phone's switch and the trail's are both there, one of them hidden.
+  // takes the focus the menu would have given back to the one that is gone. The screen may be
+  // drawn more than once, and hidden while parts of it load: it is tried until it holds. The
+  // phone's switch and the trail's are both there, one of them hidden for good.
   const trigger = (element: HTMLElement) => {
-    if (!props.focus.focus) return
-    requestAnimationFrame(() => {
-      if (!props.focus.focus || element.getClientRects().length === 0) return
-      props.focus.focus = false
-      element.focus()
-    })
+    const { focus } = props
+    const take = () => {
+      if (performance.now() > focus.until) return
+      const holder = document.activeElement
+      if (holder === null || holder === document.body || holder.closest("[role=menu]") !== null) {
+        if (element.getClientRects().length > 0) element.focus()
+      } else if (holder.closest("[data-board-switch]") === null) {
+        // Somewhere else by now: the person moved on.
+        focus.until = 0
+      }
+      requestAnimationFrame(take)
+    }
+    requestAnimationFrame(take)
   }
   const entries = (): MenuEntry[] => [
     {
@@ -86,6 +94,7 @@ const BoardSwitch = (props: BoardSwitchProps) => {
           trigger={(trigger) => (
             <button
               {...withRef(trigger, focusTrigger)}
+              data-board-switch=""
               type="button"
               class="flex min-w-0 items-center gap-1 rounded-md px-1 font-medium text-fg-strong hover:bg-fill pointer-coarse:min-h-11"
             >
@@ -115,6 +124,7 @@ export const PhoneBoardSwitch = (props: BoardSwitchProps & { title: string }) =>
         trigger={(trigger) => (
           <button
             {...withRef(trigger, focusTrigger)}
+            data-board-switch=""
             type="button"
             class="flex min-h-11 min-w-0 items-center gap-1 rounded-md px-1 text-base font-medium text-fg-strong hover:bg-fill"
           >
