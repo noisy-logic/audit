@@ -343,7 +343,16 @@ const Panel = (props: PanelProps) => {
                         proposals={proposals().data ?? []}
                         field={props.open.field}
                         ask={ask}
-                        retry={canRetry(index) ? () => void retry(sendOptions()) : undefined}
+                        retry={
+                          canRetry(index)
+                            ? () => {
+                                void retry(sendOptions())
+                                // Retry goes with the failed answer: the person waits in the
+                                // composer, not on the page.
+                                composer?.focus()
+                              }
+                            : undefined
+                        }
                       />
                     )}
                   </Show>
