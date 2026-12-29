@@ -76,3 +76,32 @@ test("a vault zip imports with a report, its links open their docs, and a folder
   const names = zipEntryNames(await readFile(file))
   expect(names.some((name) => name === "B.md" || name.endsWith("/B.md"))).toBe(true)
 })
+
+test("a vault imports into the folder whose menu asked for it", async ({ page }) => {
+  const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    name: unique("Vault folder project"),
+  })
+  const folder = await api<{ id: string; title: string }>(page.request, "POST", "/api/folders", {
+    parentId: project.id,
+    title: unique("Inbox"),
+  })
+  const vault = unique("Notes")
+  const zip = storedZip({ [`${vault}/One.md`]: "One note.\n" })
+
+  await page.goto(`/p/${project.slug}/docs`)
+  const tree = page.getByRole("tree", { name: "Docs" })
+  await tree.getByRole("treeitem", { name: folder.title, exact: true }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Import vault here…" }).click()
+  const dialog = page.getByRole("dialog", { name: "Import vault" })
+  await dialog
+    .locator('input[type="file"]')
+    .setInputFiles({ name: `${vault}.zip`, mimeType: "application/zip", buffer: zip })
+  await dialog.getByRole("button", { name: "Import", exact: true }).click()
+  await expect(dialog.getByText(`Imported “${vault}”.`)).toBeVisible({ timeout: 30_000 })
+  await dialog.getByRole("button", { name: "Close", exact: true }).first().click()
+
+  const docs = await api<{
+    folders: ReadonlyArray<{ id: string; title: string; parentId: string }>
+  }>(page.request, "GET", `/api/projects/${project.id}/docs`)
+  expect(docs.folders.find((one) => one.title === vault)?.parentId).toBe(folder.id)
+})

@@ -34,9 +34,6 @@ export const setUnsynced = (docId: string, title: string | null): void => {
   emit()
 }
 
-/** How many docs have edits only this tab holds. */
-export const unsyncedDocCount = (): number => held.size
-
 /** The docs with edits only this tab holds, as one value that changes only when they do. */
 export const unsyncedSnapshot = (): string => [...held].join("\n")
 

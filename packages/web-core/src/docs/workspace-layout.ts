@@ -1,9 +1,8 @@
-import type { DocId } from "@audit/domain/ids"
 import { createStore, type Readable } from "../store.ts"
 import type { TreeOrder } from "./tree.ts"
 
 /** Views of the left side pane, as in Obsidian's left sidebar. */
-export const LEFT_VIEWS = ["files", "search", "tags", "bookmarks"] as const
+export const LEFT_VIEWS = ["files", "search", "tags"] as const
 export type LeftView = (typeof LEFT_VIEWS)[number]
 
 /**
@@ -76,12 +75,6 @@ export const TREE_SORTS: ReadonlyArray<TreeOrder> = [
   "created-asc",
 ]
 
-export interface Bookmark {
-  readonly id: DocId
-  readonly projectSlug: string | null
-  readonly title: string
-}
-
 /** How one person laid out the docs workspace. Kept per person in this browser. */
 export interface WorkspaceLayout {
   readonly leftOpen: boolean
@@ -96,7 +89,6 @@ export interface WorkspaceLayout {
   readonly treeSort: TreeOrder
   /** The file tree follows the active note. */
   readonly autoReveal: boolean
-  readonly bookmarks: ReadonlyArray<Bookmark>
 }
 
 export const DEFAULT_LAYOUT: WorkspaceLayout = {
@@ -109,7 +101,6 @@ export const DEFAULT_LAYOUT: WorkspaceLayout = {
   readable: true,
   treeSort: "manual",
   autoReveal: true,
-  bookmarks: [],
 }
 
 const oneOf = <T extends string>(options: ReadonlyArray<T>, value: unknown, fallback: T): T =>
@@ -135,7 +126,6 @@ export const parseLayout = (raw: string | null): WorkspaceLayout => {
     const value = field(name)
     return typeof value === "boolean" ? value : fallback
   }
-  const bookmarks = field("bookmarks")
   return {
     leftOpen: flag("leftOpen", DEFAULT_LAYOUT.leftOpen),
     rightOpen: flag("rightOpen", DEFAULT_LAYOUT.rightOpen),
@@ -146,29 +136,8 @@ export const parseLayout = (raw: string | null): WorkspaceLayout => {
     readable: flag("readable", DEFAULT_LAYOUT.readable),
     treeSort: oneOf(TREE_SORTS, field("treeSort"), DEFAULT_LAYOUT.treeSort),
     autoReveal: flag("autoReveal", DEFAULT_LAYOUT.autoReveal),
-    bookmarks: Array.isArray(bookmarks)
-      ? bookmarks.filter(
-          (item): item is Bookmark =>
-            typeof item === "object" &&
-            item !== null &&
-            "id" in item &&
-            "title" in item &&
-            "projectSlug" in item &&
-            typeof item.id === "string" &&
-            typeof item.title === "string" &&
-            (typeof item.projectSlug === "string" || item.projectSlug === null),
-        )
-      : [],
   }
 }
-
-/** Adds the doc to the bookmarks, or removes it when it is there already. */
-export const toggleBookmarkIn = (layout: WorkspaceLayout, bookmark: Bookmark): WorkspaceLayout => ({
-  ...layout,
-  bookmarks: layout.bookmarks.some((item) => item.id === bookmark.id)
-    ? layout.bookmarks.filter((item) => item.id !== bookmark.id)
-    : [...layout.bookmarks, bookmark],
-})
 
 let owner: string | null = null
 let layout: WorkspaceLayout = DEFAULT_LAYOUT

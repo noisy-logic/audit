@@ -138,6 +138,8 @@ const en = {
   times: "Times",
   title: "Title",
   today: "Today",
+  chooseDate: "Go to a date",
+  linkItem: "Link a task or doc",
   tomorrow: "Tomorrow",
   invitations: "Invitations",
   answerFor: "Your answer to “{title}”",

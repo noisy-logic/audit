@@ -1,45 +1,11 @@
 /**
- * The live doc editor's behaviour around TipTap: files pasted, dropped or picked become images
- * and file cards, the co-editors from the connection's awareness, and a new doc's template.
+ * The live doc editor's behaviour around TipTap: the co-editors from the connection's awareness,
+ * and a new doc's template.
  */
-import type { Editor, JSONContent, Range } from "@tiptap/core"
-import type { EditorView } from "@tiptap/pm/view"
-import type { DocId } from "@audit/domain/ids"
+import type { Editor, JSONContent } from "@tiptap/core"
 import { findTemplate } from "@audit/editor/templates"
 import { applyTemplateVars, type TemplateVars } from "@audit/editor/template-vars"
-import { insertBlock } from "../editor/insert-block.ts"
 import type { CollabUser } from "../editor/collab-extensions.ts"
-import { uploadFile } from "../upload.ts"
-
-/**
- * Uploads `file` to the doc and puts it at `range`: an image when it is one (or the image command
- * asked for one), else a file card.
- */
-export const insertDocFile = async (
-  editor: Editor,
-  docId: DocId,
-  range: Range,
-  file: File,
-  accept: "image" | "file",
-): Promise<void> => {
-  const ref = await uploadFile(file, docId)
-  insertBlock(
-    editor,
-    range,
-    accept === "image" || ref.mime.startsWith("image/")
-      ? { type: "image", attrs: { src: ref.url, alt: ref.name } }
-      : { type: "fileAttachment", attrs: { fileId: ref.id, name: ref.name, size: ref.size } },
-  )
-}
-
-/** Where dropped files go: the document position under the pointer, else the caret. */
-export const dropRange = (view: EditorView, event: DragEvent, editor: Editor): Range => {
-  const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
-  return {
-    from: at?.pos ?? editor.state.selection.from,
-    to: at?.pos ?? editor.state.selection.from,
-  }
-}
 
 /** The co-editors the connection's awareness announces, with their name and caret colour. */
 export const awarenessUsers = (

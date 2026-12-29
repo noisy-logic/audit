@@ -23,6 +23,7 @@ import { Authz } from "../authz.ts"
 import { maskRichFields, maskRichText } from "../references.ts"
 import { writeTrail } from "../trail.ts"
 import { docText as textContent, exportDoc as exportContent } from "./content.ts"
+import { LiveDocuments } from "./live-documents.ts"
 import { DocsReads } from "./ports.ts"
 import { loadDoc, loadFolder, toFolderNode, toNode } from "./read.ts"
 import { toVersion, toVersionContent } from "./versions.ts"
@@ -121,11 +122,15 @@ export const docText = (docId: DocId) =>
     return yield* textContent(docId)
   })
 
-/** Exports a doc as Markdown (portable or lossless) or HTML. */
+/**
+ * Exports a doc as Markdown (portable or lossless) or HTML, with what its editors just typed: the
+ * live session stores it first instead of after the save delay.
+ */
 export const exportDoc = (docId: DocId, format: ExportFormat, mode?: MarkdownMode) =>
   Effect.gen(function* () {
     const authz = yield* Authz
     yield* authz.requireOn("doc.read", docId)
+    yield* (yield* LiveDocuments).flush(docId)
     return yield* exportContent(docId, format, mode)
   })
 

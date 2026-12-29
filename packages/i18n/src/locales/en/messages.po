@@ -292,6 +292,11 @@ msgstr "{0, plural, one {Delete # item} other {Delete # items}}"
 msgid "{0, plural, one {Deleted # task} other {Deleted # tasks}}"
 msgstr "{0, plural, one {Deleted # task} other {Deleted # tasks}}"
 
+#. placeholder {0}: props.doc.reviewEveryDays ?? 0
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "{0, plural, one {Every day} other {Every # days}}"
+msgstr "{0, plural, one {Every day} other {Every # days}}"
+
 #. placeholder {0}: event.attempts
 #. placeholder {1}: formatDateTime(event.failedAt)
 #. placeholder {2}: formatDateTime(event.failedAt)
@@ -1307,6 +1312,10 @@ msgstr "A message's buttons, then the message field"
 #: ../web-core/src/app-update.ts
 msgid "A new version of the app is available."
 msgstr "A new version of the app is available."
+
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "A note for each day, in the project's Daily notes folder."
+msgstr "A note for each day, in the project's Daily notes folder."
 
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "A package is at most {MAX_UPLOAD_MB} MB."
@@ -2643,8 +2652,8 @@ msgid "Bold"
 msgstr "Bold"
 
 #: ../web-core/src/actions/docs.ts
-msgid "Bookmark"
-msgstr "Bookmark"
+#~ msgid "Bookmark"
+#~ msgstr "Bookmark"
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "Bookmarks"
@@ -3214,6 +3223,10 @@ msgstr "Choose a tag"
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Choose a team to see and manage its members."
 #~ msgstr "Choose a team to see and manage its members."
+
+#: ../../apps/web/src/components/pick-item.tsx
+msgid "Choose an item"
+msgstr "Choose an item"
 
 #: ../../apps/web/src/components/form.tsx
 #~ msgid "Choose an option for “{label}”."
@@ -3794,7 +3807,7 @@ msgstr "Conversations"
 msgid "Copied"
 msgstr "Copied"
 
-#: ../../apps/web/src/editor/toolbar.tsx
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Copied as Markdown"
 msgstr "Copied as Markdown"
@@ -3823,6 +3836,7 @@ msgstr "Copy"
 #~ msgid "Copy answer"
 #~ msgstr "Copy answer"
 
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Copy as Markdown"
 msgstr "Copy as Markdown"
@@ -3912,8 +3926,8 @@ msgstr "Could not change language"
 msgid "Could not change your time zone. Try again."
 msgstr "Could not change your time zone. Try again."
 
+#: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/editor/text-offer.tsx
-#: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/actions/run.ts
 #: ../web-core/src/editor/restricted-clipboard.ts
 msgid "Could not copy"
@@ -3955,6 +3969,10 @@ msgstr "Could not delete the view."
 #: ../web-core/src/board/delete-later.ts
 msgid "Could not delete. The tasks are back on the board."
 msgstr "Could not delete. The tasks are back on the board."
+
+#: ../web-core/src/docs/vault-export.ts
+msgid "Could not export the doc."
+msgstr "Could not export the doc."
 
 #: ../web-core/src/docs/vault-export.ts
 msgid "Could not export the vault."
@@ -4228,6 +4246,11 @@ msgstr "Create your workspace"
 #~ msgid "Created by"
 #~ msgstr "Created by"
 
+#. placeholder {0}: name()
+#: ../../apps/web/src/docs/doc-properties.tsx
+msgid "Created by {0}"
+msgstr "Created by {0}"
+
 #: ../../apps/web/src/tasks/task-activity.tsx
 msgid "Created the task"
 msgstr "Created the task"
@@ -4302,9 +4325,9 @@ msgstr "Custom range"
 #~ msgid "Daily note for {day}"
 #~ msgstr "Daily note for {day}"
 
-#: ../../apps/web/src/components/docs/daily-note.tsx
-#~ msgid "Daily notes"
-#~ msgstr "Daily notes"
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "Daily notes"
+msgstr "Daily notes"
 
 #. placeholder {0}: props.member.displayName
 #: ../../apps/web/src/admin/members-page.tsx
@@ -6416,6 +6439,10 @@ msgstr "How you edit docs."
 msgid "HTML"
 msgstr "HTML"
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "HTML (.html)"
+msgstr "HTML (.html)"
+
 #: ../../apps/web/src/components/task-panel/rich-editor.tsx
 #~ msgid "I"
 #~ msgstr "I"
@@ -6470,6 +6497,10 @@ msgstr "Import"
 #~ msgid "Import .ics"
 #~ msgstr "Import .ics"
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Import and export"
+msgstr "Import and export"
+
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #~ msgid "Import events"
 #~ msgstr "Import events"
@@ -6482,9 +6513,9 @@ msgstr "Import issues"
 #~ msgid "Import Markdown file"
 #~ msgstr "Import Markdown file"
 
-#: ../../apps/web/src/components/docs/new-doc-dialog.tsx
-#~ msgid "Import Markdown file…"
-#~ msgstr "Import Markdown file…"
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Import Markdown file…"
+msgstr "Import Markdown file…"
 
 #. placeholder {0}: name()
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
@@ -6503,6 +6534,7 @@ msgstr "Import progress"
 msgid "Import vault"
 msgstr "Import vault"
 
+#: ../../apps/web/src/docs/workspace.tsx
 #: ../web-core/src/actions/folders.ts
 msgid "Import vault here…"
 msgstr "Import vault here…"
@@ -6510,6 +6542,11 @@ msgstr "Import vault here…"
 #: ../../apps/web/src/docs/vault/vault-menu.tsx
 msgid "Import vault…"
 msgstr "Import vault…"
+
+#. placeholder {0}: doc.title
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Imported “{0}”"
+msgstr "Imported “{0}”"
 
 #. placeholder {0}: props.name
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
@@ -7122,9 +7159,9 @@ msgstr "Jump to newest"
 msgid "Keep {0}"
 msgstr "Keep {0}"
 
-#: ../../apps/web/src/components/docs/daily-note.tsx
-#~ msgid "Keep a shared project daily note"
-#~ msgstr "Keep a shared project daily note"
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "Keep a shared project daily note"
+msgstr "Keep a shared project daily note"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Keep AI conversations for (days)"
@@ -7293,6 +7330,11 @@ msgstr "Last activity"
 #~ msgid "Last edited"
 #~ msgstr "Last edited"
 
+#. placeholder {0}: relativeTime(at())
+#: ../../apps/web/src/docs/doc-properties.tsx
+msgid "Last edited {0}"
+msgstr "Last edited {0}"
+
 #. placeholder {0}: component.lastError ?? ""
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Last error: {0}"
@@ -7367,6 +7409,10 @@ msgstr "Leave channel"
 #~ msgid "Leave empty to turn review off."
 #~ msgstr "Leave empty to turn review off."
 
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Leave empty to turn review off. The owner is notified when it is due."
+msgstr "Leave empty to turn review off. The owner is notified when it is due."
+
 #: ../../apps/web/src/admin/retention-page.tsx
 msgid "Leave message retention empty to keep messages indefinitely."
 msgstr "Leave message retention empty to keep messages indefinitely."
@@ -7383,6 +7429,10 @@ msgstr "Leave message retention empty to keep messages indefinitely."
 #: ../web-core/src/actions/chat.ts
 msgid "Left channel"
 msgstr "Left channel"
+
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Left out of its front matter: {left}"
+msgstr "Left out of its front matter: {left}"
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "Left sidebar"
@@ -7869,13 +7919,17 @@ msgstr "Mark as unread"
 #~ msgid "Mark unread"
 #~ msgstr "Mark unread"
 
-#: ../../apps/web/src/components/docs/properties-panel.tsx
-#~ msgid "Mark verified"
-#~ msgstr "Mark verified"
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Mark verified"
+msgstr "Mark verified"
 
 #: ../web-core/src/actions/docs.ts
 msgid "Markdown"
 msgstr "Markdown"
+
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "Markdown (.md)"
+msgstr "Markdown (.md)"
 
 #: ../../apps/web/src/docs/source/source-view.tsx
 msgid "Markdown saved"
@@ -7888,6 +7942,10 @@ msgstr "Marked as read"
 #: ../web-core/src/actions/notifications.ts
 msgid "Marked as unread"
 msgstr "Marked as unread"
+
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Marked verified"
+msgstr "Marked verified"
 
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Match case"
@@ -8457,6 +8515,8 @@ msgid "Needs linking by hand"
 msgstr "Needs linking by hand"
 
 #: ../../apps/web/src/admin/roles-page.tsx
+#: ../../apps/web/src/docs/doc-properties.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 msgid "Needs review"
 msgstr "Needs review"
 
@@ -9150,6 +9210,10 @@ msgstr "No other docs here"
 #~ msgid "No outgoing links."
 #~ msgstr "No outgoing links."
 
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "No owner"
+msgstr "No owner"
+
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "No passkeys yet."
 msgstr "No passkeys yet."
@@ -9582,6 +9646,10 @@ msgstr "Nothing here."
 #~ msgid "Nothing needs your attention."
 #~ msgstr "Nothing needs your attention."
 
+#: ../../apps/web/src/components/pick-item.tsx
+msgid "Nothing opened lately. Type a title to search."
+msgstr "Nothing opened lately. Type a title to search."
+
 #: ../../apps/web/src/routes/_app.inbox.tsx
 #~ msgid "Nothing read yet."
 #~ msgstr "Nothing read yet."
@@ -9713,6 +9781,7 @@ msgid "of {0}"
 msgstr "of {0}"
 
 #: ../../apps/web/src/admin/members-page.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Off"
 msgstr "Off"
@@ -11266,6 +11335,7 @@ msgstr "Rebuild search index"
 #~ msgid "Rebuilds the search index from current data. Search may be slow meanwhile."
 #~ msgstr "Rebuilds the search index from current data. Search may be slow meanwhile."
 
+#: ../../apps/web/src/components/pick-item.tsx
 #: ../../apps/web/src/shell/palette.tsx
 #: ../../apps/web/src/shell/sidebar-nav.tsx
 msgid "Recent"
@@ -11437,8 +11507,8 @@ msgid "permission.members.delete.description"
 msgstr "Remove a member for good and anonymise them."
 
 #: ../web-core/src/actions/docs.ts
-msgid "Remove bookmark"
-msgstr "Remove bookmark"
+#~ msgid "Remove bookmark"
+#~ msgstr "Remove bookmark"
 
 #. placeholder {0}: bookmark.title
 #: ../../apps/web/src/components/docs/side-panes.tsx
@@ -11867,6 +11937,7 @@ msgstr "Restricted project"
 #~ msgid "Restricted to members"
 #~ msgstr "Restricted to members"
 
+#: ../../apps/web/src/components/pick-item.tsx
 #: ../../apps/web/src/search/search-results.tsx
 #: ../../apps/web/src/shell/palette.tsx
 msgid "Results"
@@ -11921,13 +11992,21 @@ msgstr "Reveal the open doc"
 #~ msgid "Reveal the open document"
 #~ msgstr "Reveal the open document"
 
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Review"
+msgstr "Review"
+
 #: ../../apps/web/src/components/inbox/kind.tsx
 #~ msgid "Review due"
 #~ msgstr "Review due"
 
-#: ../../apps/web/src/components/docs/properties-panel.tsx
-#~ msgid "Review every (days)"
-#~ msgstr "Review every (days)"
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Review every (days)"
+msgstr "Review every (days)"
+
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Review owner"
+msgstr "Review owner"
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Review requests"
@@ -12131,6 +12210,7 @@ msgstr "Same as its folder."
 #: ../../apps/web/src/admin/workspace-page.tsx
 #: ../../apps/web/src/board/column-dialog.tsx
 #: ../../apps/web/src/chat/details-pane.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 #: ../../apps/web/src/store/schema-form.tsx
 #: ../web-core/src/actions/chat.ts
@@ -12210,6 +12290,8 @@ msgstr "Save view"
 #: ../../apps/web/src/chat/channel-list.tsx
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+#: ../../apps/web/src/docs/doc-review.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
 msgstr "Saved"
@@ -12287,6 +12369,10 @@ msgstr "Search"
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #~ msgid "Search by name or email"
 #~ msgstr "Search by name or email"
+
+#: ../../apps/web/src/components/pick-item.tsx
+msgid "Search by title…"
+msgstr "Search by title…"
 
 #: ../../apps/web/src/routes/_app.search.tsx
 #~ msgid "Search by words or a task key such as ENG-12. Add tag:area/topic to find items with a tag."
@@ -13450,9 +13536,9 @@ msgstr "Subtasks"
 #~ msgid "Summary of unread messages"
 #~ msgstr "Summary of unread messages"
 
-#: ../../apps/web/src/components/docs/doc-editor-pane.tsx
-#~ msgid "Swap panes"
-#~ msgstr "Swap panes"
+#: ../../apps/web/src/docs/pane-bar.tsx
+msgid "Swap panes"
+msgstr "Swap panes"
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Switch"
@@ -14189,6 +14275,10 @@ msgstr "The list could not load"
 #~ msgid "The logo, accent colour and default theme shown to everyone in the workspace."
 #~ msgstr "The logo, accent colour and default theme shown to everyone in the workspace."
 
+#: ../../apps/web/src/docs/vault/vault-menu.tsx
+msgid "The Markdown file could not be imported."
+msgstr "The Markdown file could not be imported."
+
 #: ../web-core/src/actions/chat.ts
 msgid "The message is removed for everyone."
 msgstr "The message is removed for everyone."
@@ -14285,6 +14375,10 @@ msgstr "The project could not load"
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #~ msgid "The project disappears from every list except this page. Type the project key to confirm."
 #~ msgstr "The project disappears from every list except this page. Type the project key to confirm."
+
+#: ../../apps/web/src/docs/daily-notes-setting.tsx
+msgid "The project's docs offer Today's project note, which everyone in it can write in."
+msgstr "The project's docs offer Today's project note, which everyone in it can write in."
 
 #: ../../apps/web/src/settings/project-boards.tsx
 msgid "The project's managers always see a restricted board. Add the people and teams who may see it too."
@@ -15008,9 +15102,9 @@ msgstr "Today"
 msgid "Today's daily note"
 msgstr "Today's daily note"
 
-#: ../../apps/web/src/components/docs/docs-page.tsx
-#~ msgid "Today's project note"
-#~ msgstr "Today's project note"
+#: ../../apps/web/src/docs/workspace-create.ts
+msgid "Today's project note"
+msgstr "Today's project note"
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Today's schedule"
@@ -15604,6 +15698,10 @@ msgstr "Use a backup code instead"
 msgid "Use a new name of letters, numbers, spaces, - or _."
 msgstr "Use a new name of letters, numbers, spaces, - or _."
 
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Use a whole number of days from 1 to 3650."
+msgstr "Use a whole number of days from 1 to 3650."
+
 #: ../../apps/web/src/routes/forgot-password.tsx
 #~ msgid "Use another email"
 #~ msgstr "Use another email"
@@ -15697,12 +15795,17 @@ msgid "Vault downloaded."
 msgstr "Vault downloaded."
 
 #: ../../apps/web/src/docs/vault/vault-menu.tsx
-msgid "Vault import and export"
-msgstr "Vault import and export"
+#~ msgid "Vault import and export"
+#~ msgstr "Vault import and export"
 
 #: ../../apps/web/src/components/docs/properties-panel.tsx
 #~ msgid "Verified"
 #~ msgstr "Verified"
+
+#. placeholder {0}: formatDate(props.doc.verifiedAt!)
+#: ../../apps/web/src/docs/doc-review.tsx
+msgid "Verified {0}"
+msgstr "Verified {0}"
 
 #. placeholder {0}: new Date(doc.verifiedAt).toLocaleDateString()
 #: ../../apps/web/src/components/docs/doc-view.tsx

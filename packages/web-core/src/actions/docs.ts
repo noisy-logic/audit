@@ -188,11 +188,6 @@ export const docActions = (
         run: target.onOpenTab,
       },
       ...optional("open-below", t`Split down`, target.onOpenBelow),
-      ...optional(
-        "bookmark",
-        target.bookmarked === true ? t`Remove bookmark` : t`Bookmark`,
-        target.onToggleBookmark,
-      ),
       ...optional("reveal", t`Reveal in file tree`, target.onReveal),
       ...(target.onRename === undefined
         ? []

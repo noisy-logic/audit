@@ -1,7 +1,6 @@
 import type { BoardId, ColumnId, TaskId, UserId } from "@audit/domain/ids"
 import type { Me, Member } from "@audit/domain/identity/schema"
 import type { Label, ProjectSummary } from "@audit/domain/projects/schema"
-import type { TagCount } from "@audit/domain/tags/schema"
 import type { BoardView, ListTasksQuery, SavedFilter, TaskCard } from "@audit/domain/tasks/schema"
 import { waitingDeletes, withoutTasks } from "@audit/web-core/board/delete-later"
 import { laneOf, type MoveRequest } from "@audit/web-core/board/model"
@@ -22,7 +21,6 @@ import {
   savedFiltersQuery,
   sessionQuery,
 } from "@audit/web-core/queries"
-import { tagTreeQuery } from "@audit/web-core/tags/queries"
 import { countActiveFilters } from "@audit/web-core/tasks/search"
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/solid-query"
 import { createMemo, createSignal, type Accessor } from "solid-js"
@@ -30,6 +28,7 @@ import { useQuerySignal, type QuerySignal } from "../lib/query-signal.ts"
 import { fromStore } from "../lib/reactive.ts"
 import { filtersOf, type BoardSearch } from "./board-search.ts"
 import { boardColumnsQuery } from "./columns-query.ts"
+import { useFilterTags, type FilterTags } from "./task-filters.ts"
 
 /** The board a screen shows: its project, its id, and the address with its filters. */
 export interface BoardScope {
@@ -52,7 +51,7 @@ export interface BoardData {
   readonly members: UseQueryResult<ReadonlyArray<Member>>
   readonly labels: UseQueryResult<ReadonlyArray<Label>>
   readonly savedViews: UseQueryResult<ReadonlyArray<SavedFilter>>
-  readonly tags: UseQueryResult<ReadonlyArray<TagCount>>
+  readonly tags: FilterTags
   readonly columns: Accessor<ReadonlyArray<BoardColumn>>
   readonly column: (id: string | undefined) => BoardColumn | undefined
   readonly lanes: Accessor<Lanes>
@@ -104,7 +103,7 @@ export const useBoardData = (props: BoardScope): BoardData => {
   const members = useQuery(() => membersQuery)
   const labels = useQuery(() => labelsQuery(props.project.id))
   const savedViews = useQuery(() => savedFiltersQuery(props.project.id))
-  const tags = useQuery(() => tagTreeQuery)
+  const tags = useFilterTags(() => filters().tag !== undefined)
 
   // Cards whose delete waits on Undo are left out of every view, also one loaded meanwhile.
   const waiting = fromStore(waitingDeletes)

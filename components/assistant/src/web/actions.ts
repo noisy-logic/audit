@@ -9,6 +9,8 @@
  * - An event's agenda, meeting preparation and a week's summary are asked in the panel as the
  *   person would ask them ("Prepare me for Hiring sync, today at 3 PM"); the event and the dates
  *   go along as the turn's context, and the assistant reads the calendar through its tools.
+ * - Continuing a doc and finding its action items are asked in the panel the same way, the doc
+ *   as the context; the assistant proposes the addition or the tasks.
  *
  * Nothing reaches a provider before the person picks an action.
  */
@@ -277,6 +279,23 @@ export const aboutEvent = (
   context.panels.open("chat", {
     ask: wordsOf(context)(action, { name: event.title, when }),
     context: [event, periodItem(period, when)],
+  })
+}
+
+/**
+ * A doc continued, or its action items proposed as tasks, asked in the panel as the person would
+ * ask it; the doc goes along as context, and the assistant proposes the edit or the tasks.
+ */
+export const aboutDoc = (
+  target: ActionTarget,
+  context: WebContext,
+  action: "askContinue" | "askTasks",
+) => {
+  const doc = target.item
+  if (doc?.kind !== "doc") return
+  context.panels.open("chat", {
+    ask: wordsOf(context)(action, { name: doc.title }),
+    context: [doc],
   })
 }
 

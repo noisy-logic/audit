@@ -17,6 +17,7 @@ import {
   reopenClosedTab,
   setSplitDirection,
   setSplitTab,
+  setTabGroup,
   setTabReading,
   stepTab,
   type DocTab,
@@ -93,6 +94,17 @@ export const useDocsNavigation = (options: {
     setActivePane("main")
     const main = docId()
     go(main === undefined ? options.scope.home : address(main, slug, {}))
+  }
+
+  /** The doc beside becomes the main one and the main one goes beside it. */
+  const swap = () => {
+    const main = docId()
+    const side = split()
+    if (main === undefined || side === undefined) return
+    setTabGroup(side, "main")
+    setSplitTab(main)
+    setOpenIntent("applied")
+    go(address(side, slug, { split: main }))
   }
 
   const toggleSplit = () => {
@@ -229,6 +241,7 @@ export const useDocsNavigation = (options: {
     sideActive,
     openSplit,
     closeSplit,
+    swap,
     toggleSplit,
     openDoc,
     step,

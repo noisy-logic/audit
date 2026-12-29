@@ -27,12 +27,6 @@ export interface DocTabsState {
    * Always one of `tabs`; closing that tab ends the split.
    */
   readonly split: DocId | null
-  /**
-   * A doc about to open in place of the tab `from` (a link or the quick switcher opening in the
-   * current tab). The docs page opens the doc once the route has moved to it, which applies the
-   * replacement, so the tab swap can never run ahead of the navigation. Not stored.
-   */
-  readonly pendingReplace?: PendingReplace | null
   /** Back and forward history of each tab, keyed by the doc the tab shows now. */
   readonly history?: Readonly<Record<string, TabHistory>>
   /** Pinned tabs: links followed in them open in a new tab instead of replacing them. */
@@ -61,11 +55,6 @@ export interface ClosedTab {
 export const HISTORY_LIMIT = 50
 export const CLOSED_LIMIT = 10
 
-export interface PendingReplace {
-  readonly from: DocId | null
-  readonly to: DocId
-}
-
 export const EMPTY_TABS: DocTabsState = { tabs: [], split: null }
 
 /** Keeps only the entries of `ids` that are open tabs; the same array when nothing goes. */
@@ -89,7 +78,6 @@ const replace = (state: DocTabsState, tabs: ReadonlyArray<DocTab>): DocTabsState
     tabs,
     // The split shows a tab of the second group; without one the split has ended.
     split: split !== null && (side.length === 0 || side.includes(split)) ? split : null,
-    pendingReplace: state.pendingReplace ?? null,
     history,
     pinned: keepOpen(state.pinned, open),
     side: split === null ? [] : side,
@@ -257,26 +245,12 @@ export const takeClosedIn = (
   return { state: { ...state, closed: rest }, tab: tab ?? null }
 }
 
-/** Asks that the next opening of `to` take the slot of the tab `from` (see `pendingReplace`). */
-export const requestReplaceIn = (
-  state: DocTabsState,
-  from: DocId | null,
-  to: DocId,
-): DocTabsState => ({ ...state, pendingReplace: { from, to } })
-
-/**
- * Opens a tab, or activates it when it is already open. Evicts the least recently active tab at the
- * cap. Opening the doc a replacement was requested for applies that replacement instead.
- */
+/** Opens a tab, or activates it when it is already open. Evicts the least recently active tab at the cap. */
 export const openTabIn = (
   state: DocTabsState,
   tab: { readonly id: DocId; readonly projectSlug: string | null; readonly reading?: boolean },
   now: number,
 ): DocTabsState => {
-  const pending = state.pendingReplace ?? null
-  if (pending !== null && pending.to === tab.id) {
-    return replaceTabIn({ ...state, pendingReplace: null }, pending.from, tab, now)
-  }
   const existing = state.tabs.find((candidate) => candidate.id === tab.id)
   if (existing !== undefined) {
     return replace(
@@ -373,13 +347,6 @@ export const clearSourceIn = (state: DocTabsState): DocTabsState =>
         state.tabs.map((tab) => ({ ...tab, source: false })),
       )
     : state
-
-/** Where focus goes after closing `id`: the right neighbour, else the left, else `null` (the index). */
-export const neighbourAfterClose = (tabs: ReadonlyArray<DocTab>, id: DocId): DocId | null => {
-  const index = tabs.findIndex((tab) => tab.id === id)
-  if (index < 0) return null
-  return tabs[index + 1]?.id ?? tabs[index - 1]?.id ?? null
-}
 
 const isTab = (value: unknown): value is DocTab => {
   if (typeof value !== "object" || value === null) return false
@@ -509,22 +476,10 @@ export const openTab = (tab: {
 
 export const closeTab = (id: DocId) => commit(closeTabIn(current(), id))
 
-/**
- * Opens `to` in place of the tab `fromId` once the docs page shows it: call before navigating to
- * `to`, whose opening by the docs page then takes the slot (see `pendingReplace`).
- */
-export const requestReplace = (fromId: DocId | null, to: DocId) =>
-  commit(requestReplaceIn(current(), fromId, to))
-
 export const moveTab = (id: DocId, toIndex: number) => commit(moveTabIn(current(), id, toIndex))
-
-export const activateTab = (id: DocId) => commit(activateIn(current(), id, stamp()))
 
 export const setTabReading = (id: DocId, reading: boolean) =>
   commit(setReadingIn(current(), id, reading))
-
-export const setTabSource = (id: DocId, source: boolean) =>
-  commit(setSourceIn(current(), id, source))
 
 /** Shows a tab's doc in reading view, live preview (`edit`) or source mode. */
 export const setTabView = (id: DocId, view: "read" | "edit" | "source") => {

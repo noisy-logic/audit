@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro"
-import type { MarkdownMode } from "@audit/domain/docs/schema"
-import type { EntityId } from "@audit/domain/ids"
+import type { ExportFormat, MarkdownMode } from "@audit/domain/docs/schema"
+import type { DocId, EntityId } from "@audit/domain/ids"
+import { callApi } from "../api.ts"
 import { errorKind } from "../errors.ts"
 import { toast } from "../toast.ts"
 import { responseError } from "../upload.ts"
@@ -19,12 +20,36 @@ const downloadVault = async (rootId: EntityId | null, mode: MarkdownMode) => {
   if (!response.ok) throw await responseError(response)
   const disposition = response.headers.get("content-disposition") ?? ""
   const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1]
-  const url = URL.createObjectURL(await response.blob())
+  save(await response.blob(), name ?? "vault.zip")
+}
+
+const save = (blob: Blob, name: string) => {
+  const url = URL.createObjectURL(blob)
   const link = document.createElement("a")
   link.href = url
-  link.download = name ?? "vault.zip"
+  link.download = name
   link.click()
   URL.revokeObjectURL(url)
+}
+
+/**
+ * Downloads one doc as portable Markdown (for Obsidian and other tools) or as HTML, named after
+ * its title.
+ */
+export const exportDoc = (docId: DocId, title: string, format: ExportFormat): void => {
+  const request =
+    format === "md"
+      ? callApi((api) => api.docs.exportMarkdown({ params: { docId }, query: {} }))
+      : callApi((api) => api.docs.exportHtml({ params: { docId } }))
+  request.then(
+    (body) =>
+      save(
+        new Blob([body], { type: format === "md" ? "text/markdown" : "text/html" }),
+        // Characters file systems refuse become `-`.
+        `${title.replace(/[\\/:*?"<>|]+/g, "-").trim() || "doc"}.${format}`,
+      ),
+    () => toast({ tone: "error", title: t`Could not export the doc.` }),
+  )
 }
 
 let exports = 0

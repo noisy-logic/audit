@@ -1,7 +1,32 @@
+import type { QueryClient } from "@tanstack/query-core"
 import type { RealtimeFeature } from "../realtime/cache.ts"
 import { linkedEntityKeys } from "../realtime/linked.ts"
 import { chatKeys } from "./queries.ts"
 import { applyMessageChange } from "./open-windows.ts"
+
+/** The least time between two asks for the Chat entry's count. */
+const UNREAD_COUNT_GAP_MS = 1000
+let unreadCountWait: ReturnType<typeof setTimeout> | undefined
+let unreadCountAgain = false
+
+/**
+ * Asks for the Chat entry's count again, at most once a second: at once, then once more at the
+ * end of the second when something changed meanwhile. Only a count on screen is asked for; in
+ * chat the badge reads the channel list instead.
+ */
+const refreshUnreadCount = (queryClient: QueryClient) => {
+  if (unreadCountWait !== undefined) {
+    unreadCountAgain = true
+    return
+  }
+  void queryClient.invalidateQueries({ queryKey: chatKeys.unreadCount })
+  unreadCountWait = setTimeout(() => {
+    unreadCountWait = undefined
+    if (!unreadCountAgain) return
+    unreadCountAgain = false
+    refreshUnreadCount(queryClient)
+  }, UNREAD_COUNT_GAP_MS)
+}
 
 /**
  * Channels, messages, threads and what each person has read. Message changes patch the runs the
@@ -12,6 +37,7 @@ import { applyMessageChange } from "./open-windows.ts"
 export const chatRealtime: RealtimeFeature = {
   events: {
     ChannelChanged: {
+      apply: refreshUnreadCount,
       invalidate: (event) => [
         chatKeys.channels,
         chatKeys.browse,
@@ -21,13 +47,16 @@ export const chatRealtime: RealtimeFeature = {
       ],
     },
     MessageChanged: {
-      apply: (_queryClient, event) =>
+      apply: (queryClient, event) => {
         void applyMessageChange(
           event.channelId,
           event.kind,
           event.messageId,
           event.threadRootId ?? null,
-        ),
+        )
+        if (event.kind === "created" || event.kind === "deleted" || event.kind === "purged")
+          refreshUnreadCount(queryClient)
+      },
       invalidate: (event) => {
         const root = event.threadRootId ?? null
         const threads =
@@ -50,11 +79,13 @@ export const chatRealtime: RealtimeFeature = {
       },
     },
     ReadStateChanged: {
+      apply: refreshUnreadCount,
       invalidate: () => [chatKeys.channels, chatKeys.threads, ["chat", "thread"]],
     },
   },
   liveKeys: [
     chatKeys.channels,
+    chatKeys.unreadCount,
     chatKeys.browse,
     ["chat", "channel"],
     ["chat", "admin"],

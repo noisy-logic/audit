@@ -29,6 +29,8 @@ export interface ExplorerToolbarProps {
   readonly onCollapseAll: () => void
   /** What other parts of the workspace add to the menu (the vault). */
   readonly toolEntries: ReadonlyArray<MenuEntry>
+  /** The menu opened: what it offers may be asked for now. */
+  readonly onMoreOpen: () => void
 }
 
 export const ExplorerToolbar = (props: ExplorerToolbarProps) => {
@@ -89,6 +91,9 @@ export const ExplorerToolbar = (props: ExplorerToolbarProps) => {
       <Menu
         placement="bottom-end"
         entries={more()}
+        onOpenChange={(open) => {
+          if (open) props.onMoreOpen()
+        }}
         trigger={(trigger) => (
           <IconButton {...trigger} label={t`More file actions`} icon={Ellipsis} size="sm" />
         )}

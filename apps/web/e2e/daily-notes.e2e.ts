@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { OWNER_STATE, anotherMember, api, enableCalendar } from "./helpers.ts"
+import { OWNER_STATE, anotherMember, api, enableCalendar, unique } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
@@ -35,4 +35,37 @@ test("Ctrl/Cmd+Shift+D opens today's private daily note", async ({ page, browser
   } finally {
     await member.context.close()
   }
+})
+
+test("a project's manager turns its shared daily note on, and its docs then offer it", async ({
+  page,
+}) => {
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Daily project"),
+  })
+  await page.goto(`/p/${project.slug}/docs`)
+  await page.getByRole("button", { name: "More file actions" }).click()
+  await expect(page.getByRole("menuitem", { name: "Today's daily note" })).toBeVisible()
+  await expect(page.getByRole("menuitem", { name: "Today's project note" })).toHaveCount(0)
+  await page.keyboard.press("Escape")
+
+  await page.goto(`/p/${project.slug}/settings`)
+  const daily = page.getByRole("switch", { name: "Keep a shared project daily note" })
+  await expect(daily).not.toBeChecked()
+  await daily.press("Space")
+  await expect(daily).toBeChecked()
+  await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible()
+
+  await page.goto(`/p/${project.slug}/docs`)
+  await page.getByRole("button", { name: "More file actions" }).click()
+  await page.getByRole("menuitem", { name: "Today's project note" }).click()
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/docs/[0-9a-f-]{36}`))
+  const opened = /\/docs\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? ""
+  const note = await api<{ dailyDate: string | null; projectId: string | null }>(
+    page.request,
+    "GET",
+    `/api/docs/${opened}`,
+  )
+  expect(note.dailyDate).not.toBeNull()
+  expect(note.projectId).toBe(project.id)
 })

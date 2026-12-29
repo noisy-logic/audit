@@ -9,7 +9,8 @@ import { Badge } from "@audit/kit/badge"
 import { Button } from "@audit/kit/button"
 import { cx, fieldInput, iconButton, quietField, row } from "@audit/kit/recipes.ts"
 import { Select } from "@audit/kit/select"
-import { today } from "@audit/web-core/time"
+import { formatFullDateTime, relativeTime, today } from "@audit/web-core/time"
+import { membersQuery } from "@audit/web-core/queries"
 import {
   emptyProperty,
   propertyTags,
@@ -17,6 +18,7 @@ import {
   setAliasesMutation,
   setPropertyMutation,
   bothProperties,
+  reviewState,
   type PropertyEdit,
   TAGS_PROPERTY,
   validPropertyName,
@@ -25,7 +27,7 @@ import { tagSuggestQuery } from "@audit/web-core/tags/queries"
 import { TextConflict } from "@audit/web-core/text-conflict"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
-import { useMutation, useQueryClient } from "@tanstack/solid-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
 import ChevronRight from "lucide-solid/icons/chevron-right"
 import Lock from "lucide-solid/icons/lock"
 import Plus from "lucide-solid/icons/plus"
@@ -34,6 +36,7 @@ import { createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { type ConflictChoice, TextConflictDialog } from "../lib/text-conflict-dialog.tsx"
 import { DocAccess } from "./doc-access.tsx"
+import { DocReview } from "./doc-review.tsx"
 
 const typeLabel = (type: DocPropertyType): string => {
   switch (type) {
@@ -185,6 +188,27 @@ const ValueField = (props: {
   )
 }
 
+/** Who created the doc and when it was last edited, as one quiet line under the properties. */
+const DocOrigin = (props: { readonly doc: DocDetail }) => {
+  const members = useQuery(() => ({ ...membersQuery, enabled: props.doc.createdBy !== null }))
+  const author = () =>
+    (members.isPending ? undefined : members.data)?.find(
+      (member) => member.userId === props.doc.createdBy,
+    )?.displayName
+  const edited = () => props.doc.lastEditedAt
+  return (
+    <p class="pt-1 text-sm text-fg-subtle">
+      <Show when={author()}>{(name) => t`Created by ${name()}`}</Show>
+      <Show when={author() !== undefined && edited() !== null}> · </Show>
+      <Show when={edited()}>
+        {(at) => (
+          <span title={formatFullDateTime(at())}>{t`Last edited ${relativeTime(at())}`}</span>
+        )}
+      </Show>
+    </p>
+  )
+}
+
 export const DocPropertiesPanel = (props: {
   doc: DocDetail
   canWrite: boolean
@@ -289,6 +313,9 @@ export const DocPropertiesPanel = (props: {
             · <Lock size={12} aria-hidden="true" />
             {t`Restricted`}
           </span>
+        </Show>
+        <Show when={reviewState(props.doc, Date.now()) === "due"}>
+          <span class="text-warning">· {t`Needs review`}</span>
         </Show>
       </button>
       <Show when={open()}>
@@ -437,9 +464,11 @@ export const DocPropertiesPanel = (props: {
               </form>
             </Show>
           </Show>
+          <DocReview doc={props.doc} />
           <Show when={!props.doc.personal}>
             <DocAccess doc={props.doc} reviewer={props.reviewer} />
           </Show>
+          <DocOrigin doc={props.doc} />
         </div>
       </Show>
       <TextConflictDialog

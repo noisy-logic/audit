@@ -66,6 +66,8 @@ export interface ExplorerProps {
   readonly scope: DocsScope
   /** More ways to create a doc, for the toolbar's "New" menu. */
   readonly newEntries: Accessor<ReadonlyArray<MenuEntry>>
+  /** The toolbar's menu opened (see `ExplorerToolbar`). */
+  readonly onMoreOpen: () => void
   /** The top level's name in "Move to" (the project or the space). */
   readonly scopeTitle: string
   readonly tree: Accessor<ExplorerTree | undefined>
@@ -396,6 +398,7 @@ export const Explorer = (props: ExplorerProps) => {
         onOrder={props.onOrder}
         onNew={createAndRename}
         newEntries={props.newEntries()}
+        onMoreOpen={props.onMoreOpen}
         canReveal={props.activeDocId() !== undefined}
         onReveal={() => {
           const id = props.activeDocId()

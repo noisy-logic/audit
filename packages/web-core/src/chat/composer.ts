@@ -15,7 +15,6 @@ import type { SlashItem } from "../editor/slash.ts"
 /** The typing signal is sent again at most this often while someone types. */
 export const TYPING_REFRESH_MS = 2000
 const DRAFT_SAVE_MS = 400
-const FORMATTING_KEY = "audit.chatFormatting"
 
 /** True when the document has no text and no embedded content. */
 export const isBlankDoc = (doc: RichDoc): boolean => {
@@ -102,23 +101,6 @@ export const chatSlashItems = (pickFile: () => void): ReadonlyArray<SlashItem> =
     },
   },
 ]
-
-/** Whether the formatting bar was left open on this device. */
-export const readFormattingOpen = (): boolean => {
-  try {
-    return localStorage.getItem(FORMATTING_KEY) === "open"
-  } catch {
-    return false
-  }
-}
-
-export const saveFormattingOpen = (open: boolean): void => {
-  try {
-    localStorage.setItem(FORMATTING_KEY, open ? "open" : "closed")
-  } catch {
-    // Storage unavailable: the choice lasts until reload.
-  }
-}
 
 /**
  * Keeps the composer's draft under `draftKey` while typing pauses. `close` stores a waiting draft

@@ -11,7 +11,7 @@ import type {
   DocPropertyType,
   DocPropertyValue,
 } from "@audit/domain/docs/schema"
-import type { DocId } from "@audit/domain/ids"
+import type { DocId, UserId } from "@audit/domain/ids"
 import type { QueryClient } from "@tanstack/query-core"
 import { callApi } from "../api.ts"
 import { mutationOptions } from "../query.ts"
@@ -125,6 +125,47 @@ export const setPropertyMutation = (queryClient: QueryClient) =>
       if (node !== undefined) keep(queryClient, node)
       void queryClient.invalidateQueries({ queryKey: ["tags"] })
     },
+  })
+
+const DAY_MS = 86_400_000
+
+/**
+ * Freshness review: off without an interval, due when it has passed since the doc was last
+ * verified (or it never was), current otherwise. The owner is notified once it is due.
+ */
+export const reviewState = (
+  doc: Pick<DocNode, "reviewEveryDays" | "verifiedAt">,
+  now: number,
+): "off" | "due" | "current" => {
+  if (doc.reviewEveryDays === null) return "off"
+  if (doc.verifiedAt === null) return "due"
+  return new Date(doc.verifiedAt).getTime() + doc.reviewEveryDays * DAY_MS <= now
+    ? "due"
+    : "current"
+}
+
+/** Sets how often the doc is reviewed (`null` turns review off) and who is asked to. */
+export const setReviewMutation = (queryClient: QueryClient) =>
+  mutationOptions({
+    mutationFn: (input: {
+      readonly docId: DocId
+      readonly reviewEveryDays: number | null
+      readonly ownerUserId: UserId | null
+    }) =>
+      callApi((api) =>
+        api.docs.setReview({
+          params: { docId: input.docId },
+          payload: { reviewEveryDays: input.reviewEveryDays, ownerUserId: input.ownerUserId },
+        }),
+      ),
+    onSuccess: (node) => keep(queryClient, node),
+  })
+
+/** Marks the doc verified now, which starts its review interval again. */
+export const verifyMutation = (queryClient: QueryClient) =>
+  mutationOptions({
+    mutationFn: (docId: DocId) => callApi((api) => api.docs.verify({ params: { docId } })),
+    onSuccess: (node) => keep(queryClient, node),
   })
 
 export const setAliasesMutation = (queryClient: QueryClient) =>

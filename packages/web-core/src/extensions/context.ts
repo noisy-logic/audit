@@ -41,6 +41,7 @@ export interface ContextDeps {
   readonly user: () => WebUser | null
   readonly navigate: (path: string, options?: { readonly replace?: boolean }) => void
   readonly confirm: WebContext["confirm"]
+  readonly pickItem: WebContext["pickItem"]
   readonly richText: WebContext["richText"]
 }
 
@@ -247,6 +248,7 @@ export const createWebContext = (
     if (href !== undefined && href.startsWith("/") && !href.startsWith("//")) deps.navigate(href)
   },
   itemHref: itemHrefOf,
+  pickItem: deps.pickItem,
   openDailyNote: async (date, options) => {
     const doc = await callApi((api) =>
       api.docs.openDaily({

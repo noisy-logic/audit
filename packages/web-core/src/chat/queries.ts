@@ -19,6 +19,8 @@ export const chatKeys = {
   threads: ["chat", "threads"] as const,
   thread: (messageId: MessageId) => ["chat", "thread", messageId] as const,
   saved: ["chat", "saved"] as const,
+  /** Apart from `channels`: a burst of messages asks the list each time, this once a second. */
+  unreadCount: ["chat", "unread-count"] as const,
   adminChannel: (channelId: ChannelId) => ["chat", "admin", channelId] as const,
   adminMemberChannels: (userId: UserId) => ["chat", "admin", "member", userId] as const,
   /** Refetched when the connection could not resume: the runs load their newest page again. */
@@ -29,6 +31,15 @@ export const channelsQuery = queryOptions({
   queryKey: chatKeys.channels,
   queryFn: () => callApi((api) => api.chat.channels()),
   staleTime: LOADED_STALE_TIME,
+})
+
+/**
+ * The unread messages across the person's channels and direct messages, for the Chat entry on
+ * pages outside chat, and the channels it follows to stay current (`chat/realtime.ts`).
+ */
+export const chatUnreadCountQuery = queryOptions({
+  queryKey: chatKeys.unreadCount,
+  queryFn: () => callApi((api) => api.chatUnread.count()),
 })
 
 export const browseQuery = queryOptions({

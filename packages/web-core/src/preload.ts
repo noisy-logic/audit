@@ -33,7 +33,8 @@ export interface RouteRequests {
 
 export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
   // The session, the sidebar's lists (`routes/_app.tsx`) and the installed components, whose
-  // entries the frame loads (`components/watch.ts`).
+  // entries the frame loads (`components/watch.ts`). Not Chat's unread count: chat's own pages
+  // never ask for it, and an answer nobody takes stays open until the page load is over.
   _app: { urls: ["/api/me", "/api/search/quick?q=", "/api/projects", "/api/components"] },
   "_app.projects.index": { urls: ["/api/members"] },
   // Home: the person's open tasks soonest due first (`homeTasksQuery`), their inbox, the people.
@@ -49,12 +50,12 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
   // The hits' request depends on the types this interface opens, known once the app runs.
   "_app.search": { urls: ["/api/members"] },
   "_app.p.$slug.board": {
-    urls: ["/api/projects/at/$slug/board", "/api/members", "/api/tags"],
+    urls: ["/api/projects/at/$slug/board", "/api/members"],
     search: ["task", "comment", "new"],
   },
   // My tasks and the task list ask for their tasks by ids the boot script does not know.
-  "_app.my-tasks": { urls: ["/api/members", "/api/tags"] },
-  "_app.p.$slug.list": { urls: ["/api/members", "/api/tags"] },
+  "_app.my-tasks": { urls: ["/api/members"] },
+  "_app.p.$slug.list": { urls: ["/api/members"] },
   // A task's page: the task with its subtasks (`taskPageQuery`), and the people it names.
   "_app.p.$slug.t.$number": {
     urls: ["/api/projects/at/$slug/tasks/$number", "/api/members"],
@@ -70,9 +71,9 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
     urls: ["/api/docs/$docId", "/api/docs/$docId/text"],
     search: ["split", "heading", "anchor", "comment", "template"],
   },
-  "_app._chat": { urls: ["/api/chat/channels"] },
   // Whether the workspace is set up yet, and how people sign in (`routes/sign-in.tsx`).
   "sign-in": { urls: ["/api/setup", "/api/auth/provider"], signedOut: true },
+  "_app._chat": { urls: ["/api/chat/channels"] },
   "_app._chat.c.$channelId": {
     urls: ["/api/chat/channels/$channelId", "/api/chat/channels/$channelId/messages?limit=50"],
     search: ["pane"],

@@ -46,6 +46,11 @@ const DocGraph = (props: { readonly docId: string }) => {
   )
   onCleanup(() => clearTimeout(timer))
   const root = () => graph().data?.nodes.find((node) => node.id === props.docId)
+  // The whole graph the doc belongs in: its project's, else the workspace's.
+  const wholeGraph = () => {
+    const slug = /^\/p\/([^/]+)\//.exec(root()?.href ?? "")?.[1]
+    return slug === undefined ? app.context.href("/") : `/p/${slug}/x/graph/graph`
+  }
   const counts = createMemo(() => {
     const data = graph().data
     return data === undefined ? new Map<string, number>() : typeCounts(data)
@@ -85,6 +90,17 @@ const DocGraph = (props: { readonly docId: string }) => {
               <p class="graph-note">{t("nothingLocal")}</p>
             </Show>
             <Legend types={orderTypes(counts().keys())} counts={counts()} />
+            <a
+              class="graph-side-open"
+              href={wholeGraph()}
+              onClick={(event) => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return
+                event.preventDefault()
+                app.open(wholeGraph(), false)
+              }}
+            >
+              {t("openGraph")}
+            </a>
           </>
         )}
       </Show>

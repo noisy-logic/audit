@@ -181,6 +181,26 @@
         },
         "on": ["calendar"],
         "icon": "sparkles"
+      },
+      {
+        "id": "continue_writing",
+        "title": {
+          "en": "Continue writing",
+          "es": "Seguir escribiendo",
+          "pt-BR": "Continuar escrevendo"
+        },
+        "on": ["doc"],
+        "icon": "sparkles"
+      },
+      {
+        "id": "extract_tasks",
+        "title": {
+          "en": "Extract tasks",
+          "es": "Extraer tareas",
+          "pt-BR": "Extrair tarefas"
+        },
+        "on": ["doc"],
+        "icon": "sparkles"
       }
     ],
     "commands": [

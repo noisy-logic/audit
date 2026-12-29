@@ -1060,3 +1060,64 @@ test("the messages are one Tab stop: arrows inside, a message's buttons, then th
   await expect(field).toBeFocused()
   await expect(field).toHaveText("hi")
 })
+
+test("the Chat entry's count follows messages and read marks live, outside chat", async ({
+  page,
+  browser,
+}) => {
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: unique("unread count").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  const member = await anotherMember(page, browser)
+  try {
+    const me = await api<{ userId: string }>(member.context.request, "GET", "/api/me")
+    await api(page.request, "POST", `/api/chat/channels/${channel.id}/members`, {
+      userIds: [me.userId],
+    })
+    const unread = async () => {
+      const channels = await api<ReadonlyArray<{ unread: number }>>(
+        page.request,
+        "GET",
+        "/api/chat/channels",
+      )
+      return channels.reduce((sum, one) => sum + one.unread, 0)
+    }
+    // The count's answer names the channel, and the page follows it once the browser is idle.
+    const following = new Promise<void>((resolve) =>
+      page.on("websocket", (socket) =>
+        socket.on("framesent", (frame) => {
+          if (String(frame.payload).includes(`channel:${channel.id}`)) resolve()
+        }),
+      ),
+    )
+    const before = await unread()
+    await page.goto("/my-tasks")
+    await following
+    const chat = page.getByRole("navigation").getByRole("link", { name: /^Chat/ })
+    let last: Message | undefined
+    for (const text of ["First unread", "Second unread"])
+      last = await api<Message>(
+        member.context.request,
+        "POST",
+        `/api/chat/channels/${channel.id}/messages`,
+        { body: paragraph(unique(text)) },
+      )
+    const total = await unread()
+    expect(total).toBe(before + 2)
+    // No reload: the other person's messages reach the badge on a page that is not chat.
+    await expect(chat).toContainText(String(total))
+    // On a phone the bottom bar's Chat tab carries the same count.
+    await page.setViewportSize({ width: 375, height: 800 })
+    const tab = page.locator("[data-phone-bar]").getByRole("link", { name: /Chat/ })
+    await expect(tab).toContainText(String(total > 99 ? "99+" : total))
+    // Read elsewhere (another tab, another device): the count drops here too.
+    await api(page.request, "POST", `/api/chat/channels/${channel.id}/read`, {
+      messageId: last?.id,
+    })
+    await expect(tab).not.toContainText(String(total))
+    if (before > 0) await expect(tab).toContainText(String(before > 99 ? "99+" : before))
+  } finally {
+    await member.context.close()
+  }
+})

@@ -5,7 +5,7 @@
  * this lays the panes out, on phones one at a time.
  */
 import type { DocSwitchHit } from "@audit/domain/docs/schema"
-import type { DocId, EntityId } from "@audit/domain/ids"
+import type { DocId } from "@audit/domain/ids"
 import type { Me } from "@audit/domain/identity/schema"
 import { IconButton } from "@audit/kit/button"
 import { cx } from "@audit/kit/recipes.ts"
@@ -14,7 +14,13 @@ import { docFocus, setDocFocus } from "@audit/web-core/docs/focus"
 import { docQuery, docTreeQuery } from "@audit/web-core/docs/queries"
 import { docTabs, groupTabs, setTabPinned } from "@audit/web-core/docs/tabs"
 import type { MovePlan } from "@audit/web-core/docs/tree-edits"
-import { childrenOf, explorerTree, parentKey, type ExplorerItem } from "@audit/web-core/docs/tree"
+import {
+  childrenOf,
+  explorerTree,
+  newItemParent,
+  parentKey,
+  type ExplorerItem,
+} from "@audit/web-core/docs/tree"
 import { updateLayout, workspaceLayoutOf } from "@audit/web-core/docs/workspace-layout"
 import { docHref } from "@audit/web-core/entity-links"
 import { sessionQuery } from "@audit/web-core/queries"
@@ -103,6 +109,13 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
     get writable() {
       return props.writable
     },
+    newParent: () => {
+      const current = tree()
+      return current === undefined
+        ? props.scope.scopeId
+        : newItemParent(current, nav.activeDocId() ?? null, props.scope.scopeId)
+    },
+    openImported: (id) => nav.openDoc(id, "new-tab"),
   })
   const creation = useDocCreation({
     scope: props.scope,
@@ -190,7 +203,7 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
     toggleReading: () => nav.toggleReading(id()),
     ...(pane === "main"
       ? { openToSide: () => nav.openSplit(id(), "right") }
-      : { closeSplit: nav.closeSplit }),
+      : { closeSplit: nav.closeSplit, swap: nav.swap }),
     rename: (title: string) => writes.rename({ kind: "doc", id: id(), title }),
     remove: (doc: { readonly id: DocId; readonly title: string }) =>
       writes.askDelete({ targets: [{ kind: "doc", id: doc.id, title: doc.title }] }),
@@ -308,6 +321,7 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
           scope={props.scope}
           scopeTitle={props.scopeTitle}
           newEntries={creation.newEntries}
+          onMoreOpen={creation.menuOpened}
           tree={tree}
           failed={() => treeQuery.isError}
           onRetry={() => void treeQuery.refetch()}
@@ -318,7 +332,12 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
           autoReveal={() => layout().autoReveal}
           writable={() => props.writable}
           toolEntries={vault.entries}
-          itemEntries={(item) => exportEntries(item.id as EntityId)}
+          itemEntries={(item) => [
+            ...(item.kind === "folder" && props.writable
+              ? [{ label: t`Import vault here…`, onSelect: () => vault.importInto(item.id) }]
+              : []),
+            ...exportEntries({ kind: item.kind, id: item.id, title: item.node.title }),
+          ]}
           footer={slug === null ? <ProjectDocs /> : undefined}
           open={(id, mode) => nav.openDoc(id, mode)}
           create={async (kind, parentId) => {

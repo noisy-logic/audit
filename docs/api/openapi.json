@@ -15697,7 +15697,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["overdue", "today", "week", "none"]
+              "enum": ["overdue", "today", "week", "soon", "none"]
             },
             "required": false
           },
@@ -16214,7 +16214,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["overdue", "today", "week", "none"]
+              "enum": ["overdue", "today", "week", "soon", "none"]
             },
             "required": false
           },
@@ -16681,7 +16681,7 @@
                               },
                               "due": {
                                 "type": "string",
-                                "enum": ["overdue", "today", "week", "none"]
+                                "enum": ["overdue", "today", "week", "soon", "none"]
                               },
                               "text": {
                                 "type": "string"
@@ -16891,7 +16891,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["overdue", "today", "week", "none"]
+              "enum": ["overdue", "today", "week", "soon", "none"]
             },
             "required": false
           },
@@ -17340,7 +17340,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["overdue", "today", "week", "none"]
+              "enum": ["overdue", "today", "week", "soon", "none"]
             },
             "required": false
           },
@@ -17776,7 +17776,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["overdue", "today", "week", "none"]
+              "enum": ["overdue", "today", "week", "soon", "none"]
             },
             "required": false
           },
@@ -18253,7 +18253,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["overdue", "today", "week", "none"]
+              "enum": ["overdue", "today", "week", "soon", "none"]
             },
             "required": false
           },
@@ -18736,7 +18736,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["overdue", "today", "week", "none"]
+              "enum": ["overdue", "today", "week", "soon", "none"]
             },
             "required": false
           },
@@ -19175,7 +19175,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["overdue", "today", "week", "none"]
+              "enum": ["overdue", "today", "week", "soon", "none"]
             },
             "required": false
           },
@@ -19663,7 +19663,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["overdue", "today", "week", "none"]
+              "enum": ["overdue", "today", "week", "soon", "none"]
             },
             "required": false
           },
@@ -25208,7 +25208,7 @@
                           },
                           "due": {
                             "type": "string",
-                            "enum": ["overdue", "today", "week", "none"]
+                            "enum": ["overdue", "today", "week", "soon", "none"]
                           },
                           "text": {
                             "type": "string"
@@ -25402,7 +25402,7 @@
                         },
                         "due": {
                           "type": "string",
-                          "enum": ["overdue", "today", "week", "none"]
+                          "enum": ["overdue", "today", "week", "soon", "none"]
                         },
                         "text": {
                           "type": "string"
@@ -25550,7 +25550,7 @@
                       },
                       "due": {
                         "type": "string",
-                        "enum": ["overdue", "today", "week", "none"]
+                        "enum": ["overdue", "today", "week", "soon", "none"]
                       },
                       "text": {
                         "type": "string"
@@ -25675,7 +25675,7 @@
                         },
                         "due": {
                           "type": "string",
-                          "enum": ["overdue", "today", "week", "none"]
+                          "enum": ["overdue", "today", "week", "soon", "none"]
                         },
                         "text": {
                           "type": "string"
@@ -40788,6 +40788,113 @@
         }
       }
     },
+    "/api/chat/unread-count": {
+      "get": {
+        "tags": ["chatUnread"],
+        "operationId": "chatUnread.count",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unread": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": ["unread", "channels"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictEncoded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ValidationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorEncoded"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RateLimited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AuthUnavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUnavailableEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chat/channels": {
       "get": {
         "tags": ["chat"],
@@ -55180,6 +55287,9 @@
                       "name": {
                         "type": "string"
                       },
+                      "icon": {
+                        "type": "string"
+                      },
                       "contributes": {
                         "type": "object",
                         "properties": {
@@ -55761,6 +55871,85 @@
                               "additionalProperties": false
                             },
                             "maxItems": 5
+                          },
+                          "panels": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "icon": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["id", "title", "icon"],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 2
+                          },
+                          "actions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "on": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "selection",
+                                      "text",
+                                      "composer",
+                                      "column",
+                                      "channel",
+                                      "task",
+                                      "doc",
+                                      "calendar",
+                                      "event"
+                                    ]
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 9
+                                },
+                                "icon": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["id", "title", "on"],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 30
                           },
                           "commands": {
                             "type": "array",
@@ -57782,6 +57971,85 @@
                               },
                               "maxItems": 5
                             },
+                            "panels": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "icon": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["id", "title", "icon"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 2
+                            },
+                            "actions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "on": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "enum": [
+                                        "selection",
+                                        "text",
+                                        "composer",
+                                        "column",
+                                        "channel",
+                                        "task",
+                                        "doc",
+                                        "calendar",
+                                        "event"
+                                      ]
+                                    },
+                                    "minItems": 1,
+                                    "maxItems": 9
+                                  },
+                                  "icon": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["id", "title", "on"],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 30
+                            },
                             "commands": {
                               "type": "array",
                               "items": {
@@ -58467,6 +58735,8 @@
                               "section",
                               "side-view",
                               "project-view",
+                              "panel",
+                              "action",
                               "item-page",
                               "embed",
                               "link-card",
@@ -62368,6 +62638,9 @@
     },
     {
       "name": "notifications"
+    },
+    {
+      "name": "chatUnread"
     },
     {
       "name": "chat"

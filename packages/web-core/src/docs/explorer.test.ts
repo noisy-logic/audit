@@ -16,7 +16,7 @@ import {
   type TreeView,
 } from "./explorer-keys.ts"
 import { collapseAllIn, parseExpanded, pruneIn, revealIn, setExpandedIn } from "./explorer-state.ts"
-import { breadcrumbs, filterSwitcherHits, parseSwitcherQuery, tabTitles } from "./folder-path.ts"
+import { breadcrumbs, filterSwitcherHits, parseSwitcherQuery } from "./folder-path.ts"
 import { buildExplorerTree, type TreeOrder, visibleRows } from "./tree.ts"
 
 const id = (name: string) => itemId<EntityId>(name)
@@ -277,6 +277,11 @@ describe("folder paths", () => {
       [null, "Work"],
     ])
     expect(filterSwitcherHits(parseSwitcherQuery("2026/work/"), hits)).toEqual([])
+    // A nested tag names no folders: it reaches the server whole, beside the name.
+    expect(parseSwitcherQuery("tag:area/sub work/no")).toEqual({
+      text: "tag:area/sub no",
+      folders: ["work"],
+    })
     expect(filterSwitcherHits(parseSwitcherQuery("no"), hits)).toHaveLength(3)
   })
 
@@ -295,18 +300,5 @@ describe("folder paths", () => {
       { id: hidden, label: "…", href: null },
       { id: work, label: "Work", href: `/p/ops/docs?folder=${work}` },
     ])
-  })
-
-  test("tab titles add the folders that tell two same-named notes apart", () => {
-    const titles = tabTitles([
-      { id: "a", title: "Notes", path: ["Work", "2026"] },
-      { id: "b", title: "notes", path: ["Home", "2026"] },
-      { id: "c", title: "Plan", path: ["Work"] },
-      { id: "d", title: "Notes", path: [] },
-    ])
-    expect(titles.get("a")).toEqual({ title: "Notes", folder: "Work/2026" })
-    expect(titles.get("b")).toEqual({ title: "notes", folder: "Home/2026" })
-    expect(titles.get("d")).toEqual({ title: "Notes", folder: "/" })
-    expect(titles.get("c")).toEqual({ title: "Plan", folder: null })
   })
 })

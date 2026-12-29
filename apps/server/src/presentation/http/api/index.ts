@@ -11,7 +11,7 @@ import { projectsHandlers } from "./projects.ts"
 import { boardsHandlers } from "./boards.ts"
 import { tasksHandlers } from "./tasks.ts"
 import { notificationsHandlers } from "./notifications.ts"
-import { chatHandlers } from "./chat.ts"
+import { chatHandlers, chatUnreadHandlers } from "./chat.ts"
 import { docsHandlers } from "./docs.ts"
 import { foldersHandlers } from "./folders.ts"
 import { entitiesHandlers } from "./entities.ts"
@@ -55,6 +55,7 @@ export const apiHandlers: ApiHandlers<HandlerServices> = {
   boards: boardsHandlers,
   tasks: tasksHandlers,
   notifications: notificationsHandlers,
+  chatUnread: chatUnreadHandlers,
   chat: chatHandlers,
   docs: docsHandlers,
   folders: foldersHandlers,

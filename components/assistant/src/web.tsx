@@ -144,6 +144,12 @@ export default defineWeb({
     summarize_week: action("assistant", (module, target, context) =>
       module.summarizeWeek(target, context),
     ),
+    continue_writing: action("assistant", (module, target, context) =>
+      module.aboutDoc(target, context, "askContinue"),
+    ),
+    extract_tasks: action("assistant", (module, target, context) =>
+      module.aboutDoc(target, context, "askTasks"),
+    ),
   },
   pages: { "/proposals": proposals, "/proposals/:id": proposals },
   settings: {

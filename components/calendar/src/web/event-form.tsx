@@ -4,7 +4,7 @@
  * drag or Alt+arrows do. The description is the app's own editor (`context.richText`).
  */
 import { RichTextEditor, Scoped } from "@audit/component-sdk/web/solid"
-import { Button, IconButton } from "@audit/kit/button"
+import { Button } from "@audit/kit/button"
 import { Switch as Toggle } from "@audit/kit/choice"
 import { Calendar } from "@audit/kit/date"
 import { parseTime } from "@audit/kit/date"
@@ -12,7 +12,6 @@ import { Dialog } from "@audit/kit/dialog"
 import { Field, Input, NumberField } from "@audit/kit/field"
 import { Popover } from "@audit/kit/popover"
 import { MultiSelect, Select } from "@audit/kit/select"
-import { X } from "lucide-solid"
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js"
 import { createStore, unwrap } from "solid-js/store"
 import type {
@@ -27,6 +26,7 @@ import type {
 import { calendarApi, keys } from "./api.ts"
 import { refusal } from "./actions.ts"
 import { createQuery, fetchInvitable, useCalendar } from "./app.tsx"
+import { LinkButton, LinkedItems } from "./links.tsx"
 import {
   addDays,
   allDayDate,
@@ -408,6 +408,7 @@ export const EventDialog = (props: {
     state.location.trim() !== "" ||
     state.attendees.length > 0 ||
     state.reminders.length > 0 ||
+    state.links.length > 0 ||
     JSON.stringify(state.description ?? null).includes('"text"')
   const close = () => {
     if (props.draft?.mode === "new" && typed(form)) unsaved = structuredClone(unwrap(form))
@@ -518,8 +519,11 @@ export const EventDialog = (props: {
     try {
       if (draft.mode === "new") {
         const created = await api.createEvent(form.calendarId, input)
-        if (draft.link !== undefined)
-          await api.link(created.eventId, draft.link.kind, draft.link.id)
+        const links = [
+          ...(draft.link === undefined ? [] : [draft.link]),
+          ...form.links.filter((link) => link.id !== draft.link?.id),
+        ]
+        for (const link of links) await api.link(created.eventId, link.kind, link.id)
         unsaved = null
         host.toast.success(
           t("eventAdded", {
@@ -571,6 +575,10 @@ export const EventDialog = (props: {
         for (const link of event.links) {
           if (!form.links.some((kept) => kept.id === link.id))
             await api.unlink(event.eventId, link.kind, link.id)
+        }
+        for (const link of form.links) {
+          if (!event.links.some((had) => had.id === link.id))
+            await api.link(event.eventId, link.kind, link.id)
         }
       }
       await context.queryClient.invalidateQueries({ queryKey: keys.events })
@@ -837,44 +845,26 @@ export const EventDialog = (props: {
                 onInput={(event) => setForm("location", event.currentTarget.value)}
               />
             </Field>
-            <Show
-              when={
-                form.links.length > 0 ||
-                (props.draft?.mode === "new" && props.draft.link !== undefined)
-              }
-            >
-              <div class="cal-form-group">
-                <span class="cal-form-label">{t("linked")}</span>
-                <ul class="cal-links">
-                  <For each={form.links}>
-                    {(link) => (
-                      <li>
-                        <span class="cal-muted">{t(link.kind)}</span>
-                        <span class="cal-link-title">{link.title}</span>
-                        <IconButton
-                          icon={X}
-                          size="sm"
-                          label={t("removeLink", { title: link.title })}
-                          onClick={() =>
-                            setForm("links", (links) =>
-                              links.filter((other) => other.id !== link.id),
-                            )
-                          }
-                        />
-                      </li>
-                    )}
-                  </For>
-                  <Show when={props.draft?.mode === "new" ? props.draft.link : undefined}>
-                    {(link) => (
-                      <li>
-                        <span class="cal-muted">{t(link().kind)}</span>
-                        <span class="cal-link-title">{t("linkedOnSave")}</span>
-                      </li>
-                    )}
-                  </Show>
-                </ul>
-              </div>
-            </Show>
+            <div class="cal-form-group">
+              <span class="cal-form-label">{t("linked")}</span>
+              <LinkedItems
+                links={form.links}
+                onRemove={(link) =>
+                  setForm("links", (links) => links.filter((other) => other.id !== link.id))
+                }
+              />
+              <Show when={props.draft?.mode === "new" ? props.draft.link : undefined}>
+                {(link) => (
+                  <p class="cal-muted">
+                    {t(link().kind)} · {t("linkedOnSave")}
+                  </p>
+                )}
+              </Show>
+              <LinkButton
+                links={form.links}
+                onPick={(link) => setForm("links", (links) => [...links, link])}
+              />
+            </div>
             <div class="cal-form-group">
               <span class="cal-form-label">{t("description")}</span>
               <Show when={props.draft} keyed>

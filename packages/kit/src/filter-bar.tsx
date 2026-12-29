@@ -27,6 +27,8 @@ export type FilterBarProps = {
   filters: ReadonlyArray<FilterDefinition>
   active: ActiveFilters
   onActiveChange: (active: ActiveFilters) => void
+  /** The "+ Filter" menu opens: a filter whose options load late can ask for them. */
+  onMenuOpen?: () => void
   /** Saved views as segmented tabs at the start. */
   views?: {
     label: string
@@ -105,6 +107,9 @@ export const FilterBar = (props: FilterBarProps) => {
         }
       />
       <Menu
+        onOpenChange={(open) => {
+          if (open) props.onMenuOpen?.()
+        }}
         entries={props.filters.map((filter) => ({
           type: "submenu",
           label: filter.label,

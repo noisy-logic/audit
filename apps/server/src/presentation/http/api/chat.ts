@@ -104,3 +104,8 @@ export const chatHandlers: GroupHandlers<"chat", ServerServices> = {
       Effect.flatMap(() => chatQueries.adminMemberChannels(params.userId)),
     ),
 }
+
+/** Handlers for the `chatUnread` API group: the Chat entry's count on every page. */
+export const chatUnreadHandlers: GroupHandlers<"chatUnread", ServerServices> = {
+  count: () => currentUser("chat.read").pipe(Effect.flatMap((me) => chatQueries.unreadCount(me))),
+}

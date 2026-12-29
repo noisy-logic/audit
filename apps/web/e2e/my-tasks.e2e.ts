@@ -128,7 +128,8 @@ test("each filter narrows My tasks on the server", async ({ page, browser }) => 
   const other = await project(page.request, "Mine elsewhere")
   const owner = await me(page.request)
   const stamp = unique("F")
-  const today = new Date().toISOString().slice(0, 10)
+  // The person's day (their profile has the browser's zone), not UTC's.
+  const today = new Date().toLocaleDateString("en-CA")
   await task(page.request, where, `${stamp} urgent`, { assignee: owner, priority: "urgent" })
   await task(page.request, where, `${stamp} due today`, {
     assignee: owner,

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { CALENDAR_API, anotherMember, api, enableCalendar, newMember, unique } from "./helpers.ts"
-import { createProject, createTask } from "./home-shared.ts"
+import { createProject, createTask, searchable } from "./home-shared.ts"
 import { calendarOf, columnsHold, eventOn, farDay } from "./support/calendar.ts"
 
 interface ProjectDetail {
@@ -391,6 +391,17 @@ test("the title and the agenda's toolbar fit on one row at 1440 px, with the cal
   const title = page.getByRole("heading", { level: 1, name: "Calendar", exact: true })
   expect(Math.abs((await middle(today)) - (await middle(create)))).toBeLessThan(4)
   expect(Math.abs((await middle(title)) - (await middle(today)))).toBeLessThan(4)
+})
+
+test("Go to a date moves the calendar to the day picked in its month", async ({ page }) => {
+  await page.goto("/x/calendar/?view=day&date=2026-12-24")
+  const go = page.getByRole("button", { name: "Go to a date", exact: true })
+  await go.click()
+  // The month opens on the day shown; the arrows move a day and Enter picks it.
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/[?&]date=2026-12-25(&|$)/)
+  await expect(go).toBeFocused()
 })
 
 test("a project's calendar keeps its view and its day in the address", async ({ page }) => {
@@ -806,4 +817,82 @@ test("a task's events: Schedule an event reads as the panel's other Add rows", a
   await expect(schedule.locator("svg")).toHaveCount(1)
   const box = await schedule.boundingBox()
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(32)
+})
+
+test("an event links a task and a doc from the app's picker, and each lists the event back", async ({
+  page,
+}) => {
+  const project = await createProject(page.request, "Linked event")
+  const calendar = await calendarOf(page, project.id)
+  const taskTitle = unique("Budget review")
+  const docTitle = unique("Apollo spec")
+  const task = await createTask(page.request, project, taskTitle)
+  const doc = await api<{ readonly id: string }>(page.request, "POST", "/api/docs", {
+    parentId: project.id,
+    title: docTitle,
+  })
+  await searchable(page.request, taskTitle)
+  await searchable(page.request, docTitle)
+  const day = farDay()
+  const title = unique("Launch review")
+  const event = await eventOn(page, calendar.id, {
+    title,
+    startsAt: `${day}T09:00:00.000Z`,
+    endsAt: `${day}T10:00:00.000Z`,
+  })
+  const pick = async (words: string) => {
+    const picker = page.getByRole("dialog", { name: "Link a task or doc" })
+    await picker.getByRole("combobox").fill(words)
+    await picker.getByRole("option", { name: new RegExp(words) }).click()
+    await expect(picker).toBeHidden()
+  }
+
+  // From the details: linked at once, the picker's focus back on its button.
+  await page.goto(`/x/calendar/event/${event.eventId}`)
+  const main = page.getByRole("main")
+  const link = main.getByRole("button", { name: "Link a task or doc", exact: true })
+  await link.click()
+  await pick(taskTitle)
+  await expect(link).toBeFocused()
+  await expect(main.getByRole("link", { name: taskTitle })).toHaveAttribute("href", `/t/${task.id}`)
+
+  // From the form: linked when saved.
+  await main.getByRole("button", { name: "Edit", exact: true }).click()
+  const form = page.getByRole("dialog", { name: "Edit event" })
+  await form.getByRole("button", { name: "Link a task or doc", exact: true }).click()
+  await pick(docTitle)
+  await expect(form.getByRole("link", { name: docTitle })).toBeVisible()
+  await form.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(form).toBeHidden()
+  await expect(main.getByRole("link", { name: docTitle })).toBeVisible()
+
+  // Each item lists the event as other references are listed.
+  await main.getByRole("link", { name: taskTitle }).click()
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/t/${task.number}`))
+  // In "Linked from", beside the calendar's own Events panel that lists it too.
+  await expect(
+    page
+      .getByRole("main")
+      .getByRole("link", { name: title, exact: true })
+      .and(page.locator(`[href="/x/calendar/event/${event.eventId}"]`)),
+  ).toBeVisible()
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+  await page.getByRole("tab", { name: "Backlinks", exact: true }).click()
+  await expect(
+    page.getByRole("region", { name: "Linked mentions" }).getByRole("link", { name: title }),
+  ).toBeVisible()
+
+  // Removed from the details, the link is gone from the event and from the task.
+  await page.goto(`/x/calendar/event/${event.eventId}`)
+  await main.getByRole("button", { name: `Remove ${taskTitle}`, exact: true }).click()
+  await expect(main.getByRole("link", { name: taskTitle })).toBeHidden()
+  await expect
+    .poll(async () =>
+      (
+        await api<
+          ReadonlyArray<{ readonly items: ReadonlyArray<{ readonly sourceTitle: string }> }>
+        >(page.request, "GET", `/api/entities/${task.id}/backlinks`)
+      ).flatMap((group) => group.items.map((item) => item.sourceTitle)),
+    )
+    .not.toContain(title)
 })

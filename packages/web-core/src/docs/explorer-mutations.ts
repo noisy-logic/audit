@@ -8,7 +8,6 @@ import { plural, t } from "@lingui/core/macro"
 import type { QueryClient, QueryKey } from "@tanstack/query-core"
 import { type AccessChange, type DocTree, WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import type { DocId, EntityId, FolderId, UserId } from "@audit/domain/ids"
-import type { PrincipalInput, RevokeAccessInput } from "@audit/domain/projects/schema"
 import { ApiError, callApi } from "../api.ts"
 import { errorKind } from "../errors.ts"
 import { mutationOptions } from "../query.ts"
@@ -445,41 +444,4 @@ export const restrictItemMutation = (queryClient: QueryClient) =>
       })
     },
     onError: (error, _input, context) => failed(queryClient, context?.edited ?? [], error),
-  })
-
-export type ShareInput =
-  | ({ readonly kind: ItemKind; readonly id: EntityId; readonly grant: true } & PrincipalInput)
-  | ({ readonly kind: ItemKind; readonly id: EntityId; readonly grant: false } & RevokeAccessInput)
-
-const shareRequest = (input: ShareInput): Promise<void> => {
-  const principal = { principalType: input.principalType, principalId: input.principalId }
-  if (input.kind === "folder") {
-    const params = { folderId: input.id as FolderId }
-    return input.grant
-      ? callApi((api) => api.folders.grant({ params, payload: { ...principal, role: input.role } }))
-      : callApi((api) => api.folders.revoke({ params, payload: principal }))
-  }
-  const params = { docId: input.id as DocId }
-  return input.grant
-    ? callApi((api) => api.docs.grant({ params, payload: { ...principal, role: input.role } }))
-    : callApi((api) => api.docs.revoke({ params, payload: principal }))
-}
-
-/**
- * Shares a folder or a note with a person, a team or a role, or takes that back. Grants flow down
- * to what is inside a folder.
- */
-export const shareItemMutation = (queryClient: QueryClient) =>
-  mutationOptions({
-    mutationFn: shareRequest,
-    onSuccess: (_result, input) => {
-      void queryClient.invalidateQueries({
-        queryKey:
-          input.kind === "folder"
-            ? docKeys.folder(input.id as FolderId)
-            : docKeys.doc(input.id as DocId),
-      })
-      void queryClient.invalidateQueries({ queryKey: ["admin", "access", "items", input.id] })
-    },
-    onError: (error) => failed(queryClient, [], error),
   })

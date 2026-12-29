@@ -1,8 +1,7 @@
 /**
  * Notes that do not start blank, all placed in folders: today's daily note (in the person's or
  * the project's "Daily notes" folder, which the server creates), a note from a template and a
- * Markdown file imported, both in the folder the explorer chose (`newItemParent`), and a vault
- * imported under a folder.
+ * Markdown file imported, both in the folder the explorer chose (`newItemParent`).
  */
 import type { QueryClient } from "@tanstack/query-core"
 import type { DocNode, DocTree } from "@audit/domain/docs/schema"
@@ -10,7 +9,6 @@ import type { EntityId, ProjectId } from "@audit/domain/ids"
 import { callApi } from "../api.ts"
 import { docHref } from "../entity-links.ts"
 import { mutationOptions, queryOptions } from "../query.ts"
-import { uploadVault } from "../upload.ts"
 import { editTrees } from "./explorer-mutations.ts"
 
 export const dailySettingQuery = (projectId: ProjectId) =>
@@ -85,16 +83,4 @@ export const importMarkdownMutation = (queryClient: QueryClient) =>
       )
     },
     onSuccess: (doc) => placeNewDoc(queryClient, doc),
-  })
-
-export interface ImportVaultInput {
-  readonly file: File
-  /** The folder, project or space the vault's folders and notes go in. */
-  readonly parentId: EntityId
-}
-
-/** Starts importing an Obsidian vault under a folder; its progress is `api.docs.vaultImport`. */
-export const importVaultMutation = () =>
-  mutationOptions({
-    mutationFn: (input: ImportVaultInput) => uploadVault(input.file, input.parentId),
   })

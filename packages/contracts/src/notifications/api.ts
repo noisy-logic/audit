@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { CommandErrors } from "../errors.ts"
 import { Authentication } from "../http.ts"
-import { NotificationId } from "@audit/domain/ids"
+import { ChannelId, NotificationId } from "@audit/domain/ids"
 import {
   Notification,
   NotificationSettings,
@@ -83,6 +83,20 @@ export const NotificationsApi = HttpApiGroup.make("notifications")
   .add(
     HttpApiEndpoint.post("unsubscribePush", "/api/notifications/push/remove", {
       payload: RemovePushSubscriptionInput,
+      error: CommandErrors,
+    }),
+  )
+  .middleware(Authentication)
+
+/**
+ * The messages unread in chat, beside the Chat entry on every page, and the channels that count
+ * them, whose changes ask for the count again. Here beside the inbox's count rather than in chat's
+ * group: every page loads this file already, and chat's whole contract would be one more.
+ */
+export const ChatUnreadApi = HttpApiGroup.make("chatUnread")
+  .add(
+    HttpApiEndpoint.get("count", "/api/chat/unread-count", {
+      success: Schema.Struct({ unread: Schema.Int, channels: Schema.Array(ChannelId) }),
       error: CommandErrors,
     }),
   )

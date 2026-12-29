@@ -3,7 +3,8 @@ import { openCommandPalette } from "@audit/web-core/palette/store"
 import { t } from "@lingui/core/macro"
 import Ellipsis from "lucide-solid/icons/ellipsis"
 import Search from "lucide-solid/icons/search"
-import { For, type Accessor } from "solid-js"
+import { For, Show, type Accessor } from "solid-js"
+import { EntryBadge } from "./entry-badge.tsx"
 import { navIcon } from "./nav.ts"
 
 const tab =
@@ -36,7 +37,18 @@ export const PhoneBar = (props: {
               class={tab}
               aria-current={isEntryActive(entry, props.pathname, undefined) ? "page" : undefined}
             >
-              <Glyph size={20} aria-hidden="true" />
+              <EntryBadge entry={entry}>
+                {(count) => (
+                  <span class="relative">
+                    <Glyph size={20} aria-hidden="true" />
+                    <Show when={count() > 0}>
+                      <span class="absolute -end-2.5 -top-1.5 min-w-4 rounded-full bg-fg-strong px-1 text-center text-xs font-semibold text-surface tabular-nums">
+                        {count() > 99 ? "99+" : count()}
+                      </span>
+                    </Show>
+                  </span>
+                )}
+              </EntryBadge>
               <span class="max-w-full truncate short:sr-only">
                 {(entry.tabLabel ?? entry.label)()}
               </span>

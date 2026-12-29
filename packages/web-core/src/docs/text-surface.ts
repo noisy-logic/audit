@@ -1,4 +1,3 @@
-import type { Editor } from "@tiptap/core"
 import type { JsonNode } from "@audit/editor/json"
 
 /** A span of the editor's text: positions in that editor, and the text it shows. */
@@ -20,20 +19,3 @@ export interface TextSurface {
   /** The whole doc as it reads now, unsaved edits included. */
   readonly doc: () => JsonNode
 }
-
-/** The live (ProseMirror) editor as a surface. */
-export const editorSurface = (editor: Editor): TextSurface => ({
-  selection: () => {
-    const { from, to } = editor.state.selection
-    return { from, to, text: editor.state.doc.textBetween(from, to, "\n").trim() }
-  },
-  replace: (range, text) => {
-    const size = editor.state.doc.content.size
-    editor
-      .chain()
-      .focus()
-      .insertContentAt({ from: Math.min(range.from, size), to: Math.min(range.to, size) }, text)
-      .run()
-  },
-  doc: () => editor.getJSON() as JsonNode,
-})

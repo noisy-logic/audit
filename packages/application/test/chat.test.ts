@@ -112,6 +112,43 @@ describe("channels and unread state", () => {
     expect(after.lastReadMessageId).toBe(posted.id)
   })
 
+  test("the Chat entry's count sums the list's unread and names the channels it follows", async () => {
+    const una = await addPerson(database, owner, "Una", "member")
+    const loud = await newChannel("unread-loud", "public")
+    const muted = await newChannel("unread-muted", "public")
+    const left = await newChannel("unread-left", "public")
+    for (const channel of [loud, muted, left])
+      await runAs(database, una.actor)(chat.joinChannel.execute({ channelId: channel.id }))
+    await runAs(
+      database,
+      una.actor,
+    )(
+      chat.setNotify.execute({
+        channelId: muted.id,
+        level: "none",
+        mutedUntil: new Date(Date.now() + 86_400_000),
+      }),
+    )
+    await runAs(database, una.actor)(chat.leaveChannel.execute({ channelId: left.id }))
+    for (const [channel, times] of [
+      [loud, 2],
+      [muted, 1],
+      [left, 3],
+    ] as const)
+      for (let n = 0; n < times; n++)
+        await runAs(
+          database,
+          owner.actor,
+        )(chat.postMessage.execute({ channelId: channel.id, body: paragraph(`hi ${n}`) }))
+
+    const count = await runAs(database, una.actor)(chatQueries.unreadCount(una.userId))
+    const list = await runAs(database, una.actor)(chatQueries.sidebar(una.userId))
+    // A muted conversation still counts, as in the list; one left counts nothing and is not followed.
+    expect(count.unread).toBe(3)
+    expect(count.unread).toBe(list.reduce((sum, channel) => sum + channel.unread, 0))
+    expect(count.channels.toSorted()).toEqual([loud.id, muted.id].toSorted())
+  })
+
   test("a DM pair opens to one channel", async () => {
     const first = await runAs(database, owner.actor)(chat.openDm.execute({ userIds: [mia.userId] }))
     const second = await runAs(

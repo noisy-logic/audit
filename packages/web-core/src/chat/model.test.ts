@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { ChannelSummary } from "@audit/domain/chat/schema"
-import { chatLandingChannelId, chatUnreadTotal, filterChannels, orderChannels } from "./model.ts"
+import { chatLandingChannelId, filterChannels, orderChannels } from "./model.ts"
 
 // Fixture ids are plain strings; the branded id types are irrelevant to this logic.
 type Fixture = Omit<Partial<ChannelSummary>, "id"> & { readonly id: string }
@@ -26,16 +26,6 @@ const ana = channel({
   people: [{ id: "u1", name: "Ana" } as ChannelSummary["people"][number]],
 })
 const team = channel({ id: "dm-team", kind: "group_dm", unread: 1 })
-
-describe("chatUnreadTotal", () => {
-  test("sums unread counts across rooms and direct messages", () => {
-    expect(chatUnreadTotal([general, design, ana, team])).toBe(11)
-  })
-
-  test("is zero with no channels", () => {
-    expect(chatUnreadTotal([])).toBe(0)
-  })
-})
 
 describe("orderChannels", () => {
   test("lists rooms before direct messages, keeping server order within each", () => {

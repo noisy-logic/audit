@@ -18,6 +18,8 @@ import {
   type OfferedAction,
   type OpenContext,
   type OpenItem,
+  type PickedItem,
+  type PickItemOptions,
   type SlotSource,
   type TextField,
   type TextOffer,
@@ -43,6 +45,8 @@ export interface TestContextOptions {
   readonly routes?: TestRoute
   /** What `confirm` answers. */
   readonly confirm?: boolean
+  /** What the person picks in `pickItem`'s dialog; left out, they close it (`null`). */
+  readonly pick?: (options: PickItemOptions) => PickedItem | null
   /** What its server's availability said. */
   readonly availability?: unknown
   /** What `links.preview` answers for an address; left out, the address is not its own. */
@@ -61,6 +65,8 @@ export interface TestContext {
   readonly visited: Array<string>
   /** The daily notes `openDailyNote` opened, in order. */
   readonly dailyNotes: Array<{ readonly date: string; readonly projectId: string | null }>
+  /** Every `pickItem` asked, in order. */
+  readonly picks: Array<PickItemOptions>
   /** Delivers `data` on `topic` as the component's server would. */
   readonly publish: (topic: string, data: unknown) => void
   readonly setTheme: (theme: "light" | "dark") => void
@@ -169,6 +175,7 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
   const toasts: Array<ToastOptions> = []
   const visited: Array<string> = []
   const dailyNotes: Array<{ readonly date: string; readonly projectId: string | null }> = []
+  const picks: Array<PickItemOptions> = []
   const handlers = new Map<string, Set<(data: unknown) => void>>()
   const theme = writable<"light" | "dark">("light")
   const availability = writable<unknown>(options.availability ?? null)
@@ -260,6 +267,10 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
       if (href !== undefined) visited.push(href)
     },
     itemHref,
+    pickItem: async (asked) => {
+      picks.push(asked)
+      return options.pick?.(asked) ?? null
+    },
     openDailyNote: async (date, open) => {
       dailyNotes.push({ date, projectId: open?.projectId ?? null })
     },
@@ -327,6 +338,7 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
     toasts,
     visited,
     dailyNotes,
+    picks,
     publish: (topic, data) => {
       for (const handler of handlers.get(topic) ?? []) handler(data)
     },
