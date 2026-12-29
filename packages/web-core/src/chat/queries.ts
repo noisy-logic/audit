@@ -35,11 +35,13 @@ export const channelsQuery = queryOptions({
 
 /**
  * The unread messages across the person's channels and direct messages, for the Chat entry on
- * pages outside chat, and the channels it follows to stay current (`chat/realtime.ts`).
+ * pages outside chat, and the channels it follows to stay current (`chat/realtime.ts`). Realtime
+ * invalidates it, so a row that shows it again does not ask for it again.
  */
 export const chatUnreadCountQuery = queryOptions({
   queryKey: chatKeys.unreadCount,
   queryFn: () => callApi((api) => api.chatUnread.count()),
+  staleTime: LOADED_STALE_TIME,
 })
 
 export const browseQuery = queryOptions({
