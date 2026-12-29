@@ -1039,7 +1039,9 @@ test("a title typed and not yet saved is saved when the page reloads or the brow
     )
   const title = page.getByRole("dialog").getByRole("textbox", { name: "Title", exact: true })
 
-  // Reload with the draft in the field, no Enter and no blur.
+  // Reload with the draft in the field, no Enter and no blur. A read still on its way is cancelled
+  // by the reload, before the draft goes: that is no sign of being offline.
+  await page.route("**/api/entities/*/backlinks", () => {})
   await page.goto(`/p/${board.slug}/board?task=${task.number}`)
   const beforeReload = unique("Typed before the reload")
   await title.fill(beforeReload)
