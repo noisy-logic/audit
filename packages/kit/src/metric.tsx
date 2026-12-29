@@ -58,11 +58,15 @@ export const MetricTile = (props: MetricTileProps) => (
   </div>
 )
 
-/** Metric tiles divided by 1 px rules: four in a row, two by two below 1024 px. */
+/**
+ * Metric tiles divided by 1 px rules: four in a row, two by two below 1024 px. Three share the row,
+ * and an odd last tile takes the whole row under two, so no empty grey cell is left.
+ */
 export const MetricGroup = (props: { children: JSX.Element; class?: string }) => (
   <div
     class={cx(
       "grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-hairline *:bg-surface lg:grid-cols-4",
+      "*:last:odd:col-span-2 lg:*:last:odd:col-span-1 lg:has-[>:last-child:nth-child(3)]:grid-cols-3",
       props.class,
     )}
   >
