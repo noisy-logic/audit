@@ -419,7 +419,9 @@ test("rows grow with the text size", async ({ page }) => {
   await task(page.request, where, "Large text row")
   // Text at 200 %, as a browser's default font size of 32 px gives.
   await page.addInitScript(() => {
-    document.documentElement.style.fontSize = "200%"
+    document.addEventListener("DOMContentLoaded", () => {
+      document.documentElement.style.fontSize = "200%"
+    })
   })
   await page.goto(`/p/${where.slug}/list`)
   await expect(row(page, where, "Large text row")).toBeVisible()
