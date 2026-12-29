@@ -1,0 +1,403 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-28 23:32-0300\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: pseudo\n"
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.invite_accepted"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.task_assigned"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.mention"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.account_linked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.task_unassigned"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.task_due_soon"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.task_overdue"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.doc_review_due"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.task_changed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.hiddenLink"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.identity_linked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "email.invite_body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.assistant.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.admin.name"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.write.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.members.manage.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.settings.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.access.override.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.ai.configure.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.network.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.teams.manage.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.roles.manage.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.projects.create.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.channels.create_public.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.write.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.members.delete.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.delete.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.delete.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.guest.name"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.transfer.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.owner.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.components.manage.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.invites.create.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.invites.create.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.secrets.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.assistant.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.components.manage.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.invites.manage.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.members.manage.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.roles.manage.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.teams.manage.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.member.name"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.comment_added"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.direct_message"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.thread_reply"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.private.read.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.access.override.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.owner.name"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permissions.enforcement"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.read.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.read_all.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.members.read.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.private.read.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.trail.read.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.members.read.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.read.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.content.read_all.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.members.delete.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "email.reset_subject"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.admin.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.invites.manage.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.trail.read.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.guest.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.notifications.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.notifications.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.network.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.ai.configure.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.channels.create_public.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.projects.create.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.secrets.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.transfer.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.media.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "email.reset_body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "component.permission.media.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "role.member.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/permission-messages.ts
+msgid "permission.workspace.settings.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "notify.fallback"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "email.footer"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../apps/server/src/notify-messages.ts
+msgid "email.invite_subject"
+msgstr ""

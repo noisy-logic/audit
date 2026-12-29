@@ -7,6 +7,6 @@
     "packages/db/drizzle/**",
     "apps/web/src/routeTree.gen.ts",
     "bun.lock",
-    "packages/i18n/src/locales/*/messages.ts"
+    "packages/i18n/src/locales/*/*.ts"
   ]
 }
