@@ -195,6 +195,7 @@ export const AdminAuditPage = () => {
             {
               id: "action",
               header: t`Action`,
+              width: "w-48",
               cell: (event) => <span title={event.action}>{actionWords(event.action)}</span>,
             },
             {
@@ -212,11 +213,14 @@ export const AdminAuditPage = () => {
               id: "entity",
               header: t`Entity`,
               phone: "labelled",
+              // The column takes what the others leave. In the table a name adds nothing to its
+              // width (`contain`): a long one stops at the edge, whole in the title, and When stays.
+              width: "min-w-24",
               cell: (event) => (
                 <span
-                  class="block truncate text-fg-subtle max-md:whitespace-normal"
+                  class="block truncate text-fg-subtle in-[td]:[contain:inline-size] max-md:whitespace-normal"
                   dir="auto"
-                  title={event.entityId ?? undefined}
+                  title={entityOf(event)}
                 >
                   {entityOf(event) ?? "—"}
                 </span>
@@ -225,7 +229,7 @@ export const AdminAuditPage = () => {
             {
               id: "at",
               header: t`When`,
-              width: "w-44",
+              width: "w-44 min-w-44",
               phone: "labelled",
               cell: (event) => <span class="whitespace-nowrap">{formatDateTime(event.at)}</span>,
             },
