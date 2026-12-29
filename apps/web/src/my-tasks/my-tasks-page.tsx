@@ -193,7 +193,8 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
   const projectNames = createMemo(
     () => new Map(visibleProjects().map((project) => [project.id as string, project.name ?? ""])),
   )
-  // Labels belong to one project: offered once a project is chosen.
+  // Labels belong to one project: offered once a project is chosen. Neither they nor the new task's
+  // columns are read while pending: that would take the whole page off the screen.
   const labels = useQuery(() => ({
     ...labelsQuery(props.search().projectId ?? ("" as never)),
     enabled: props.search().projectId !== undefined,
@@ -297,7 +298,10 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
                 },
                 ...taskFilters({
                   tags: tags.data ?? [],
-                  labels: props.search().projectId === undefined ? [] : (labels.data ?? []),
+                  labels:
+                    props.search().projectId === undefined
+                      ? []
+                      : ((labels.isPending ? undefined : labels.data) ?? []),
                 }),
               ]}
               active={activeFilters()}
@@ -368,7 +372,7 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
           onChange: setNewProject,
         }}
         boardId={(chosenProject()?.defaultBoardId ?? "") as BoardId}
-        columns={newColumns.data?.columns ?? []}
+        columns={(newColumns.isPending ? undefined : newColumns.data)?.columns ?? []}
         members={members.data ?? []}
         onCreated={(task) => {
           void syncMyTask(queryClient, task.id)

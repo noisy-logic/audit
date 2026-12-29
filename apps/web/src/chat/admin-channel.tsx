@@ -29,7 +29,10 @@ export const AdminChannelPage = (props: { channelId: ChannelId }) => {
   const me = useMe()
   const window = adminChannelWindow(props.channelId)
   void window.open()
-  const name = () => header.data?.channel.name ?? t`Private channel`
+  // Not read while pending: the title and the top bar belong to the shell, which would leave the
+  // screen until the channel is in.
+  const loaded = () => (header.isPending ? undefined : header.data)
+  const name = () => loaded()?.channel.name ?? t`Private channel`
   usePageTitle(name)
   // The members page is where an administrator chooses the channel; linked once it exists.
   const members = hasScreen(useRouter(), "/admin/members")
@@ -55,7 +58,7 @@ export const AdminChannelPage = (props: { channelId: ChannelId }) => {
   })
   return (
     <Show
-      when={header.data}
+      when={loaded()}
       fallback={
         <Show when={header.isError} fallback={<SkeletonText lines={6} class="p-6" />}>
           <div class={page.frame}>

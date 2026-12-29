@@ -25,6 +25,11 @@ export const EntryBadge = (props: {
           return live.subscribe(() => set(live.count()))
         })
   return props.children(() =>
-    props.entry.badge === "inbox" ? (unread.data ?? 0) : (liveCount() ?? 0),
+    // `isPending` first: a count read before it is in suspends the boundary above the whole shell.
+    props.entry.badge === "inbox"
+      ? unread.isPending
+        ? 0
+        : (unread.data ?? 0)
+      : (liveCount() ?? 0),
   )
 }

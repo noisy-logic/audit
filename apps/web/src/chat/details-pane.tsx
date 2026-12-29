@@ -375,8 +375,9 @@ export const DetailsPane = (props: DetailsPaneProps) => {
     const members = useQuery(() => ({ ...membersQuery, enabled: manager() }))
     const [adding, setAdding] = createSignal<Array<string>>([])
     const inside = () => new Set(props.header.members.map((member) => member.userId as string))
+    // Not read while pending: that would take the whole conversation off the screen.
     const options = () =>
-      (members.data ?? [])
+      ((members.isPending ? undefined : members.data) ?? [])
         .filter((member) => !inside().has(member.userId) && member.deactivatedAt === null)
         .map((member) => ({
           value: member.userId,
@@ -464,7 +465,7 @@ export const DetailsPane = (props: DetailsPaneProps) => {
     const pins = useQuery(() => pinsQuery(channelId()))
     return (
       <Show
-        when={(pins.data ?? []).length > 0}
+        when={!pins.isPending && (pins.data ?? []).length > 0}
         fallback={
           <EmptyState
             size="sm"

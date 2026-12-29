@@ -5,7 +5,7 @@
  */
 import { parseExternalKey } from "@audit/domain/components/links"
 import type { EnabledComponent } from "@audit/domain/components/schema"
-import { lazy, Show, type ComponentProps } from "solid-js"
+import { lazy, Show, Suspense, type ComponentProps } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
 import { enabledComponents } from "./watch.ts"
 
@@ -13,9 +13,18 @@ const Sections = lazy(() =>
   import("./places.tsx").then((places) => ({ default: places.ComponentSections })),
 )
 
-/** An address a component recognises, drawn by it; its code loads with the first one. */
-export const ComponentLinkCard = lazy(() =>
+const LinkCard = lazy(() =>
   import("./places.tsx").then((places) => ({ default: places.ComponentLinkCard })),
+)
+
+/**
+ * An address a component recognises, drawn by it; its code loads with the first one. Its own
+ * boundary waits for that code: the one above holds the whole conversation or document.
+ */
+export const ComponentLinkCard = (props: ComponentProps<typeof LinkCard>) => (
+  <Suspense>
+    <LinkCard {...props} />
+  </Suspense>
 )
 
 /**
@@ -40,7 +49,10 @@ export const ComponentSections = (props: ComponentProps<typeof Sections>) => {
   const components = fromStore(enabledComponents)
   return (
     <Show when={(components()?.length ?? 0) > 0}>
-      <Sections {...props} />
+      {/* Its own boundary waits for the code: the one above holds the whole task or doc. */}
+      <Suspense>
+        <Sections {...props} />
+      </Suspense>
     </Show>
   )
 }

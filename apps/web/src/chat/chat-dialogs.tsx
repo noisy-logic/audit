@@ -149,7 +149,8 @@ export const BrowseChannelsDialog = (props: {
   const [query, setQuery] = createSignal("")
   const shown = createMemo(() => {
     const needle = query().trim().toLocaleLowerCase()
-    return (browse.data ?? []).filter(
+    // Not read while pending: that would take the page under the dialog off the screen.
+    return ((browse.isPending ? undefined : browse.data) ?? []).filter(
       (channel) =>
         channel.archivedAt === null &&
         (needle === "" ||
@@ -252,7 +253,7 @@ export const NewMessageDialog = (props: {
   const [people, setPeople] = createSignal<Array<string>>([])
   const [busy, setBusy] = createSignal(false)
   const options = () =>
-    (members.data ?? [])
+    ((members.isPending ? undefined : members.data) ?? [])
       .filter((member) => member.userId !== props.meId && member.deactivatedAt === null)
       .map((member) => ({
         value: member.userId,
@@ -390,7 +391,7 @@ export const TaskFromMessageDialog = (props: {
         <Combobox
           label={t`Project`}
           placeholder={t`Choose a project`}
-          options={(projects.data ?? [])
+          options={((projects.isPending ? undefined : projects.data) ?? [])
             .filter((entry) => entry.name !== null && entry.status === "active")
             .map((entry) => ({ value: entry.id, label: entry.name ?? "" }))}
           value={projectId()}
@@ -403,7 +404,10 @@ export const TaskFromMessageDialog = (props: {
           label={t`Board`}
           placeholder={t`Choose a board`}
           disabled={projectId() === undefined}
-          options={(boards.data ?? []).map((board) => ({ value: board.id, label: board.name }))}
+          options={((boards.isPending ? undefined : boards.data) ?? []).map((board) => ({
+            value: board.id,
+            label: board.name,
+          }))}
           value={boardId()}
           onChange={setBoardId}
         />

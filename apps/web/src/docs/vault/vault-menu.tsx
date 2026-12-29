@@ -6,7 +6,7 @@ import type { EntityId } from "@audit/domain/ids"
 import type { MenuEntry } from "@audit/kit/menu"
 import { exportVault } from "@audit/web-core/docs/vault-export"
 import { t } from "@lingui/core/macro"
-import { createSignal, lazy, Show, type JSX } from "solid-js"
+import { createSignal, lazy, Show, Suspense, type JSX } from "solid-js"
 
 const VaultImportDialog = lazy(() =>
   import("./import-dialog.tsx").then((module) => ({ default: module.VaultImportDialog })),
@@ -55,12 +55,15 @@ export const useVaultTools = (
   ]
   const dialog = (
     <Show when={importing()}>
-      <VaultImportDialog
-        open={importing()}
-        onOpenChange={setImporting}
-        parentId={props.scopeId}
-        projectSlug={props.projectSlug}
-      />
+      {/* Its own boundary waits for the dialog's code: the one above holds the explorer. */}
+      <Suspense>
+        <VaultImportDialog
+          open={importing()}
+          onOpenChange={setImporting}
+          parentId={props.scopeId}
+          projectSlug={props.projectSlug}
+        />
+      </Suspense>
     </Show>
   )
   return { entries, dialog }

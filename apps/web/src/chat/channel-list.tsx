@@ -221,7 +221,7 @@ export const ChannelList = (props: { class?: string }) => {
             <Link to="/threads" class={navRow} activeProps={{ "aria-current": "page" }}>
               <MessageSquare size={16} class={navIcon} aria-hidden="true" />
               <span class="min-w-0 flex-1 truncate">{t`Threads`}</span>
-              <Show when={(threadsUnread.data ?? 0) > 0}>
+              <Show when={!threadsUnread.isPending && (threadsUnread.data ?? 0) > 0}>
                 <Badge class="tabular-nums">
                   <span aria-hidden="true">{count(threadsUnread.data ?? 0)}</span>
                   <span class="sr-only">{t`${threadsUnread.data ?? 0} unread replies`}</span>

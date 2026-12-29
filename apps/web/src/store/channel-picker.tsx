@@ -34,7 +34,8 @@ export const ChannelPicker = (props: {
     const list = found().map((hit) => ({ value: hit.entityId as string, label: hit.title }))
     const value = props.value
     if (value === undefined || list.some((option) => option.value === value)) return list
-    const name = chosen.data?.channel.name
+    // Not read while pending: that would take the form around the picker off the screen.
+    const name = chosen.isPending ? undefined : chosen.data?.channel.name
     return [
       {
         value,

@@ -28,9 +28,12 @@ export const TaskByIdPage = (props: { taskId: string; comment?: string }) => {
     ...taskDetailQuery(props.taskId as TaskId),
     retry: false,
   }))
-  const shown = () => (task.data?.projectSlug === null ? task.data : undefined)
+  // Not read while pending: the title and the top bar belong to the shell, which would leave the
+  // screen until the task is in.
+  const loaded = () => (task.isPending ? undefined : task.data)
+  const shown = () => (loaded()?.projectSlug === null ? loaded() : undefined)
   createEffect(() => {
-    const found = task.data
+    const found = loaded()
     if (found === undefined || found.projectSlug === null) return
     const comment = props.comment === undefined ? "" : `?comment=${props.comment}`
     // Apart from this effect: navigating reads where the router is, which this changes.

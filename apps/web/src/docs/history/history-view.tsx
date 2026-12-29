@@ -35,12 +35,13 @@ export const HistoryView = (props: { readonly docId: DocId }) => {
   const doc = useQuery(() => docQuery(props.docId))
   const versions = useQuery(() => versionsQuery(props.docId))
   const members = useQuery(() => membersQuery)
-  const canWrite = () => doc.data !== undefined && roleAtLeast(doc.data.myRole, "editor")
+  const canWrite = () => doc.isSuccess && roleAtLeast(doc.data.myRole, "editor")
   const nameOf = (version: DocVersion) =>
     version.createdBy === null
       ? t`The system`
-      : (members.data?.find((member) => member.userId === version.createdBy)?.displayName ??
-        t`A former member`)
+      : ((members.isPending ? undefined : members.data)?.find(
+          (member) => member.userId === version.createdBy,
+        )?.displayName ?? t`A former member`)
   const [label, setLabel] = createSignal("")
   const [open, setOpen] = createSignal<DocVersion | null>(null)
   // Focus goes back to the row the dialog was opened from.
@@ -205,15 +206,20 @@ const VersionDialog = (props: {
       props.onClose()
     },
   }))
+  // Not read while pending: that would take the pane under the dialog off the screen.
+  const version = () => (content.isPending ? undefined : content.data)
+  const previous = () => (before.isPending ? undefined : before.data)
   const diff = () => {
     const lib = differ()
+    const current = version()
+    const earlier = previous()
     return lib === undefined ||
-      content.data === undefined ||
-      (props.previous !== undefined && before.data === undefined)
+      current === undefined ||
+      (props.previous !== undefined && earlier === undefined)
       ? undefined
       : lib.diffLines(
-          props.previous === undefined ? [] : lib.contentLines(before.data?.content),
-          lib.contentLines(content.data.content),
+          props.previous === undefined ? [] : lib.contentLines(earlier?.content),
+          lib.contentLines(current.content),
         )
   }
   const changed = () => diff()?.filter((line) => line.kind !== "same").length ?? 0
@@ -236,7 +242,7 @@ const VersionDialog = (props: {
             <Show when={props.canRestore}>
               <Button
                 variant="primary"
-                disabled={content.data === undefined}
+                disabled={version() === undefined}
                 onClick={() => setConfirming(true)}
               >
                 {t`Restore this version`}
@@ -261,7 +267,7 @@ const VersionDialog = (props: {
                 {t`This version could not be loaded.`}
               </p>
             </Match>
-            <Match when={shown() === "text" && content.data}>
+            <Match when={shown() === "text" && version()}>
               {(loaded) => (
                 <div class="max-h-96 overflow-y-auto rounded-lg border border-hairline px-4 py-3">
                   <Show

@@ -2,6 +2,7 @@ import type { InstalledComponent } from "@audit/domain/components/schema"
 import { Button } from "@audit/kit/button"
 import { Dialog } from "@audit/kit/dialog"
 import { EmptyState } from "@audit/kit/empty"
+import { SkeletonText } from "@audit/kit/skeleton"
 import { callApi } from "@audit/web-core/api"
 import { formatDateTime } from "@audit/web-core/time"
 import { plural, t } from "@lingui/core/macro"
@@ -28,6 +29,8 @@ export const ComponentEventsDialog = (props: {
     queryFn: () => callApi((api) => api.componentsAdmin.events({ params: { id: id() as never } })),
     enabled: props.component !== null,
   }))
+  // Not read while pending: that would take the components page under the dialog off the screen.
+  const loaded = () => (backlog.isPending ? undefined : backlog.data)
   const [retrying, retry] = usePending()
   const retryEvents = (eventId?: string) =>
     void retry(() =>
@@ -54,7 +57,7 @@ export const ComponentEventsDialog = (props: {
       size="lg"
       footer={
         <>
-          <Show when={(backlog.data?.failed.length ?? 0) > 1}>
+          <Show when={(loaded()?.failed.length ?? 0) > 1}>
             <Button loading={retrying()} onClick={() => retryEvents()}>
               {t`Retry all`}
             </Button>
@@ -69,7 +72,7 @@ export const ComponentEventsDialog = (props: {
         when={!backlog.isError}
         fallback={<LoadFailed onRetry={() => void backlog.refetch()} />}
       >
-        <Show when={backlog.data}>
+        <Show when={loaded()} fallback={<SkeletonText lines={3} />}>
           {(data) => (
             <div class="flex flex-col gap-3">
               <p class="text-base text-fg" role="status">

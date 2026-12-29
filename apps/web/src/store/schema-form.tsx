@@ -5,6 +5,7 @@ import { Switch } from "@audit/kit/choice"
 import { Input, Textarea } from "@audit/kit/field"
 import { Combobox, MultiSelect, Select } from "@audit/kit/select"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
+import { SkeletonText } from "@audit/kit/skeleton"
 import {
   componentSettingsQuery,
   saveComponentSettings,
@@ -49,14 +50,17 @@ export const SchemaSettingsForm = (props: {
   const [typed, setTyped] = createSignal<Record<string, unknown>>({})
   const [pending, run] = usePending()
   // The server checks each value against the manifest; the host only draws what it declared.
-  const fields = () => (view.data?.fields ?? []) as ReadonlyArray<SettingField>
+  // Nothing here is read while pending: this form sits in pages and dialogs that are already on the
+  // screen, and a read before the answer suspends the boundary that holds them.
+  const loaded = () => (view.isPending ? undefined : view.data)
+  const fields = () => (loaded()?.fields ?? []) as ReadonlyArray<SettingField>
   // Only a project's form has columns, and only one with a `column` field asks for its boards.
   const boards = useQuery(() => ({
     ...boardsQuery(props.projectId ?? ("" as ProjectId)),
     enabled: props.projectId !== undefined && fields().some((field) => field.type === "column"),
   }))
   const columnOptions = () => {
-    const list = boards.data ?? []
+    const list = (boards.isPending ? undefined : boards.data) ?? []
     return [
       { value: "", label: t`None` },
       ...list.flatMap((board) =>
@@ -68,7 +72,7 @@ export const SchemaSettingsForm = (props: {
     ]
   }
   const valueOf = (field: SettingField) =>
-    field.key in typed() ? typed()[field.key] : (view.data?.values[field.key] ?? field.default)
+    field.key in typed() ? typed()[field.key] : (loaded()?.values[field.key] ?? field.default)
   const set = (key: string, value: unknown) => setTyped((current) => ({ ...current, [key]: value }))
   const text = (value: SettingField["label"]) => localized(value, i18n.locale)
 
@@ -91,7 +95,14 @@ export const SchemaSettingsForm = (props: {
   }
 
   return (
-    <Show when={fields().length > 0}>
+    <Show
+      when={fields().length > 0}
+      fallback={
+        <Show when={view.isPending && view.isFetching}>
+          <SkeletonText lines={3} />
+        </Show>
+      }
+    >
       <form onSubmit={save}>
         <SettingsSection
           title={props.title ?? props.componentId}
@@ -121,7 +132,7 @@ export const SchemaSettingsForm = (props: {
                   value: option.value,
                   label: text(option.label),
                 }))
-              const secretSet = () => view.data?.secrets[field.key] === true
+              const secretSet = () => loaded()?.secrets[field.key] === true
               return (
                 <SettingsRow
                   label={text(field.label)}
@@ -224,11 +235,13 @@ export const SchemaSettingsForm = (props: {
                         value={valueOf(field) as string | undefined}
                         options={
                           field.type === "member"
-                            ? (members.data ?? []).map((member) => ({
-                                value: member.userId,
-                                label: member.displayName,
-                              }))
-                            : (projects.data ?? [])
+                            ? ((members.isPending ? undefined : members.data) ?? []).map(
+                                (member) => ({
+                                  value: member.userId,
+                                  label: member.displayName,
+                                }),
+                              )
+                            : ((projects.isPending ? undefined : projects.data) ?? [])
                                 .filter((project) => project.name !== null)
                                 .map((project) => ({ value: project.id, label: project.name! }))
                         }
