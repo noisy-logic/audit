@@ -18,6 +18,10 @@
 /* A short window (a phone on its side, 200 to 400 % zoom): fixed headers and footers of dialogs
    and sheets scroll with their content, so the content keeps room. */
 @custom-variant short (@media (max-height: 32rem));
+/* A board column nobody points at or works in. Not `not-group-hover/column:`: its
+   `:not(:is(… *))` makes the browser restyle the whole column, every card in it, each time the
+   pointer or the focus comes in or goes out; this one restyles the elements that use it. */
+@custom-variant column-idle (.group\/column:not(:hover, :focus-within) &);
 
 :root {
   color-scheme: light;

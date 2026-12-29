@@ -83,6 +83,12 @@ export const createBoardDrag = (options: BoardDragOptions): BoardDrag => {
   const [state, setState] = createSignal<DragState | null>(null)
   const columns = new Map<string, ColumnHandle>()
   let preview: HTMLElement | undefined
+  /**
+   * What the pointer is over while a card is carried: the grabbing cursor, and no text to select.
+   * A layer of its own, not styles on `body`: those are inherited, and setting or clearing them
+   * restyles every element of the page, 100–200 ms on a slow phone, as the card is dropped.
+   */
+  let cover: HTMLElement | undefined
   let pointer = { x: 0, y: 0 }
   let frame = 0
   /** A drag just ended: the click that follows the release does not open the card. */
@@ -165,8 +171,8 @@ export const createBoardDrag = (options: BoardDragOptions): BoardDrag => {
     cancelAnimationFrame(frame)
     preview?.remove()
     preview = undefined
-    document.body.style.removeProperty("user-select")
-    document.body.style.removeProperty("cursor")
+    cover?.remove()
+    cover = undefined
     setState(null)
     if (current === null) return
     const key = options.taskName(current.ids[0] ?? "")
@@ -219,9 +225,10 @@ export const createBoardDrag = (options: BoardDragOptions): BoardDrag => {
         "absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-fg"
       preview.append(badge)
     }
-    document.body.append(preview)
-    document.body.style.userSelect = "none"
-    document.body.style.cursor = "grabbing"
+    cover = document.createElement("div")
+    cover.className = "fixed inset-0 z-60 cursor-grabbing select-none"
+    cover.setAttribute("aria-hidden", "true")
+    document.body.append(cover, preview)
     movePreview()
     const current: DragState = { ids, mode: "pointer", over: null }
     setState(current)
@@ -368,6 +375,7 @@ export const createBoardDrag = (options: BoardDragOptions): BoardDrag => {
   onCleanup(() => {
     cancelAnimationFrame(frame)
     preview?.remove()
+    cover?.remove()
   })
 
   return {
