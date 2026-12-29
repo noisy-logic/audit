@@ -29,11 +29,10 @@ export type IndexSource =
   | {
       readonly kind: "task"
       readonly id: string
-      readonly key: string
       readonly number: number
       readonly description: unknown
     }
-  | { readonly kind: "project"; readonly id: string; readonly key: string; readonly name: string }
+  | { readonly kind: "project"; readonly id: string; readonly slug: string; readonly name: string }
   | { readonly kind: "channel"; readonly id: string; readonly name: string; readonly topic: string }
   | {
       readonly kind: "message"
@@ -185,13 +184,20 @@ export interface SearchTrailMark {
   readonly updated: number | null
 }
 
+/** A project a query named first (`engineering/`, `engineering#`), and the types searched in it. */
+export interface SearchWithin {
+  readonly projectId: ProjectId
+  /** Omitted: every type. */
+  readonly types?: ReadonlyArray<EntityType>
+}
+
 /** A quick-switcher candidate: a live doc and the title, alias or heading text that matched. */
 export interface DocSwitchRow {
   readonly docId: string
   readonly title: string
   readonly icon: string | null
   readonly projectId: string | null
-  readonly projectKey: string | null
+  readonly projectSlug: string | null
   readonly match: "title" | "alias" | "heading"
   readonly text: string
   /** The folders the doc is in, outermost first; `null` for one the viewer cannot see. */
@@ -226,17 +232,31 @@ export interface SearchReadsShape {
     userId: UserId,
     limit: number,
   ) => Effect.Effect<ReadonlyArray<SearchHitRow>>
-  /** Tasks whose key (`ENG-14`) starts with `q`, case-insensitively, by number. */
-  readonly listTaskKeyHits: (
+  /** Task `number` of `projectId`, when it is live and `viewer` can see it. */
+  readonly findTaskHit: (
     viewer: Actor,
-    q: string,
+    projectId: ProjectId,
+    number: number,
+  ) => Effect.Effect<SearchHitRow | undefined>
+  /**
+   * Tasks of `projectId` whose number starts with `digits` (all of them when empty), the one
+   * numbered exactly `digits` first, then by number (the newest first when `digits` is empty).
+   */
+  readonly listTaskNumberHits: (
+    viewer: Actor,
+    projectId: ProjectId,
+    digits: string,
     limit: number,
   ) => Effect.Effect<ReadonlyArray<SearchHitRow>>
-  /** Entities whose title contains `q` or is trigram-similar, prefix matches first. */
+  /**
+   * Entities whose title contains `q` or is trigram-similar, prefix matches first; only those of
+   * `within`'s project (and its types) when given.
+   */
   readonly listTitleHits: (
     viewer: Actor,
     q: string,
     limit: number,
+    within: SearchWithin | null,
   ) => Effect.Effect<ReadonlyArray<SearchHitRow>>
   /**
    * Live docs `viewer` can see whose title, an alias or a heading matches `q`: as a prefix, a
@@ -250,6 +270,7 @@ export interface SearchReadsShape {
     q: string,
     limit: number,
     tags: ReadonlyArray<string>,
+    projectId: ProjectId | null,
   ) => Effect.Effect<ReadonlyArray<DocSwitchRow>>
   /** The latest trail event with `action`. */
   readonly findLatestTrailMark: (action: string) => Effect.Effect<SearchTrailMark | undefined>

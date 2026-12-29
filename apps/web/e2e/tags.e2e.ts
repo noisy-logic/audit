@@ -1,16 +1,17 @@
 import { expect, test } from "@playwright/test"
-import { api, randomProjectKey, taskNumber, unique } from "./helpers.ts"
+import { api, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 interface Board {
   readonly id: string
 }
 interface CreatedTask {
   readonly id: string
-  readonly key: string
+  readonly number: number
+  readonly ref: string
 }
 interface CreatedDoc {
   readonly id: string
@@ -19,9 +20,7 @@ interface CreatedDoc {
 test("a doc and a task tagged by hand open from the tag, and the board filters by it", async ({
   page,
 }) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Tag project"),
   })
   const [board] = await api<ReadonlyArray<Board>>(
@@ -46,7 +45,7 @@ test("a doc and a task tagged by hand open from the tag, and the board filters b
   const area = `e2e${Date.now().toString(36)}`
 
   // The task: the tag field adds the parent tag.
-  await page.goto(`/p/${key}/t/${taskNumber(tagged.key)}`)
+  await page.goto(`/p/${project.slug}/t/${tagged.number}`)
   const field = page.getByPlaceholder("Add tag, e.g. area/sub")
   await field.fill(area)
   await field.press("Enter")
@@ -55,7 +54,7 @@ test("a doc and a task tagged by hand open from the tag, and the board filters b
   )
 
   // The doc: typing #Area/Plan and a space makes a tag chip, saved with the doc.
-  await page.goto(`/p/${key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const body = page.locator(".ProseMirror").first()
   await body.click()
   await page.keyboard.type(`Plan for #${area.toUpperCase()}/Plan `)
@@ -87,7 +86,7 @@ test("a doc and a task tagged by hand open from the tag, and the board filters b
   await expect(page).toHaveURL(new RegExp(`/docs/${doc.id}`))
 
   // The board's tag filter keeps only the tagged task, and stays in the URL.
-  await page.goto(`/p/${key}/board`)
+  await page.goto(`/p/${project.slug}/board`)
   await expect(page.getByRole("button", { name: otherTitle, exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Filter", exact: true }).click()
   await page.getByRole("option", { name: "Tag", exact: true }).click()

@@ -1,24 +1,43 @@
 import type { Backlink, EntityRef } from "@audit/domain/docs/schema"
 import type { DocId } from "@audit/domain/ids"
+import { displayTaskRef } from "@audit/domain/projects/refs"
 
 /** Route for a task; `number` is the task number within its project. */
-export const taskHref = (projectKey: string, number: number | string) =>
-  `/p/${projectKey}/t/${number}`
+export const taskHref = (projectSlug: string, number: number | string) =>
+  `/p/${projectSlug}/t/${number}`
+
+/** A task the reader may read; `projectSlug` is `null` when they may not see its project. */
+interface NamedTask {
+  readonly id: string
+  readonly projectSlug: string | null
+  readonly number: number
+}
+
+/**
+ * Where a task opens: under its project, or by its id (`/t/<id>`) for a reader who may read the
+ * task but not see its project, whose name may be confidential.
+ */
+export const taskPageHref = (task: NamedTask) =>
+  task.projectSlug === null ? `/t/${task.id}` : taskHref(task.projectSlug, task.number)
+
+/** How a task is named: `engineering#34`, or `#34` when the reader may not see its project. */
+export const taskName = (task: Omit<NamedTask, "id">) =>
+  displayTaskRef(task.projectSlug, task.number)
 
 /** Route for a doc; project docs live under their project, space docs under `/docs`. */
-export const docHref = (id: string, projectKey: string | null) =>
-  projectKey === null ? `/docs/${id}` : `/p/${projectKey}/docs/${id}`
+export const docHref = (id: string, projectSlug: string | null) =>
+  projectSlug === null ? `/docs/${id}` : `/p/${projectSlug}/docs/${id}`
 
 /** Route for a folder: the docs explorer of its project, or of the space, showing it. */
-export const folderHref = (id: string, projectKey: string | null) =>
-  `${projectKey === null ? "/docs" : `/p/${projectKey}/docs`}?folder=${id}`
+export const folderHref = (id: string, projectSlug: string | null) =>
+  `${projectSlug === null ? "/docs" : `/p/${projectSlug}/docs`}?folder=${id}`
 
 /**
  * Route for a heading or block of a doc (`anchor`: a heading id, or `^` and a block id): the doc
  * page scrolls to the block once the doc has loaded.
  */
-export const docAnchorHref = (id: string, projectKey: string | null, anchor: string) =>
-  `${docHref(id, projectKey)}?anchor=${encodeURIComponent(anchor.startsWith("^") ? anchor.slice(1) : anchor)}`
+export const docAnchorHref = (id: string, projectSlug: string | null, anchor: string) =>
+  `${docHref(id, projectSlug)}?anchor=${encodeURIComponent(anchor.startsWith("^") ? anchor.slice(1) : anchor)}`
 
 /** Route for a channel. */
 export const channelHref = (channelId: string) => `/c/${channelId}`
@@ -61,16 +80,16 @@ export const entityHref = (ref: EntityRef): string | undefined => {
   if (ref.restricted || ref.deleted) return undefined
   switch (ref.type) {
     case "task":
-      return ref.projectKey !== undefined && ref.number !== undefined
-        ? taskHref(ref.projectKey, ref.number)
-        : undefined
+      return ref.number === undefined
+        ? undefined
+        : taskPageHref({ id: ref.id, projectSlug: ref.projectSlug ?? null, number: ref.number })
     case "doc":
-      return docHref(ref.id, ref.projectKey ?? null)
+      return docHref(ref.id, ref.projectSlug ?? null)
     case "folder":
-      return folderHref(ref.id, ref.projectKey ?? null)
+      return folderHref(ref.id, ref.projectSlug ?? null)
     case "project":
     case "board":
-      return ref.projectKey !== undefined ? `/p/${ref.projectKey}/board` : undefined
+      return ref.projectSlug !== undefined ? `/p/${ref.projectSlug}/board` : undefined
     case "channel":
       return channelHref(ref.id)
     case "message":
@@ -82,13 +101,13 @@ export const entityHref = (ref: EntityRef): string | undefined => {
   }
 }
 
-/** The doc a route path shows (`/docs/<id>` or `/p/<key>/docs/<id>`) and the project key of any `/p/<key>` path. */
+/** The doc a route path shows (`/docs/<id>` or `/p/<slug>/docs/<id>`) and the project slug of any `/p/<slug>` path. */
 export const docLocation = (
   pathname: string,
-): { readonly docId: DocId | null; readonly projectKey: string | null } => {
+): { readonly docId: DocId | null; readonly projectSlug: string | null } => {
   const match = /^(?:\/p\/[^/]+)?\/docs\/([^/]+)\/?$/.exec(pathname)
-  const projectKey = /^\/p\/([^/]+)/.exec(pathname)?.[1] ?? null
-  return { docId: (match?.[1] as DocId | undefined) ?? null, projectKey }
+  const projectSlug = /^\/p\/([^/]+)/.exec(pathname)?.[1] ?? null
+  return { docId: (match?.[1] as DocId | undefined) ?? null, projectSlug }
 }
 
 /**
@@ -110,19 +129,29 @@ export const linkTo = (
 export const backlinkHref = (item: Backlink): string | undefined => {
   switch (item.sourceType) {
     case "doc":
-      return docHref(item.sourceId, item.projectKey ?? null)
+      return docHref(item.sourceId, item.projectSlug ?? null)
     case "task":
-      return item.projectKey !== undefined && item.number !== undefined
-        ? taskHref(item.projectKey, item.number)
-        : undefined
+      return item.number === undefined
+        ? undefined
+        : taskPageHref({
+            id: item.sourceId,
+            projectSlug: item.projectSlug ?? null,
+            number: item.number,
+          })
     case "message":
       return item.channelId !== undefined ? messageHref(item.channelId, item.sourceId) : undefined
     case "comment": {
       const comment = `comment=${item.sourceId}`
-      if (item.parentType === "task" && item.projectKey !== undefined && item.number !== undefined)
-        return `${taskHref(item.projectKey, item.number)}?${comment}`
+      if (item.parentType === "task" && item.parentId !== undefined && item.number !== undefined) {
+        const task = {
+          id: item.parentId,
+          projectSlug: item.projectSlug ?? null,
+          number: item.number,
+        }
+        return `${taskPageHref(task)}?${comment}`
+      }
       if (item.parentType === "doc" && item.parentId !== undefined)
-        return `${docHref(item.parentId, item.projectKey ?? null)}?${comment}`
+        return `${docHref(item.parentId, item.projectSlug ?? null)}?${comment}`
       return undefined
     }
     default:

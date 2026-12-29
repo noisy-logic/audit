@@ -35,7 +35,7 @@ const me: Me = {
 
 const project: ProjectSummary = {
   id: projectId,
-  key: "ENG",
+  slug: "engineering",
   name: "Engineering",
   status: "active",
   visibility: "workspace",
@@ -48,7 +48,13 @@ const project: ProjectSummary = {
   version: 1,
 }
 
-const page: BoardPage = { projectId, view: boardView(), labels: [], savedFilters: [] }
+const page: BoardPage = {
+  projectId,
+  slug: "engineering",
+  view: boardView(),
+  labels: [],
+  savedFilters: [],
+}
 
 /** The server's answer for each URL a route's loader asks for. */
 const answers: Record<string, unknown> = {
@@ -56,7 +62,7 @@ const answers: Record<string, unknown> = {
   "/api/search/quick?q=": [],
   "/api/projects": [project],
   "/api/members": [],
-  "/api/projects/key/ENG/board": page,
+  "/api/projects/at/engineering/board": page,
   "/api/tags": [],
 }
 
@@ -65,7 +71,7 @@ const preloadRoute = (...routes: ReadonlyArray<string>) => {
   const waiting: Record<string, Promise<Response>> = {}
   for (const route of routes) {
     for (const url of ROUTE_REQUESTS[route]?.urls ?? []) {
-      const filled = url.replace("$key", "ENG")
+      const filled = url.replace("$slug", "engineering")
       waiting[filled] = Promise.resolve(Response.json(answers[filled]))
     }
   }
@@ -87,12 +93,12 @@ afterEach(() => {
 describe("a first load's reads", () => {
   test("the board's loader and page use what the boot script started, and send nothing", async () => {
     serveAnswers()
-    const waiting = preloadRoute("_app", "_app.p.$key.board")
+    const waiting = preloadRoute("_app", "_app.p.$slug.board")
     const queryClient = createQueryClient()
     const shell = loadShell(queryClient)
     expect(await shell.session).toEqual(me)
     await shell.sidebar
-    await loadBoard(queryClient, "ENG", {})
+    await loadBoard(queryClient, "engineering", {})
     // The page mounts its own queries on what the loader read.
     const observers = [
       new QueryObserver(queryClient, boardViewQuery(boardId, {})).subscribe(() => undefined),
@@ -119,16 +125,16 @@ describe("a first load's reads", () => {
   test("a board seen before is read by its ids, not by key", async () => {
     serveAnswers()
     const queryClient = createQueryClient()
-    await loadBoard(queryClient, "ENG", {})
+    await loadBoard(queryClient, "engineering", {})
     expect(apiRequests.map((request) => request.url.pathname)).toContain(
-      "/api/projects/key/ENG/board",
+      "/api/projects/at/engineering/board",
     )
     serveApi((request) =>
       request.url.pathname === `/api/boards/${boardId}/view`
         ? Response.json(boardView())
         : undefined,
     )
-    await loadBoard(queryClient, "ENG", { text: "bug" })
+    await loadBoard(queryClient, "engineering", { text: "bug" })
     expect(apiRequests.map((request) => request.url.pathname)).toEqual([
       `/api/boards/${boardId}/view`,
     ])

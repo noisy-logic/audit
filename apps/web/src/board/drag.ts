@@ -46,7 +46,7 @@ export interface BoardDragOptions {
   readonly columnName: (id: string) => string
   /** How many cards a column holds, the ones not loaded yet included. */
   readonly columnSize: (id: string) => number
-  readonly taskKey: (id: string) => string
+  readonly taskName: (id: string) => string
   /** The board's horizontal scroll area. */
   readonly board: () => HTMLElement | undefined
   readonly drop: (ids: ReadonlyArray<string>, over: Over, mode: DragState["mode"]) => void
@@ -95,7 +95,7 @@ export const createBoardDrag = (options: BoardDragOptions): BoardDrag => {
   const describe = (current: DragState, over: Over) => {
     const rest = remaining(over.column, current.ids)
     const index = over.before === null ? rest.length : rest.indexOf(over.before)
-    const key = options.taskKey(current.ids[0] ?? "")
+    const key = options.taskName(current.ids[0] ?? "")
     const column = options.columnName(over.column)
     const position = index + 1
     // The column's real size, not the cards loaded so far; the carried ones count once.
@@ -169,7 +169,7 @@ export const createBoardDrag = (options: BoardDragOptions): BoardDrag => {
     document.body.style.removeProperty("cursor")
     setState(null)
     if (current === null) return
-    const key = options.taskKey(current.ids[0] ?? "")
+    const key = options.taskName(current.ids[0] ?? "")
     if (!dropped || current.over === null) {
       announce(t`Moving ${key} was cancelled.`)
       return
@@ -225,7 +225,7 @@ export const createBoardDrag = (options: BoardDragOptions): BoardDrag => {
     movePreview()
     const current: DragState = { ids, mode: "pointer", over: null }
     setState(current)
-    announce(t`Picked up ${options.taskKey(id)}.`)
+    announce(t`Picked up ${options.taskName(id)}.`)
     follow()
     frame = requestAnimationFrame(autoscroll)
   }

@@ -49,7 +49,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     admin.actor,
-  )(createProject.execute({ key: "TRAILV", name: "Trail view", visibility: "workspace" }))
+  )(createProject.execute({ name: "Trail view", visibility: "workspace" }))
   projectId = project.id
 
   const calendar = await personalCalendar(database, owner, "Therapy")

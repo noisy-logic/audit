@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test"
-import { api, enableAssistant, randomProjectKey, unique } from "./helpers.ts"
+import { api, enableAssistant, unique } from "./helpers.ts"
 import { startMockOpenAi } from "./support/mock-openai.ts"
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 interface BoardSummary {
   readonly id: string
@@ -19,9 +19,7 @@ test("the assistant proposes a task and approving it adds the task to the board"
   await enableAssistant(page.request)
   const mock = startMockOpenAi()
   try {
-    const key = randomProjectKey()
     const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-      key,
       name: unique("Assistant project"),
     })
     const [board] = await api<ReadonlyArray<BoardSummary>>(
@@ -69,7 +67,7 @@ test("the assistant proposes a task and approving it adds the task to the board"
     await expect(page.getByText("AI settings saved", { exact: true })).toBeVisible()
 
     // Ask the assistant on the project board.
-    await page.goto(`/p/${key}/board`)
+    await page.goto(`/p/${project.slug}/board`)
     await page.getByRole("button", { name: "Assistant", exact: true }).click()
     const composer = page.getByRole("textbox", { name: "Message the assistant", exact: true })
     await composer.fill(`Create a task called "${title}"`)

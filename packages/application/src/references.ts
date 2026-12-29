@@ -5,6 +5,7 @@
  * untitled); soft-deleted ones are `deleted` to callers who could see them before deletion,
  * `restricted` to the rest. Where a target opens comes from its type's resolver (`itemRoutes`).
  */
+import { taskRef } from "@audit/domain/projects/refs"
 import { type Actor, actorUserId, CurrentActor } from "@audit/domain/actor"
 import type { BacklinkGroup, Backlink, EntityRef } from "@audit/domain/docs/schema"
 import type { EntityType, ReferenceKind } from "@audit/domain/entity"
@@ -70,7 +71,7 @@ export interface BacklinkSource {
   readonly snippet: string | null
   readonly updatedAt: Date
   /** The project of the source, or of the task or doc a comment is on. */
-  readonly projectKey: string | null
+  readonly projectSlug: string | null
   /** A task source's number, or that of the task a comment is on. */
   readonly number: number | null
   /** A message's channel, and its name (null for direct messages). */
@@ -406,17 +407,17 @@ export const resolveEntities = (ids: ReadonlyArray<EntityId>) =>
       }
       if (visibleIds.has(row.id)) {
         const route = routeById.get(row.id)
-        const key =
-          route?.projectKey != null && route.number != null
-            ? `${route.projectKey}-${route.number}`
+        const ref =
+          route?.projectSlug != null && route.number != null
+            ? taskRef(route.projectSlug, route.number)
             : undefined
         out[id] = {
           id,
           type: row.type,
           title: route?.title ?? row.title,
           ...(route?.href == null ? {} : { href: route.href }),
-          ...(key === undefined ? {} : { key }),
-          ...(route?.projectKey == null ? {} : { projectKey: route.projectKey }),
+          ...(ref === undefined ? {} : { ref }),
+          ...(route?.projectSlug == null ? {} : { projectSlug: route.projectSlug }),
           ...(route?.number == null ? {} : { number: route.number }),
           ...(route?.startsAt == null ? {} : { startsAt: route.startsAt.toISOString() }),
           ...(route?.channelId == null ? {} : { channelId: route.channelId as EntityId }),
@@ -434,7 +435,7 @@ export const resolveEntities = (ids: ReadonlyArray<EntityId>) =>
 
 /**
  * What a backlink row is called. Messages and comments have no title of their own: a message is
- * `#channel · author` (the author alone in a direct message), a comment the task (`KEY-n title`)
+ * `#channel · author` (the author alone in a direct message), a comment the task (`engineering#34 title`)
  * or doc it is on.
  */
 const backlinkTitle = (row: BacklinkSource): string => {
@@ -445,8 +446,8 @@ const backlinkTitle = (row: BacklinkSource): string => {
       : `#${row.channelName}${author === "" ? "" : ` · ${author}`}`
   }
   if (row.sourceType === "comment" && row.parentTitle !== null) {
-    return row.parentType === "task" && row.projectKey !== null && row.number !== null
-      ? `${row.projectKey}-${row.number} ${row.parentTitle}`
+    return row.parentType === "task" && row.projectSlug !== null && row.number !== null
+      ? `${taskRef(row.projectSlug, row.number)} ${row.parentTitle}`
       : row.parentTitle
   }
   return row.sourceTitle
@@ -485,7 +486,7 @@ const groupBacklinks = (target: BacklinkTarget) =>
         snippet: row.snippet ?? "",
         updatedAt: row.updatedAt,
         ...(route?.href == null ? {} : { href: route.href }),
-        ...(row.projectKey === null ? {} : { projectKey: row.projectKey }),
+        ...(row.projectSlug === null ? {} : { projectSlug: row.projectSlug }),
         ...(row.number === null ? {} : { number: row.number }),
         ...(row.channelId === null ? {} : { channelId: row.channelId }),
         ...(row.authorName === null ? {} : { authorName: row.authorName }),

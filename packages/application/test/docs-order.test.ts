@@ -32,7 +32,6 @@ const newProject = async () => {
   projects++
   const project = await as()(
     createProject.execute({
-      key: `ORD${String.fromCharCode(64 + projects)}`,
       name: `Order ${projects}`,
       visibility: "workspace",
     }),

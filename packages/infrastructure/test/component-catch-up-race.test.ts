@@ -43,7 +43,7 @@ const subscribe = (id: string) =>
   })
 
 const project = (key: string) =>
-  createProject.execute({ key, name: key }).pipe(Effect.map((created) => created.id))
+  createProject.execute({ name: key }).pipe(Effect.map((created) => created.id))
 
 /** Runs `first` in a transaction held open until `second`, in its own, has started. */
 const overlapping = <A, B>(

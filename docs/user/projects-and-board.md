@@ -2,9 +2,14 @@
 
 ## Projects
 
-A project has a **key** (2–6 uppercase letters, for example `OPS`), a name (up to 120 characters),
-and a visibility: `workspace` (everyone in the workspace can see it) or `restricted` (only people
-with a role on it). Projects are `active`, `archived`, or `deleted`.
+A project has a name (up to 120 characters) and a visibility: `workspace` (everyone in the
+workspace can see it) or `restricted` (only people with a role on it). Projects are `active`,
+`archived`, or `deleted`.
+
+Its **address** comes from its name: `Engineering` is at `/p/engineering`, `São Paulo` at
+`/p/sao-paulo`. Letters of other scripts stay as they are; everything else becomes `-`. When two
+projects would have the same address, the newer one gets `-2`, `-3` and so on. Renaming a project
+changes its address; the old address still leads there until another project takes that name.
 
 Each new project starts with one board named **Board** with the columns Backlog, To do, In
 progress and Done.
@@ -18,7 +23,9 @@ A column may have a **WIP limit** (1–999). Going over it shows a warning. It n
 
 ## Tasks
 
-- Key: `<PROJECT KEY>-<number>`, for example `OPS-42`. Numbers are per project.
+- Name: the project's address and the number, for example `engineering#42`, written `#42` inside
+  its own project. Numbers are per project. Someone who may read a task but not see its project
+  sees only `#42`, in a **Private project**, and opens the task by its id.
 - Title: 1–300 characters.
 - Description, start and due dates, estimate (whole number 0–1000), priority (`none`, `low`,
   `medium`, `high`, `urgent`), labels, assignees.
@@ -47,12 +54,12 @@ then use the arrow keys. Screen readers announce each step.
 
 ## URLs
 
-| Page     | URL                   |
-| -------- | --------------------- |
-| Board    | `/p/<KEY>/board`      |
-| List     | `/p/<key>/list`       |
-| Task     | `/p/<KEY>/t/<number>` |
-| My tasks | `/my-tasks`           |
+| Page     | URL                       |
+| -------- | ------------------------- |
+| Board    | `/p/<address>/board`      |
+| List     | `/p/<address>/list`       |
+| Task     | `/p/<address>/t/<number>` |
+| My tasks | `/my-tasks`               |
 
 ## AI on the board
 

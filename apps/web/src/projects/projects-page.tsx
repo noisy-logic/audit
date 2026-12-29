@@ -64,8 +64,8 @@ export const ProjectsPage = (props: {
       (project) =>
         (statuses.length === 0 || statuses.includes(project.status)) &&
         (words === "" ||
-          project.name.toLowerCase().includes(words) ||
-          project.key.toLowerCase().includes(words)),
+          project.name!.toLowerCase().includes(words) ||
+          project.slug!.includes(words)),
     )
   })
 
@@ -173,24 +173,18 @@ export const ProjectsPage = (props: {
                 label={t`Projects`}
                 rows={projects.isPending ? undefined : rows()}
                 rowId={(project) => project.id}
-                rowLabel={(project) => project.name}
+                rowLabel={(project) => project.name!}
                 phone="stack"
                 columns={[
-                  {
-                    id: "key",
-                    header: t`Key`,
-                    kind: "key",
-                    cell: (project) => project.key,
-                  },
                   {
                     id: "name",
                     header: t`Name`,
                     cell: (project) => (
                       <span class="flex min-w-0 items-center gap-2">
                         <a
-                          href={`/p/${project.key}/board`}
+                          href={`/p/${project.slug!}/board`}
                           class="truncate rounded-sm font-medium text-fg-strong underline-offset-2 hover:underline"
-                          title={project.name}
+                          title={project.name!}
                           dir="auto"
                         >
                           {project.name}
@@ -293,7 +287,7 @@ export const ProjectsPage = (props: {
         open={props.creating}
         onOpenChange={props.onCreatingChange}
         onCreated={(project) =>
-          void navigate({ to: "/p/$key/board", params: { key: project.key } })
+          void navigate({ to: "/p/$slug/board", params: { slug: project.slug! } })
         }
       />
     </div>

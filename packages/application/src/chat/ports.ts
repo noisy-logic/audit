@@ -130,6 +130,16 @@ export interface FollowedThread {
 
 export interface ChannelStoreShape {
   readonly insertChannel: (channel: NewChannel) => Effect.Effect<void, UniqueViolation>
+  /** Names of public workspace channels (the shared namespace) that start with `head`. */
+  readonly listPublicChannelNamesStartingWith: (
+    head: string,
+  ) => Effect.Effect<ReadonlyArray<string>>
+  /** The project's own channel. */
+  readonly findProjectChannel: (
+    projectId: ProjectId,
+  ) => Effect.Effect<
+    { readonly id: ChannelId; readonly name: string; readonly topic: string } | undefined
+  >
   readonly updateChannel: (
     channelId: ChannelId,
     changes: { readonly name: string; readonly topic: string },

@@ -75,7 +75,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "ADMGR", name: "Admin managed", visibility: "restricted" }))
+  )(createProject.execute({ name: "Admin managed", visibility: "restricted" }))
   projectId = project.id as ProjectId
   await runAs(
     database,

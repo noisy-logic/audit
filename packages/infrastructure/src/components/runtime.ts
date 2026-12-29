@@ -719,7 +719,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
                             ? null
                             : `/x/${entry.id}${route.href.startsWith("/") ? "" : "/"}${route.href}`,
                         title: route.title ?? null,
-                        projectKey: null,
+                        projectSlug: null,
                         number: null,
                         channelId: null,
                         startsAt: validDate(route.startsAt),

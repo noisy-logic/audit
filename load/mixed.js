@@ -114,7 +114,7 @@ const SENTENCES = [
   "Shipping the invoice fix after review.",
   "Latency on the staging board looks better today.",
   "Can someone check the release checklist before Friday?",
-  "Filed the audit follow-up under ENG.",
+  "Filed the audit follow-up under engineering.",
 ]
 
 export function setup() {

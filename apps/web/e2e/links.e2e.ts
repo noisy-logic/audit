@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test"
-import { OWNER_STATE, api, randomProjectKey, unique } from "./helpers.ts"
+import { OWNER_STATE, api, unique } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 interface CreatedDoc {
   readonly id: string
@@ -26,9 +26,7 @@ const headings = async (page: Page, docId: string) =>
 test("a heading wikilink follows renames, and opens its doc scrolled to the heading", async ({
   page,
 }) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Links project"),
   })
   const target = await api<CreatedDoc>(page.request, "POST", "/api/docs", {
@@ -39,7 +37,7 @@ test("a heading wikilink follows renames, and opens its doc scrolled to the head
     parentId: project.id,
     title: unique("Link source"),
   })
-  const targetPath = `/p/${key}/docs/${target.id}`
+  const targetPath = `/p/${project.slug}/docs/${target.id}`
   const heading = unique("Target heading")
 
   // Doc A: enough lines above the heading that it starts out of view.
@@ -62,7 +60,7 @@ test("a heading wikilink follows renames, and opens its doc scrolled to the head
   if (stored === undefined) throw new Error("the heading anchor was not stored")
 
   // Doc B links the heading through the picker.
-  await page.goto(`/p/${key}/docs/${source.id}`)
+  await page.goto(`/p/${project.slug}/docs/${source.id}`)
   const sourceEditor = page.locator(".ProseMirror").first()
   await expect(sourceEditor).toBeVisible()
   await sourceEditor.click()
@@ -91,7 +89,7 @@ test("a heading wikilink follows renames, and opens its doc scrolled to the head
     .toEqual([editedHeading])
 
   // B shows the live title and heading text; clicking opens A at the heading.
-  await page.goto(`/p/${key}/docs/${source.id}`)
+  await page.goto(`/p/${project.slug}/docs/${source.id}`)
   const liveChip = page.locator(".ProseMirror").first().locator("a[data-link-chip]").first()
   await expect(liveChip).toHaveText(`${renamed} › ${editedHeading}`)
 

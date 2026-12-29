@@ -10,8 +10,6 @@ export const FIELD_LIMITS = {
   workspaceName: 80,
   teamName: 80,
   teamSlug: 60,
-  projectKeyMin: 2,
-  projectKeyMax: 6,
   projectName: 120,
   inviteNote: 500,
   passkeyName: 60,

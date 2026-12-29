@@ -56,7 +56,7 @@ export interface ActionConfirm {
   readonly title: string
   readonly description: string
   readonly confirmLabel: string
-  /** When set, the user must type this exact text (e.g. a project key) before confirming. */
+  /** When set, the user must type this exact text (e.g. a project's name) before confirming. */
   readonly typeToConfirm?: string | undefined
 }
 
@@ -112,7 +112,7 @@ type CoreTarget =
   | {
       readonly kind: "doc"
       readonly doc: DocNode
-      readonly projectKey?: string | undefined
+      readonly projectSlug?: string | undefined
       readonly onRename?: (() => void) | undefined
       /** Opens the "Move to…" chooser (`moveTargets`) for the doc. */
       readonly onMoveTo?: (() => void) | undefined
@@ -138,7 +138,7 @@ type CoreTarget =
   | {
       readonly kind: "folder"
       readonly folder: FolderNode
-      readonly projectKey?: string | undefined
+      readonly projectSlug?: string | undefined
       readonly onRename?: (() => void) | undefined
       /** Creates a note or a folder inside it, then starts renaming it. */
       readonly onNewNote?: (() => void) | undefined

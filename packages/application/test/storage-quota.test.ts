@@ -32,7 +32,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "QUOTA", name: "Quota", visibility: "restricted" }))
+  )(createProject.execute({ name: "Quota", visibility: "restricted" }))
   parentId = project.id as EntityId
   await database.superuser`
     update workspace set settings = coalesce(settings, '{}'::jsonb) || '{"storageQuotaGb": 1}'::jsonb`

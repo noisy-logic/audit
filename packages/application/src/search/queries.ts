@@ -10,8 +10,10 @@ import type { DocSwitchHit, DocSwitchQuery } from "@audit/domain/docs/schema"
 import type { QuickQuery, SearchHit, SearchQuery, SearchResults } from "@audit/domain/search/schema"
 import { parseTagQuery } from "@audit/domain/tags/schema"
 import { holds } from "@audit/domain/permissions"
-import { Effect } from "effect"
+import { parseProjectScope } from "@audit/domain/projects/refs"
+import { Effect, Option } from "effect"
 import { Authz } from "../authz.ts"
+import { projectAt } from "../projects/slugs.ts"
 import { ComponentHooks } from "../components/hooks.ts"
 import { contributedRankings } from "../contributions.ts"
 import { itemRoutes } from "../items.ts"
@@ -21,6 +23,7 @@ import {
   type SearchHitRow,
   type SearchKeyset,
   type SearchMatch,
+  type SearchWithin,
   DERIVED_UPGRADE,
   SearchReads,
   SearchStore,
@@ -91,6 +94,40 @@ const openableHits = (actor: Actor, rows: ReadonlyArray<SearchHitRow>) =>
     return hits
   })
 
+/** A task number as refs carry it: no leading zero, at most nine digits; `""` for `#` alone. */
+const TASK_DIGITS = /^(?:[1-9][0-9]{0,8})?$/
+
+/** Where a query looks when it names a project first, and what is left to search for there. */
+interface QueryScope {
+  readonly projectId: ProjectId
+  readonly kind: "task" | "item"
+  readonly rest: string
+}
+
+/**
+ * The project `q` names first, `engineering#34` or `engineering/onb` (any case; an old slug of a
+ * project the caller may see too), or for `#34` and `#` alone the project the text belongs to
+ * (`within`). `null` when it names none the caller may see: the query is then plain text, and a
+ * project the caller may not see answers as one that does not exist.
+ */
+const scopeOf = (q: string, within: ProjectId | undefined) =>
+  Effect.gen(function* () {
+    const named = parseProjectScope(q)
+    if (named !== null) {
+      const project = yield* Effect.option(projectAt(named.slug))
+      return Option.isNone(project)
+        ? null
+        : ({
+            projectId: project.value.projectId,
+            kind: named.kind,
+            rest: named.rest.trim(),
+          } satisfies QueryScope)
+    }
+    if (within === undefined || !q.startsWith("#") || !TASK_DIGITS.test(q.slice(1))) return null
+    if (!(yield* (yield* Authz).can("project.read", within))) return null
+    return { projectId: within, kind: "task", rest: q.slice(1) } satisfies QueryScope
+  })
+
 interface CursorState {
   readonly mode: "fts" | "trgm" | "fused"
   readonly keyset: SearchKeyset | null
@@ -137,13 +174,20 @@ const WINDOW_MAX = 3200
  */
 export const SCAN_BUDGET = 1000
 
-/** Full-text search with filters. Title hits rank above body hits through the tsvector weights. */
+/**
+ * Full-text search with filters. Title hits rank above body hits through the tsvector weights. A
+ * query naming a project first (`engineering/onb`, `engineering#34`) searches only that project
+ * (its tasks after `#`), and an exact `engineering#34` comes first.
+ */
 export const search = (query: SearchQuery) =>
   Effect.gen(function* () {
     const reads = yield* SearchReads
     const actor = yield* CurrentActor
     // `tag:area/sub` terms filter by tag; the rest is the text searched.
-    const { text: q, tags } = parseTagQuery(query.q ?? "")
+    const parsed = parseTagQuery(query.q ?? "")
+    const tags = parsed.tags
+    const scope = parsed.text === "" ? null : yield* scopeOf(parsed.text, query.projectId)
+    const q = scope === null ? parsed.text : scope.rest
     const limit = query.limit ?? 20
     const cursor = decodeCursor(query.cursor)
 
@@ -158,13 +202,28 @@ export const search = (query: SearchQuery) =>
               .map((t) => t.trim())
               .filter((t) => t !== ""),
           }),
-      ...(query.projectId === undefined ? {} : { projectId: query.projectId }),
+      ...(scope?.kind === "task" ? { types: ["task"] } : {}),
+      ...(scope !== null
+        ? { projectId: scope.projectId }
+        : query.projectId === undefined
+          ? {}
+          : { projectId: query.projectId }),
       ...(query.authorId === undefined ? {} : { authorId: query.authorId }),
       ...(query.updatedFrom === undefined ? {} : { updatedFrom: query.updatedFrom }),
       ...(query.updatedTo === undefined ? {} : { updatedTo: query.updatedTo }),
       ...(query.mentionsMe === "true" && userId !== null ? { mentionsUserId: userId } : {}),
       ...(tags.length === 0 ? {} : { tags }),
     }
+
+    // The task an exact `engineering#34` names, when it passes the filters too.
+    const named =
+      scope?.kind === "task" && scope.rest !== "" && TASK_DIGITS.test(scope.rest)
+        ? yield* reads.findTaskHit(actor, scope.projectId, Number(scope.rest))
+        : undefined
+    const exact =
+      named !== undefined && (yield* reads.listVisibleIds(actor, filter, [named.id])).length > 0
+        ? named
+        : undefined
 
     /**
      * Walks windows until `need` visible rows are found, candidates run out, or `SCAN_BUDGET`
@@ -181,7 +240,8 @@ export const search = (query: SearchQuery) =>
           const window = yield* reads.listWindow(actor, { filter, match, q, after: keyset, size })
           scanned += window.length
           for (const row of window) {
-            if (!row.visible) continue
+            // The exact task leads the first page; it is not repeated after.
+            if (!row.visible || row.id === exact?.id) continue
             visibleRows.push(row)
             if (visibleRows.length >= need) return { rows: visibleRows, resume: null }
           }
@@ -240,7 +300,10 @@ export const search = (query: SearchQuery) =>
       const lexical = (yield* collect("fts", null, FUSED_POOL)).rows
       const fused = rrf([lexical.map((row) => row.id), ...rankings]).map((item) => item.key)
       const passing = new Set(yield* reads.listVisibleIds(actor, filter, fused))
-      const ordered = fused.filter((id) => passing.has(id))
+      const ordered = [
+        ...(exact === undefined ? [] : [exact.id]),
+        ...fused.filter((id) => passing.has(id) && id !== exact?.id),
+      ]
       const start = cursor.offset
       return {
         hits: yield* hydrate(ordered.slice(start, start + limit)),
@@ -271,13 +334,16 @@ export const search = (query: SearchQuery) =>
     }
 
     const visibleRows = collected.rows
-    const pageRows = visibleRows.slice(0, limit)
-    const hits = yield* hydrate(pageRows.map((row) => row.id))
-    const last = visibleRows[limit - 1]
+    // The exact task takes the first page's first place.
+    const lead = exact !== undefined && cursor.keyset === null ? [exact.id] : []
+    const size = limit - lead.length
+    const pageRows = visibleRows.slice(0, size)
+    const hits = yield* hydrate([...lead, ...pageRows.map((row) => row.id)])
+    const last = visibleRows[size - 1]
     // A page cut short by the scan budget continues after the last candidate read, so later pages
     // hold exactly the visible matches this one did not reach.
     const next =
-      visibleRows.length > limit && last !== undefined
+      visibleRows.length > size && last !== undefined
         ? { rank: last.rankText, updated: last.updatedText, id: last.id }
         : collected.resume
     return {
@@ -286,7 +352,12 @@ export const search = (query: SearchQuery) =>
     } satisfies SearchResults
   }).pipe(Effect.withSpan("search.query"))
 
-/** Palette results: recent items for an empty query, otherwise task keys first, then titles. */
+/**
+ * Palette and picker results: recent items for an empty query; for a query naming a project first,
+ * only that project (`engineering#3`: its tasks by number, the exact one first; `engineering/onb`:
+ * what in it has such a title), and `#3` or `#` alone the tasks of `query.projectId`; otherwise
+ * titles.
+ */
 export const quick = (query: QuickQuery) =>
   Effect.gen(function* () {
     const reads = yield* SearchReads
@@ -300,17 +371,24 @@ export const quick = (query: QuickQuery) =>
       return yield* openableHits(actor, rows)
     }
 
-    const keyRows = yield* reads.listTaskKeyHits(actor, q, QUICK_LIMIT)
-    const titleRows = yield* reads.listTitleHits(actor, q, QUICK_LIMIT)
-
-    const seen = new Set<string>()
-    const hits: SearchHit[] = []
-    for (const hit of yield* openableHits(actor, [...keyRows, ...titleRows])) {
-      if (seen.has(hit.entityId) || hits.length >= QUICK_LIMIT) continue
-      seen.add(hit.entityId)
-      hits.push(hit)
+    const scope = yield* scopeOf(q, query.projectId)
+    if (scope === null) {
+      return yield* openableHits(actor, yield* reads.listTitleHits(actor, q, QUICK_LIMIT, null))
     }
-    return hits
+    if (scope.kind === "task" && TASK_DIGITS.test(scope.rest)) {
+      return yield* openableHits(
+        actor,
+        yield* reads.listTaskNumberHits(actor, scope.projectId, scope.rest, QUICK_LIMIT),
+      )
+    }
+    const within: SearchWithin =
+      scope.kind === "task"
+        ? { projectId: scope.projectId, types: ["task"] }
+        : { projectId: scope.projectId }
+    return yield* openableHits(
+      actor,
+      yield* reads.listTitleHits(actor, scope.rest, QUICK_LIMIT, within),
+    )
   }).pipe(Effect.withSpan("search.quick"))
 
 const SWITCH_LIMIT = 30
@@ -318,21 +396,32 @@ const SWITCH_LIMIT = 30
 /**
  * Quick switcher: docs whose title, an alias or a heading matches the query, best first. Only docs
  * the caller may read are considered, so a hidden doc never shapes the list. `tag:area/sub` terms
- * keep docs carrying the tag (or one nested under it); a query of only tags lists those docs. An
- * empty query answers nothing; the client shows its open tabs instead.
+ * keep docs carrying the tag (or one nested under it); a query of only tags lists those docs.
+ * `engineering/onb` looks only among that project's docs. An empty query answers nothing; the
+ * client shows its open tabs instead.
  */
 export const switchDocs = (query: DocSwitchQuery) =>
   Effect.gen(function* () {
-    const { text: q, tags } = parseTagQuery(query.q)
-    if (q === "" && tags.length === 0) return [] as ReadonlyArray<DocSwitchHit>
+    const parsed = parseTagQuery(query.q)
+    const tags = parsed.tags
+    if (parsed.text === "" && tags.length === 0) return [] as ReadonlyArray<DocSwitchHit>
+    const scope = parsed.text === "" ? null : yield* scopeOf(parsed.text, undefined)
+    const inProject = scope?.kind === "item" ? scope : null
+    const q = inProject === null ? parsed.text : inProject.rest
     const reads = yield* SearchReads
-    const rows = yield* reads.listDocSwitchHits(yield* CurrentActor, q, SWITCH_LIMIT, tags)
+    const rows = yield* reads.listDocSwitchHits(
+      yield* CurrentActor,
+      q,
+      SWITCH_LIMIT,
+      tags,
+      inProject?.projectId ?? null,
+    )
     return rows.map((row): DocSwitchHit => ({
       docId: row.docId as DocId,
       title: row.title,
       icon: row.icon,
       projectId: row.projectId as ProjectId | null,
-      projectKey: row.projectKey,
+      projectSlug: row.projectSlug,
       match: row.match,
       text: row.text,
       folderPath: row.folderPath,

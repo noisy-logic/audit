@@ -619,7 +619,8 @@ export const createCalendarService = (host: ServerHost, hooks: CalendarHooks): C
         : [
             {
               id: task.id,
-              key: task.key,
+              ref: task.ref,
+              number: task.number,
               title: task.title,
               projectId: task.projectId,
               dueAt: task.dueAt,

@@ -151,7 +151,7 @@ describe("DataTable on phones", () => {
     asPhone(true)
     type Task = {
       id: string
-      key: string
+      ref: string
       title: string
       status: string
       points: number
@@ -160,7 +160,7 @@ describe("DataTable on phones", () => {
     const tasks: ReadonlyArray<Task> = [
       {
         id: "1",
-        key: "WEB-128",
+        ref: "web#128",
         title: "Pricing table",
         status: "In progress",
         points: 3,
@@ -175,9 +175,9 @@ describe("DataTable on phones", () => {
         phone="stack"
         rows={tasks}
         rowId={(task) => task.id}
-        rowLabel={(task) => task.key}
+        rowLabel={(task) => task.ref}
         columns={[
-          { id: "key", header: keyHeader(), kind: "key", cell: (task) => task.key },
+          { id: "key", header: keyHeader(), kind: "key", cell: (task) => task.ref },
           { id: "title", header: "Task", cell: (task) => task.title },
           { id: "status", header: "Status", cell: (task) => task.status },
           { id: "points", header: "Points", phone: "labelled", cell: (task) => task.points },
@@ -186,10 +186,10 @@ describe("DataTable on phones", () => {
       />
     ))
     const item = screen.getByRole("list", { name: "Tasks" }).querySelector("li")
-    expect(item?.querySelector("p")?.textContent).toBe("WEB-128Pricing table")
+    expect(item?.querySelector("p")?.textContent).toBe("web#128Pricing table")
     // Columns written inline are new objects on every read: key and title still show once.
     expect(item?.textContent?.split("Pricing table").length).toBe(2)
-    expect(item?.textContent?.split("WEB-128").length).toBe(2)
+    expect(item?.textContent?.split("web#128").length).toBe(2)
     expect(item?.textContent).toContain("In progress")
     expect(item?.textContent).toContain("Points3")
     expect(item?.textContent).not.toContain("secret")

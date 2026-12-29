@@ -20,7 +20,7 @@ import type { ActionGroup, EntityTarget, FeatureTargets, TargetOf } from "./type
 
 /**
  * Actions for a mention or wikilink chip, derived from its resolved reference, or for a plain
- * link to a page (a tag): Open and Copy link, and Copy key for a task.
+ * link to a page (a tag): Open and Copy link, and Copy reference for a task.
  */
 export const linkActions = (
   context: ActionContext,
@@ -33,7 +33,7 @@ export const linkActions = (
         entityHref(target.ref) ??
         (target.ref.restricted || target.ref.deleted ? undefined : target.href))
   if (href === undefined) return []
-  const key = target.kind === "entity" ? target.ref.key : undefined
+  const ref = target.kind === "entity" ? target.ref.ref : undefined
   return [
     [{ id: "open", label: t`Open`, icon: "external-link", run: () => go(context, href) }],
     [
@@ -43,9 +43,15 @@ export const linkActions = (
         icon: "copy",
         run: () => copyText(absoluteHref(href), t`Link copied`),
       },
-      ...(key === undefined
+      ...(ref === undefined
         ? []
-        : [{ id: "copy-key", label: t`Copy key`, run: () => copyText(key, t`Key copied`) }]),
+        : [
+            {
+              id: "copy-ref",
+              label: t`Copy reference`,
+              run: () => copyText(ref, t`Reference copied`),
+            },
+          ]),
     ],
   ]
 }

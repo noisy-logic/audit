@@ -78,7 +78,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "CASC", name: "Cascade", visibility: "workspace" }))
+  )(createProject.execute({ name: "Cascade", visibility: "workspace" }))
   projectId = project.id as ProjectId
   boardId = (await runAs(database, owner.actor)(defaultBoardId(projectId)))!
   await runAs(

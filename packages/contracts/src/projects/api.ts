@@ -16,6 +16,7 @@ import {
   Label,
   MoveColumnInput,
   PrincipalInput,
+  ProjectAddress,
   ProjectDetail,
   ProjectSummary,
   RenameBoardInput,
@@ -41,6 +42,13 @@ export const ProjectsApi = HttpApiGroup.make("projects")
   .add(
     HttpApiEndpoint.get("adminList", "/api/admin/projects", {
       success: Schema.Array(ProjectSummary),
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("at", "/api/projects/at/:address", {
+      params: { address: Schema.String.check(Schema.isMaxLength(200)) },
+      success: ProjectAddress,
       error: CommandErrors,
     }),
   )

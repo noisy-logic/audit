@@ -30,7 +30,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, or, type SQL, sql } fro
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
 import { accessChange } from "./access.ts"
-import { visibilityCondition } from "./authz.ts"
+import { projectSlugFor, visibilityCondition } from "./authz.ts"
 
 /** A Postgres regex matching `phrase` as whole words (no letter, digit or `_` either side). */
 const wordPattern = (phrase: string) =>
@@ -706,9 +706,15 @@ export const DocsReadsLive = Layer.effect(
           sql` or `,
         )
         return db
-          .execute<{ id: string; title: string; project_key: string | null; content: unknown }>(sql`
+          .execute<{
+            id: string
+            title: string
+            project_slug: string | null
+            content: unknown
+          }>(sql`
             with q as (select ${query} as tsq)
-            select e.id, e.title, p.key as project_key, d.content
+            select e.id, e.title, ${projectSlugFor(viewer, sql`p.id`, sql`p.slug`)} as project_slug,
+              d.content
             from entities e
             join docs d on d.id = e.id
             left join projects p on p.id = d.project_id
@@ -726,7 +732,7 @@ export const DocsReadsLive = Layer.effect(
               result.rows.map((row) => ({
                 id: row.id as DocId,
                 title: row.title,
-                projectKey: row.project_key,
+                projectSlug: row.project_slug,
                 content: row.content,
               })),
             ),

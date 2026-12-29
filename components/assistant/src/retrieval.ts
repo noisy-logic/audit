@@ -397,16 +397,21 @@ export const createRetrieval = (
       // Asked again as the person: the item and its title as they may see them now.
       const item = await host.items.get(userId, row.entity_id)
       if (item === null) continue
+      // A task is linked by its ref; one whose project the person may not see by its title.
+      const ref = item.type === "task" ? (await host.tasks.get(userId, item.id))?.ref : null
       hits.push({
         itemId: item.id,
         type: item.type,
         title: item.title,
         text: row.text,
-        cite: citeOf(
-          item.title,
-          item.type === "doc" ? row.heading : null,
-          item.type === "doc" ? row.anchor : null,
-        ),
+        cite:
+          ref == null
+            ? citeOf(
+                item.title,
+                item.type === "doc" ? row.heading : null,
+                item.type === "doc" ? row.anchor : null,
+              )
+            : `[[${ref}]]`,
       })
     }
     return hits

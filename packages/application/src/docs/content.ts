@@ -264,7 +264,7 @@ const slugOf = (title: string) => {
 }
 
 /**
- * Portable export's link text: the current title (a task's key) and heading text of each target
+ * Portable export's link text: the current title (a task's ref) and heading text of each target
  * the exporter can see. A deleted target they could see keeps the title stored in the doc; one
  * they cannot see was masked before (`maskRichText`), so it shows `HIDDEN_TITLE`.
  */
@@ -297,7 +297,7 @@ export const liveLinkText = (json: JsonNode) =>
     return {
       resolveTitle: ({ targetType, targetId }: LinkTarget) => {
         const ref = targetId === null ? undefined : visible(targetId)
-        return targetType === "task" ? (ref?.key ?? ref?.title) : ref?.title
+        return targetType === "task" ? (ref?.ref ?? ref?.title) : ref?.title
       },
       resolveAnchor: ({ targetId, anchor }: LinkTarget & { readonly anchor: string }) =>
         targetId === null ? undefined : headings.get(targetId)?.get(anchor),

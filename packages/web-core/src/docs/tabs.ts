@@ -8,7 +8,7 @@ const storageKey = () => personKey("audit.docTabs")
 
 export interface DocTab {
   readonly id: DocId
-  readonly projectKey: string | null
+  readonly projectSlug: string | null
   /** Reading mode is per tab; writers start in editing, read-only users are always in reading. */
   readonly reading: boolean
   /**
@@ -54,7 +54,7 @@ export interface TabHistory {
 
 export interface ClosedTab {
   readonly id: DocId
-  readonly projectKey: string | null
+  readonly projectSlug: string | null
 }
 
 /** How many docs each tab remembers in each direction, and how many closed tabs are kept. */
@@ -177,7 +177,7 @@ const retarget = (
 export const navigateInTabIn = (
   state: DocTabsState,
   fromId: DocId | null,
-  tab: { readonly id: DocId; readonly projectKey: string | null },
+  tab: { readonly id: DocId; readonly projectSlug: string | null },
   now: number,
 ): DocTabsState => {
   if (state.tabs.some((candidate) => candidate.id === tab.id)) return openTabIn(state, tab, now)
@@ -237,7 +237,7 @@ export const closeAndRememberIn = (state: DocTabsState, id: DocId): DocTabsState
   const tab = state.tabs.find((candidate) => candidate.id === id)
   const closed = closeTabIn(state, id)
   if (tab === undefined) return closed
-  const remembered: ClosedTab = { id: tab.id, projectKey: tab.projectKey }
+  const remembered: ClosedTab = { id: tab.id, projectSlug: tab.projectSlug }
   return {
     ...closed,
     closed: [remembered, ...(closed.closed ?? []).filter((entry) => entry.id !== id)].slice(
@@ -270,7 +270,7 @@ export const requestReplaceIn = (
  */
 export const openTabIn = (
   state: DocTabsState,
-  tab: { readonly id: DocId; readonly projectKey: string | null; readonly reading?: boolean },
+  tab: { readonly id: DocId; readonly projectSlug: string | null; readonly reading?: boolean },
   now: number,
 ): DocTabsState => {
   const pending = state.pendingReplace ?? null
@@ -292,7 +292,7 @@ export const openTabIn = (
       : state.tabs
   return replace(state, [
     ...kept,
-    { id: tab.id, projectKey: tab.projectKey, reading: tab.reading ?? false, lastActive: now },
+    { id: tab.id, projectSlug: tab.projectSlug, reading: tab.reading ?? false, lastActive: now },
   ])
 }
 
@@ -316,7 +316,7 @@ export const closeTabIn = (state: DocTabsState, id: DocId): DocTabsState =>
 export const replaceTabIn = (
   state: DocTabsState,
   fromId: DocId | null,
-  tab: { readonly id: DocId; readonly projectKey: string | null },
+  tab: { readonly id: DocId; readonly projectSlug: string | null },
   now: number,
 ): DocTabsState => {
   const index = state.tabs.findIndex((candidate) => candidate.id === fromId)
@@ -327,7 +327,7 @@ export const replaceTabIn = (
     state,
     state.tabs.map((candidate, at) =>
       at === index
-        ? { id: tab.id, projectKey: tab.projectKey, reading: false, lastActive: now }
+        ? { id: tab.id, projectSlug: tab.projectSlug, reading: false, lastActive: now }
         : candidate,
     ),
   )
@@ -386,7 +386,7 @@ const isTab = (value: unknown): value is DocTab => {
   const tab = value as Record<string, unknown>
   return (
     typeof tab.id === "string" &&
-    (typeof tab.projectKey === "string" || tab.projectKey === null) &&
+    (typeof tab.projectSlug === "string" || tab.projectSlug === null) &&
     typeof tab.reading === "boolean" &&
     (tab.source === undefined || typeof tab.source === "boolean") &&
     typeof tab.lastActive === "number"
@@ -436,10 +436,10 @@ export const parseTabs = (raw: string | null): DocTabsState => {
                 typeof entry === "object" &&
                 entry !== null &&
                 "id" in entry &&
-                "projectKey" in entry &&
+                "projectSlug" in entry &&
                 typeof entry.id === "string" &&
                 open.has(entry.id) === false &&
-                (typeof entry.projectKey === "string" || entry.projectKey === null),
+                (typeof entry.projectSlug === "string" || entry.projectSlug === null),
             )
             .slice(0, CLOSED_LIMIT)
         : []
@@ -503,7 +503,7 @@ const subscribe = (listener: () => void) => {
 
 export const openTab = (tab: {
   readonly id: DocId
-  readonly projectKey: string | null
+  readonly projectSlug: string | null
   readonly reading?: boolean
 }) => commit(openTabIn(current(), tab, stamp()))
 
@@ -579,7 +579,7 @@ export const setTabPinned = (id: DocId, pinned: boolean) => {
 /** The tab showing `fromId` follows a link to `tab` (see `navigateInTabIn`). */
 export const navigateInTab = (
   fromId: DocId | null,
-  tab: { readonly id: DocId; readonly projectKey: string | null },
+  tab: { readonly id: DocId; readonly projectSlug: string | null },
 ) => commit(navigateInTabIn(current(), fromId, tab, stamp()))
 
 /** Steps the tab showing `id` through its history; answers the doc it shows then, or `null`. */

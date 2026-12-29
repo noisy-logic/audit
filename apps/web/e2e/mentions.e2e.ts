@@ -1,16 +1,17 @@
 import { expect, test } from "@playwright/test"
-import { api, mentionDoc, randomProjectKey, taskNumber, unique } from "./helpers.ts"
+import { api, mentionDoc, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 interface Board {
   readonly id: string
 }
 interface CreatedTask {
   readonly id: string
-  readonly key: string
+  readonly number: number
+  readonly ref: string
   readonly title: string
   readonly version: number
 }
@@ -23,9 +24,7 @@ interface Channel {
 }
 
 test("a task mention in a chat message is a chip that opens the task", async ({ page }) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Mention project"),
   })
   const [board] = await api<ReadonlyArray<Board>>(
@@ -46,7 +45,7 @@ test("a task mention in a chat message is a chip that opens the task", async ({ 
     body: mentionDoc({ id: task.id, type: "task", label: taskTitle }),
   })
 
-  const href = `/p/${key}/t/${taskNumber(task.key)}`
+  const href = `/p/${project.slug}/t/${task.number}`
   await page.goto(`/c/${channel.id}`)
   const chip = page.locator(`a[href="${href}"]`).first()
   await expect(chip).toBeVisible()
@@ -56,9 +55,7 @@ test("a task mention in a chat message is a chip that opens the task", async ({ 
 })
 
 test("a doc mention in a task description is a chip that opens the doc", async ({ page }) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Mention project"),
   })
   const doc = await api<CreatedDoc>(page.request, "POST", "/api/docs", {
@@ -79,8 +76,8 @@ test("a doc mention in a task description is a chip that opens the doc", async (
     version: task.version,
   })
 
-  const taskPath = `/p/${key}/t/${taskNumber(task.key)}`
-  const docPath = `/p/${key}/docs/${doc.id}`
+  const taskPath = `/p/${project.slug}/t/${task.number}`
+  const docPath = `/p/${project.slug}/docs/${doc.id}`
   await page.goto(taskPath)
   const chip = page.locator(`a[href="${docPath}"]`).first()
   await expect(chip).toBeVisible()
@@ -92,9 +89,7 @@ test("a doc mention in a task description is a chip that opens the doc", async (
 test("a task or channel renamed while a note is open updates its links without a reload", async ({
   page,
 }) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Live links project"),
   })
   const [board] = await api<ReadonlyArray<Board>>(
@@ -116,9 +111,9 @@ test("a task or channel renamed while a note is open updates its links without a
   const note = await api<CreatedDoc>(page.request, "POST", "/api/docs/import", {
     parentId: project.id,
     title: unique("Live links note"),
-    markdown: `See [[${task.key}]] in [[~${room}]].\n`,
+    markdown: `See [[${task.ref}]] in [[~${room}]].\n`,
   })
-  await page.goto(`/p/${key}/docs/${note.id}`)
+  await page.goto(`/p/${project.slug}/docs/${note.id}`)
   const editor = page.locator(".ProseMirror").first()
   await expect(editor.locator("[data-link-chip]", { hasText: task.title })).toBeVisible()
   await expect(editor.locator("[data-link-chip]", { hasText: room })).toBeVisible()

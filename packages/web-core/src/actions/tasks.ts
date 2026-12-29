@@ -5,7 +5,7 @@ import type { TaskId } from "@audit/domain/ids"
 import { callApi } from "../api.ts"
 import { deleteTasksLater } from "../board/delete-later.ts"
 import { bulkActionMutation, updateCardMutation } from "../board/mutations.ts"
-import { taskHref } from "../entity-links.ts"
+import { taskName, taskPageHref } from "../entity-links.ts"
 import { membersQuery, taskDetailQuery } from "../queries.ts"
 import {
   type ActionContext,
@@ -16,7 +16,6 @@ import {
   invalidateTasks,
   mutate,
   runAction,
-  taskNumberFromKey,
 } from "./run.ts"
 import type { ActionGroup, EntityAction, Loaded, TargetOf } from "./types.ts"
 
@@ -49,7 +48,9 @@ export const taskActions = (
 ): ReadonlyArray<ActionGroup> => {
   const { queryClient } = context
   const { task } = target
-  const href = taskHref(task.projectKey, taskNumberFromKey(task.key))
+  const href = taskPageHref(task)
+  const name = taskName(task)
+  const { ref } = task
   const columns = target.columns ?? []
   const updateCard = updateCardMutation(queryClient, task.boardId)
   const bulk = bulkActionMutation(queryClient, task.boardId)
@@ -152,12 +153,17 @@ export const taskActions = (
         icon: "copy",
         run: () => copyText(absoluteHref(href), t`Link copied`),
       },
-      {
-        id: "copy-key",
-        label: t`Copy key`,
-        icon: "key-round",
-        run: () => copyText(task.key, t`Key copied`),
-      },
+      // A task whose project the reader may not see has no name that works outside it.
+      ...(ref === null
+        ? []
+        : [
+            {
+              id: "copy-ref",
+              label: t`Copy reference`,
+              icon: "key-round" as const,
+              run: () => copyText(ref, t`Reference copied`),
+            },
+          ]),
     ],
     // Only to whoever the server lets delete it: its creator as an editor, or a manager.
     task.canDelete
@@ -168,7 +174,7 @@ export const taskActions = (
             label: t`Delete`,
             icon: "trash-2",
             variant: "destructive",
-            run: () => deleteTasksLater(queryClient, task.boardId, [task.id], task.key),
+            run: () => deleteTasksLater(queryClient, task.boardId, [task.id], name),
           },
         ]
       : [],

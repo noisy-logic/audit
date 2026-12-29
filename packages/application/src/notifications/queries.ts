@@ -6,16 +6,22 @@ import { Mailer } from "./mail.ts"
 import { NotificationReads } from "./ports.ts"
 import { PushTransport } from "./push.ts"
 import { withLinkTitles } from "./links.ts"
+import { withTaskRefs } from "./refs.ts"
 
-/** Newest first; `archived` selects the archive instead of the open inbox. */
+/**
+ * Newest first; `archived` selects the archive instead of the open inbox. A task's payload gets its
+ * current `ref` when the caller may see its project.
+ */
 export const myNotifications = (archived: boolean) =>
   Effect.gen(function* () {
     const reads = yield* NotificationReads
     const userId = yield* currentUser("notification.read")
     const listed = yield* reads.listNotifications(userId, archived)
-    const payloads = yield* withLinkTitles(
-      userId,
-      listed.map((notification) => notification.payload),
+    const payloads = yield* withTaskRefs(
+      yield* withLinkTitles(
+        userId,
+        listed.map((notification) => notification.payload),
+      ),
     )
     return listed.map((notification, at) => ({ ...notification, payload: payloads[at]! }))
   })

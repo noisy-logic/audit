@@ -195,7 +195,7 @@ describe("the task and doc tools, on core", () => {
     const project = await runAs(
       server.db,
       server.owner.actor,
-    )(createProject.execute({ key: "OPS", name: "Ops" }))
+    )(createProject.execute({ name: "Ops" }))
     const board = (await runAs(server.db, server.owner.actor)(defaultBoardId(project.id)))!
     const task = (title: string, assignees: ReadonlyArray<string>) =>
       runAs(
@@ -225,7 +225,7 @@ describe("the task and doc tools, on core", () => {
       { text: "One task." },
     )
     expect(resultOf(events)).toEqual([
-      expect.objectContaining({ key: "OPS-1", title: "Ship it", priority: "none" }),
+      expect.objectContaining({ ref: "ops#1", title: "Ship it", priority: "none" }),
     ])
     const forMia = await turn(mia.cookie, { call: { name: "my_tasks", input: {} } }, { text: "-" })
     expect(resultOf(forMia.events)).toEqual([])
@@ -234,9 +234,9 @@ describe("the task and doc tools, on core", () => {
   test("update, move and assign are proposals the assistant makes for the person once accepted", async () => {
     const update = await turn(
       server.ownerCookie,
-      { call: { name: "update_task", input: { key: "OPS-2", title: "Write the docs" } } },
-      { call: { name: "move_task", input: { key: "OPS-2", column: "done" } } },
-      { call: { name: "assign_task", input: { key: "OPS-2", assignees: [mia.person.userId] } } },
+      { call: { name: "update_task", input: { ref: "ops#2", title: "Write the docs" } } },
+      { call: { name: "move_task", input: { ref: "ops#2", column: "done" } } },
+      { call: { name: "assign_task", input: { ref: "ops#2", assignees: [mia.person.userId] } } },
       { text: "Three proposals." },
     )
     const ids = update.events.filter((event) => event.type === "proposal")
@@ -257,7 +257,7 @@ describe("the task and doc tools, on core", () => {
     // An unknown person or column is refused to the model, and nothing is proposed.
     const refused = await turn(
       server.ownerCookie,
-      { call: { name: "assign_task", input: { key: "OPS-2", assignees: ["someone"] } } },
+      { call: { name: "assign_task", input: { ref: "ops#2", assignees: ["someone"] } } },
       { text: "-" },
     )
     expect(resultOf(refused.events)).toEqual({ error: "Unknown person" })
@@ -269,7 +269,7 @@ describe("the task and doc tools, on core", () => {
       {
         call: {
           name: "link_entities",
-          input: { key: "OPS-1", targetKey: "OPS-2", kind: "blocks" },
+          input: { ref: "ops#1", targetRef: "ops#2", kind: "blocks" },
         },
       },
       { text: "-" },
@@ -288,7 +288,7 @@ describe("the task and doc tools, on core", () => {
       {
         call: {
           name: "link_entities",
-          input: { key: "OPS-1", targetKey: "OPS-2", kind: "relates" },
+          input: { ref: "ops#1", targetRef: "ops#2", kind: "relates" },
         },
       },
       { text: "-" },
@@ -310,7 +310,7 @@ describe("the task and doc tools, on core", () => {
       {
         call: {
           name: "propose_doc_edit",
-          input: { docId: notesId, markdown: "Restart it, then see [[OPS-1]]." },
+          input: { docId: notesId, markdown: "Restart it, then see [[ops#1]]." },
         },
       },
       { text: "-" },
@@ -321,7 +321,7 @@ describe("the task and doc tools, on core", () => {
     >(await owner("GET", `${BASE}/proposals?conversationId=${first.conversationId}`))
     expect(shown?.preview.diff).toEqual({
       before: expect.stringContaining("Restart the server."),
-      after: "Restart it, then see [[OPS-1]].",
+      after: "Restart it, then see [[ops#1]].",
     })
     const second = await turn(
       server.ownerCookie,
@@ -362,7 +362,7 @@ describe("the task and doc tools, on core", () => {
     const hidden = await runAs(
       server.db,
       server.owner.actor,
-    )(createProject.execute({ key: "HDN", name: "Hidden", visibility: "restricted" }))
+    )(createProject.execute({ name: "Hidden", visibility: "restricted" }))
     const hiddenBoard = (await runAs(server.db, server.owner.actor)(defaultBoardId(hidden.id)))!
     await runAs(
       server.db,
@@ -379,7 +379,7 @@ describe("the task and doc tools, on core", () => {
     )
     const second = await turn(
       mia.cookie,
-      { call: { name: "move_task", input: { key: "HDN-1", column: "done" } } },
+      { call: { name: "move_task", input: { ref: "hidden#1", column: "done" } } },
       { call: { name: "draft_message", input: { channelId: hiddenChannel!.id, markdown: "x" } } },
       {
         call: {
@@ -404,8 +404,8 @@ describe("the task and doc tools, on core", () => {
       where c.project_id = (select project_id from tasks where id = ${docs}) and c.kind = 'public'`
     const named = await turn(
       mia.cookie,
-      { call: { name: "move_task", input: { key: "OPS-2", column: "done" } } },
-      { call: { name: "assign_task", input: { key: "OPS-2", assignees: [mia.person.userId] } } },
+      { call: { name: "move_task", input: { ref: "ops#2", column: "done" } } },
+      { call: { name: "assign_task", input: { ref: "ops#2", assignees: [mia.person.userId] } } },
       { call: { name: "draft_message", input: { channelId: channel!.id, markdown: "Hello" } } },
       { text: "-" },
     )
@@ -417,7 +417,7 @@ describe("the task and doc tools, on core", () => {
       ),
     )
     const text = JSON.stringify(previews)
-    expect(text).toContain("OPS-2")
+    expect(text).toContain("ops#2")
     expect(text).toMatch(/"value":"Done"/i)
     expect(text).toContain("Mia Lund")
     expect(text).not.toContain(mia.person.userId)
@@ -498,7 +498,7 @@ describe("the task and doc tools, on core", () => {
 
   test("a stored answer has its wikilinks resolved for the person it answers", async () => {
     const { conversationId } = await turn(server.ownerCookie, {
-      text: "Start with [[OPS-1]] and [[Runbook]].",
+      text: "Start with [[Runbook]].",
     })
     const view = await json<{
       messages: ReadonlyArray<{
@@ -511,7 +511,6 @@ describe("the task and doc tools, on core", () => {
     const targets = Object.fromEntries(
       extractLinks(markdownToJson(text)).map((link) => [link.title, link.targetId]),
     )
-    expect(targets["Ship it"]).toBe(ship)
     expect(targets["Runbook"]).toBe(notesId)
   })
 
@@ -597,7 +596,7 @@ describe("editor, chat and board actions", () => {
     const project = await runAs(
       server.db,
       server.owner.actor,
-    )(createProject.execute({ key: "BRD", name: "Board" }))
+    )(createProject.execute({ name: "Board" }))
     boardId = (await runAs(server.db, server.owner.actor)(defaultBoardId(project.id)))!
     columnIds = (
       await runAs(server.db, server.owner.actor)(boardFor(boardId as BoardId))

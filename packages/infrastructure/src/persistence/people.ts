@@ -41,7 +41,7 @@ import type { TaskId, UserId } from "@audit/domain/ids"
 import { and, asc, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
-import { visibilityCondition } from "./authz.ts"
+import { projectSlugFor, visibilityCondition } from "./authz.ts"
 
 export const PeopleStoreLive = Layer.effect(
   PeopleStore,
@@ -217,7 +217,8 @@ export const PeopleReadsLive = Layer.effect(
         return db
           .select({
             id: tasks.id,
-            key: sql<string>`${projects.key} || '-' || ${tasks.number}`,
+            projectSlug: projectSlugFor(viewer, sql`${projects.id}`, sql`${projects.slug}`),
+            number: tasks.number,
             title: entities.title,
             createdBy: entities.createdBy,
             createdAt: entities.createdAt,

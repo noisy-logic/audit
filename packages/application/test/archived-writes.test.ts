@@ -27,10 +27,7 @@ afterAll(() => database.drop())
 
 describe("archived projects reject content writes", () => {
   test("a doc in an archived project cannot be saved, nor a file uploaded into it", async () => {
-    const project = await runAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ key: "FROZEN", name: "Frozen" }))
+    const project = await runAs(database, owner.actor)(createProject.execute({ name: "Frozen" }))
     const projectId = project.id as ProjectId
     const doc = await runAs(
       database,
@@ -68,10 +65,7 @@ describe("archived projects reject content writes", () => {
 
 describe("archived projects reject doc settings, versions and deletion", () => {
   test("granting, revoking, versioning and deleting a doc in an archived project are refused", async () => {
-    const project = await runAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ key: "ICED", name: "Iced" }))
+    const project = await runAs(database, owner.actor)(createProject.execute({ name: "Iced" }))
     const projectId = project.id as ProjectId
     const doc = await runAs(
       database,

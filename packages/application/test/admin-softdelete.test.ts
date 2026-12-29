@@ -63,7 +63,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "SOFTD", name: "Soft delete", visibility: "workspace" }))
+  )(createProject.execute({ name: "Soft delete", visibility: "workspace" }))
   projectId = project.id as EntityId
   boardId = (await runAs(database, owner.actor)(defaultBoardId(project.id as ProjectId))) as BoardId
   await runAs(
@@ -209,11 +209,10 @@ describe("soft-delete retention", () => {
   }, 60_000)
 
   test("a project restored before the window keeps its rows", async () => {
-    const key = "SDRS"
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key, name: "Restore me", visibility: "workspace" }))
+    )(createProject.execute({ name: "Restore me", visibility: "workspace" }))
     const restoredBoard = (await runAs(
       database,
       owner.actor,
@@ -226,7 +225,7 @@ describe("soft-delete retention", () => {
     await runAs(
       database,
       owner.actor,
-    )(deleteProject.execute({ projectId: project.id as ProjectId, confirm: key }))
+    )(deleteProject.execute({ projectId: project.id as ProjectId, confirm: "Restore me" }))
     // One statement gives every row the same deletion time, truncated to milliseconds like the
     // JS Date that project delete stamps; restore matches on that exact value.
     await database.superuser`

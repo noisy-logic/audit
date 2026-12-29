@@ -228,8 +228,8 @@ export const PriorityMark = (props: { priority: Priority; decorative?: boolean }
 }
 
 export type BoardCardProps = {
-  /** The task key (`WEB-128`). */
-  taskKey: string
+  /** The task's ref as named where the card is: `#128` on its own project's board. */
+  taskRef: string
   title: string
   /** Where the title links to. */
   href?: string
@@ -325,12 +325,12 @@ export const BoardCard = (props: BoardCardProps) => {
         </div>
       </Show>
       <div class="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 text-xs whitespace-nowrap text-fg-subtle">
-        {/* While a selection is being made every card shows its box here, before the key: the
+        {/* While a selection is being made every card shows its box here, before the ref: the
             title keeps its width. In the tab order it comes after the title, the card's first stop. */}
         <Show when={props.selecting && props.select}>
           <span class="relative z-10 -me-1 flex h-5 items-center">{props.select}</span>
         </Show>
-        <span class="font-mono tabular-nums">{props.taskKey}</span>
+        <span class="font-mono tabular-nums">{props.taskRef}</span>
         <Show when={props.priority}>{(priority) => <PriorityMark priority={priority()} />}</Show>
         <Show when={props.due}>
           {(due) => (

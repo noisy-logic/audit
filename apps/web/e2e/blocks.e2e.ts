@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test"
-import { api, randomProjectKey, unique } from "./helpers.ts"
+import { api, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
+  readonly slug: string
 }
 interface CreatedDoc {
   readonly id: string
@@ -15,16 +16,14 @@ declare global {
 }
 
 const openNewDoc = async (page: Page) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Blocks project"),
   })
   const doc = await api<CreatedDoc>(page.request, "POST", "/api/docs", {
     parentId: project.id,
     title: unique("Math and diagrams"),
   })
-  await page.goto(`/p/${key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const editor = page.locator(".ProseMirror.rich-text").first()
   await expect(editor).toHaveAttribute("contenteditable", "true")
   await editor.click()

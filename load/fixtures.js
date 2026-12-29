@@ -2,11 +2,12 @@
 
 import { getJson } from "./lib.js"
 
-// Discovers ENG board tasks, public channels, and docs from one signed-in person's view.
+// Discovers the engineering project's board tasks, public channels, and docs from one signed-in person's view.
 export function discover(cookie) {
   const projects = getJson("/api/projects", cookie)
-  const eng = projects.find((project) => project.key === "ENG")
-  if (!eng) throw new Error("seed data missing: project ENG (run `audit seed --demo` first)")
+  const eng = projects.find((project) => project.slug === "engineering")
+  if (!eng)
+    throw new Error("seed data missing: project engineering (run `audit seed --demo` first)")
 
   const view = getJson(`/api/boards/${eng.defaultBoardId}/view`, cookie)
   const columnIds = view.columns.map((column) => column.id)

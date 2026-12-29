@@ -198,7 +198,7 @@ that existed before it was installed, so the handler must be idempotent.
 - `host.references.from` and `to`, and `host.tags.of`, read links and tags as a person may see
   them.
 
-Core's own data is reached the same way, as a person: `host.tasks` (`get`, `findByKey`, `list`,
+Core's own data is reached the same way, as a person: `host.tasks` (`get`, `findByRef`, `list`,
 `columns`, `create`, `update`, `move`, `comment`, `link`), `host.docs` (`get`, `content`,
 `paragraph`, `create`, `rename`, `edit`, `editParagraph`, `comment`, `unlinkedMentions`,
 `linkMention`), `host.chat` (`get`,
@@ -245,11 +245,32 @@ reply).
   while the person may read both; `null` otherwise.
 - Markdown written through these services (a task's description, a comment, a message, a doc's
   content) resolves its `[[wikilinks]]` among what the acting person may read, from the place it
-  is written in: `[[Doc title]]`, `[[Doc title#Heading]]`, `[[ENG-142]]`, `[[@Name]]`,
+  is written in: `[[Doc title]]`, `[[Doc title#Heading]]`, `[[engineering#142]]`, `[[@Name]]`,
   `[[~channel]]`. A target id written into it that they may not see is dropped, and the link stays
   unresolved, as for pasted or imported Markdown. `host.richText.resolveLinks(userId, markdown)`
   does the same for text the component keeps itself (an answer): it returns lossless Markdown
   whose link comments carry the targets, or the text unchanged when nothing resolved.
+
+### Projects and task refs
+
+A project's `slug` is its address (`/p/engineering`), made from its name; it changes when the
+project is renamed, so keep a project's `id`, never its slug. A task is named by its **ref**, the
+project's slug and the task's number: `engineering#142`. `TaskSummary` has `ref` and `number`;
+`ref` is `null` when the person may read the task but not see its project, whose name may be
+confidential, and then the task is `#142` to them. `host.tasks.findByRef(userId, ref)` finds a
+task by its ref, in any case; an old slug of a project the person may see leads there too, and
+nothing leads to a project they may not see.
+
+Make and read refs only with `@audit/component-sdk/refs`, the same module core uses, never by hand:
+
+- `taskRef(slug, number)` writes `engineering#142`; `shortTaskRef(number)` writes `#142`, the name
+  inside its own project.
+- `parseTaskRef(text, project?)` reads one ref (or `#142` when `project` is the slug it belongs
+  to) into `{ slug, number }`, or `null`.
+- `findTaskRefs(text, project?)` finds every ref in running text, by GitHub's rules for what may
+  stand around one: `owner/repo#142` is GitHub's, never a task.
+
+Old keys (`ENG-142`) lead nowhere: a component that stored them should keep task ids instead.
 
 `host.tasks.columns(userId, boardId)` lists a board's columns in order, each with its `id`, `name`
 and `category` (`backlog`, `todo`, `in_progress`, `done`, `canceled`), its `wipLimit` (`null`

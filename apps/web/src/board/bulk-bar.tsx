@@ -26,12 +26,12 @@ export const BulkBar = (props: {
   const assign = (userId: string) => {
     const ids = [...props.selection.selected()] as Array<TaskId>
     const name = props.data.memberNames().get(userId) ?? ""
-    const taskKey = props.data.taskKey
+    const taskName = props.data.taskName
     props.data.bulk({ _tag: "assign", taskIds: ids, add: [userId as UserId] }).then(
       () =>
         announce(
           ids.length === 1
-            ? t`Assigned ${taskKey(ids[0] ?? "")} to ${name}.`
+            ? t`Assigned ${taskName(ids[0] ?? "")} to ${name}.`
             : t`Assigned ${ids.length} tasks to ${name}.`,
         ),
       // The mutation's toast says it failed.
@@ -43,7 +43,7 @@ export const BulkBar = (props: {
   const remove = () => {
     const ids = [...props.selection.selected()] as Array<TaskId>
     const first = props.data.tasks().get(ids[0] ?? "")
-    deleteTasksLater(queryClient, props.boardId, ids, first?.key ?? "")
+    deleteTasksLater(queryClient, props.boardId, ids, first?.ref ?? "")
     props.selection.clear()
   }
   // A toolbar's keys: the arrows move between its buttons (the far end wraps), Home and End go

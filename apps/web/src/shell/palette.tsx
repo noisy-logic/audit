@@ -1,3 +1,5 @@
+import { displayTaskRef } from "@audit/domain/projects/refs"
+import { projectSlugFromPath } from "@audit/web-core/navigation"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { CommandPalette, type CommandGroup, type CommandItem } from "@audit/kit/command"
 import {
@@ -5,7 +7,6 @@ import {
   openProjectFirst,
   preferredRow,
   SEARCH_DELAY_MS,
-  taskKeyQuery,
 } from "@audit/web-core/palette/match"
 import { setCommandPaletteOpen } from "@audit/web-core/palette/store"
 import type { SearchHit } from "@audit/domain/search/schema"
@@ -69,54 +70,64 @@ export const Palette = (props: PaletteProps) => {
   // types this interface has a page for, so its limit is not spent on results that would be
   // left out (a calendar event, a doc).
   const types = searchableTypes(router).join(",")
+  /** The project whose pages are open: its hits come first, and `#34` is one of its tasks. */
+  const openProject = () => {
+    const slug = projectSlugFromPath(location().pathname)
+    return slug === undefined
+      ? undefined
+      : props.projects().find((project) => project.slug === slug)
+  }
   const recents = useQuery(() => ({
     ...quickFindQuery(""),
     enabled: open() && searched() === "",
   }))
-  const found = useQuery(() => ({
-    ...searchResultsQuery({
-      // "eng 40" is the task ENG-40.
-      q: taskKeyQuery(
-        searched(),
-        props.projects().map((project) => project.key),
-      ),
-      types,
-      limit: 20,
-    }),
-    enabled: open() && searched() !== "",
-    staleTime: 15_000,
-  }))
+  const found = useQuery(() => {
+    // `#34` is a task of the open project; `engineering#34` and `engineering/…` name theirs.
+    const within = searched().startsWith("#") ? openProject()?.id : undefined
+    return {
+      ...searchResultsQuery({
+        q: searched(),
+        ...(within === undefined ? {} : { projectId: within }),
+        types,
+        limit: 20,
+      }),
+      enabled: open() && searched() !== "",
+      staleTime: 15_000,
+    }
+  })
   const hits = () => (searched() === "" ? recents : found)
-  /** The project whose pages are open: its hits come first. */
-  const openProject = () => {
-    const key = /^\/p\/([^/]+)/.exec(location().pathname)?.[1]
-    return props.projects().find((project) => project.key === key)?.id
-  }
   const shownHits = createMemo((): ReadonlyArray<SearchHit> =>
     openProjectFirst(
       (searched() === "" ? (recents.data ?? []) : (found.data?.hits ?? [])).filter((hit) =>
         hasScreen(router, hit.url),
       ),
-      searched() === "" ? undefined : openProject(),
+      searched() === "" ? undefined : openProject()?.id,
     ),
   )
   const projectName = (hit: SearchHit) =>
     props.projects().find((project) => project.id === hit.projectId)?.name
-  /** A task reads as its key and project ("ENG-24 · Engineering"), anything else as its project. */
+  /**
+   * A task reads as its ref and project ("engineering#24 · Engineering", "#24 · Engineering" inside
+   * it), anything else as its project.
+   */
   const hintOf = (hit: SearchHit) => {
     const task = /^\/p\/([^/]+)\/t\/(\d+)/.exec(hit.url)
-    const key = task === null ? undefined : `${task[1]}-${task[2]}`
-    return [key, projectName(hit)].filter(Boolean).join(" · ") || undefined
+    const ref =
+      task === null
+        ? undefined
+        : displayTaskRef(decodeURIComponent(task[1]!), Number(task[2]), openProject()?.slug)
+    return [ref, projectName(hit)].filter(Boolean).join(" · ") || undefined
   }
 
   const local = createMemo(() => {
     const words = query()
     const projectItems: ReadonlyArray<CommandItem> = props.projects().map((project) => ({
       id: `project:${project.id}`,
-      label: `${project.key} ${project.name}`,
+      label: project.name!,
       icon: FolderKanban,
       hint: t`Project`,
-      onSelect: () => void navigate({ href: `/p/${project.key}/board` }),
+      keywords: project.slug === null ? [] : [project.slug],
+      onSelect: () => void navigate({ href: `/p/${project.slug!}/board` }),
     }))
     const keep = (item: CommandItem) => matchesQuery([item.label, ...(item.keywords ?? [])], words)
     return {

@@ -5,6 +5,7 @@
  * graph only walks through visible nodes, so a hidden doc never connects two visible ones. Tags
  * are not entities: a tag node exists only because a visible entity carries it.
  */
+import { taskRef } from "@audit/domain/projects/refs"
 import { CurrentActor } from "@audit/domain/actor"
 import type { EntityRef } from "@audit/domain/docs/schema"
 import { CoreEntityType, type EntityType } from "@audit/domain/entity"
@@ -54,10 +55,10 @@ const refOf = (row: GraphEntityRow): EntityRef => ({
   id: row.id,
   type: row.type,
   title: row.title,
-  ...(row.projectKey === null ? {} : { projectKey: row.projectKey }),
+  ...(row.projectSlug === null ? {} : { projectSlug: row.projectSlug }),
   ...(row.number === null ? {} : { number: row.number }),
-  ...(row.projectKey !== null && row.number !== null
-    ? { key: `${row.projectKey}-${row.number}` }
+  ...(row.projectSlug !== null && row.number !== null
+    ? { ref: taskRef(row.projectSlug, row.number) }
     : {}),
   restricted: false,
   deleted: false,

@@ -125,7 +125,7 @@ describe("ConfirmDialog", () => {
       <ConfirmDialog
         open={open()}
         onOpenChange={setOpen}
-        title="Delete WEB-128?"
+        title="Delete web#128?"
         description="This cannot be undone."
         confirmLabel="Delete task"
         danger
@@ -135,7 +135,7 @@ describe("ConfirmDialog", () => {
       />
     ))
     await settle()
-    expect(screen.getByRole("alertdialog", { name: "Delete WEB-128?" })).toBeTruthy()
+    expect(screen.getByRole("alertdialog", { name: "Delete web#128?" })).toBeTruthy()
     await user.click(screen.getByRole("button", { name: "Delete task" }))
     await settle()
     expect(confirmed).toBe(1)

@@ -30,7 +30,10 @@ interface Reports {
   readonly got: Record<string, Array<Got>>
   /** Attempts per component, handled or not. */
   readonly tries: Record<string, number>
-  /** Per component: fail every event (`true`) or those about one project (its id or key). */
+  /**
+   * Per component: fail every event (`true`), or those about one project (its id) or about
+   * restricted projects (`"restricted"`).
+   */
   readonly fail: Record<string, true | string>
   readonly roles: Array<ReadonlyArray<string>>
 }
@@ -44,7 +47,7 @@ const subscriber = (id: string, code = "v1") => `export default { activate: asyn
   host.events.on("ProjectChanged", async (event) => {
     reports.tries[${JSON.stringify(id)}] = (reports.tries[${JSON.stringify(id)}] ?? 0) + 1
     const fail = reports.fail[${JSON.stringify(id)}]
-    if (fail === true || fail === event.entityId || fail === event.data.key) throw new Error("not now")
+    if (fail === true || fail === event.entityId || fail === event.data.visibility) throw new Error("not now")
     ;(reports.got[${JSON.stringify(id)}] ??= []).push(
       [event.id, event.entityId, event.data.kind, event.data.version, ${JSON.stringify(code)}])
   }, { durable: true })
@@ -73,8 +76,11 @@ const history = (id: string, project: string) =>
 const handled = (id: string, project: string, count: number) =>
   eventually(async () => (history(id, project).length >= count ? true : undefined), 10_000)
 
-const createProject = async (key: string) => {
-  const response = await api.post("/api/projects", cookie, { key, name: key })
+const createProject = async (
+  name: string,
+  visibility: "workspace" | "restricted" = "workspace",
+) => {
+  const response = await api.post("/api/projects", cookie, { name, visibility })
   expect(response.status).toBe(200)
   return ((await response.json()) as { id: string }).id
 }
@@ -124,7 +130,7 @@ describe("subscribers that come and go", () => {
   test("a disabled subscriber gets what it missed, in order, and others are not held up", async () => {
     await install(await build("steady", subscriber("steady"), { contributes: SUBSCRIBES }))
     await install(await build("lagging", subscriber("lagging"), { contributes: SUBSCRIBES }))
-    alpha = await createProject("ALPHA")
+    alpha = await createProject("Alpha")
     await handled("steady", alpha, 1)
     await handled("lagging", alpha, 1)
 
@@ -154,8 +160,8 @@ describe("subscribers that come and go", () => {
   })
 
   test("an event failing at every attempt waits for the owner, holding up only its item", async () => {
-    reports.fail.lagging = "BETA"
-    const beta = await createProject("BETA")
+    reports.fail.lagging = "restricted"
+    const beta = await createProject("Beta", "restricted")
     await rename(beta, "Beta 2")
     await rename(alpha, "Alpha 5")
     await handled("steady", beta, 2)
@@ -211,7 +217,7 @@ describe("subscribers that come and go", () => {
     expect((await install(await build("needy", subscriber("needy"), requires))).status).toBe(
       "blocked",
     )
-    const gamma = await createProject("GAMMA")
+    const gamma = await createProject("Gamma")
     await rename(gamma, "Gamma 2")
     expect(
       (
@@ -253,7 +259,7 @@ describe("subscribers that come and go", () => {
         .toSorted(),
     ).toEqual(projects.map(({ id }) => [id, "created"]).toSorted())
     // A new project afterwards: once.
-    const delta = await createProject("DELTA")
+    const delta = await createProject("Delta")
     await handled("late", delta, 1)
     expect(history("late", delta)).toEqual(["created@1"])
   })

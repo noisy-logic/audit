@@ -35,7 +35,8 @@ const PersonalExportCore = Schema.Struct({
   tasks: Schema.Array(
     Schema.Struct({
       id: Schema.String,
-      key: Schema.String,
+      /** `engineering#34`; `null` when the person may see the task but not its project. */
+      ref: Schema.NullOr(Schema.String),
       title: Schema.String,
       createdByMe: Schema.Boolean,
       assignedToMe: Schema.Boolean,

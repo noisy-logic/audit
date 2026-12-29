@@ -30,7 +30,7 @@ import { Context, type Effect } from "effect"
 export interface MentionCandidateRow {
   readonly id: DocId
   readonly title: string
-  readonly projectKey: string | null
+  readonly projectSlug: string | null
   readonly content: unknown
 }
 

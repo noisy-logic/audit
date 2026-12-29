@@ -81,7 +81,7 @@ interface TaskState {
   readonly priority: string
   readonly completedAt: Date | null
   readonly version: number
-  readonly key: string
+  readonly number: number
 }
 
 /** Locks a live task (FOR UPDATE on its entity row) and loads its board state. */
@@ -103,7 +103,7 @@ const loadTaskState = (taskId: TaskId) =>
       priority: row.priority,
       completedAt: row.completedAt,
       version: lock.version,
-      key: `${row.projectKey}-${row.number}`,
+      number: row.number,
     }
     return state
   })
@@ -127,7 +127,7 @@ const taskEvent = (
     position: state.position,
     title: state.title,
     priority: state.priority as "none",
-    key: state.key,
+    number: state.number,
   })
 
 const taskCard = (taskId: TaskId) =>
@@ -267,7 +267,7 @@ const addAssignees = (task: TaskState, userIds: ReadonlyArray<UserId>, actor: Us
           entityId: task.id,
           projectId: task.projectId,
           actorId: actor,
-          payload: { taskKey: task.key, title: task.title },
+          payload: { projectId: task.projectId, number: task.number, title: task.title },
           groupKey: `assigned:${task.id}`,
         })
       }
@@ -291,7 +291,7 @@ const removeAssignees = (task: TaskState, userIds: ReadonlyArray<UserId>, actor:
             entityId: task.id,
             projectId: task.projectId,
             actorId: actor,
-            payload: { taskKey: task.key, title: task.title },
+            payload: { projectId: task.projectId, number: task.number, title: task.title },
             groupKey: `unassigned:${task.id}:${userId}`,
           })
         }
@@ -396,7 +396,7 @@ const softDeleteTask = (taskId: TaskId, actor: UserId) =>
         entityId: current.id,
         entityType: "task",
         projectId: current.projectId,
-        details: { key: current.key },
+        details: { number: current.number },
       })
       yield* taskEvent("deleted", current, current.version + 1, actor)
     }
@@ -428,7 +428,7 @@ const syncMentions = (
         entityId: taskId,
         projectId: state.projectId,
         actorId: actor,
-        payload: { taskKey: state.key, ...payload },
+        payload: { projectId: state.projectId, number: state.number, ...payload },
         groupKey: `mention:${taskId}`,
       })
     }
@@ -504,11 +504,10 @@ export const createTask = Command.make("task.create", {
       const description = input.description
         ? yield* storedRichDoc(input.description, "description", "doc")
         : input.description
-      const key = `${project?.key ?? ""}-${number}`
       const id = (yield* createEntity({
         type: "task",
         title: input.title,
-        searchText: taskSearchText(key, description),
+        searchText: taskSearchText(number, description),
         parentId: input.parentId ?? input.boardId,
         projectId: board.projectId,
       })) as TaskId
@@ -539,7 +538,7 @@ export const createTask = Command.make("task.create", {
         priority: input.priority ?? "none",
         completedAt: completedAtFor(category, null, new Date()),
         version: 1,
-        key: `${project?.key ?? ""}-${number}`,
+        number,
       }
       yield* addAssignees(state, input.assignees ?? [], userId)
       yield* addLabels(id, board.projectId, input.labels ?? [])
@@ -561,7 +560,7 @@ export const createTask = Command.make("task.create", {
         entityId: id,
         entityType: "task",
         projectId: board.projectId,
-        details: { key: state.key },
+        details: { number: state.number },
       })
       const card = yield* taskCard(id)
       yield* taskEvent("created", state, card.version, userId)
@@ -682,7 +681,7 @@ export const updateTask = Command.make("task.update", {
         ...(input.title !== undefined ? { title: input.title } : {}),
         ...(input.parentId !== undefined ? { parentId: input.parentId ?? state.boardId } : {}),
         ...(description !== undefined
-          ? { searchText: taskSearchText(state.key, description) }
+          ? { searchText: taskSearchText(state.number, description) }
           : {}),
       })
       const after = yield* taskSnapshot(input.taskId)
@@ -715,7 +714,7 @@ export const updateTask = Command.make("task.update", {
           projectId: state.projectId,
           actorId: userId,
           kind: "task_changed",
-          payload: { taskKey: state.key, title: nextTitle },
+          payload: { projectId: state.projectId, number: state.number, title: nextTitle },
           groupKey: `task_changed:${input.taskId}`,
         })
       }
@@ -1051,7 +1050,12 @@ export const createComment = Command.make("comment.create", {
         projectId: state.projectId,
         actorId: userId,
         kind: "comment_added",
-        payload: { taskKey: state.key, title: state.title, commentId: id },
+        payload: {
+          projectId: state.projectId,
+          number: state.number,
+          title: state.title,
+          commentId: id,
+        },
         groupKey: `comment:${input.taskId}`,
       })
       yield* syncMentions(id, input.taskId, body, userId, { commentId: id })
@@ -1060,7 +1064,7 @@ export const createComment = Command.make("comment.create", {
         entityId: id,
         entityType: "comment",
         projectId: state.projectId,
-        details: { taskKey: state.key },
+        details: { number: state.number },
       })
       yield* emit({
         _tag: "CommentChanged",
@@ -1134,7 +1138,7 @@ export const updateComment = Command.make("comment.update", {
         entityType: "comment",
         projectId: state.projectId,
         details: {
-          taskKey: state.key,
+          number: state.number,
           ...(body === undefined ? {} : { edited: true }),
           ...(input.resolved === undefined ? {} : { resolved: input.resolved }),
         },
@@ -1177,7 +1181,7 @@ export const deleteComment = Command.make("comment.delete", {
         entityId: input.commentId,
         entityType: "comment",
         projectId: state.projectId,
-        details: { taskKey: state.key },
+        details: { number: state.number },
       })
       yield* emit({
         _tag: "CommentChanged",

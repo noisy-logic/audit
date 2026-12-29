@@ -13,6 +13,7 @@ import { isUuid } from "./config.ts"
 import { generateFor } from "./generate.ts"
 import { forbidden, invalid, messageOf, notFound } from "./http.ts"
 import type { Models } from "./models.ts"
+import { taskName } from "./workspace-tools.ts"
 
 /** Tasks changed within this window are summarized. */
 const WINDOW_MS = 7 * 24 * 60 * 60 * 1000
@@ -202,7 +203,9 @@ export const createDigests = (deps: {
         "summaries",
         allowed,
         INSTRUCTIONS,
-        tasks.map((task) => `- ${task.key} ${task.title}${task.done ? " (done)" : ""}`).join("\n"),
+        tasks
+          .map((task) => `- ${taskName(task)} ${task.title}${task.done ? " (done)" : ""}`)
+          .join("\n"),
       )
     } catch (error) {
       // AI off, over the budget or the model failing: no digest this week.

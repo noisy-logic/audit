@@ -5,6 +5,7 @@ import type { TagCount } from "@audit/domain/tags/schema"
 import type { BoardView, ListTasksQuery, SavedFilter, TaskCard } from "@audit/domain/tasks/schema"
 import { waitingDeletes, withoutTasks } from "@audit/web-core/board/delete-later"
 import { laneOf, type MoveRequest } from "@audit/web-core/board/model"
+import { shortTaskRef } from "@audit/domain/projects/refs"
 import {
   type BulkAction,
   type NewTaskInput,
@@ -56,8 +57,8 @@ export interface BoardData {
   readonly column: (id: string | undefined) => BoardColumn | undefined
   readonly lanes: Accessor<Lanes>
   readonly tasks: Accessor<ReadonlyMap<string, TaskCard>>
-  /** A card's key, `""` when it is not on the board. */
-  readonly taskKey: (id: string) => string
+  /** A card's name on its board (`#34`), `""` when it is not on the board. */
+  readonly taskName: (id: string) => string
   /** Cards matching the filters, loaded or not. */
   readonly shown: Accessor<number>
   /** Cards on the board without filters. */
@@ -175,7 +176,10 @@ export const useBoardData = (props: BoardScope): BoardData => {
   const labelNames = createMemo(
     () => new Map((labels.data ?? []).map((label) => [label.id as string, label.name])),
   )
-  const taskKey = (id: string) => tasks().get(id)?.key ?? ""
+  const taskName = (id: string) => {
+    const task = tasks().get(id)
+    return task === undefined ? "" : shortTaskRef(task.number)
+  }
 
   const move = useMutation(() => moveTaskMutation(queryClient, props.boardId))
   const moveMany = useMutation(() => moveManyMutation(queryClient, props.boardId))
@@ -222,7 +226,7 @@ export const useBoardData = (props: BoardScope): BoardData => {
     column,
     lanes,
     tasks,
-    taskKey,
+    taskName,
     shown,
     all,
     memberNames,

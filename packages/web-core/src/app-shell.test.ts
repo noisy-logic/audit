@@ -2,7 +2,13 @@ import { expect, test } from "bun:test"
 import { isAppRoute } from "./app-shell.ts"
 
 test("every app route gets the shell offline, and no server path does", () => {
-  for (const path of ["/", "/inbox", "/p/ENG/board", "/x/mail/threads/1", "/settings/x/mail"])
+  for (const path of [
+    "/",
+    "/inbox",
+    "/p/engineering/board",
+    "/x/mail/threads/1",
+    "/settings/x/mail",
+  ])
     expect(isAppRoute(path)).toBe(true)
   for (const path of [
     "/api/tasks",

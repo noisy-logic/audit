@@ -7,7 +7,7 @@ import { Sidebar, SidebarCollapse } from "@audit/kit/sidebar"
 import {
   entryPath,
   navEntriesFor,
-  projectKeyFromPath,
+  projectSlugFromPath,
   sidebarViewFor,
   type NavEntry,
 } from "@audit/web-core/navigation"
@@ -68,7 +68,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   const navigate = useNavigate()
   const location = useLocation()
   const pathname = () => location().pathname
-  const projectKey = () => projectKeyFromPath(pathname())
+  const projectSlug = () => projectSlugFromPath(pathname())
   const view = () => sidebarViewFor(pathname())
   const theme = useTheme(props.me)
   const systemDark = useSystemDark()
@@ -92,7 +92,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   const projects = useQuery(() => projectsQuery)
   const recents = useQuery(() => quickFindQuery(""))
   const projectList = () => (projects.data ?? []).filter((project) => !project.metadataOnly)
-  const project = () => projectList().find((candidate) => candidate.key === projectKey())
+  const project = () => projectList().find((candidate) => candidate.slug === projectSlug())
   const recentList = createMemo(() =>
     (recents.data ?? []).filter((hit) => hasScreen(router, hit.url)),
   )
@@ -104,7 +104,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   const allEntries = useNavigationEntries()
   /** The places this interface has a page for; components' pages come with their own. */
   const hasPage = (entry: NavEntry) =>
-    entry.id.startsWith("component:") || hasScreen(router, entryPath(entry, projectKey() ?? "_"))
+    entry.id.startsWith("component:") || hasScreen(router, entryPath(entry, projectSlug() ?? "_"))
   // An entry that applies only sometimes (a feature that may be off) is asked about once it has a
   // page; until the answer comes it stays out, so nothing shows and then goes.
   const gated = createMemo(() =>
@@ -194,14 +194,14 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
 
   const places = (): ReadonlyArray<CommandItem> =>
     navEntriesFor(entries(), "palette", access())
-      .filter((entry) => entry.group !== "project" || projectKey() !== undefined)
+      .filter((entry) => entry.group !== "project" || projectSlug() !== undefined)
       .map((entry) => ({
         id: `place:${entry.id}`,
         label: entry.label(),
         icon: navIcon(entry.icon),
         keywords: entry.keywords,
         shortcut: entry.goKey === undefined ? undefined : `G ${entry.goKey.toUpperCase()}`,
-        onSelect: () => void navigate({ href: entryPath(entry, projectKey()) }),
+        onSelect: () => void navigate({ href: entryPath(entry, projectSlug()) }),
       }))
 
   return (
@@ -269,7 +269,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
             pathname={pathname()}
             view={view()}
             direction={direction()}
-            projectKey={projectKey()}
+            projectSlug={projectSlug()}
             project={project()}
             access={access()}
             entries={entries}

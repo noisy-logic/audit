@@ -1,4 +1,5 @@
 import type { ProjectSummary } from "@audit/domain/projects/schema"
+import { slugify } from "@audit/domain/projects/slug"
 import { Button } from "@audit/kit/button"
 import { RadioGroup } from "@audit/kit/choice"
 import { Dialog } from "@audit/kit/dialog"
@@ -11,22 +12,7 @@ import { t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
 import { createSignal, createUniqueId, Show } from "solid-js"
 
-/**
- * A key from a project name: the first letters of its words (`Website relaunch` → `WR`), or the
- * start of a single word (`Platform` → `PLAT`), in capitals, 2 to 6 letters.
- */
-export const suggestKey = (name: string): string => {
-  const words = name
-    .normalize("NFD")
-    .replace(/[^A-Za-z\s]/g, "")
-    .split(/\s+/)
-    .filter((word) => word !== "")
-  const key =
-    words.length > 1 ? words.map((word) => word[0]).join("") : (words[0] ?? "").slice(0, 4)
-  return key.toUpperCase().slice(0, FIELD_LIMITS.projectKeyMax)
-}
-
-/** "New project": a name, its key (suggested from the name), and who can see it. */
+/** "New project": a name, the address it gives (shown while typing), and who can see it. */
 export const NewProjectDialog = (props: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -35,33 +21,25 @@ export const NewProjectDialog = (props: {
   const queryClient = useQueryClient()
   const formId = createUniqueId()
   const [name, setName] = createSignal("")
-  const [key, setKey] = createSignal("")
-  const [keyEdited, setKeyEdited] = createSignal(false)
   const [visibility, setVisibility] = createSignal<"workspace" | "restricted">("workspace")
   const [pending, setPending] = createSignal(false)
-  const [errors, setErrors] = createSignal<{ key?: string; name?: string; form?: string }>({})
+  const [errors, setErrors] = createSignal<{ name?: string; form?: string }>({})
+  // The server makes the same slug, or the next free one when another project has it.
+  const slug = () => slugify(name().trim())
 
   const reset = () => {
     setName("")
-    setKey("")
-    setKeyEdited(false)
     setVisibility("workspace")
     setErrors({})
   }
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
-    if (!/^[A-Z]{2,6}$/.test(key())) {
-      setErrors({ key: t`Use 2 to 6 capital letters, like ENG.` })
-      return
-    }
     setPending(true)
     setErrors({})
     try {
       const project = await callApi((api) =>
-        api.projects.create({
-          payload: { key: key(), name: name().trim(), visibility: visibility() },
-        }),
+        api.projects.create({ payload: { name: name().trim(), visibility: visibility() } }),
       )
       await queryClient.invalidateQueries({ queryKey: keys.projects })
       props.onOpenChange(false)
@@ -69,13 +47,11 @@ export const NewProjectDialog = (props: {
       props.onCreated(project)
     } catch (error) {
       setErrors(
-        errorKind(error) === "conflict"
-          ? { key: t`Another project uses this key. Pick another.` }
-          : validationField(error) === "name"
-            ? { name: t`Give the project a name of up to 120 characters.` }
-            : errorKind(error) === "forbidden"
-              ? { form: t`You cannot create projects in this workspace.` }
-              : { form: t`Could not create the project. Try again.` },
+        validationField(error) === "name"
+          ? { name: t`Give the project a name of up to 120 characters.` }
+          : errorKind(error) === "forbidden"
+            ? { form: t`You cannot create projects in this workspace.` }
+            : { form: t`Could not create the project. Try again.` },
       )
     } finally {
       setPending(false)
@@ -102,34 +78,17 @@ export const NewProjectDialog = (props: {
       }
     >
       <form id={formId} class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-        <Field label={t`Name`} error={errors().name}>
+        <Field
+          label={t`Name`}
+          help={t`Its address: /p/${slug()}. Tasks are named ${slug()}#12; a number is added when another project has it.`}
+          error={errors().name}
+        >
           <Input
             value={name()}
             maxLength={FIELD_LIMITS.projectName}
             required
             autocomplete="off"
-            onInput={(event) => {
-              setName(event.currentTarget.value)
-              if (!keyEdited()) setKey(suggestKey(event.currentTarget.value))
-            }}
-          />
-        </Field>
-        <Field
-          label={t`Key`}
-          help={t`2 to 6 capital letters. Tasks are numbered with it: ${key() || "ENG"}-12.`}
-          error={errors().key}
-        >
-          <Input
-            value={key()}
-            maxLength={FIELD_LIMITS.projectKeyMax}
-            required
-            autocomplete="off"
-            spellcheck={false}
-            class="w-40 font-mono uppercase"
-            onInput={(event) => {
-              setKeyEdited(true)
-              setKey(event.currentTarget.value.toUpperCase().replace(/[^A-Z]/g, ""))
-            }}
+            onInput={(event) => setName(event.currentTarget.value)}
           />
         </Field>
         <RadioGroup

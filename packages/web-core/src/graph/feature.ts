@@ -20,7 +20,7 @@ export const graphWebFeature: WebFeature = {
       group: "project",
       label: () => t`Graph`,
       icon: "waypoints",
-      path: "/p/$key/graph",
+      path: "/p/$slug/graph",
       places: ["sidebar", "palette"],
       after: "project-docs",
     },

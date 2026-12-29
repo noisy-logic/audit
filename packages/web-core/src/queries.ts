@@ -189,6 +189,18 @@ export const projectsQuery = queryOptions({
   staleTime: 30_000,
 })
 
+/**
+ * Where a project address leads: its project and canonical slug (`/api/projects/at/:address`), for
+ * an address the person's project list does not hold: an old slug of a renamed project.
+ */
+export const projectAtQuery = (address: string) =>
+  queryOptions({
+    queryKey: [...keys.projects, "at", address] as const,
+    queryFn: () => callApi((api) => api.projects.at({ params: { address } })),
+    staleTime: 30_000,
+    retry: false,
+  })
+
 /** Every project including archived and deleted ones; admins only. */
 export const adminProjectsQuery = queryOptions({
   queryKey: keys.adminProjects,

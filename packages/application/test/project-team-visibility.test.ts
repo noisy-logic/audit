@@ -39,11 +39,11 @@ beforeAll(async () => {
   const secret = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "SECM", name: "Secret merger", visibility: "restricted" }))
+  )(createProject.execute({ name: "Secret merger", visibility: "restricted" }))
   const open = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "OPEN", name: "Open work", visibility: "workspace" }))
+  )(createProject.execute({ name: "Open work", visibility: "workspace" }))
   secretTeamId = await teamOf(secret.id as ProjectId)
   openTeamId = await teamOf(open.id as ProjectId)
 }, 60_000)

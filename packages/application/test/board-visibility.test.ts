@@ -29,7 +29,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "BVIS", name: "Board visibility", visibility: "workspace" }))
+  )(createProject.execute({ name: "Board visibility", visibility: "workspace" }))
   projectId = project.id as ProjectId
   // The project's first board becomes the restricted one, so it would also be the default board.
   secretBoardId = (await runAs(database, owner.actor)(defaultBoardId(projectId)))!

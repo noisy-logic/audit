@@ -1,14 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import {
-  BASE_URL,
-  OWNER,
-  api,
-  anotherMember,
-  paragraph,
-  randomProjectKey,
-  signIn,
-  unique,
-} from "./helpers.ts"
+import { BASE_URL, OWNER, api, anotherMember, paragraph, signIn, unique } from "./helpers.ts"
 
 interface Channel {
   readonly id: string
@@ -657,9 +648,10 @@ test("a followed thread whose root was deleted says so, and phones show one head
 test("the New channel dialog and Create task on a message create what they say", async ({
   page,
 }) => {
-  const key = randomProjectKey()
   const projectName = unique("Message tasks")
-  await api(page.request, "POST", "/api/projects", { key, name: projectName })
+  const project = await api<{ readonly slug: string }>(page.request, "POST", "/api/projects", {
+    name: projectName,
+  })
 
   const channelName = unique("dialog room").toLowerCase().replaceAll(" ", "-")
   await page.goto("/chat")
@@ -687,6 +679,6 @@ test("the New channel dialog and Create task on a message create what they say",
   await page.getByRole("option").first().click()
   await taskDialog.getByRole("button", { name: "Create task", exact: true }).click()
   await expect(taskDialog).toBeHidden()
-  await page.goto(`/p/${key}/board`)
+  await page.goto(`/p/${project.slug}/board`)
   await expect(page.getByRole("button", { name: new RegExp(messageText) }).first()).toBeVisible()
 })

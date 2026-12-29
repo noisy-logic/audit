@@ -45,10 +45,7 @@ let project: EntityId
 beforeAll(async () => {
   database = await makeTestDatabase()
   owner = await setupWorkspace(database)
-  const created = await runAs(
-    database,
-    owner.actor,
-  )(createProject.execute({ key: "OPT", name: "Optimistic" }))
+  const created = await runAs(database, owner.actor)(createProject.execute({ name: "Optimistic" }))
   project = created.id as EntityId
 }, 60_000)
 

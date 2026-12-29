@@ -1,14 +1,13 @@
 import { expect, test } from "@playwright/test"
-import { api, randomProjectKey, unique } from "./helpers.ts"
+import { api, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 
 test("the audit log lists an entry from an earlier action", async ({ page }) => {
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key: randomProjectKey(),
     name: unique("Audited project"),
   })
 

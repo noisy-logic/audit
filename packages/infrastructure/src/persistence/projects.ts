@@ -25,6 +25,7 @@ import {
   entities,
   files,
   labels,
+  projectAliases,
   projects,
   tasks,
   teamMembers,
@@ -55,11 +56,28 @@ export const ProjectReadsLive = Layer.effect(
   Effect.gen(function* () {
     const db = yield* Db
     return ProjectReads.of({
+      findProjectBySlug: (slug) =>
+        Effect.gen(function* () {
+          const [own] = yield* db
+            .select({ id: projects.id })
+            .from(projects)
+            .innerJoin(entities, eq(entities.id, projects.id))
+            .where(and(eq(projects.slug, slug), isNull(entities.deletedAt)))
+          if (own !== undefined) return { projectId: own.id as ProjectId, alias: false }
+          const [aliased] = yield* db
+            .select({ id: projectAliases.projectId })
+            .from(projectAliases)
+            .innerJoin(entities, eq(entities.id, projectAliases.projectId))
+            .where(and(eq(projectAliases.slug, slug), isNull(entities.deletedAt)))
+          return aliased === undefined
+            ? undefined
+            : { projectId: aliased.id as ProjectId, alias: true }
+        }).pipe(Effect.orDie),
       listProjects: (projectIds) =>
         db
           .select({
             id: projects.id,
-            key: projects.key,
+            slug: projects.slug,
             name: projects.name,
             leadUserId: projects.leadUserId,
             visibility: projects.visibility,
@@ -232,7 +250,7 @@ export const ProjectReadsLive = Layer.effect(
           .from(projects)
           .innerJoin(entities, eq(entities.id, projects.id))
           .where(and(isNull(entities.deletedAt), visibilityCondition(viewer, sql`${projects.id}`)))
-          .orderBy(asc(projects.key))
+          .orderBy(asc(projects.slug))
           .pipe(
             Effect.map((rows) => rows.map((row) => row.id as ProjectId)),
             Effect.orDie,
@@ -241,7 +259,7 @@ export const ProjectReadsLive = Layer.effect(
         db
           .select({ id: projects.id })
           .from(projects)
-          .orderBy(asc(projects.key))
+          .orderBy(asc(projects.slug))
           .pipe(
             Effect.map((rows) => rows.map((row) => row.id as ProjectId)),
             Effect.orDie,
@@ -351,6 +369,40 @@ export const ProjectStoreLive = Layer.effect(
       )
     }
     return ProjectStore.of({
+      lockSlugs: db
+        .execute(sql`select pg_advisory_xact_lock(hashtext('audit:project-slugs'))`)
+        .pipe(Effect.asVoid, Effect.orDie),
+      listSlugsStartingWith: (head, except) =>
+        db
+          .select({ slug: projects.slug })
+          .from(projects)
+          .where(
+            and(
+              sql`starts_with(${projects.slug}, ${head})`,
+              except === null ? undefined : sql`${projects.id} <> ${except}`,
+            ),
+          )
+          .pipe(
+            Effect.map((rows) => rows.map((row) => row.slug)),
+            Effect.orDie,
+          ),
+      setSlug: (projectId, slug) =>
+        db
+          .update(projects)
+          .set({ slug })
+          .where(eq(projects.id, projectId))
+          .pipe(Effect.asVoid, Effect.orDie),
+      upsertAlias: (slug, projectId) =>
+        db
+          .insert(projectAliases)
+          .values({ slug, projectId })
+          .onConflictDoUpdate({ target: projectAliases.slug, set: { projectId } })
+          .pipe(Effect.asVoid, Effect.orDie),
+      deleteAlias: (slug) =>
+        db
+          .delete(projectAliases)
+          .where(eq(projectAliases.slug, slug))
+          .pipe(Effect.asVoid, Effect.orDie),
       insertProject: (project) =>
         db
           .insert(projects)

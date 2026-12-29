@@ -1,25 +1,23 @@
 import { expect, test, type Page } from "@playwright/test"
-import { OWNER_STATE, anotherMember, api, paragraph, randomProjectKey, unique } from "./helpers.ts"
+import { OWNER_STATE, anotherMember, api, paragraph, unique } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 interface CreatedDoc {
   readonly id: string
   readonly title: string
 }
 
-/** A fresh project with a unique key, created by the signed-in owner of `page`. */
+/** A fresh project with a unique name, created by the signed-in owner of `page`. */
 const createProject = async (page: Page) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Docs project"),
   })
-  return { key, id: project.id }
+  return { slug: project.slug, id: project.id }
 }
 
 const createDoc = async (page: Page, parentId: string, title: string) =>
@@ -35,16 +33,14 @@ const openDocActions = async (page: Page, title: string) => {
 }
 
 test("two sessions editing the same doc see each other's text", async ({ page, browser }) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Docs project"),
   })
   const doc = await api<CreatedDoc>(page.request, "POST", "/api/docs", {
     parentId: project.id,
     title: unique("Co-edit"),
   })
-  const path = `/p/${key}/docs/${doc.id}`
+  const path = `/p/${project.slug}/docs/${doc.id}`
 
   const first = await browser.newContext({ storageState: OWNER_STATE })
   const second = await browser.newContext({ storageState: OWNER_STATE })
@@ -86,7 +82,7 @@ test("a member deletes their own doc, but not one created by the owner", async (
     const memberPage = await member.newPage()
     const memberDoc = await createDoc(memberPage, project.id, unique("Member doc"))
 
-    await memberPage.goto(`/p/${project.key}/docs/${memberDoc.id}`)
+    await memberPage.goto(`/p/${project.slug}/docs/${memberDoc.id}`)
     const menu = await openDocActions(memberPage, memberDoc.title)
     await menu.getByRole("menuitem", { name: "Delete", exact: true }).click()
     await memberPage
@@ -95,7 +91,7 @@ test("a member deletes their own doc, but not one created by the owner", async (
       .click()
     await expect(memberPage).not.toHaveURL(new RegExp(memberDoc.id))
 
-    await memberPage.goto(`/p/${project.key}/docs/${ownerDoc.id}`)
+    await memberPage.goto(`/p/${project.slug}/docs/${ownerDoc.id}`)
     await openDocActions(memberPage, ownerDoc.title)
     await expect(memberPage.getByRole("menuitem", { name: /^Delete/ })).toHaveAttribute(
       "aria-disabled",
@@ -123,7 +119,7 @@ test("an owner deletes a doc a member created inside a project", async ({ page, 
     await member.close()
   }
 
-  await page.goto(`/p/${project.key}/docs/${memberDocId}`)
+  await page.goto(`/p/${project.slug}/docs/${memberDocId}`)
   const menu = await openDocActions(page, memberDocTitle)
   await menu.getByRole("menuitem", { name: "Delete", exact: true }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click()
@@ -135,7 +131,7 @@ test("typing [[ links another doc, and the chip opens it", async ({ page }) => {
   const target = await createDoc(page, project.id, unique("Linked target"))
   const source = await createDoc(page, project.id, unique("Linking source"))
 
-  await page.goto(`/p/${project.key}/docs/${source.id}`)
+  await page.goto(`/p/${project.slug}/docs/${source.id}`)
   const editor = page.locator(".ProseMirror").first()
   await expect(editor).toBeVisible()
   await editor.click()
@@ -152,7 +148,7 @@ test("typing [[ links another doc, and the chip opens it", async ({ page }) => {
   const chip = editor.locator("a[data-link-chip]", { hasText: target.title }).first()
   await expect(chip).toBeVisible()
   await chip.click()
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/docs/${target.id}$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/docs/${target.id}$`))
 })
 
 test("a heading shows in the outline and clicking it scrolls to it", async ({ page }) => {
@@ -160,7 +156,7 @@ test("a heading shows in the outline and clicking it scrolls to it", async ({ pa
   const doc = await createDoc(page, project.id, unique("Outline doc"))
   const heading = unique("Section heading")
 
-  await page.goto(`/p/${project.key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const editor = page.locator(".ProseMirror").first()
   await editor.click()
   await page.keyboard.press("End")
@@ -181,7 +177,7 @@ test("open to the side shows two editors, and close split leaves one", async ({ 
   const main = await createDoc(page, project.id, unique("Main pane"))
   const side = await createDoc(page, project.id, unique("Side pane"))
 
-  await page.goto(`/p/${project.key}/docs/${main.id}`)
+  await page.goto(`/p/${project.slug}/docs/${main.id}`)
   await expect(page.locator(".ProseMirror").first()).toBeVisible()
   await page
     .getByRole("tree", { name: "Documents", exact: true })
@@ -198,7 +194,7 @@ test("Ctrl+E toggles the editor between editing and reading", async ({ page }) =
   const project = await createProject(page)
   const doc = await createDoc(page, project.id, unique("Mode doc"))
 
-  await page.goto(`/p/${project.key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const editor = page.locator(".ProseMirror").first()
   await expect(editor).toHaveAttribute("contenteditable", "true")
   await editor.click()
@@ -214,7 +210,7 @@ test("Ctrl+. hides the sidebar and tree, and Escape restores them", async ({ pag
   const project = await createProject(page)
   const doc = await createDoc(page, project.id, unique("Focus doc"))
 
-  await page.goto(`/p/${project.key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const tree = page.getByRole("tree", { name: "Documents", exact: true })
   await expect(tree).toBeVisible()
   const editor = page.locator(".ProseMirror").first()
@@ -235,7 +231,7 @@ test("dragging a folder with its selected child moves only the folder, child ins
   const child = await createDoc(page, folder.id, unique("Child"))
   const target = await createDoc(page, project.id, unique("Target"))
 
-  await page.goto(`/p/${project.key}/docs/${target.id}`)
+  await page.goto(`/p/${project.slug}/docs/${target.id}`)
   const tree = page.getByRole("tree", { name: "Documents", exact: true })
   const row = (title: string) =>
     tree.getByRole("treeitem", { name: title, exact: true }).getByRole("link", {
@@ -271,7 +267,7 @@ test("dragging two selected docs moves both, in order, as one change", async ({ 
   const second = await createDoc(page, project.id, unique("Second"))
   const target = await createDoc(page, project.id, unique("Target"))
 
-  await page.goto(`/p/${project.key}/docs/${target.id}`)
+  await page.goto(`/p/${project.slug}/docs/${target.id}`)
   const tree = page.getByRole("tree", { name: "Documents", exact: true })
   const row = (title: string) =>
     tree.getByRole("treeitem", { name: title, exact: true }).getByRole("link", {
@@ -311,7 +307,7 @@ test("opening a note from the tree or a tab focuses it, and docs shortcuts work 
   const first = await createDoc(page, project.id, unique("Focus one"))
   const second = await createDoc(page, project.id, unique("Focus two"))
 
-  await page.goto(`/p/${project.key}/docs/${first.id}`)
+  await page.goto(`/p/${project.slug}/docs/${first.id}`)
   const tree = page.getByRole("tree", { name: "Documents", exact: true })
   const editor = page.locator(".ProseMirror").first()
   await expect(editor).toHaveAttribute("contenteditable", "true")
@@ -353,7 +349,7 @@ test("a new note's title, Enter and typing straight away save both, with no conf
 }) => {
   const project = await createProject(page)
   const doc = await createDoc(page, project.id, unique("Before new"))
-  await page.goto(`/p/${project.key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   await page.locator(".ProseMirror").first().click()
 
   await page.keyboard.press("ControlOrMeta+Alt+n")
@@ -391,12 +387,12 @@ test("a project doc opened at /docs/<id> moves to its project address; ?template
   const project = await createProject(page)
   const doc = await createDoc(page, project.id, unique("Canonical doc"))
   await page.goto(`/docs/${doc.id}`)
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/docs/${doc.id}$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/docs/${doc.id}$`))
 
   const fresh = await createDoc(page, project.id, unique("Meeting from template"))
-  await page.goto(`/p/${project.key}/docs/${fresh.id}?template=meeting-notes`)
+  await page.goto(`/p/${project.slug}/docs/${fresh.id}?template=meeting-notes`)
   await expect(page.locator(".ProseMirror").first().locator("h2").first()).toBeVisible()
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/docs/${fresh.id}$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/docs/${fresh.id}$`))
 })
 
 test("?comment=<id> opens the Comments panel on that comment and leaves the URL", async ({
@@ -411,12 +407,12 @@ test("?comment=<id> opens the Comments panel on that comment and leaves the URL"
     `/api/docs/${doc.id}/comments`,
     { body: paragraph(text) },
   )
-  await page.goto(`/p/${project.key}/docs/${doc.id}?comment=${comment.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}?comment=${comment.id}`)
   const target = page.locator(`[data-comment-id="${comment.id}"]`)
   await expect(target).toContainText(text)
   await expect(target).toBeFocused()
   await expect(target).toBeInViewport()
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/docs/${doc.id}$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/docs/${doc.id}$`))
 })
 
 test("the breadcrumb leaves the note's name to its tab and title, and keeps the doc switcher", async ({
@@ -425,7 +421,7 @@ test("the breadcrumb leaves the note's name to its tab and title, and keeps the 
   const project = await createProject(page)
   const doc = await createDoc(page, project.id, unique("Named once"))
   const sibling = await createDoc(page, project.id, unique("Beside it"))
-  await page.goto(`/p/${project.key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
   await expect(crumbs.getByRole("link", { name: "Docs" })).toBeVisible()
   await expect(crumbs).not.toContainText(doc.title)
@@ -443,7 +439,7 @@ test("the docs tree is one tab stop with the tree keys, and focus stays on its r
   const zulu = await createDoc(page, project.id, unique("Zulu note"))
   const last = await createDoc(page, project.id, unique("Keys last"))
 
-  await page.goto(`/p/${project.key}/docs`)
+  await page.goto(`/p/${project.slug}/docs`)
   const tree = page.getByRole("tree", { name: "Documents", exact: true })
   const item = (title: string) => tree.getByRole("treeitem", { name: title, exact: true })
   await expect(item(child.title)).toBeVisible()
@@ -518,14 +514,12 @@ test("the docs tree is one tab stop with the tree keys, and focus stays on its r
 })
 
 test("right-clicking a doc tree row deletes the doc after confirmation", async ({ page }) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Tree project"),
   })
   const title = unique("Tree doc")
   await api<CreatedDoc>(page.request, "POST", "/api/docs", { parentId: project.id, title })
-  await page.goto(`/p/${key}/docs`)
+  await page.goto(`/p/${project.slug}/docs`)
 
   const row = page.getByRole("treeitem", { name: title, exact: true })
   await expect(row).toBeVisible()

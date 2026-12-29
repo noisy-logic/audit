@@ -329,7 +329,7 @@ const openStates: ReadonlyArray<{
     name: "side-panel",
     page: "overlays",
     run: async (page) => {
-      await page.getByRole("button", { name: "Open WEB-128" }).click()
+      await page.getByRole("button", { name: "Open web#128" }).click()
     },
   },
   {

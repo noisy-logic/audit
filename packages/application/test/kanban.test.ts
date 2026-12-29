@@ -41,7 +41,7 @@ const newProject = async (key: string) => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key, name: `Project ${key}` }))
+  )(createProject.execute({ name: `Project ${key}` }))
   const boardId = await runAs(database, owner.actor)(defaultBoardId(project.id as ProjectId))
   if (boardId === null) throw new Error("project has no default board")
   return { projectId: project.id as ProjectId, boardId }
@@ -75,7 +75,7 @@ describe("task keys", () => {
         runAs(database, owner.actor)(createTask.execute({ boardId, title: `Task ${index}` })),
       ),
     )
-    expect(new Set(cards.map((card) => card.key)).size).toBe(50)
+    expect(new Set(cards.map((card) => card.ref)).size).toBe(50)
   })
 })
 
@@ -340,7 +340,7 @@ describe("task changes in the trail", () => {
       (event) => event._tag === "TaskChanged" && event.entityId === task.id,
     )
     expect(moved).toMatchObject([
-      { kind: "moved", columnId: target!.id, title: "Moved", key: task.key },
+      { kind: "moved", columnId: target!.id, title: "Moved", number: task.number },
     ])
   })
 })

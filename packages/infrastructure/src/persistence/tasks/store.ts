@@ -59,11 +59,9 @@ export const TaskStoreLive = Layer.effect(
             priority: tasks.priority,
             completedAt: tasks.completedAt,
             category: boardColumns.category,
-            projectKey: projects.key,
           })
           .from(tasks)
           .innerJoin(boardColumns, eq(boardColumns.id, tasks.columnId))
-          .innerJoin(projects, eq(projects.id, tasks.projectId))
           .where(eq(tasks.id, taskId))
           .pipe(
             Effect.map(([row]) =>
@@ -178,7 +176,7 @@ export const TaskStoreLive = Layer.effect(
             .where(eq(entities.id, projectId))
             .for("key share")
           const [row] = yield* db
-            .select({ key: projects.key, taskSeq: projects.taskSeq })
+            .select({ taskSeq: projects.taskSeq })
             .from(projects)
             .where(eq(projects.id, projectId))
             .for("update")
@@ -411,12 +409,10 @@ export const TaskStoreLive = Layer.effect(
             projectId: tasks.projectId,
             title: entities.title,
             number: tasks.number,
-            projectKey: projects.key,
             dueAt: tasks.dueAt,
           })
           .from(tasks)
           .innerJoin(entities, eq(entities.id, tasks.id))
-          .innerJoin(projects, eq(projects.id, tasks.projectId))
           .where(and(isNull(entities.deletedAt), isNull(tasks.completedAt), window))
           .pipe(
             Effect.map((rows) =>
@@ -428,7 +424,7 @@ export const TaskStoreLive = Layer.effect(
                         id: row.id as TaskId,
                         projectId: row.projectId as ProjectId,
                         title: row.title,
-                        key: `${row.projectKey}-${row.number}`,
+                        number: row.number,
                         dueAt: row.dueAt,
                       },
                     ],

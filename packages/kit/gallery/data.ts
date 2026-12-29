@@ -77,7 +77,7 @@ export const statuses = [
 
 export type Task = {
   id: string
-  key: string
+  ref: string
   title: string
   status: "todo" | "in-progress" | "review" | "blocked" | "done"
   priority: "low" | "medium" | "high" | "urgent"
@@ -90,7 +90,7 @@ export type Task = {
 export const tasks: ReadonlyArray<Task> = [
   {
     id: "1",
-    key: "WEB-128",
+    ref: "web#128",
     title: "Move the pricing table to the new grid",
     status: "in-progress",
     priority: "high",
@@ -101,7 +101,7 @@ export const tasks: ReadonlyArray<Task> = [
   },
   {
     id: "2",
-    key: "WEB-131",
+    ref: "web#131",
     title: "Redirect the old /plans URLs",
     status: "todo",
     priority: "medium",
@@ -112,7 +112,7 @@ export const tasks: ReadonlyArray<Task> = [
   },
   {
     id: "3",
-    key: "API-77",
+    ref: "api#77",
     title: "Rate limits for the public search endpoint",
     status: "review",
     priority: "urgent",
@@ -123,7 +123,7 @@ export const tasks: ReadonlyArray<Task> = [
   },
   {
     id: "4",
-    key: "SUP-40",
+    ref: "support#40",
     title: "Macro for refund requests in Portuguese",
     status: "done",
     priority: "low",
@@ -134,7 +134,7 @@ export const tasks: ReadonlyArray<Task> = [
   },
   {
     id: "5",
-    key: "WEB-133",
+    ref: "web#133",
     title: "Hero illustration for the relaunch, dark variant",
     status: "blocked",
     priority: "medium",
@@ -145,7 +145,7 @@ export const tasks: ReadonlyArray<Task> = [
   },
   {
     id: "6",
-    key: "GRO-12",
+    ref: "growth#12",
     title: "Trial-to-paid funnel by acquisition channel",
     status: "in-progress",
     priority: "high",
@@ -156,7 +156,7 @@ export const tasks: ReadonlyArray<Task> = [
   },
   {
     id: "7",
-    key: "API-79",
+    ref: "api#79",
     title: "Webhook signatures over the raw body",
     status: "todo",
     priority: "urgent",
@@ -167,7 +167,7 @@ export const tasks: ReadonlyArray<Task> = [
   },
   {
     id: "8",
-    key: "SUP-42",
+    ref: "support#42",
     title: "Escalation path for enterprise accounts outside business hours",
     status: "todo",
     priority: "medium",
@@ -178,7 +178,7 @@ export const tasks: ReadonlyArray<Task> = [
   },
   {
     id: "9",
-    key: "WEB-135",
+    ref: "web#135",
     title: "Cookie banner copy in Spanish",
     status: "review",
     priority: "low",
@@ -189,7 +189,7 @@ export const tasks: ReadonlyArray<Task> = [
   },
   {
     id: "10",
-    key: "API-81",
+    ref: "api#81",
     title: "Pagination cursors for the audit log",
     status: "done",
     priority: "medium",
@@ -200,7 +200,7 @@ export const tasks: ReadonlyArray<Task> = [
   },
   {
     id: "11",
-    key: "GRO-15",
+    ref: "growth#15",
     title: "Referral credits experiment, second round",
     status: "todo",
     priority: "low",
@@ -211,7 +211,7 @@ export const tasks: ReadonlyArray<Task> = [
   },
   {
     id: "12",
-    key: "WEB-137",
+    ref: "web#137",
     title: "Lighthouse budget in CI for the marketing site",
     status: "in-progress",
     priority: "medium",

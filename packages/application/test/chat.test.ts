@@ -184,7 +184,7 @@ describe("channels and unread state", () => {
     await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "HUSH", name: "Hush", visibility: "restricted" }))
+    )(createProject.execute({ name: "Hush", visibility: "restricted" }))
     const created = await exitAs(
       database,
       mia.actor,
@@ -202,7 +202,7 @@ describe("channels and unread state", () => {
     await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "HUSHB", name: "Hush B", visibility: "restricted" }))
+    )(createProject.execute({ name: "Hush B", visibility: "restricted" }))
     const renamedToKey = await exitAs(
       database,
       mia.actor,
@@ -210,10 +210,7 @@ describe("channels and unread state", () => {
     expect(failureTag(renamedToKey)).toBe("success")
     // A public channel's name does not block a new project's key.
     await newChannel("loud", "public")
-    const project = await exitAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ key: "LOUD", name: "Loud" }))
+    const project = await exitAs(database, owner.actor)(createProject.execute({ name: "Loud" }))
     expect(failureTag(project)).toBe("success")
   })
 
@@ -767,10 +764,7 @@ describe("admin reads of private channels", () => {
 
 describe("turning talk into work", () => {
   test("a message becomes a task with a link back from the message", async () => {
-    const project = await runAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ key: "CHT", name: "Chat work" }))
+    const project = await runAs(database, owner.actor)(createProject.execute({ name: "Chat work" }))
     const boardId = await runAs(database, owner.actor)(defaultBoardId(project.id as ProjectId))
     const channel = await newChannel("work-talk", "public")
     const message = await runAs(
@@ -792,7 +786,7 @@ describe("turning talk into work", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "CHU", name: "Chat work two" }))
+    )(createProject.execute({ name: "Chat work two" }))
     const boardId = await runAs(database, owner.actor)(defaultBoardId(project.id as ProjectId))
     const channel = await newChannel("work-talk-two", "public")
     const message = await runAs(

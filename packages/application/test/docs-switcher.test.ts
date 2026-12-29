@@ -28,9 +28,7 @@ beforeAll(async () => {
   roadmap = (await as(createDoc.execute({ parentId: space, title: "Quarterly roadmap" }))).id
   secret = (await as(createDoc.execute({ parentId: space, title: "Quarterly secrets" }))).id
   await as(setDocRestricted.execute({ docId: secret, restricted: true }))
-  const hidden = await as(
-    createProject.execute({ key: "HIDE", name: "Hidden", visibility: "restricted" }),
-  )
+  const hidden = await as(createProject.execute({ name: "Hidden", visibility: "restricted" }))
   hiddenProjectDoc = (
     await as(
       importDoc.execute({

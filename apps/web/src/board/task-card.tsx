@@ -1,3 +1,4 @@
+import { shortTaskRef } from "@audit/domain/projects/refs"
 import type { TaskCard } from "@audit/domain/tasks/schema"
 import { BoardCard } from "@audit/kit/board"
 import { cx, iconButton } from "@audit/kit/recipes.ts"
@@ -83,14 +84,18 @@ export const TaskCardView = (props: TaskCardViewProps) => {
       onContextMenu={() => props.onMenuOpen()}
     >
       <BoardCard
-        taskKey={props.task.key}
+        taskRef={shortTaskRef(props.task.number)}
         title={props.task.title}
         selected={props.selected || props.open}
         priority={props.task.priority === "none" ? undefined : props.task.priority}
         due={dueLabel(props.task)}
         people={props.people(props.task.assignees)}
         comments={props.task.commentCount}
-        parent={props.task.parentKey === null ? undefined : t`Subtask of ${props.task.parentKey}`}
+        parent={
+          props.task.parentNumber === null
+            ? undefined
+            : t`Subtask of ${shortTaskRef(props.task.parentNumber)}`
+        }
         subtasks={
           props.task.subtaskCount > 0
             ? { done: props.task.subtasksDone, total: props.task.subtaskCount }
@@ -116,7 +121,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
               data-grip=""
               data-grip-for={props.task.id}
               tabIndex={tabIndex()}
-              aria-label={t`Drag ${props.task.key}`}
+              aria-label={t`Drag ${shortTaskRef(props.task.number)}`}
               aria-roledescription={t`draggable card`}
               class={cx(control, "sr-only focus-visible:not-sr-only")}
               onKeyDown={(event) => props.onGripKey(event)}
@@ -133,7 +138,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
             data-control=""
             tabIndex={tabIndex()}
             aria-checked={props.selected}
-            aria-label={t`Select ${props.task.key}`}
+            aria-label={t`Select ${shortTaskRef(props.task.number)}`}
             class={cx(
               "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:size-5 touch-hit",
               props.selected ? "bg-checked ring-checked" : "bg-surface ring-control",
@@ -150,7 +155,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
             type="button"
             data-control=""
             tabIndex={tabIndex()}
-            aria-label={t`Actions for ${props.task.key}`}
+            aria-label={t`Actions for ${shortTaskRef(props.task.number)}`}
             aria-haspopup="menu"
             aria-expanded={props.menuOpen}
             class={control}

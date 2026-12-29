@@ -95,7 +95,6 @@ const projectChanged = (kind: "updated" | "access_changed"): DomainEvent => ({
   projectId: PROJECT,
   actorId: null,
   version: null,
-  key: "P",
   visibility: "workspace",
 })
 

@@ -9862,11 +9862,25 @@
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                         "format": "uuid"
                       },
-                      "key": {
-                        "type": "string"
+                      "slug": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "name": {
-                        "type": "string"
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "status": {
                         "type": "string",
@@ -9953,7 +9967,7 @@
                     },
                     "required": [
                       "id",
-                      "key",
+                      "slug",
                       "name",
                       "status",
                       "visibility",
@@ -10074,11 +10088,25 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "slug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "name": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "status": {
                       "type": "string",
@@ -10185,7 +10213,7 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "slug",
                     "name",
                     "status",
                     "visibility",
@@ -10282,9 +10310,6 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "key": {
-                    "type": "string"
-                  },
                   "name": {
                     "type": "string",
                     "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
@@ -10300,7 +10325,7 @@
                     "enum": ["viewer", "commenter", "editor", "manager"]
                   }
                 },
-                "required": ["key", "name"],
+                "required": ["name"],
                 "additionalProperties": false
               }
             }
@@ -10330,11 +10355,25 @@
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                         "format": "uuid"
                       },
-                      "key": {
-                        "type": "string"
+                      "slug": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "name": {
-                        "type": "string"
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "status": {
                         "type": "string",
@@ -10421,7 +10460,7 @@
                     },
                     "required": [
                       "id",
-                      "key",
+                      "slug",
                       "name",
                       "status",
                       "visibility",
@@ -10435,6 +10474,118 @@
                     ],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictEncoded"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ValidationError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorEncoded"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RateLimited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AuthUnavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUnavailableEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/at/{address}": {
+      "get": {
+        "tags": ["projects"],
+        "operationId": "projects.at",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "projectId": {
+                      "type": "string",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["projectId", "slug"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -10542,11 +10693,25 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "slug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "name": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "status": {
                       "type": "string",
@@ -10653,7 +10818,7 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "slug",
                     "name",
                     "status",
                     "visibility",
@@ -10786,11 +10951,25 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "slug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "name": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "status": {
                       "type": "string",
@@ -10897,7 +11076,7 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "slug",
                     "name",
                     "status",
                     "visibility",
@@ -11076,11 +11255,25 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "slug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "name": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "status": {
                       "type": "string",
@@ -11187,7 +11380,7 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "slug",
                     "name",
                     "status",
                     "visibility",
@@ -11322,11 +11515,25 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "slug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "name": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "status": {
                       "type": "string",
@@ -11433,7 +11640,7 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "slug",
                     "name",
                     "status",
                     "visibility",
@@ -11691,11 +11898,25 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "slug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "name": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "status": {
                       "type": "string",
@@ -11802,7 +12023,7 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "slug",
                     "name",
                     "status",
                     "visibility",
@@ -12326,11 +12547,25 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "slug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "name": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "status": {
                       "type": "string",
@@ -12437,7 +12672,7 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "slug",
                     "name",
                     "status",
                     "visibility",
@@ -15446,16 +15681,35 @@
                                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                                   "format": "uuid"
                                 },
-                                "key": {
-                                  "type": "string"
+                                "number": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "ref": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 },
                                 "projectId": {
                                   "type": "string",
                                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                                   "format": "uuid"
                                 },
-                                "projectKey": {
-                                  "type": "string"
+                                "projectSlug": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 },
                                 "boardId": {
                                   "type": "string",
@@ -15515,10 +15769,12 @@
                                     }
                                   ]
                                 },
-                                "parentKey": {
+                                "parentNumber": {
                                   "anyOf": [
                                     {
-                                      "type": "string"
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
                                     },
                                     {
                                       "type": "null"
@@ -15596,9 +15852,10 @@
                               },
                               "required": [
                                 "id",
-                                "key",
+                                "number",
+                                "ref",
                                 "projectId",
-                                "projectKey",
+                                "projectSlug",
                                 "boardId",
                                 "columnId",
                                 "columnCategory",
@@ -15609,7 +15866,7 @@
                                 "labels",
                                 "tags",
                                 "parentId",
-                                "parentKey",
+                                "parentNumber",
                                 "startAt",
                                 "dueAt",
                                 "estimate",
@@ -15729,16 +15986,17 @@
         }
       }
     },
-    "/api/projects/key/{key}/board": {
+    "/api/projects/at/{address}/board": {
       "get": {
         "tags": ["tasks"],
         "operationId": "tasks.boardPage",
         "parameters": [
           {
-            "name": "key",
+            "name": "address",
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 200
             },
             "required": true
           },
@@ -15890,6 +16148,9 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
+                    "slug": {
+                      "type": "string"
+                    },
                     "view": {
                       "anyOf": [
                         {
@@ -15950,16 +16211,35 @@
                                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                                           "format": "uuid"
                                         },
-                                        "key": {
-                                          "type": "string"
+                                        "number": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "ref": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
                                         },
                                         "projectId": {
                                           "type": "string",
                                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                                           "format": "uuid"
                                         },
-                                        "projectKey": {
-                                          "type": "string"
+                                        "projectSlug": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
                                         },
                                         "boardId": {
                                           "type": "string",
@@ -16025,10 +16305,12 @@
                                             }
                                           ]
                                         },
-                                        "parentKey": {
+                                        "parentNumber": {
                                           "anyOf": [
                                             {
-                                              "type": "string"
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
                                             },
                                             {
                                               "type": "null"
@@ -16106,9 +16388,10 @@
                                       },
                                       "required": [
                                         "id",
-                                        "key",
+                                        "number",
+                                        "ref",
                                         "projectId",
-                                        "projectKey",
+                                        "projectSlug",
                                         "boardId",
                                         "columnId",
                                         "columnCategory",
@@ -16119,7 +16402,7 @@
                                         "labels",
                                         "tags",
                                         "parentId",
-                                        "parentKey",
+                                        "parentNumber",
                                         "startAt",
                                         "dueAt",
                                         "estimate",
@@ -16283,7 +16566,7 @@
                       }
                     }
                   },
-                  "required": ["projectId", "view", "labels", "savedFilters"],
+                  "required": ["projectId", "slug", "view", "labels", "savedFilters"],
                   "additionalProperties": false
                 }
               }
@@ -16521,16 +16804,35 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                             "format": "uuid"
                           },
-                          "key": {
-                            "type": "string"
+                          "number": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "ref": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "projectId": {
                             "type": "string",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                             "format": "uuid"
                           },
-                          "projectKey": {
-                            "type": "string"
+                          "projectSlug": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "boardId": {
                             "type": "string",
@@ -16590,10 +16892,12 @@
                               }
                             ]
                           },
-                          "parentKey": {
+                          "parentNumber": {
                             "anyOf": [
                               {
-                                "type": "string"
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               },
                               {
                                 "type": "null"
@@ -16671,9 +16975,10 @@
                         },
                         "required": [
                           "id",
-                          "key",
+                          "number",
+                          "ref",
                           "projectId",
-                          "projectKey",
+                          "projectSlug",
                           "boardId",
                           "columnId",
                           "columnCategory",
@@ -16684,7 +16989,7 @@
                           "labels",
                           "tags",
                           "parentId",
-                          "parentKey",
+                          "parentNumber",
                           "startAt",
                           "dueAt",
                           "estimate",
@@ -16931,16 +17236,35 @@
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                               "format": "uuid"
                             },
-                            "key": {
-                              "type": "string"
+                            "number": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "ref": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "projectId": {
                               "type": "string",
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                               "format": "uuid"
                             },
-                            "projectKey": {
-                              "type": "string"
+                            "projectSlug": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "boardId": {
                               "type": "string",
@@ -17000,10 +17324,12 @@
                                 }
                               ]
                             },
-                            "parentKey": {
+                            "parentNumber": {
                               "anyOf": [
                                 {
-                                  "type": "string"
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
                                 },
                                 {
                                   "type": "null"
@@ -17081,9 +17407,10 @@
                           },
                           "required": [
                             "id",
-                            "key",
+                            "number",
+                            "ref",
                             "projectId",
-                            "projectKey",
+                            "projectSlug",
                             "boardId",
                             "columnId",
                             "columnCategory",
@@ -17094,7 +17421,7 @@
                             "labels",
                             "tags",
                             "parentId",
-                            "parentKey",
+                            "parentNumber",
                             "startAt",
                             "dueAt",
                             "estimate",
@@ -17400,16 +17727,35 @@
                                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                                   "format": "uuid"
                                 },
-                                "key": {
-                                  "type": "string"
+                                "number": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "ref": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 },
                                 "projectId": {
                                   "type": "string",
                                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                                   "format": "uuid"
                                 },
-                                "projectKey": {
-                                  "type": "string"
+                                "projectSlug": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 },
                                 "boardId": {
                                   "type": "string",
@@ -17469,10 +17815,12 @@
                                     }
                                   ]
                                 },
-                                "parentKey": {
+                                "parentNumber": {
                                   "anyOf": [
                                     {
-                                      "type": "string"
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
                                     },
                                     {
                                       "type": "null"
@@ -17550,9 +17898,10 @@
                               },
                               "required": [
                                 "id",
-                                "key",
+                                "number",
+                                "ref",
                                 "projectId",
-                                "projectKey",
+                                "projectSlug",
                                 "boardId",
                                 "columnId",
                                 "columnCategory",
@@ -17563,7 +17912,7 @@
                                 "labels",
                                 "tags",
                                 "parentId",
-                                "parentKey",
+                                "parentNumber",
                                 "startAt",
                                 "dueAt",
                                 "estimate",
@@ -17694,16 +18043,35 @@
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                         "format": "uuid"
                       },
-                      "key": {
-                        "type": "string"
+                      "number": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "ref": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "projectId": {
                         "type": "string",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                         "format": "uuid"
                       },
-                      "projectKey": {
-                        "type": "string"
+                      "projectSlug": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "boardId": {
                         "type": "string",
@@ -17763,10 +18131,12 @@
                           }
                         ]
                       },
-                      "parentKey": {
+                      "parentNumber": {
                         "anyOf": [
                           {
-                            "type": "string"
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           },
                           {
                             "type": "null"
@@ -17844,9 +18214,10 @@
                     },
                     "required": [
                       "id",
-                      "key",
+                      "number",
+                      "ref",
                       "projectId",
-                      "projectKey",
+                      "projectSlug",
                       "boardId",
                       "columnId",
                       "columnCategory",
@@ -17857,7 +18228,7 @@
                       "labels",
                       "tags",
                       "parentId",
-                      "parentKey",
+                      "parentNumber",
                       "startAt",
                       "dueAt",
                       "estimate",
@@ -17978,16 +18349,35 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "ref": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "projectId": {
                       "type": "string",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "projectKey": {
-                      "type": "string"
+                    "projectSlug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "boardId": {
                       "type": "string",
@@ -18047,10 +18437,12 @@
                         }
                       ]
                     },
-                    "parentKey": {
+                    "parentNumber": {
                       "anyOf": [
                         {
-                          "type": "string"
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         },
                         {
                           "type": "null"
@@ -18176,14 +18568,44 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                             "format": "uuid"
                           },
-                          "key": {
-                            "type": "string"
+                          "number": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "projectSlug": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "ref": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "title": {
                             "type": "string"
                           }
                         },
-                        "required": ["kind", "direction", "targetId", "key", "title"],
+                        "required": [
+                          "kind",
+                          "direction",
+                          "targetId",
+                          "number",
+                          "projectSlug",
+                          "ref",
+                          "title"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -18340,9 +18762,10 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "number",
+                    "ref",
                     "projectId",
-                    "projectKey",
+                    "projectSlug",
                     "boardId",
                     "columnId",
                     "columnCategory",
@@ -18353,7 +18776,7 @@
                     "labels",
                     "tags",
                     "parentId",
-                    "parentKey",
+                    "parentNumber",
                     "startAt",
                     "dueAt",
                     "estimate",
@@ -18491,16 +18914,35 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "ref": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "projectId": {
                       "type": "string",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "projectKey": {
-                      "type": "string"
+                    "projectSlug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "boardId": {
                       "type": "string",
@@ -18560,10 +19002,12 @@
                         }
                       ]
                     },
-                    "parentKey": {
+                    "parentNumber": {
                       "anyOf": [
                         {
-                          "type": "string"
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         },
                         {
                           "type": "null"
@@ -18641,9 +19085,10 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "number",
+                    "ref",
                     "projectId",
-                    "projectKey",
+                    "projectSlug",
                     "boardId",
                     "columnId",
                     "columnCategory",
@@ -18654,7 +19099,7 @@
                     "labels",
                     "tags",
                     "parentId",
-                    "parentKey",
+                    "parentNumber",
                     "startAt",
                     "dueAt",
                     "estimate",
@@ -18887,16 +19332,35 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "ref": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "projectId": {
                       "type": "string",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "projectKey": {
-                      "type": "string"
+                    "projectSlug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "boardId": {
                       "type": "string",
@@ -18956,10 +19420,12 @@
                         }
                       ]
                     },
-                    "parentKey": {
+                    "parentNumber": {
                       "anyOf": [
                         {
-                          "type": "string"
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         },
                         {
                           "type": "null"
@@ -19085,14 +19551,44 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                             "format": "uuid"
                           },
-                          "key": {
-                            "type": "string"
+                          "number": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "projectSlug": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "ref": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "title": {
                             "type": "string"
                           }
                         },
-                        "required": ["kind", "direction", "targetId", "key", "title"],
+                        "required": [
+                          "kind",
+                          "direction",
+                          "targetId",
+                          "number",
+                          "projectSlug",
+                          "ref",
+                          "title"
+                        ],
                         "additionalProperties": false
                       }
                     },
@@ -19249,9 +19745,10 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "number",
+                    "ref",
                     "projectId",
-                    "projectKey",
+                    "projectSlug",
                     "boardId",
                     "columnId",
                     "columnCategory",
@@ -19262,7 +19759,7 @@
                     "labels",
                     "tags",
                     "parentId",
-                    "parentKey",
+                    "parentNumber",
                     "startAt",
                     "dueAt",
                     "estimate",
@@ -19392,16 +19889,35 @@
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                         "format": "uuid"
                       },
-                      "key": {
-                        "type": "string"
+                      "number": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "ref": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "projectId": {
                         "type": "string",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                         "format": "uuid"
                       },
-                      "projectKey": {
-                        "type": "string"
+                      "projectSlug": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "boardId": {
                         "type": "string",
@@ -19461,10 +19977,12 @@
                           }
                         ]
                       },
-                      "parentKey": {
+                      "parentNumber": {
                         "anyOf": [
                           {
-                            "type": "string"
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           },
                           {
                             "type": "null"
@@ -19542,9 +20060,10 @@
                     },
                     "required": [
                       "id",
-                      "key",
+                      "number",
+                      "ref",
                       "projectId",
-                      "projectKey",
+                      "projectSlug",
                       "boardId",
                       "columnId",
                       "columnCategory",
@@ -19555,7 +20074,7 @@
                       "labels",
                       "tags",
                       "parentId",
-                      "parentKey",
+                      "parentNumber",
                       "startAt",
                       "dueAt",
                       "estimate",
@@ -19688,16 +20207,35 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "ref": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "projectId": {
                       "type": "string",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "projectKey": {
-                      "type": "string"
+                    "projectSlug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "boardId": {
                       "type": "string",
@@ -19757,10 +20295,12 @@
                         }
                       ]
                     },
-                    "parentKey": {
+                    "parentNumber": {
                       "anyOf": [
                         {
-                          "type": "string"
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         },
                         {
                           "type": "null"
@@ -19838,9 +20378,10 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "number",
+                    "ref",
                     "projectId",
-                    "projectKey",
+                    "projectSlug",
                     "boardId",
                     "columnId",
                     "columnCategory",
@@ -19851,7 +20392,7 @@
                     "labels",
                     "tags",
                     "parentId",
-                    "parentKey",
+                    "parentNumber",
                     "startAt",
                     "dueAt",
                     "estimate",
@@ -20089,16 +20630,35 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "key": {
-                      "type": "string"
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "ref": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "projectId": {
                       "type": "string",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
                       "format": "uuid"
                     },
-                    "projectKey": {
-                      "type": "string"
+                    "projectSlug": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "boardId": {
                       "type": "string",
@@ -20158,10 +20718,12 @@
                         }
                       ]
                     },
-                    "parentKey": {
+                    "parentNumber": {
                       "anyOf": [
                         {
-                          "type": "string"
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         },
                         {
                           "type": "null"
@@ -20239,9 +20801,10 @@
                   },
                   "required": [
                     "id",
-                    "key",
+                    "number",
+                    "ref",
                     "projectId",
-                    "projectKey",
+                    "projectSlug",
                     "boardId",
                     "columnId",
                     "columnCategory",
@@ -20252,7 +20815,7 @@
                     "labels",
                     "tags",
                     "parentId",
-                    "parentKey",
+                    "parentNumber",
                     "startAt",
                     "dueAt",
                     "estimate",
@@ -35020,10 +35583,10 @@
                       "href": {
                         "type": "string"
                       },
-                      "key": {
+                      "ref": {
                         "type": "string"
                       },
-                      "projectKey": {
+                      "projectSlug": {
                         "type": "string"
                       },
                       "number": {
@@ -35228,7 +35791,7 @@
                           "title": {
                             "type": "string"
                           },
-                          "projectKey": {
+                          "projectSlug": {
                             "anyOf": [
                               {
                                 "type": "string"
@@ -35264,7 +35827,7 @@
                           "targetId",
                           "anchor",
                           "title",
-                          "projectKey",
+                          "projectSlug",
                           "heading",
                           "content"
                         ],
@@ -35301,10 +35864,10 @@
                           "href": {
                             "type": "string"
                           },
-                          "key": {
+                          "ref": {
                             "type": "string"
                           },
-                          "projectKey": {
+                          "projectSlug": {
                             "type": "string"
                           },
                           "number": {
@@ -35520,7 +36083,7 @@
                             "href": {
                               "type": "string"
                             },
-                            "projectKey": {
+                            "projectSlug": {
                               "type": "string"
                             },
                             "number": {
@@ -49551,8 +50114,15 @@
                           "id": {
                             "type": "string"
                           },
-                          "key": {
-                            "type": "string"
+                          "ref": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "title": {
                             "type": "string"
@@ -49569,7 +50139,7 @@
                         },
                         "required": [
                           "id",
-                          "key",
+                          "ref",
                           "title",
                           "createdByMe",
                           "assignedToMe",
@@ -50018,7 +50588,7 @@
                           },
                           "url": {
                             "type": "string",
-                            "description": "Where the hit opens in the web app: the page of a task, doc, project or channel; a folder as the docs explorer showing it, /docs?folder=<id> in the space or /p/<key>/docs?folder=<id> in a project; a message's channel; a component's item at the page its component gives, under /x/<component id>/; a person as /dm/<id>; a workspace team as /admin/teams?team=<id> (left out for people who are not admins) (a project's team as its project settings); a file as /files/<id>, its preview served outside the app."
+                            "description": "Where the hit opens in the web app: the page of a task, doc, project or channel; a folder as the docs explorer showing it, /docs?folder=<id> in the space or /p/<slug>/docs?folder=<id> in a project; a message's channel; a component's item at the page its component gives, under /x/<component id>/; a person as /dm/<id>; a workspace team as /admin/teams?team=<id> (left out for people who are not admins) (a project's team as its project settings); a file as /files/<id>, its preview served outside the app."
                           },
                           "projectId": {
                             "anyOf": [
@@ -50151,6 +50721,16 @@
               "maxLength": 200
             },
             "required": false
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+              "format": "uuid"
+            },
+            "required": false
           }
         ],
         "security": [],
@@ -50205,7 +50785,7 @@
                       },
                       "url": {
                         "type": "string",
-                        "description": "Where the hit opens in the web app: the page of a task, doc, project or channel; a folder as the docs explorer showing it, /docs?folder=<id> in the space or /p/<key>/docs?folder=<id> in a project; a message's channel; a component's item at the page its component gives, under /x/<component id>/; a person as /dm/<id>; a workspace team as /admin/teams?team=<id> (left out for people who are not admins) (a project's team as its project settings); a file as /files/<id>, its preview served outside the app."
+                        "description": "Where the hit opens in the web app: the page of a task, doc, project or channel; a folder as the docs explorer showing it, /docs?folder=<id> in the space or /p/<slug>/docs?folder=<id> in a project; a message's channel; a component's item at the page its component gives, under /x/<component id>/; a person as /dm/<id>; a workspace team as /admin/teams?team=<id> (left out for people who are not admins) (a project's team as its project settings); a file as /files/<id>, its preview served outside the app."
                       },
                       "projectId": {
                         "anyOf": [
@@ -50367,7 +50947,7 @@
                           }
                         ]
                       },
-                      "projectKey": {
+                      "projectSlug": {
                         "anyOf": [
                           {
                             "type": "string"
@@ -50406,7 +50986,7 @@
                       "title",
                       "icon",
                       "projectId",
-                      "projectKey",
+                      "projectSlug",
                       "match",
                       "text",
                       "folderPath",
@@ -51154,7 +51734,7 @@
                           }
                         ]
                       },
-                      "projectKey": {
+                      "projectSlug": {
                         "anyOf": [
                           {
                             "type": "string"
@@ -51191,7 +51771,7 @@
                       "type",
                       "title",
                       "projectId",
-                      "projectKey",
+                      "projectSlug",
                       "number",
                       "tags",
                       "updatedAt"
@@ -57699,7 +58279,7 @@
                             "href": {
                               "type": "string"
                             },
-                            "projectKey": {
+                            "projectSlug": {
                               "type": "string"
                             },
                             "number": {
@@ -57943,10 +58523,10 @@
                               "href": {
                                 "type": "string"
                               },
-                              "key": {
+                              "ref": {
                                 "type": "string"
                               },
-                              "projectKey": {
+                              "projectSlug": {
                                 "type": "string"
                               },
                               "number": {
@@ -58119,7 +58699,7 @@
                       "sourceTitle": {
                         "type": "string"
                       },
-                      "projectKey": {
+                      "projectSlug": {
                         "anyOf": [
                           {
                             "type": "string"
@@ -58147,7 +58727,7 @@
                     "required": [
                       "sourceId",
                       "sourceTitle",
-                      "projectKey",
+                      "projectSlug",
                       "text",
                       "snippet",
                       "count",

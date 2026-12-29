@@ -149,8 +149,7 @@ beforeAll(async () => {
       values ('test:box', 'X', ${project.id}, ${project.id}, ${c.boardRestricted}) returning id`
     const [note] = await db`insert into entities (type, title, parent_id, project_id, restricted)
       values ('test:note', 'N', ${box.id}, ${project.id}, ${c.taskRestricted}) returning id`
-    const key = `P${nodes.length}`.replace(/\d/g, (d) => "ABCDEFGHIJ"[Number(d)]!)
-    await db`insert into projects (id, key, name, visibility) values (${project.id}, ${`X${key}`}, 'P', ${c.visibility})`
+    await db`insert into projects (id, slug, name, visibility) values (${project.id}, ${`p-${nodes.length}`}, 'P', ${c.visibility})`
     await db`insert into teams (id, name, slug, kind, project_id) values (${team.id}, 'T', ${`t-${nodes.length}`}, 'project', ${project.id})`
     await db`insert into team_members (team_id, user_id) values (${team.id}, ${people.teamMember.userId})`
     if (c.visibility === "workspace") {

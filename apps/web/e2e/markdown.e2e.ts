@@ -1,28 +1,27 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { api, randomProjectKey, taskNumber, unique } from "./helpers.ts"
+import { api, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 interface Board {
   readonly id: string
 }
 interface CreatedTask {
   readonly id: string
-  readonly key: string
+  readonly number: number
+  readonly ref: string
 }
 interface CreatedDoc {
   readonly id: string
 }
 
 const createProject = async (page: Page) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Markdown project"),
   })
-  return { key, id: project.id }
+  return { slug: project.slug, id: project.id }
 }
 
 /** Types Markdown the way a person does: line by line, Enter between lines. */
@@ -74,8 +73,8 @@ test("Markdown typed in a doc renders as formatting with a clickable link", asyn
     parentId: project.id,
     title: unique("Typed Markdown"),
   })
-  const boardPath = `/p/${project.key}/board`
-  await page.goto(`/p/${project.key}/docs/${doc.id}`)
+  const boardPath = `/p/${project.slug}/board`
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const editor = page.locator(".ProseMirror.rich-text").first()
   await expect(editor).toHaveAttribute("contenteditable", "true")
   await editor.click()
@@ -102,8 +101,8 @@ test("Markdown typed in a task description renders after saving", async ({ page 
   const task = await api<CreatedTask>(page.request, "POST", `/api/boards/${board.id}/tasks`, {
     title: unique("Task with Markdown"),
   })
-  const boardPath = `/p/${project.key}/board`
-  await page.goto(`/p/${project.key}/t/${taskNumber(task.key)}`)
+  const boardPath = `/p/${project.slug}/board`
+  await page.goto(`/p/${project.slug}/t/${task.number}`)
 
   // Opening the editor puts the caret in it; Cancel gives focus back to the button.
   const add = page.getByRole("button", { name: "Add a description…" })

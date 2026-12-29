@@ -29,6 +29,7 @@ import {
   UserId,
 } from "@audit/domain/ids"
 import { policyRequiresTwoFactor } from "@audit/domain/identity/schema"
+import { parseTaskRef } from "@audit/domain/projects/refs"
 import { isPrivileged } from "@audit/domain/permissions"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
@@ -49,6 +50,7 @@ import { linkUnlinkedMention, unlinkedMentions } from "../docs/unlinked.ts"
 import { IdentityReads } from "../identity/ports.ts"
 import { ProjectStore } from "../projects/ports.ts"
 import { boardFor, sidebarProjects } from "../projects/queries.ts"
+import { projectAt } from "../projects/slugs.ts"
 import { maskRichText, maskRichTexts } from "../references.ts"
 import { markdownDoc, storedRichDoc } from "../rich-text.ts"
 import { taskRows, toCards } from "../tasks/cards.ts"
@@ -120,7 +122,8 @@ const orNull = <A, E, R>(read: Effect.Effect<A, E, R>) =>
 
 const taskSummary = (card: {
   readonly id: string
-  readonly key: string
+  readonly ref: string | null
+  readonly number: number
   readonly title: string
   readonly projectId: string
   readonly boardId: string
@@ -132,7 +135,8 @@ const taskSummary = (card: {
   readonly updatedAt: Date
 }) => ({
   id: card.id,
-  key: card.key,
+  ref: card.ref,
+  number: card.number,
   title: card.title,
   projectId: card.projectId,
   boardId: card.boardId,
@@ -373,17 +377,17 @@ export const boardColumnsFor = (boardId: string) =>
         }))
   })
 
-/** A task by its key (`ENG-142`) among the projects the actor sees. */
-export const findTaskByKey = (key: string) =>
+/**
+ * A task by its ref (`engineering#142`, any case; an old slug of a project the actor may see
+ * leads there too) among the projects the actor sees.
+ */
+export const findTaskByRef = (ref: string) =>
   Effect.gen(function* () {
-    const match = /^([A-Za-z][A-Za-z0-9]*)-(\d+)$/.exec(key.trim())
-    if (match === null) return null
-    const projects = yield* sidebarProjects()
-    const project = projects.find(
-      (candidate) => candidate.key.toUpperCase() === match[1]!.toUpperCase(),
-    )
-    if (project === undefined) return null
-    const detail = yield* orNull(taskByNumber(project.id, Number(match[2])))
+    const parsed = parseTaskRef(ref.trim())
+    if (parsed === null) return null
+    const project = yield* orNull(projectAt(parsed.slug))
+    if (project === null) return null
+    const detail = yield* orNull(taskByNumber(project.projectId, parsed.number))
     return detail === null ? null : taskSummary(detail)
   })
 
@@ -742,8 +746,8 @@ export const listProjectsFor = Effect.gen(function* () {
     .filter((project) => !project.metadataOnly)
     .map((project) => ({
       id: project.id as string,
-      key: project.key as string,
-      name: project.name,
+      slug: project.slug as string,
+      name: project.name as string,
       archived: project.status === "archived",
       defaultBoardId: project.defaultBoardId as string | null,
     }))

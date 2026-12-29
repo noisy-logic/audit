@@ -72,10 +72,7 @@ const kinds = (received: ReadonlyArray<DomainEvent>, entityId: string) =>
 
 describe("realtime filtering", () => {
   test("deletions reach the subscribers who could see the entity, and only them", async () => {
-    const project = await runAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ key: "LIVE", name: "Live" }))
+    const project = await runAs(database, owner.actor)(createProject.execute({ name: "Live" }))
     const boardId = (await runAs(
       database,
       owner.actor,
@@ -89,7 +86,7 @@ describe("realtime filtering", () => {
     )(setDocRestricted.execute({ docId: secret, restricted: true }))
     const sentinel = await createPage("Sentinel page")
 
-    const watcher = await subscribe(member.actor, ["workspace", "project:LIVE"])
+    const watcher = await subscribe(member.actor, ["workspace", `project:${project.id}`])
     try {
       await runAs(database, owner.actor)(deleteTask.execute({ taskId: task.id as TaskId }))
       await runAs(database, owner.actor)(deleteDoc.execute({ docId: shared }))

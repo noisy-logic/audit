@@ -25,10 +25,6 @@ export const OWNER = {
 /** Unique suffix so repeated runs against a shared server never collide. */
 export const unique = (label: string) => `${label} ${Date.now().toString(36)}`
 
-/** Random project key of 2 to 6 capital letters, starting with `Q` to stay clear of demo keys. */
-export const randomProjectKey = () =>
-  `Q${Array.from({ length: 4 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join("")}`
-
 /** Calls the JSON API as the signed-in user of `request`'s context. Throws on a non-2xx status. */
 export const api = async <T>(
   request: APIRequestContext,
@@ -91,9 +87,6 @@ export const paragraph = (text: string) => ({
   type: "doc",
   content: [{ type: "paragraph", content: [{ type: "text", text }] }],
 })
-
-/** The `KEY-n` key of a task card, reduced to its number. */
-export const taskNumber = (key: string) => Number(key.slice(key.lastIndexOf("-") + 1))
 
 /** A ProseMirror document: one paragraph with a text lead-in and a single mention node. */
 export const mentionDoc = (mention: { id: string; type: string; label: string }) => ({

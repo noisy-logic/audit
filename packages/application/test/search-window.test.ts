@@ -21,7 +21,7 @@ beforeAll(async () => {
   const hidden = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "HIDE", name: "Hidden", visibility: "restricted" }))
+  )(createProject.execute({ name: "Hidden", visibility: "restricted" }))
   const hiddenBoard = (await runAs(
     database,
     owner.actor,
@@ -36,7 +36,7 @@ beforeAll(async () => {
   const open = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "OPEN", name: "Open", visibility: "workspace" }))
+  )(createProject.execute({ name: "Open", visibility: "workspace" }))
   const openBoard = (await runAs(
     database,
     owner.actor,

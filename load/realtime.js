@@ -38,7 +38,7 @@ export function rpcHold(data) {
   const channel = data.fixtures.channels[0]
   const entity = data.fixtures.docs[(__VU - 1) % data.fixtures.docs.length]
   const scope = `entity:${entity}`
-  const scopes = ["workspace", "inbox", "project:ENG", `channel:${channel}`]
+  const scopes = ["workspace", "inbox", `project:${data.fixtures.projectId}`, `channel:${channel}`]
   ws.connect(`${WS_BASE}/rpc`, { headers: jsonHeaders(cookie) }, (socket) => {
     let nextId = 1
     let tick = 0

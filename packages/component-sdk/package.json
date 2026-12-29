@@ -11,6 +11,7 @@
     "./manifest": "./src/manifest.ts",
     "./server": "./src/server.ts",
     "./build": "./src/build.ts",
+    "./refs": "./src/refs.ts",
     "./rules": "./src/rules.ts",
     "./shared": "./src/shared.ts",
     "./testing": "./src/testing.ts",

@@ -149,9 +149,9 @@ beforeAll(async () => {
   memberCookie = await signIn(origin, member.email)
   expect((await api.install(bundle, ownerCookie)).status).toBe(200)
 
-  openProject = (await as(owner)(createProject.execute({ key: "WIK", name: "Wiki" }))).id
+  openProject = (await as(owner)(createProject.execute({ name: "Wiki" }))).id
   hiddenProject = (
-    await as(owner)(createProject.execute({ key: "HID", name: "Hidden", visibility: "restricted" }))
+    await as(owner)(createProject.execute({ name: "Hidden", visibility: "restricted" }))
   ).id
   const board = (await as(owner)(defaultBoardId(openProject)))!
   boardId = board
@@ -272,13 +272,16 @@ test("docs.content masks what the person may not read; docs.edit refuses a stale
   expect(notes.text).toContain("Plain.")
   expect((await call(memberCookie, "GET", `/docs/${secretId}`)).ok).toBeNull()
   const edited = await call(memberCookie, "POST", `/docs/${notesId}`, {
-    markdown: "Now see [[Secret plan]] and [[WIK-1]].",
+    markdown: "Now see [[Secret plan]].",
     baseContentHash: notes.contentHash,
   })
   expect(edited.ok).toMatchObject({ id: notesId, title: "Notes" })
   const after = (await call(ownerCookie, "GET", `/docs/${notesId}`)).ok as { markdown: string }
-  // Mia cannot see the secret plan: her link to it stays unresolved; the task resolves.
-  expect(after.markdown).toContain("Ship it")
+  // Mia cannot see the secret plan: her link to it stays unresolved.
+  expect(after.markdown).toContain("Now see [[Secret plan]].")
+  const [link] = await db.superuser`
+    select 1 from "references" where source_id = ${notesId} and target_id = ${secretId}`
+  expect(link).toBeUndefined()
   const stale = await call(memberCookie, "POST", `/docs/${notesId}`, {
     markdown: "Again.",
     baseContentHash: notes.contentHash,
@@ -297,25 +300,20 @@ test("docs.content masks what the person may not read; docs.edit refuses a stale
 test("wikilinks resolve among what the person may read, in answers and in what is written", async () => {
   const resolved = (
     await call(memberCookie, "POST", "/resolve", {
-      markdown: `Read [[Notes]], not [[Secret plan]] nor [[Spoof]]<!--audit:doc:${secretId}-->; then [[WIK-1]], not [[HID-1]].`,
+      markdown: `Read [[Notes]], not [[Secret plan]] nor [[Spoof]]<!--audit:doc:${secretId}-->.`,
     })
   ).ok as string
   const links = targetsOf(resolved)
   expect(links["Notes"]).toBe(notesId)
   expect(links["Secret plan"]).toBeNull()
   expect(links["Spoof"]).toBeNull()
-  expect(links["Ship it"]).toBe(shipId)
-  expect(links["HID-1"]).toBeNull()
   expect(resolved).not.toContain(secretId)
-  expect(resolved).not.toContain(hiddenTaskId)
-  // The owner sees both.
-  const owners = (
-    await call(ownerCookie, "POST", "/resolve", { markdown: "[[Secret plan]] [[HID-1]]" })
-  ).ok as string
+  // The owner sees it.
+  const owners = (await call(ownerCookie, "POST", "/resolve", { markdown: "[[Secret plan]]" }))
+    .ok as string
   expect(owners).toContain(secretId)
-  expect(owners).toContain(hiddenTaskId)
   expect(
-    (await call(memberCookie, "POST", "/comment", { taskId: shipId, markdown: "See [[WIK-2]]" }))
+    (await call(memberCookie, "POST", "/comment", { taskId: shipId, markdown: "See [[wiki#2]]" }))
       .ok,
   ).toMatchObject({ id: expect.any(String) })
 })
@@ -454,7 +452,7 @@ test("docs.unlinkedMentions lists what names a doc unlinked; linkMention links i
 test("docs.comment comments for the person or the assistant, links resolved for them", async () => {
   const comment = (assistant: boolean) =>
     call(memberCookie, "POST", `/docs/${planId}/comment`, {
-      markdown: "See [[WIK-1]].",
+      markdown: "See [[wiki#1]].",
       quote: "Ship on",
       assistant,
     })

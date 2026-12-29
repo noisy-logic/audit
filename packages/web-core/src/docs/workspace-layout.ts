@@ -76,7 +76,7 @@ export const TREE_SORTS: ReadonlyArray<TreeOrder> = [
 
 export interface Bookmark {
   readonly id: DocId
-  readonly projectKey: string | null
+  readonly projectSlug: string | null
   readonly title: string
 }
 
@@ -151,10 +151,10 @@ export const parseLayout = (raw: string | null): WorkspaceLayout => {
             item !== null &&
             "id" in item &&
             "title" in item &&
-            "projectKey" in item &&
+            "projectSlug" in item &&
             typeof item.id === "string" &&
             typeof item.title === "string" &&
-            (typeof item.projectKey === "string" || item.projectKey === null),
+            (typeof item.projectSlug === "string" || item.projectSlug === null),
         )
       : [],
   }

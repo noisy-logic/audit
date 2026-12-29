@@ -166,7 +166,7 @@ describe("doc links and anchors", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "SECRET", name: "Secret", visibility: "restricted" }))
+    )(createProject.execute({ name: "Secret", visibility: "restricted" }))
     const boardId = (await runAs(
       database,
       owner.actor,

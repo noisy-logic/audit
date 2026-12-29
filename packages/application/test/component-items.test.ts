@@ -88,7 +88,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "COMP", name: "Components", visibility: "workspace" }))
+  )(createProject.execute({ name: "Components", visibility: "workspace" }))
   await runAs(
     database,
     system,
@@ -108,7 +108,7 @@ beforeAll(async () => {
                 id,
                 href: `/x/test/notes/${id}`,
                 title: `Note ${texts.get(id) ?? ""}`.trim(),
-                projectKey: null,
+                projectSlug: null,
                 number: null,
                 channelId: null,
                 startsAt: null,

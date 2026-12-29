@@ -43,9 +43,9 @@ const requireSettings = Effect.gen(function* () {
 const searchText = (source: IndexSource): string => {
   switch (source.kind) {
     case "task":
-      return taskSearchText(`${source.key}-${source.number}`, source.description)
+      return taskSearchText(source.number, source.description)
     case "project":
-      return projectSearchText(source.key, source.name)
+      return projectSearchText(source.slug, source.name)
     case "channel":
       return channelSearchText(source.name, source.topic)
     case "message":

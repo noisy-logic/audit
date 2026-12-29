@@ -9,6 +9,7 @@ import type { BoardId, ColumnId, LabelId, TaskId, UserId } from "@audit/domain/i
 import type { BoardView, ListTasksQuery, Priority, TaskCard } from "@audit/domain/tasks/schema"
 import { announce } from "../announce.ts"
 import { callApi } from "../api.ts"
+import { taskName } from "../entity-links.ts"
 import { errorKind } from "../errors.ts"
 import { fetchColumnPage, keys } from "../queries.ts"
 import { mutationOptions } from "../query.ts"
@@ -288,7 +289,7 @@ export const createTaskMutation = (queryClient: QueryClient, boardId: BoardId) =
       callApi((api) => api.tasks.create({ params: { boardId }, payload: { title, columnId } })),
     onSuccess: async (task) => {
       // Quick add keeps focus in its field: the new card appearing elsewhere needs saying.
-      announce(t`Added ${task.key}: ${task.title}`)
+      announce(t`Added ${taskName(task)}: ${task.title}`)
       await syncBoardCard(queryClient, boardId, task.id)
     },
     onError: () => {

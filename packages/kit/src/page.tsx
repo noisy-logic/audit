@@ -139,22 +139,18 @@ export const PageHeader = (props: PageHeaderProps) => {
 /** Pixels of a compact title kept in view however little room the row has. */
 const TITLE_KEEPS = 112
 
-/** `code`: a short id shown before the label ("ENG"), kept whole while a long label is cut. */
-export type Sibling = { id: string; label: string; code?: string; href: string }
-
 /**
- * A code and a name, the name in its own direction: a right-to-left name is cut at its own end,
- * not at the start the code's direction would give it.
+ * `keywords`: text the switcher's search finds it by without showing it, such as a project's slug
+ * (`engineering`); a search written as `engineering#34` or `engineering/Onboarding` finds the
+ * sibling whose keywords start with what comes before `#` or `/`.
  */
-const CodedName = (props: { code?: string; name: string }) => (
-  <>
-    <Show when={props.code}>
-      <span class="shrink-0">{props.code}</span>
-    </Show>
-    <span dir="auto" class="min-w-0 truncate">
-      {props.name}
-    </span>
-  </>
+export type Sibling = { id: string; label: string; keywords?: string; href: string }
+
+/** A name in its own direction: a right-to-left name is cut at its own end. */
+const Name = (props: { name: string }) => (
+  <span dir="auto" class="min-w-0 truncate">
+    {props.name}
+  </span>
 )
 
 export type BreadcrumbsProps = {
@@ -162,14 +158,17 @@ export type BreadcrumbsProps = {
   type: { label: string; href: string; icon?: Icon }
   /** The object, strong; omit on lists. */
   object?: string
-  /** The object's short id, before its name ("ENG"). */
-  objectCode?: string
   /** The object's own page, when `page` follows it. */
   objectHref?: string
   /** A view of the object ("Board"), after it; it is then the current page. */
   page?: string
   /** Other objects of the type, offered by the ⌃⌄ switcher. */
   siblings?: ReadonlyArray<Sibling>
+  /**
+   * Where the switcher's search leads beyond the siblings: a row offered first for what was typed
+   * (a task named `engineering#34`), or `undefined`.
+   */
+  jumpTo?: (query: string) => Sibling | undefined
   /** Names the switcher (defaults to "Switch <type>"). */
   switchLabel?: string
   starred?: boolean
@@ -211,20 +210,17 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
               current={props.page === undefined}
               href={props.page === undefined ? undefined : props.objectHref}
               class="flex min-w-0 gap-1 rounded-md px-1 font-medium text-fg-strong"
-              title={
-                props.objectCode === undefined
-                  ? props.object
-                  : `${props.objectCode} ${props.object ?? ""}`
-              }
+              title={props.object}
             >
-              <CodedName code={props.objectCode} name={props.object ?? ""} />
+              <Name name={props.object ?? ""} />
             </Base.Link>
             <Show when={props.siblings}>
               {(siblings) => (
                 <Switcher
                   label={props.switchLabel ?? strings.switchTo(props.type.label)}
                   siblings={siblings()}
-                  current={{ label: props.object ?? "", code: props.objectCode }}
+                  current={props.object ?? ""}
+                  jumpTo={props.jumpTo}
                 />
               )}
             </Show>
@@ -266,18 +262,25 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
 const Switcher = (props: {
   label: string
   siblings: ReadonlyArray<Sibling>
-  current: { label: string; code?: string }
+  current: string
+  jumpTo: ((query: string) => Sibling | undefined) | undefined
 }) => {
   const strings = useStrings()
   const [query, setQuery] = createSignal("")
   const shown = createMemo(() => {
-    const wanted = query().toLowerCase()
-    return props.siblings.filter((sibling) =>
-      `${sibling.code ?? ""} ${sibling.label}`.toLowerCase().includes(wanted),
+    const typed = query().trim()
+    const wanted = typed.toLowerCase()
+    // `engineering#34`, `engineering/Onboarding`: the sibling named before `#` or `/`.
+    const scope = /^([^\s#/]+)[#/]/.exec(wanted)?.[1]
+    const found = props.siblings.filter((sibling) =>
+      scope === undefined
+        ? `${sibling.label} ${sibling.keywords ?? ""}`.toLowerCase().includes(wanted)
+        : (sibling.keywords ?? sibling.label).toLowerCase().startsWith(scope),
     )
+    const jump = typed === "" ? undefined : props.jumpTo?.(typed)
+    return jump === undefined ? found : [jump, ...found]
   })
-  const isCurrent = (sibling: Sibling) =>
-    sibling.label === props.current.label && sibling.code === props.current.code
+  const isCurrent = (sibling: Sibling) => sibling.label === props.current
   const [open, setOpen] = createSignal(false)
   let list: HTMLUListElement | undefined
   // In the search: Enter opens the first project listed, Escape closes at once, typed text or
@@ -336,14 +339,11 @@ const Switcher = (props: {
               <a
                 href={sibling.href}
                 onClick={() => setOpen(false)}
-                aria-label={
-                  sibling.code === undefined ? undefined : `${sibling.code} ${sibling.label}`
-                }
                 class={cx(item, "hover:bg-tint aria-[current=page]:font-medium")}
                 aria-current={isCurrent(sibling) ? "page" : undefined}
               >
                 <span class="flex min-w-0 flex-1 gap-1">
-                  <CodedName code={sibling.code} name={sibling.label} />
+                  <Name name={sibling.label} />
                 </span>
                 {/* The project open now, marked by more than its spoken `aria-current`. */}
                 <Show when={isCurrent(sibling)}>

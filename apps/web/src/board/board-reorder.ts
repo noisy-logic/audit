@@ -33,7 +33,7 @@ export const createBoardReorder = (data: BoardData, selection: BoardSelection): 
     selected: selection.selected,
     columnName: (id) => data.column(id)?.name ?? "",
     columnSize: (id) => data.column(id)?.taskCount ?? 0,
-    taskKey: data.taskKey,
+    taskName: data.taskName,
     board: selection.board,
     drop: (ids, over: Over, mode) => {
       if (ids.length > 1) {
@@ -99,7 +99,7 @@ export const createBoardReorder = (data: BoardData, selection: BoardSelection): 
     if (!place(id, column, before, to === "bottom")) return
     const total = data.column(column)?.taskCount ?? lane.length
     const position = to === "top" ? 1 : to === "up" ? index : to === "down" ? index + 2 : total
-    announce(t`${data.taskKey(id)} is now at position ${position} of ${total}.`)
+    announce(t`${data.taskName(id)} is now at position ${position} of ${total}.`)
   }
 
   const menu = (id: string): MenuEntry => {
@@ -152,7 +152,7 @@ export const createBoardReorder = (data: BoardData, selection: BoardSelection): 
       .finally(() => ids.forEach((id) => moving.delete(id)))
     announce(
       ids.length === 1
-        ? t`Moved ${data.taskKey(ids[0] ?? "")} to ${name}.`
+        ? t`Moved ${data.taskName(ids[0] ?? "")} to ${name}.`
         : t`Moved ${ids.length} tasks to ${name}.`,
     )
     selection.focusCard(ids[0], "title", columnId)

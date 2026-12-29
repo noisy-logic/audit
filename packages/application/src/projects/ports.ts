@@ -23,7 +23,7 @@ import type { UniqueViolation } from "../shared/persistence.ts"
 /** A project row with its entity's version and timestamps; `deletedAt` set when soft-deleted. */
 export interface ProjectRecord {
   readonly id: ProjectId
-  readonly key: string
+  readonly slug: string
   readonly name: string
   readonly leadUserId: UserId | null
   readonly visibility: ProjectVisibility
@@ -118,7 +118,7 @@ export interface NewAccessGrant extends PrincipalMatch {
 
 export interface NewProject {
   readonly id: ProjectId
-  readonly key: string
+  readonly slug: string
   readonly name: string
   readonly leadUserId: UserId
   readonly visibility: ProjectVisibility
@@ -191,6 +191,13 @@ export interface LabelChanges {
 }
 
 export interface ProjectReadsShape {
+  /**
+   * The live project at `slug`, as its current slug or else as one of its aliases (`alias` true),
+   * whoever may see it; the caller checks that.
+   */
+  readonly findProjectBySlug: (
+    slug: string,
+  ) => Effect.Effect<{ readonly projectId: ProjectId; readonly alias: boolean } | undefined>
   /** These projects, soft-deleted ones included; unknown ids are absent. */
   readonly listProjects: (
     projectIds: ReadonlyArray<ProjectId>,
@@ -234,9 +241,9 @@ export interface ProjectReadsShape {
     viewer: Actor,
     boardIds: ReadonlyArray<BoardId>,
   ) => Effect.Effect<ReadonlyArray<ColumnTaskCount>>
-  /** Live projects the viewer can see, in key order. */
+  /** Live projects the viewer can see, in slug order. */
   readonly listVisibleProjectIds: (viewer: Actor) => Effect.Effect<ReadonlyArray<ProjectId>>
-  /** Every project, soft-deleted ones included, in key order. */
+  /** Every project, soft-deleted ones included, in slug order. */
   readonly listProjectIds: () => Effect.Effect<ReadonlyArray<ProjectId>>
   /** Live boards of the project the viewer can read, in position order. */
   readonly listBoardIds: (
@@ -259,7 +266,24 @@ export class ProjectReads extends Context.Service<ProjectReads, ProjectReadsShap
 ) {}
 
 export interface ProjectStoreShape {
-  /** Fails with `UniqueViolation` when the key is taken. */
+  /**
+   * Serialises slug choices until the transaction ends, so two projects never pick the same free
+   * slug at once.
+   */
+  readonly lockSlugs: Effect.Effect<void>
+  /**
+   * Slugs of projects other than `except` (soft-deleted ones included: they can be restored) that
+   * start with `head`.
+   */
+  readonly listSlugsStartingWith: (
+    head: string,
+    except: ProjectId | null,
+  ) => Effect.Effect<ReadonlyArray<string>>
+  readonly setSlug: (projectId: ProjectId, slug: string) => Effect.Effect<void>
+  /** Keeps `slug` leading to the project; an alias that already has it now leads here. */
+  readonly upsertAlias: (slug: string, projectId: ProjectId) => Effect.Effect<void>
+  readonly deleteAlias: (slug: string) => Effect.Effect<void>
+  /** Fails with `UniqueViolation` when the slug is taken. */
   readonly insertProject: (project: NewProject) => Effect.Effect<void, UniqueViolation>
   readonly updateProject: (projectId: ProjectId, changes: ProjectChanges) => Effect.Effect<void>
   readonly updateProjectStatus: (

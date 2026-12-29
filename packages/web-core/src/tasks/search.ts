@@ -1,5 +1,6 @@
 import { Result, Schema } from "effect"
 import { dueWindow, ListTasksQuery, type TaskCard } from "@audit/domain/tasks/schema"
+import { taskName } from "../entity-links.ts"
 
 /** Keys that hold plain strings; TanStack's default search parser turns "123" into a number. */
 const STRING_KEYS = ["assigneeId", "labelId", "tag", "dueAfter", "dueBefore", "text"] as const
@@ -99,7 +100,7 @@ export function matchesTaskQuery(task: TaskCard, query: ListTasksQuery): boolean
   if (
     text !== undefined &&
     !task.title.toLowerCase().includes(text) &&
-    !task.key.toLowerCase().includes(text)
+    !taskName(task).toLowerCase().includes(text)
   ) {
     return false
   }

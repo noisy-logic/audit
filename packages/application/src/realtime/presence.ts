@@ -10,7 +10,7 @@ import { EventBus } from "../shared/event-bus.ts"
 import { CurrentActor, actorUserId } from "@audit/domain/actor"
 import { Unauthorized } from "@audit/domain/errors"
 import type { PresenceState } from "@audit/domain/realtime"
-import type { EntityId, UserId } from "@audit/domain/ids"
+import type { EntityId, ProjectId, UserId } from "@audit/domain/ids"
 import { Context, Effect, Layer, PubSub, Stream } from "effect"
 import { RealtimeReads } from "./ports.ts"
 import { isAccessChange } from "./access-changes.ts"
@@ -67,9 +67,8 @@ export class Presence extends Context.Service<Presence, PresenceShape>()(
           const denied = new Unauthorized({ message: "No access to this scope" })
           if (scope === "workspace") return
           if (scope.startsWith("project:")) {
-            const key = scope.slice("project:".length)
-            const projectId = yield* reads.findProjectIdByKey(key)
-            if (projectId === undefined || !(yield* authz.can("project.read", projectId))) {
+            const projectId = scope.slice("project:".length) as ProjectId
+            if (!(yield* authz.can("project.read", projectId))) {
               return yield* denied
             }
             return

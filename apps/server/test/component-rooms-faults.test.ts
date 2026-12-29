@@ -285,9 +285,8 @@ describe("what the scenario found", () => {
   beforeAll(async () => {
     const added = await server.addMember("Mia")
     mia = { id: added.person.userId, cookie: added.cookie }
-    projectId = (
-      await json<{ id: string }>(await owner().post("/api/projects", { key: "FIX", name: "Fix" }))
-    ).id
+    projectId = (await json<{ id: string }>(await owner().post("/api/projects", { name: "Fix" })))
+      .id
     atlas = (
       await json<{ id: string }>(
         await owner().post("/api/components/rooms/rooms", { projectId, title: "Atlas", seats: 12 }),
@@ -336,7 +335,7 @@ describe("what the scenario found", () => {
       role: "editor",
     })
     const elsewhere = await json<{ id: string }>(
-      await owner().post("/api/projects", { key: "ELS", name: "Elsewhere" }),
+      await owner().post("/api/projects", { name: "Elsewhere" }),
     )
     await assignRole(server, {
       roleId: "rooms:booker",

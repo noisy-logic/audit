@@ -18,13 +18,13 @@ const linkChild = (href: string) => {
 describe("pane link target", () => {
   test("a doc link of the same scope names its doc, from anywhere inside the link", () => {
     expect(paneLinkTarget(linkChild(`/docs/${DOC}`), BASE, null)).toBe(DOC)
-    expect(paneLinkTarget(linkChild(`/p/OPS/docs/${DOC}`), BASE, "OPS")).toBe(DOC)
+    expect(paneLinkTarget(linkChild(`/p/ops/docs/${DOC}`), BASE, "ops")).toBe(DOC)
   })
 
   test("docs of another scope, other routes and other origins keep their default", () => {
-    expect(paneLinkTarget(linkChild(`/p/OPS/docs/${DOC}`), BASE, null)).toBeNull()
-    expect(paneLinkTarget(linkChild(`/docs/${DOC}`), BASE, "OPS")).toBeNull()
-    expect(paneLinkTarget(linkChild("/p/OPS/t/7"), BASE, "OPS")).toBeNull()
+    expect(paneLinkTarget(linkChild(`/p/ops/docs/${DOC}`), BASE, null)).toBeNull()
+    expect(paneLinkTarget(linkChild(`/docs/${DOC}`), BASE, "ops")).toBeNull()
+    expect(paneLinkTarget(linkChild("/p/ops/t/7"), BASE, "ops")).toBeNull()
     expect(paneLinkTarget(linkChild(`https://example.com/docs/${DOC}`), BASE, null)).toBeNull()
     expect(paneLinkTarget(document.createElement("span"), BASE, null)).toBeNull()
   })

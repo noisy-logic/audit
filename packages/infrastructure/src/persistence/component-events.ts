@@ -85,7 +85,7 @@ export const ComponentEventsLive = Layer.mergeAll(
                   db.execute(sql`
                     insert into component_events (event_id, component_id, type, item_id, event)
                     select uuidv7(), ${componentId}, 'ProjectChanged', p.id, jsonb_build_object(
-                      '_tag', 'ProjectChanged', 'kind', 'created', 'key', p.key,
+                      '_tag', 'ProjectChanged', 'kind', 'created',
                       'visibility', p.visibility, 'entityId', p.id, 'projectId', p.id,
                       'actorId', null, 'version', e.version)
                     from projects p join entities e on e.id = p.id

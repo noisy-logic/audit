@@ -125,7 +125,7 @@ test("a person's export holds their assistant data; deleting them erases it, als
   const project = await runAs(
     server.db,
     ana.person.actor,
-  )(createProject.execute({ key: "ANA", name: "Ana's project" }))
+  )(createProject.execute({ name: "Ana's project" }))
   expect(
     await json(
       await server.fetch("PUT", `${BASE}/projects/${project.id}/digest`, ana.cookie, {

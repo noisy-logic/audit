@@ -67,8 +67,8 @@ export const TaggedItem = Schema.Struct({
   type: Schema.Literals(["doc", "task"]),
   title: Schema.String,
   projectId: Schema.NullOr(ProjectId),
-  /** The project's key, for the item's URL; `null` for a space doc. */
-  projectKey: Schema.NullOr(Schema.String),
+  /** The project's slug, for the item's URL; `null` for a space doc. */
+  projectSlug: Schema.NullOr(Schema.String),
   /** The task's number; `null` for a doc. */
   number: Schema.NullOr(Schema.Int),
   /** Every tag the item carries under the tag asked for. */

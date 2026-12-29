@@ -19,7 +19,7 @@ export type Column<Row> = {
   /** Width class of the column (`w-32`); the title column takes the rest by default. */
   width?: string
   /**
-   * `key`: an object key (`WEB-128`) in its own narrow column, muted and tabular, before the
+   * `key`: an object key (`web#128`) in its own narrow column, muted and tabular, before the
    * title. The first other column is the title: the object's name, linking to it.
    */
   kind?: "key"

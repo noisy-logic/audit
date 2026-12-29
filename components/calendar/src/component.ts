@@ -52,7 +52,8 @@ export const createCalendarServer = (options: CalendarOptions = {}): ComponentSe
           event.actorId === null ? null : await host.projects.get(event.actorId, event.entityId)
         await calendar.provisionProject(
           event.entityId,
-          project?.name ?? event.data.key,
+          // A catch-up names nobody who may see the project, so not its name either.
+          project?.name ?? "Calendar",
           event.actorId,
         )
       },

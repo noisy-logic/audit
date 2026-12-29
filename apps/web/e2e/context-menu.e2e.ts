@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test"
-import { api, randomProjectKey, unique } from "./helpers.ts"
+import { api, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
 }
 interface Board {
   readonly id: string
@@ -15,9 +15,7 @@ interface CreatedTask {
 
 /** A fresh project with its first board and one task in the first column (Backlog). */
 const projectWithTask = async (page: Page, title: string) => {
-  const key = randomProjectKey()
   const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key,
     name: unique("Menu project"),
   })
   const boards = await api<ReadonlyArray<Board>>(
@@ -28,13 +26,13 @@ const projectWithTask = async (page: Page, title: string) => {
   const board = boards[0]
   if (board === undefined) throw new Error("project has no board")
   await api<CreatedTask>(page.request, "POST", `/api/boards/${board.id}/tasks`, { title })
-  return { key }
+  return { slug: project.slug }
 }
 
 test("right-clicking a task moves it through Move to, and the move persists", async ({ page }) => {
   const title = unique("Menu task")
-  const { key } = await projectWithTask(page, title)
-  await page.goto(`/p/${key}/board`)
+  const { slug } = await projectWithTask(page, title)
+  await page.goto(`/p/${slug}/board`)
 
   const backlog = page.getByRole("region", { name: "Backlog", exact: true })
   const inProgress = page.getByRole("region", { name: "In progress", exact: true })
@@ -59,8 +57,8 @@ test("right-clicking a task moves it through Move to, and the move persists", as
 })
 
 test("right-clicking empty board background shows no menu", async ({ page }) => {
-  const { key } = await projectWithTask(page, unique("Background task"))
-  await page.goto(`/p/${key}/board`)
+  const { slug } = await projectWithTask(page, unique("Background task"))
+  await page.goto(`/p/${slug}/board`)
   await expect(page.getByRole("region", { name: "Backlog", exact: true })).toBeVisible()
 
   // The bottom-right corner of the main area is board background, clear of the sidebar rail.
@@ -74,8 +72,8 @@ test("Shift+F10 opens the task menu from the keyboard and Escape returns focus t
   page,
 }) => {
   const title = unique("Keyboard task")
-  const { key } = await projectWithTask(page, title)
-  await page.goto(`/p/${key}/board`)
+  const { slug } = await projectWithTask(page, title)
+  await page.goto(`/p/${slug}/board`)
 
   const card = page
     .getByRole("region", { name: "Backlog", exact: true })

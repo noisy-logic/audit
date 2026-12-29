@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test"
-import { OWNER_STATE, api, enableCalendar, randomProjectKey, unique } from "./helpers.ts"
+import { OWNER_STATE, api, enableCalendar, unique } from "./helpers.ts"
 
 /** Every main route of the signed-in app. `{project}`, `{channel}` and `{doc}` are filled from fixtures. */
 const ROUTES: ReadonlyArray<string> = [
@@ -39,9 +39,9 @@ const MOBILE_ROUTES: ReadonlyArray<string> = ["/", "/inbox", "/chat", "/docs", "
 
 const BLOCKING_IMPACTS: ReadonlyArray<string> = ["serious", "critical"]
 
-const fixtures: { projectId: string; projectKey: string; channelId: string; docId: string } = {
+const fixtures: { projectId: string; projectSlug: string; channelId: string; docId: string } = {
   projectId: "",
-  projectKey: "",
+  projectSlug: "",
   channelId: "",
   docId: "",
 }
@@ -50,12 +50,16 @@ test.beforeAll(async ({ browser }) => {
   const context = await browser.newContext({ storageState: OWNER_STATE })
   try {
     await enableCalendar(context.request)
-    fixtures.projectKey = randomProjectKey()
-    const project = await api<{ id: string }>(context.request, "POST", "/api/projects", {
-      key: fixtures.projectKey,
-      name: unique("A11y project"),
-    })
+    const project = await api<{ id: string; slug: string }>(
+      context.request,
+      "POST",
+      "/api/projects",
+      {
+        name: unique("A11y project"),
+      },
+    )
     fixtures.projectId = project.id
+    fixtures.projectSlug = project.slug
     const channel = await api<{ id: string }>(context.request, "POST", "/api/chat/channels", {
       name: unique("a11y room").toLowerCase().replaceAll(" ", "-"),
       kind: "public",
@@ -73,7 +77,7 @@ test.beforeAll(async ({ browser }) => {
 
 const pathFor = (route: string) =>
   route
-    .replace("{project}", fixtures.projectKey)
+    .replace("{project}", fixtures.projectSlug)
     .replace("{channel}", fixtures.channelId)
     .replace("{doc}", fixtures.docId)
 

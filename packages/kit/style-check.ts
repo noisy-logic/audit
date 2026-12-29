@@ -24,8 +24,9 @@ const PALETTE =
 const COLOUR_PREFIX =
   "bg|text|border(?:-[xytblrse])?|ring|inset-ring|outline|fill|stroke|from|via|to|divide|decoration|accent|caret|placeholder|shadow"
 const PALETTE_COLOUR = new RegExp(`^(?:${COLOUR_PREFIX})-(?:${PALETTE})(?:-\\d+)?(?:\\/\\d+)?$`)
+/** A hex colour, never a task's ref (`web#131`, whose `#` follows its project's address). */
 const RAW_COLOUR =
-  /#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i
+  /(?<![\p{L}\p{N}_-])#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/iu
 const NAMED_COLOUR = new RegExp(
   `(?:^|[\\s:,(])(?:${PALETTE}|grey|silver|maroon|navy|olive|aqua|lightgray|darkgray)(?=$|[\\s;,)])`,
   "i",

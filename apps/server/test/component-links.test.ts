@@ -256,7 +256,7 @@ beforeAll(async () => {
   const project = await runAs(
     db,
     owner.actor,
-  )(projects.createProject.execute({ key: "ENG", name: "Engineering" }))
+  )(projects.createProject.execute({ name: "Engineering" }))
   projectId = project.id
   boardId = project.defaultBoardId!
   channelId = (

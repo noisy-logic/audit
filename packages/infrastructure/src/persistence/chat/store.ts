@@ -49,6 +49,36 @@ export const ChannelStoreLive = Layer.effect(
           .values({ ...channel })
           .pipe(Effect.asVoid, Effect.catch(uniqueViolation)),
 
+      listPublicChannelNamesStartingWith: (head) =>
+        db
+          .select({ name: channels.name })
+          .from(channels)
+          .where(
+            and(
+              eq(channels.kind, "public"),
+              isNull(channels.projectId),
+              sql`starts_with(${channels.name}, ${head})`,
+            ),
+          )
+          .pipe(
+            Effect.map((rows) => rows.map((row) => row.name)),
+            Effect.orDie,
+          ),
+
+      findProjectChannel: (projectId) =>
+        db
+          .select({ id: channels.id, name: channels.name, topic: channels.topic })
+          .from(channels)
+          .where(and(eq(channels.projectId, projectId), eq(channels.kind, "public")))
+          .orderBy(asc(channels.id))
+          .limit(1)
+          .pipe(
+            Effect.map(([row]) =>
+              row === undefined ? undefined : { ...row, id: row.id as ChannelId },
+            ),
+            Effect.orDie,
+          ),
+
       updateChannel: (channelId, changes) =>
         db
           .update(channels)

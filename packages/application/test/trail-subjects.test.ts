@@ -88,7 +88,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "TRAIL", name: "Trail", visibility: "restricted" }))
+  )(createProject.execute({ name: "Trail", visibility: "restricted" }))
   projectId = project.id as ProjectId
   boardId = (await runAs(database, owner.actor)(defaultBoardId(projectId)))!
 }, 60_000)
@@ -270,7 +270,7 @@ describe("task changes name their subject", () => {
         entityType: "comment",
         projectId,
         diff: null,
-        details: { taskKey: task.key, edited: true, resolved: true },
+        details: { number: task.number, edited: true, resolved: true },
       },
     ])
     const deleted = await trailOf(deleteComment.execute({ commentId: comment.id }))
@@ -281,7 +281,7 @@ describe("task changes name their subject", () => {
         entityType: "comment",
         projectId,
         diff: null,
-        details: { taskKey: task.key },
+        details: { number: task.number },
       },
     ])
   })

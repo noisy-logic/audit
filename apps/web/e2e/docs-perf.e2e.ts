@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { OWNER_STATE, api, randomProjectKey, unique } from "./helpers.ts"
+import { OWNER_STATE, api, unique } from "./helpers.ts"
 
 // A shared CI machine has slow minutes: the budget holds when one of three tries meets it.
 test.describe.configure({ retries: 2 })
@@ -57,9 +57,7 @@ const typingLatency = async (page: Page, text: string) => {
 
 test("typing in a 5,000-word doc stays fast", async ({ page }) => {
   test.setTimeout(180_000)
-  const key = randomProjectKey()
-  const project = await api<{ id: string }>(page.request, "POST", "/api/projects", {
-    key,
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
     name: unique("Perf project"),
   })
   const doc = await api<CreatedDoc>(page.request, "POST", "/api/docs/import", {
@@ -67,7 +65,7 @@ test("typing in a 5,000-word doc stays fast", async ({ page }) => {
     title: unique("Long doc"),
     markdown: words(5000),
   })
-  await page.goto(`/p/${key}/docs/${doc.id}`)
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   const editor = page.locator(".ProseMirror").first()
   await expect(editor).toHaveAttribute("contenteditable", "true", {
     timeout: 30_000,
@@ -87,9 +85,7 @@ test("typing in a 5,000-word doc stays fast", async ({ page }) => {
 
 test("a doc opens quickly in a project with 1,000 docs", async ({ page }) => {
   test.setTimeout(300_000)
-  const key = randomProjectKey()
-  const project = await api<{ id: string }>(page.request, "POST", "/api/projects", {
-    key,
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
     name: unique("Big project"),
   })
   const created: CreatedDoc[] = []
@@ -106,7 +102,7 @@ test("a doc opens quickly in a project with 1,000 docs", async ({ page }) => {
   }
   const first = created[0]
   if (first === undefined) throw new Error("no docs")
-  await page.goto(`/p/${key}/docs/${first.id}`)
+  await page.goto(`/p/${project.slug}/docs/${first.id}`)
   await expect(page.locator(".ProseMirror").first()).toHaveAttribute("contenteditable", "true", {
     timeout: 30_000,
   })
@@ -116,7 +112,7 @@ test("a doc opens quickly in a project with 1,000 docs", async ({ page }) => {
     const target = created[at]
     if (target === undefined) continue
     const started = Date.now()
-    await page.goto(`/p/${key}/docs/${target.id}`)
+    await page.goto(`/p/${project.slug}/docs/${target.id}`)
     await expect(page.locator(".ProseMirror").first()).toHaveAttribute("contenteditable", "true", {
       timeout: 30_000,
     })

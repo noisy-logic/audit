@@ -55,7 +55,7 @@ import {
 import { Effect, Layer } from "effect"
 import { Db } from "../../database.ts"
 import { rolesOnEntities } from "../access.ts"
-import { visibilityCondition } from "../authz.ts"
+import { projectSlugFor, visibilityCondition } from "../authz.ts"
 import { carriesTags } from "../tags.ts"
 import { commentColumns, toComment } from "./comments.ts"
 
@@ -115,14 +115,17 @@ const filterConditions = (filter: TaskRowFilter) => {
 const named = <Id extends string>(rows: ReadonlyArray<{ id: string; name: string }>) =>
   rows.map((row): NamedRow<Id> => ({ id: row.id as Id, name: row.name }))
 
-/** Card columns of a task row; the description is left out, being large. */
-const taskFields = {
+/**
+ * Card columns of a task row as `viewer` reads it; the description is left out, being large. The
+ * project's slug only for who may see the project: a task or board shared alone names no project.
+ */
+const taskFields = (viewer: Actor) => ({
   id: tasks.id,
   boardId: tasks.boardId,
   columnId: tasks.columnId,
   columnCategory: boardColumns.category,
   projectId: tasks.projectId,
-  projectKey: projects.key,
+  projectSlug: projectSlugFor(viewer, sql`${projects.id}`, sql`${projects.slug}`),
   number: tasks.number,
   title: entities.title,
   priority: tasks.priority,
@@ -136,7 +139,7 @@ const taskFields = {
   restricted: entities.restricted,
   version: entities.version,
   updatedAt: entities.updatedAt,
-}
+})
 
 interface TaskFieldsRow {
   readonly id: string
@@ -144,7 +147,7 @@ interface TaskFieldsRow {
   readonly columnId: string
   readonly columnCategory: string
   readonly projectId: string
-  readonly projectKey: string
+  readonly projectSlug: string | null
   readonly number: number
   readonly title: string
   readonly priority: string
@@ -166,7 +169,7 @@ const toTaskRow = (row: TaskFieldsRow): TaskRow => ({
   columnId: row.columnId as ColumnId,
   columnCategory: row.columnCategory as ColumnCategory,
   projectId: row.projectId as ProjectId,
-  projectKey: row.projectKey,
+  projectSlug: row.projectSlug,
   number: row.number,
   title: row.title,
   priority: row.priority as Priority,
@@ -277,7 +280,7 @@ export const TaskReadsLive = Layer.effect(
 
     const listTasks = (viewer: Actor, filter: TaskRowFilter) =>
       db
-        .select(taskFields)
+        .select(taskFields(viewer))
         .from(tasks)
         .innerJoin(entities, eq(entities.id, tasks.id))
         .innerJoin(boardColumns, eq(boardColumns.id, tasks.columnId))
@@ -294,7 +297,7 @@ export const TaskReadsLive = Layer.effect(
       listTaskPage: (viewer, filter, page) =>
         db
           .select({
-            ...taskFields,
+            ...taskFields(viewer),
             sortValue: page.sort === "position" ? sql<null>`null` : sortSpecs[page.sort].text,
           })
           .from(tasks)

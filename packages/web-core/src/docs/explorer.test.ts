@@ -257,7 +257,7 @@ describe("folder paths", () => {
     title,
     icon: null,
     projectId: null,
-    projectKey: null,
+    projectSlug: null,
     match: "title",
     text: title,
     folderPath,
@@ -289,11 +289,11 @@ describe("folder paths", () => {
           { id: hidden, title: null },
           { id: work, title: "Work" },
         ],
-        "OPS",
+        "ops",
       ),
     ).toEqual([
       { id: hidden, label: "…", href: null },
-      { id: work, label: "Work", href: `/p/OPS/docs?folder=${work}` },
+      { id: work, label: "Work", href: `/p/ops/docs?folder=${work}` },
     ])
   })
 

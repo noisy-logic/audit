@@ -27,7 +27,7 @@ const tones = {
 } as const
 
 export const taskColumns: ReadonlyArray<Column<Task>> = [
-  { id: "key", header: "Key", kind: "key", sortable: true, cell: (task) => task.key },
+  { id: "ref", header: "Ref", kind: "key", sortable: true, cell: (task) => task.ref },
   {
     id: "title",
     header: "Task",
@@ -84,7 +84,7 @@ export const sortTasks = (rows: ReadonlyArray<Task>, sort: Sort) => {
 const menu = (task: Task): ReadonlyArray<MenuEntry> => [
   { label: "Edit", icon: Pencil, onSelect: () => {} },
   { type: "separator" },
-  { label: `Delete ${task.key}`, icon: Trash, danger: true, onSelect: () => {} },
+  { label: `Delete ${task.ref}`, icon: Trash, danger: true, onSelect: () => {} },
 ]
 
 export const Data = () => {
@@ -111,7 +111,7 @@ export const Data = () => {
           columns={taskColumns}
           rows={rows()}
           rowId={(task) => task.id}
-          rowLabel={(task) => task.key}
+          rowLabel={(task) => task.ref}
           sort={sort()}
           onSortChange={setSort}
           selected={selected()}
@@ -125,7 +125,7 @@ export const Data = () => {
           columns={taskColumns}
           rows={tasks.slice(6, 10)}
           rowId={(task) => task.id}
-          rowLabel={(task) => task.key}
+          rowLabel={(task) => task.ref}
           compact
           phone="stack"
           rowMenu={menu}
@@ -138,7 +138,7 @@ export const Data = () => {
             columns={taskColumns.slice(0, 3)}
             rows={undefined}
             rowId={(task) => task.id}
-            rowLabel={(task) => task.key}
+            rowLabel={(task) => task.ref}
           />
         </LayerCard>
         <LayerCard title="Table: empty" flush>
@@ -147,7 +147,7 @@ export const Data = () => {
             columns={taskColumns.slice(0, 3)}
             rows={[]}
             rowId={(task) => task.id}
-            rowLabel={(task) => task.key}
+            rowLabel={(task) => task.ref}
             empty={
               <EmptyState
                 size="sm"
@@ -256,7 +256,7 @@ export const Data = () => {
               Move the pricing table to the new grid
             </p>
             <p class="mt-1 flex items-center gap-2 text-sm text-fg-subtle">
-              <span class="font-mono">WEB-128</span>
+              <span class="font-mono">web#128</span>
               <Badge tone="info">In progress</Badge>
             </p>
           </Card>

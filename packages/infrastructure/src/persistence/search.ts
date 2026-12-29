@@ -32,7 +32,7 @@ import { and, asc, desc, eq, gt, isNull, type SQL, sql } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
 import { Effect, Layer } from "effect"
 import { Db } from "../database.ts"
-import { visibilityCondition } from "./authz.ts"
+import { projectSlugFor, visibilityCondition } from "./authz.ts"
 import { folderTitles } from "./docs.ts"
 import { carriesTags } from "./tags.ts"
 
@@ -74,7 +74,7 @@ interface SwitchRow {
   readonly title: string
   readonly icon: string | null
   readonly project_id: string | null
-  readonly project_key: string | null
+  readonly project_slug: string | null
   readonly match: "title" | "alias" | "heading"
   readonly text: string
   readonly folder_path: ReadonlyArray<string | null>
@@ -185,19 +185,17 @@ export const SearchStoreLive = Layer.effect(
               return db
                 .select({
                   id: tasks.id,
-                  key: projects.key,
                   number: tasks.number,
                   description: tasks.description,
                 })
                 .from(tasks)
-                .innerJoin(projects, eq(projects.id, tasks.projectId))
                 .where(after(tasks.id))
                 .orderBy(asc(tasks.id))
                 .limit(limit)
                 .pipe(Effect.map((rows) => rows.map((row) => ({ kind, ...row }))))
             case "project":
               return db
-                .select({ id: projects.id, key: projects.key, name: projects.name })
+                .select({ id: projects.id, slug: projects.slug, name: projects.name })
                 .from(projects)
                 .where(after(projects.id))
                 .orderBy(asc(projects.id))
@@ -382,34 +380,65 @@ export const SearchReadsLive = Layer.effect(
           where ri.user_id = ${userId} and m.deleted_at is null and ${visibilityCondition(viewer, sql`m.id`)}
           order by ri.viewed_at desc
           limit ${limit}`),
-      listTaskKeyHits: (viewer, q, limit) =>
+      findTaskHit: (viewer, projectId, number) =>
         hits(sql`
         select ${hitColumns(sql`''`)}
-        from entities m
-        join tasks t on t.id = m.id
-        join projects p on p.id = t.project_id
-        where m.deleted_at is null and ${visibilityCondition(viewer, sql`m.id`)}
-          and (p.key || '-' || t.number) ilike ${`${likeEscape(q)}%`}
-        order by t.number
-        limit ${limit}`),
-      listTitleHits: (viewer, q, limit) => {
+        from tasks t
+        join entities m on m.id = t.id
+        where t.project_id = ${projectId} and t.number = ${number}
+          and m.deleted_at is null and ${visibilityCondition(viewer, sql`m.id`)}`).pipe(
+          Effect.map((rows) => rows[0]),
+        ),
+      listTaskNumberHits: (viewer, projectId, digits, limit) => {
+        // Numbers starting with `digits` are ranges of the (project, number) index: 3, 30-39,
+        // 300-399… up to nine digits.
+        const ranges: Array<SQL> = []
+        const start = Number(digits)
+        const widths = digits === "" ? 0 : 10 - digits.length
+        for (let more = 0, width = 1; more < widths; more++, width *= 10) {
+          ranges.push(sql`t.number between ${start * width} and ${(start + 1) * width - 1}`)
+        }
+        return hits(sql`
+        select ${hitColumns(sql`''`)}
+        from tasks t
+        join entities m on m.id = t.id
+        where t.project_id = ${projectId}
+          ${ranges.length === 0 ? sql`` : sql`and (${sql.join(ranges, sql` or `)})`}
+          and m.deleted_at is null and ${visibilityCondition(viewer, sql`m.id`)}
+        order by ${digits === "" ? sql`t.number desc` : sql`t.number <> ${Number(digits)}, t.number`}
+        limit ${limit}`)
+      },
+      listTitleHits: (viewer, q, limit, within) => {
         const prefix = `${likeEscape(q)}%`
         const contains = `%${likeEscape(q)}%`
+        const scope =
+          within === null
+            ? sql``
+            : sql`and m.project_id = ${within.projectId} ${
+                within.types === undefined
+                  ? sql``
+                  : sql`and m.type in (${sql.join(
+                      within.types.map((type) => sql`${type}`),
+                      sql`, `,
+                    )})`
+              }`
         return hits(sql`
         select ${hitColumns(sql`''`)}
         from entities m
-        where m.deleted_at is null and m.type = any(${searchableTypes})
+        where m.deleted_at is null and m.type = any(${searchableTypes}) ${scope}
           and ${visibilityCondition(viewer, sql`m.id`)}
           and (m.title ilike ${contains} or m.title % ${q})
         order by (m.title ilike ${prefix}) desc, similarity(m.title, ${q}) desc, m.title
         limit ${limit}`)
       },
-      listDocSwitchHits: (viewer, q, limit, tags) => {
+      listDocSwitchHits: (viewer, q, limit, tags, projectId) => {
         const prefix = `${likeEscape(q)}%`
         const contains = `%${likeEscape(q)}%`
         // The letters of the query in order, anything between them: "dlnt" finds "Daily notes".
         const fuzzy = `%${[...q.replace(/\s+/g, "")].map(likeEscape).join("%")}%`
-        const tagged = tags.length === 0 ? sql`true` : carriesTags(sql`d.id`, tags)
+        // Tags, and the project a query named first, keep only some docs.
+        const tagged = sql`${tags.length === 0 ? sql`true` : carriesTags(sql`d.id`, tags)}
+          and ${projectId === null ? sql`true` : sql`d.project_id = ${projectId}`}`
         // Without a query (a `tag:` search alone) every tagged doc matches by its title.
         const searching = q === "" ? sql`false` : sql`true`
         return db
@@ -437,7 +466,8 @@ export const SearchReadsLive = Layer.effect(
             where e.deleted_at is null and ${searching} and ${tagged}
               and d.content_text ilike ${contains} and h.text ilike ${contains}
           )
-          select c.id as doc_id, e.title, d.icon, d.project_id, p.key as project_key,
+          select c.id as doc_id, e.title, d.icon, d.project_id,
+            ${projectSlugFor(viewer, sql`p.id`, sql`p.slug`)} as project_slug,
             c.match, c.text, e.updated_at,
             ${folderTitles(viewer, sql`c.id`, sql`null`)} as folder_path
           from candidates c
@@ -461,7 +491,7 @@ export const SearchReadsLive = Layer.effect(
                 title: row.title,
                 icon: row.icon,
                 projectId: row.project_id,
-                projectKey: row.project_key,
+                projectSlug: row.project_slug,
                 match: row.match,
                 text: row.text,
                 folderPath: row.folder_path,

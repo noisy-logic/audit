@@ -8,7 +8,7 @@ import type { ActionGroup, EntityAction, TargetOf } from "./types.ts"
 
 /** A view a feature adds to every project (`registerWebFeature`, `projectViews`). */
 export interface ProjectView {
-  /** The action's id, and the path under the project: `/p/<key>/<id>`. */
+  /** The action's id, and the path under the project: `/p/<slug>/<id>`. */
   readonly id: string
   /** Translated when called. */
   readonly label: () => string
@@ -36,9 +36,11 @@ export const projectActions = (
   const { queryClient } = context
   const { project } = target
   const projectId = project.id as ProjectId
-  const key = project.key
+  // Someone who may only know the project exists sees no name and no address, and acts on neither.
+  const { name, slug } = project
+  if (name === null || slug === null) return []
   const archived = project.status === "archived"
-  const href = `/p/${key}/board`
+  const href = `/p/${slug}/board`
   const invalidate = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: keys.projects }),
@@ -67,7 +69,7 @@ export const projectActions = (
             confirm: archived
               ? undefined
               : {
-                  title: t`Archive “${project.name}”?`,
+                  title: t`Archive “${name}”?`,
                   description: t`The project becomes read-only.`,
                   confirmLabel: t`Archive`,
                 },
@@ -92,10 +94,10 @@ export const projectActions = (
             icon: "trash-2",
             variant: "destructive",
             confirm: {
-              title: t`Delete “${project.name}”?`,
+              title: t`Delete “${name}”?`,
               description: t`The project and its tasks and docs are removed.`,
               confirmLabel: t`Delete`,
-              typeToConfirm: key,
+              typeToConfirm: name,
             },
             // `onDeleted` runs in the request: the refetched project list drops this project's
             // row (and its menu) before the caches are refreshed.
@@ -103,7 +105,7 @@ export const projectActions = (
               runAction(
                 async () => {
                   await callApi((api) =>
-                    api.projects.delete({ params: { projectId }, payload: { confirm: key } }),
+                    api.projects.delete({ params: { projectId }, payload: { confirm: name } }),
                   )
                   done(t`Project deleted`)
                   target.onDeleted?.()
@@ -114,7 +116,7 @@ export const projectActions = (
         ]
 
   const view = (id: string, label: string): EntityAction => {
-    const page = `/p/${key}/${id}`
+    const page = `/p/${slug}/${id}`
     return { id, label, href: page, run: () => go(context, page) }
   }
   const views: Array<EntityAction> = [

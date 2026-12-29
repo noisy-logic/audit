@@ -85,7 +85,7 @@ const sortValue = (card: TaskCard, sort: string): number | null => {
     case "updatedAt":
       return card.updatedAt.getTime()
     default:
-      return Number(card.key.slice(card.key.lastIndexOf("-") + 1))
+      return card.number
   }
 }
 
@@ -96,7 +96,7 @@ beforeAll(async () => {
   const project = await runAs(
     database,
     owner.actor,
-  )(createProject.execute({ key: "PAGE", name: "Paging", visibility: "workspace" }))
+  )(createProject.execute({ name: "Paging", visibility: "workspace" }))
   projectId = project.id as ProjectId
   boardId = (await runAs(database, owner.actor)(defaultBoardId(projectId)))!
   const board = await runAs(database, owner.actor)(loadBoard(boardId))
@@ -300,7 +300,7 @@ describe("board column paging", () => {
     const other = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "OTHR", name: "Other", visibility: "workspace" }))
+    )(createProject.execute({ name: "Other", visibility: "workspace" }))
     const otherBoard = (await runAs(database, owner.actor)(defaultBoardId(other.id as ProjectId)))!
     const exit = await exitAs(database, owner.actor)(boardColumnTasks(otherBoard, todoColumnId, {}))
     expect(failureTag(exit)).toBe("NotFound")

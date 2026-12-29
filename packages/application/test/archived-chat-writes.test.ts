@@ -71,10 +71,7 @@ afterAll(() => database.drop())
 
 describe("archived projects and channels reject chat writes", () => {
   test("no chat write goes through in an archived project's channel", async () => {
-    const project = await runAs(
-      database,
-      owner.actor,
-    )(createProject.execute({ key: "ICED", name: "Iced" }))
+    const project = await runAs(database, owner.actor)(createProject.execute({ name: "Iced" }))
     const rows = await database.superuser`select id from channels where project_id = ${project.id}`
     const channelId = rows[0]?.id as ChannelId
     const { messageId, pinnedId } = await seed(channelId)

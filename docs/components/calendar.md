@@ -39,9 +39,9 @@ The parts of [`audit-component.json`](manifest.md) worth reading:
   calendar, also those made while it was off, and it announces `event.changed` and
   `calendar.changed`.
 - `contributes.jobs`: `reminder`, one job per upcoming reminder.
-- `contributes.aliases`: `/ical/:file` (the feed) and `/calendar`, `/p/:key/calendar` (its pages
-  from before it was a component, which now lead to `/x/calendar/`). An alias answers only while
-  the component runs.
+- `contributes.aliases`: `/ical/:file` (the feed) and `/calendar`, `/p/:slug/calendar` (its pages
+  from before it was a component, `:slug` being the project's address, which now lead to
+  `/x/calendar/`). An alias answers only while the component runs.
 - `contributes.personalData` and `sessionlessAccess`: attendee rows and sent reminders go with
   their person; the feed token is a way in without a session, so core deletes it when the person
   signs out everywhere or loses their account, also while the calendar is off.
@@ -99,7 +99,7 @@ ISO 8601 text, and a refusal is `{ "error": { "code", "message", "field"? } }`:
 | `POST`  | `/feed`                                   | A new feed address, shown once                          |
 | `POST`  | `/feed/disable`                           | No feed address                                         |
 
-Its public paths: `GET /ical/<token>.ics` (the feed), and `/calendar` and `/p/<key>/calendar`,
+Its public paths: `GET /ical/<token>.ics` (the feed), and `/calendar` and `/p/<address>/calendar`,
 which lead to `/x/calendar/` with the event, day and project they named.
 
 ## The browser half

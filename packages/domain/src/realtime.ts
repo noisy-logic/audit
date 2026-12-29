@@ -7,12 +7,12 @@ import { DomainEvent } from "./events.ts"
 import { EntityId, UserId } from "./ids.ts"
 
 /**
- * Subscription scopes: `workspace` (members, teams, settings), `project:<KEY>`, `channel:<id>`,
+ * Subscription scopes: `workspace` (members, teams, settings), `project:<project id>`, `channel:<id>`,
  * `entity:<id>` and `inbox` (the subscriber's notifications).
  */
 export const Scope = Schema.String.check(
   Schema.isPattern(
-    /^(workspace|inbox|project:[A-Z]{2,6}|channel:[0-9a-f-]{36}|entity:[0-9a-f-]{36})$/,
+    /^(workspace|inbox|project:[0-9a-f-]{36}|channel:[0-9a-f-]{36}|entity:[0-9a-f-]{36})$/,
   ),
 )
 

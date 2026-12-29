@@ -33,7 +33,7 @@ export interface PreloadTable {
 }
 
 /**
- * The URL segments of a route file (`_app.p.$key.board` → `p`, `$key`, `board`): `_`-prefixed
+ * The URL segments of a route file (`_app.p.$slug.board` → `p`, `$slug`, `board`): `_`-prefixed
  * names are layouts without a segment, `index` is the parent's own address.
  */
 export const routeSegments = (file: string): ReadonlyArray<string> =>

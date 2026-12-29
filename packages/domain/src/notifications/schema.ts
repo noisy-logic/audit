@@ -72,6 +72,10 @@ export const Notification = Schema.Struct({
    */
   entityId: Schema.NullOr(EntityId),
   actorId: Schema.NullOr(UserId),
+  /**
+   * What the notification is about. A task's holds its `projectId`, `number` and `title`; the read
+   * adds `ref` (`engineering#34`, by the project's current name) when the reader may see the project.
+   */
   payload: Schema.Record(Schema.String, Schema.Unknown),
   groupKey: Schema.String,
   readAt: Schema.NullOr(Schema.Date),

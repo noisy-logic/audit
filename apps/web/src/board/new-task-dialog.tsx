@@ -8,6 +8,7 @@ import { Field, Input } from "@audit/kit/field"
 import { Select } from "@audit/kit/select"
 import { announce } from "@audit/web-core/announce"
 import { callApi } from "@audit/web-core/api"
+import { taskName } from "@audit/web-core/entity-links"
 import { formatLongDay } from "@audit/web-core/format"
 import { i18n } from "@audit/web-core/i18n"
 import { fromDayString } from "@audit/web-core/tasks/dates"
@@ -101,7 +102,7 @@ export const NewTaskDialog = (props: {
           },
         }),
       )
-      announce(t`Added ${task.key}: ${task.title}`)
+      announce(t`Added ${taskName(task)}: ${task.title}`)
       clear()
       await queryClient.invalidateQueries({ queryKey: ["board", props.boardId, "view"] })
       props.onOpenChange(false)

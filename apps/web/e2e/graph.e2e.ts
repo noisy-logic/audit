@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { OWNER_STATE, api, randomProjectKey, unique } from "./helpers.ts"
+import { OWNER_STATE, api, unique } from "./helpers.ts"
 import { requireWebGL2 } from "./support/webgl.ts"
 
 test.use({ storageState: OWNER_STATE })
@@ -102,21 +102,19 @@ test("the local graph follows its panel's size and gives a node's menu from the 
 })
 
 test("the project graph lists the project's docs and filters by type", async ({ page }) => {
-  const key = randomProjectKey()
-  const project = await api<{ id: string }>(page.request, "POST", "/api/projects", {
-    key,
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
     name: unique("Graph project"),
   })
   const first = await createDoc(page, project.id, unique("Project graph one"))
   await importDoc(page, project.id, unique("Project graph two"), `Links [[${first.title}]].`)
 
-  await page.goto(`/p/${key}/board`)
+  await page.goto(`/p/${project.slug}/board`)
   await requireWebGL2(page)
   await page
     .getByRole("navigation", { name: "Project views" })
     .getByRole("link", { name: "Graph" })
     .click()
-  await expect(page).toHaveURL(new RegExp(`/p/${key}/graph`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/graph`))
   const graph = page.getByRole("application", { name: /^Graph of / })
   await expect(graph).toHaveAttribute("data-node-count", "2")
   await expect(graph).toHaveAttribute("data-edge-count", "1")

@@ -108,13 +108,13 @@ export const optional = (
 export const leaveHref = (
   parentId: EntityId,
   tree: ExplorerTree | undefined,
-  projectKey: string | null,
+  projectSlug: string | null,
 ) =>
   tree?.items.get(parentId)?.kind === "folder"
-    ? folderHref(parentId, projectKey)
-    : projectKey === null
+    ? folderHref(parentId, projectSlug)
+    : projectSlug === null
       ? "/docs"
-      : `/p/${projectKey}/docs`
+      : `/p/${projectSlug}/docs`
 
 export const docActions = (
   context: ActionContext,
@@ -124,8 +124,8 @@ export const docActions = (
   const { queryClient } = context
   const { doc } = target
   const selfId = doc.id as DocId
-  const projectKey = target.projectKey ?? null
-  const href = docHref(doc.id, projectKey)
+  const projectSlug = target.projectSlug ?? null
+  const href = docHref(doc.id, projectSlug)
   const tree = data.tree.data === undefined ? undefined : explorerTree(data.tree.data)
 
   const role = data.detail.data?.myRole
@@ -136,7 +136,7 @@ export const docActions = (
     mutate(queryClient, deleteItemsMutation(queryClient), [
       { kind: "doc", id: selfId, version: doc.version },
     ])
-    if (openIsDeleted) go(context, leaveHref(doc.parentId, tree, projectKey))
+    if (openIsDeleted) go(context, leaveHref(doc.parentId, tree, projectSlug))
   }
 
   const title = doc.title || t`Untitled`

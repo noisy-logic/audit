@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test"
-import { OWNER_STATE, api, randomProjectKey, unique } from "./helpers.ts"
+import { OWNER_STATE, api, unique } from "./helpers.ts"
 
 interface ProjectDetail {
   readonly id: string
-  readonly key: string
+  readonly slug: string
   readonly name: string
 }
 
@@ -16,7 +16,6 @@ const sidebarWidth = async (page: Page) => {
 
 const createProject = (page: Page, label: string) =>
   api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    key: randomProjectKey(),
     name: unique(label),
   })
 
@@ -31,7 +30,7 @@ const view = (page: Page, name: string) => page.getByRole("navigation", { name, 
 
 test("Ctrl+\\ collapses the sidebar to icons and the state survives a reload", async ({ page }) => {
   const project = await createProject(page, "Rail project")
-  await page.goto(`/p/${project.key}/board`)
+  await page.goto(`/p/${project.slug}/board`)
   const board = view(page, "Project views").getByRole("link", { name: "Board", exact: true })
   await expect(board).toBeVisible()
 
@@ -78,10 +77,10 @@ test("the sidebar width set with the keyboard survives a reload", async ({ page 
 
 test("the breadcrumb on a project board names the project and Board", async ({ page }) => {
   const project = await createProject(page, "Shell project")
-  await page.goto(`/p/${project.key}/board`)
+  await page.goto(`/p/${project.slug}/board`)
 
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
-  await expect(crumbs).toContainText(project.key)
+  await expect(crumbs).toContainText(project.name)
   await expect(crumbs).toContainText("Board")
 })
 
@@ -94,7 +93,7 @@ test("opening a project slides to its view; Back returns to the workspace page",
 
   // Pinned projects lead the projects listed under Projects.
   await view(page, "Workspace").getByRole("link", { name: project.name }).click()
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/board$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/board$`))
   const projectViews = view(page, "Project views")
   await expect(projectViews.getByRole("link", { name: "Board", exact: true })).toHaveAttribute(
     "aria-current",
@@ -111,14 +110,14 @@ test("opening a project slides to its view; Back returns to the workspace page",
 
   // Browser Back returns to the project, and its view with it.
   await page.goBack()
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/board$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/board$`))
   await expect(view(page, "Project views")).toBeVisible()
 })
 
 test("a reload keeps the view of every section", async ({ page }) => {
   const project = await createProject(page, "Reload project")
   const cases: ReadonlyArray<readonly [string, string, string]> = [
-    [`/p/${project.key}/board`, "Project views", "Board"],
+    [`/p/${project.slug}/board`, "Project views", "Board"],
     ["/projects", "Workspace", "Projects"],
   ]
   for (const [path, name, current] of cases) {
@@ -133,15 +132,15 @@ test("a reload keeps the view of every section", async ({ page }) => {
 test("the breadcrumb switcher moves to another project on the same page", async ({ page }) => {
   const first = await createProject(page, "Switch from")
   const second = await createProject(page, "Switch to")
-  await page.goto(`/p/${first.key}/board`)
+  await page.goto(`/p/${first.slug}/board`)
 
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
   await crumbs.getByRole("button", { name: "Switch project" }).click()
   // The switcher lists the projects as links, filtered by what is typed.
-  await page.getByRole("link", { name: new RegExp(`^${second.key} `) }).click()
+  await page.getByRole("link", { name: second.name, exact: true }).click()
 
-  await expect(page).toHaveURL(new RegExp(`/p/${second.key}/board$`))
-  await expect(crumbs).toContainText(second.key)
+  await expect(page).toHaveURL(new RegExp(`/p/${second.slug}/board$`))
+  await expect(crumbs).toContainText(second.name)
   await expect(view(page, "Project views").getByRole("link", { name: "Board" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -165,7 +164,7 @@ test("every page change moves focus to the new page's heading and announces it b
   // The same page for another project is another page.
   const crumbs = page.getByRole("navigation", { name: "Breadcrumb", exact: true })
   await crumbs.getByRole("button", { name: "Switch project" }).click()
-  await page.getByRole("link", { name: new RegExp(`^${second.key} `) }).click()
+  await page.getByRole("link", { name: second.name, exact: true }).click()
   await expect(heading(`${second.name} board`)).toBeFocused()
   await expect(announcer).toHaveText(`${second.name} board`)
 
@@ -177,7 +176,7 @@ test("every page change moves focus to the new page's heading and announces it b
 
 test("/ opens search and g then p goes to Projects, but not while typing", async ({ page }) => {
   const project = await createProject(page, "Keys project")
-  await page.goto(`/p/${project.key}/board`)
+  await page.goto(`/p/${project.slug}/board`)
   await expect(view(page, "Project views")).toBeVisible()
 
   await page.locator("body").press("/")
@@ -185,7 +184,7 @@ test("/ opens search and g then p goes to Projects, but not while typing", async
   await expect(search).toBeFocused()
   await page.keyboard.type("g p")
   await expect(search).toHaveValue("g p")
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/board$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/board$`))
   await page.keyboard.press("Escape")
   await expect(search).toBeHidden()
 
@@ -230,7 +229,7 @@ test("Enter in the palette opens the first result, even when results come slowly
   // Typed at a normal pace and Enter pressed at once, before the results are back.
   await search.pressSequentially(title, { delay: 40 })
   await page.keyboard.press("Enter")
-  await expect(page).toHaveURL(new RegExp(`/p/${project.key}/t/\\d+$`))
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/t/\\d+$`))
   // The title is the task page's editable heading.
   await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(title)
 })
@@ -250,13 +249,13 @@ test.describe("mobile shell", () => {
     await expect(drawer).toBeVisible()
     await drawer.getByRole("link", { name: project.name }).click()
 
-    await expect(page).toHaveURL(new RegExp(`/p/${project.key}/board$`))
+    await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/board$`))
     await expect(drawer).toBeHidden()
   })
 
   test("in a project the drawer opens on the project's views", async ({ page }) => {
     const project = await createProject(page, "Phone project")
-    await page.goto(`/p/${project.key}/board`)
+    await page.goto(`/p/${project.slug}/board`)
     // Phones show Back and the object's name instead of the full breadcrumb.
     await expect(page.getByRole("link", { name: "Back to Projects" })).toBeVisible()
 
@@ -329,7 +328,7 @@ test("the projects page, a board and the sidebar hold still while they load, fir
     })
   }
   try {
-    for (const path of ["/projects", `/p/${project.key}/board`]) {
+    for (const path of ["/projects", `/p/${project.slug}/board`]) {
       expect
         .soft(await shifted(() => target.goto(path)), `first load of ${path}`)
         .toBeLessThan(0.01)
@@ -345,7 +344,7 @@ test("a toolbar gives up its search's width before it wraps, and Filter holds st
 }) => {
   const project = await createProject(page, "Toolbar")
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(`/p/${project.key}/board`)
+  await page.goto(`/p/${project.slug}/board`)
   const search = page.getByRole("searchbox", { name: "Search this board" })
   await search.fill("retry")
   // The views' button says so once the search is in the address; nothing moves after.

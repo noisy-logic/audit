@@ -5,19 +5,9 @@ import {
   movesHighlight,
   openProjectFirst,
   preferredRow,
-  taskKeyQuery,
 } from "./match.ts"
 
 describe("palette matching", () => {
-  test("a task written as its project's key and number is searched by its key", () => {
-    const keys = ["ENG", "FIN"]
-    expect(taskKeyQuery("eng 40", keys)).toBe("ENG-40")
-    expect(taskKeyQuery(" Eng40 ", keys)).toBe("ENG-40")
-    expect(taskKeyQuery("fin-7", keys)).toBe("FIN-7")
-    expect(taskKeyQuery("ops 40", keys)).toBe("ops 40")
-    expect(taskKeyQuery("eng retry", keys)).toBe("eng retry")
-  })
-
   test("the open project's hits come first, each part in the search's order", () => {
     const hits = [
       { id: 1, projectId: "fin" },

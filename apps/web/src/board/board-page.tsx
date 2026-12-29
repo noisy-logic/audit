@@ -4,6 +4,7 @@ import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { Breadcrumbs } from "@audit/kit/page"
 import { page } from "@audit/kit/recipes.ts"
 import { errorKind } from "@audit/web-core/errors"
+import { projectSwitcher } from "@audit/web-core/project-path"
 import { projectsQuery } from "@audit/web-core/queries"
 import { pinnedProjects, setPinned } from "@audit/web-core/sidebar"
 import { t } from "@lingui/core/macro"
@@ -13,7 +14,7 @@ import Columns3 from "lucide-solid/icons/columns-3"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
-import { createSignal, Show, Suspense, type Accessor } from "solid-js"
+import { createMemo, createSignal, Show, Suspense, type Accessor } from "solid-js"
 import { fromStore, useOnline } from "../lib/reactive.ts"
 import { projectRights, ProjectSkeleton, useProject } from "../projects/project-context.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
@@ -42,7 +43,7 @@ export const BoardPage = (props: BoardPageProps) => {
   const project = useProject()
   // With a task open, the tab names it, so two tabs of one board can be told apart.
   const [openTitle, setOpenTitle] = createSignal<string>()
-  usePageTitle(() => openTitle() ?? t`${project().name} board`)
+  usePageTitle(() => openTitle() ?? t`${project().name!} board`)
   return (
     <Show
       when={project().defaultBoardId}
@@ -111,6 +112,7 @@ const BoardScreen = (
   })
 
   const projects = useQuery(() => projectsQuery)
+  const switcher = createMemo(() => projectSwitcher(projects.data ?? [], props.project.slug))
   const pinned = fromStore(pinnedProjects)
   usePaletteCommands(() => [
     ...(editable()
@@ -134,18 +136,11 @@ const BoardScreen = (
       <Breadcrumbs
         label={t`Breadcrumb`}
         type={{ label: t`Projects`, href: "/projects", icon: FolderKanban }}
-        object={props.project.name}
-        objectCode={props.project.key}
-        objectHref={`/p/${props.project.key}/board`}
+        object={props.project.name!}
+        objectHref={`/p/${props.project.slug!}/board`}
         page={t`Board`}
-        siblings={(projects.data ?? [])
-          .filter((candidate) => !candidate.metadataOnly && candidate.status !== "deleted")
-          .map((candidate) => ({
-            id: candidate.id,
-            label: candidate.name,
-            code: candidate.key,
-            href: `/p/${candidate.key}/board`,
-          }))}
+        siblings={switcher().siblings}
+        jumpTo={switcher().jumpTo}
         switchLabel={t`Switch project`}
         starred={pinned().includes(props.project.id)}
         onStarredChange={(next) => setPinned(props.project.id, next)}
@@ -164,7 +159,12 @@ const BoardScreen = (
         />
       </Show>
     ),
-    phone: { title: props.project.name, back: { label: t`Projects`, href: "/projects" } },
+    phone: {
+      get title() {
+        return props.project.name!
+      },
+      back: { label: t`Projects`, href: "/projects" },
+    },
   })
 
   return (

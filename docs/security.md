@@ -105,10 +105,19 @@ target checked against their own access when it is shown. An embed of something 
 see answers exactly like one of a missing or deleted target (**Restricted item**), without the
 title stored in the document.
 
-Project keys (such as `OPS` in `OPS-42`) are workspace identifiers, unique across the workspace, not
-secrets. Creating a project or a channel with a taken key is refused, so a member can learn that a
-restricted project with a given key exists by guessing it. The project's name, content and members
-stay hidden. Don't put confidential information in a project key.
+A project's address (its slug, such as `engineering` in `/p/engineering` and `engineering#42`) is
+made from its name, so it says what the name says. Only people who may see the project get its
+name or slug, in any answer: lists and single items, search, references, embeds, mentions, the
+graph, tags, notifications, live events, exports, the component SDK and errors. Someone who may
+read a doc, a task or a board of a restricted project without seeing the project itself sees
+**Private project** and `#42` instead, and opens the item by its id (`/docs/<id>`, `/t/<id>`). An
+old address of a renamed project leads only people who may see it; for anyone else it answers like
+an unknown address.
+
+Addresses are unique in the workspace, and creating a project never says that a hidden one has the
+name. It takes the next free number instead (`engineering-2`), which hints that some project,
+perhaps one you cannot see, already gives that address. Its name, content and members stay hidden.
+Don't put confidential information in a project's name if that hint matters.
 
 ## Authentication
 

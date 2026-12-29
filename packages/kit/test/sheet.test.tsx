@@ -10,16 +10,16 @@ describe("SidePanel", () => {
     const [open, setOpen] = createSignal(false)
     const { screen, user } = render(() => (
       <>
-        <Button onClick={() => setOpen(true)}>Open WEB-128</Button>
-        <SidePanel open={open()} onOpenChange={setOpen} title="WEB-128">
+        <Button onClick={() => setOpen(true)}>Open web#128</Button>
+        <SidePanel open={open()} onOpenChange={setOpen} title="web#128">
           <p>Details</p>
         </SidePanel>
       </>
     ))
-    const opener = screen.getByRole("button", { name: "Open WEB-128" })
+    const opener = screen.getByRole("button", { name: "Open web#128" })
     await user.click(opener)
     await settle()
-    const panel = screen.getByRole("dialog", { name: "WEB-128" })
+    const panel = screen.getByRole("dialog", { name: "web#128" })
     expect(panel.getAttribute("aria-modal")).toBeNull()
     await user.keyboard("{Escape}")
     await settle()
@@ -41,13 +41,13 @@ describe("SidePanel", () => {
       const { screen } = render(() => (
         <>
           <Button>Behind</Button>
-          <SidePanel open={open()} onOpenChange={setOpen} title="WEB-128">
+          <SidePanel open={open()} onOpenChange={setOpen} title="web#128">
             <p>Details</p>
           </SidePanel>
         </>
       ))
       await settle()
-      expect(screen.getByRole("dialog", { name: "WEB-128" }).getAttribute("aria-modal")).toBe(
+      expect(screen.getByRole("dialog", { name: "web#128" }).getAttribute("aria-modal")).toBe(
         "true",
       )
       // The page behind is out of reach for screen readers and focus while the sheet is open.

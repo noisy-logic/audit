@@ -23,9 +23,7 @@ beforeAll(async () => {
   const as = runAs(database, owner.actor)
   const team = await as(createTeam.execute({ name: "Quokkateam", slug: "quokkateam" }))
   ids.team = team
-  const project = await as(
-    createProject.execute({ key: "QHIT", name: "Quokkahits", visibility: "workspace" }),
-  )
+  const project = await as(createProject.execute({ name: "Quokkahits", visibility: "workspace" }))
   await as(createBoard.execute({ projectId: project.id, name: "Quokkaboard" }))
   await as(
     grantProjectAccess.execute({
@@ -82,12 +80,12 @@ describe("where a search hit opens", () => {
   })
 
   test("a board opens its project's board", async () => {
-    expect(await urlOf("Quokkaboard", "board")).toEqual([["board", "/p/QHIT/board"]])
+    expect(await urlOf("Quokkaboard", "board")).toEqual([["board", "/p/quokkahits/board"]])
   })
 
   test("a project's team is found by its managers only", async () => {
     // The project's own team, named after it; the reader edits the project but does not manage it.
-    expect(await urlOf("Quokkahits", "team")).toEqual([["team", "/p/QHIT/settings"]])
+    expect(await urlOf("Quokkahits", "team")).toEqual([["team", "/p/quokkahits/settings"]])
     const page = await runAs(database, reader.actor)(search({ q: "Quokkahits", types: "team" }))
     expect(page.hits).toEqual([])
   })

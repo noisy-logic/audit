@@ -59,7 +59,7 @@ beforeAll(async () => {
   const member = await server.addMember("Gus", "member")
   gus = { id: member.person.userId, cookie: member.cookie }
   const project = await json<{ id: string; defaultBoardId: string }>(
-    await owner().post("/api/projects", { key: "ASK", name: "Ask" }),
+    await owner().post("/api/projects", { name: "Ask" }),
   )
   taskId = (
     await json<{ id: string }>(

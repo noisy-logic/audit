@@ -34,7 +34,7 @@ describe("moving out of a project", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "MOVA", name: "Leaving", visibility: "workspace" }))
+    )(createProject.execute({ name: "Leaving", visibility: "workspace" }))
     const projectId = project.id as ProjectId
     const doc = await runAs(
       database,
@@ -70,7 +70,7 @@ describe("moving out of a project", () => {
       database,
       owner.actor,
     )(moveDoc.execute({ docId, parentId: WORKSPACE_SPACE_ID as EntityId }))
-    await runAs(database, owner.actor)(deleteProject.execute({ projectId, confirm: "MOVA" }))
+    await runAs(database, owner.actor)(deleteProject.execute({ projectId, confirm: "Leaving" }))
 
     const comments = await runAs(database, member.actor)(listDocComments(docId))
     expect(comments.map((row) => row.id)).toEqual([comment.id])
@@ -84,7 +84,7 @@ describe("moving out of a project", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "MOVB", name: "Leaving too", visibility: "workspace" }))
+    )(createProject.execute({ name: "Leaving too", visibility: "workspace" }))
     const projectId = project.id as ProjectId
     const as = runAs(database, owner.actor)
     const folder = await as(createFolder.execute({ parentId: projectId, title: "Handbook" }))
@@ -98,7 +98,7 @@ describe("moving out of a project", () => {
         acceptAccessChange: true,
       }),
     )
-    await as(deleteProject.execute({ projectId, confirm: "MOVB" }))
+    await as(deleteProject.execute({ projectId, confirm: "Leaving too" }))
 
     const read = await runAs(database, member.actor)(getDoc(chapter.id as DocId))
     expect(read.projectId).toBeNull()

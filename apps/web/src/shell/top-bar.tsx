@@ -5,11 +5,14 @@ import { createContext, createSignal, onCleanup, Show, useContext, type JSX } fr
 
 /** What the open page puts in the top bar. */
 export interface TopBarContent {
-  /** The object breadcrumb ("Projects / ENG Engineering"); directory pages have none. */
+  /** The object breadcrumb ("Projects / Engineering"); directory pages have none. */
   readonly crumbs?: () => JSX.Element
   /** The page's actions at the end of the bar. */
   readonly actions?: () => JSX.Element
-  /** On phones the breadcrumb gives way to Back and the object's name. */
+  /**
+   * On phones the breadcrumb gives way to Back and the object's name. Give `title` and `back` as
+   * getters when they come from the page's data, so they follow it (a task loading, a rename).
+   */
   readonly phone?: {
     readonly title: string
     readonly back?: { readonly label: string; readonly href: string }

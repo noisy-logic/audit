@@ -51,7 +51,7 @@ beforeAll(async () => {
   const project = await runAs(
     db,
     owner.actor,
-  )(createProject.execute({ key: "SHELL", name: "Shell", visibility: "workspace" }))
+  )(createProject.execute({ name: "Shell", visibility: "workspace" }))
   projectId = project.id
 }, 60_000)
 
@@ -226,7 +226,7 @@ describe("HTTP shell", () => {
     const asset = await fetch(`${origin}/assets/app-abc123.js`)
     expect(asset.status).toBe(200)
     expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable")
-    const route = await fetch(`${origin}/p/ABC/board`)
+    const route = await fetch(`${origin}/p/abc/board`)
     expect(route.status).toBe(200)
     expect(route.headers.get("cache-control")).toBe("no-cache")
     expect(await route.text()).toContain("<title>audit</title>")

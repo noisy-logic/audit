@@ -136,7 +136,7 @@ const newCalendar = async (person: Person, name: string, extra: Record<string, u
 }
 
 const newProject = async (key: string, visibility: "workspace" | "restricted" = "workspace") =>
-  (await as(owner)(createProject.execute({ key, name: key, visibility }))).id as ProjectId
+  (await as(owner)(createProject.execute({ name: key, visibility }))).id as ProjectId
 
 const grant = (projectId: ProjectId, person: Person, role: string) =>
   as(owner)(
@@ -942,6 +942,26 @@ describe("the feed's address", () => {
     const keys = await server.db.superuser`
       select count(*)::int as n from idempotency_keys where key = ${key["idempotency-key"]}`
     expect(keys[0]?.n).toBe(0)
+  })
+})
+
+describe("the built-in calendar's pages", () => {
+  test("lead to its page with the project, in any script, and only what it understands", async () => {
+    const leadsTo = async (path: string) => {
+      const response = await fetch(`${server.origin}${path}`, { redirect: "manual" })
+      expect(response.status).toBe(302)
+      const to = new URL(response.headers.get("location") ?? "", server.origin)
+      return { path: to.pathname, query: Object.fromEntries(to.searchParams) }
+    }
+    expect(await leadsTo("/p/engineering/calendar?date=2027-01-04&evil=%3Cx%3E")).toEqual({
+      path: "/x/calendar/",
+      query: { project: "engineering", date: "2027-01-04" },
+    })
+    for (const project of ["são-paulo", "финансы", "財務", "वित्त"].map((name) => name.normalize()))
+      expect(await leadsTo(`/p/${encodeURIComponent(project)}/calendar`)).toEqual({
+        path: "/x/calendar/",
+        query: { project },
+      })
   })
 })
 

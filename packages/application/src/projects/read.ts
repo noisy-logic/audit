@@ -49,8 +49,8 @@ const latest = (project: Date, tasks: Date | undefined) =>
 
 /**
  * Sidebar and admin shape, for many projects at once, in the order given; four queries whatever
- * their number. A project the caller holds no role on is metadata only: its name is replaced by its
- * key and it has no default board. An unknown id fails with NotFound.
+ * their number. A project the caller holds no role on is metadata only: no name, no slug (a name can
+ * be confidential, and the slug is made from it) and no default board. An unknown id fails with NotFound.
  */
 export const projectSummaries = (projectIds: ReadonlyArray<ProjectId>) =>
   Effect.gen(function* () {
@@ -90,8 +90,8 @@ export const projectSummaries = (projectIds: ReadonlyArray<ProjectId>) =>
       const metadataOnly = myRole === null
       return Effect.succeed({
         id: row.id,
-        key: row.key,
-        name: metadataOnly ? row.key : row.name,
+        slug: metadataOnly ? null : row.slug,
+        name: metadataOnly ? null : row.name,
         status: row.deletedAt !== null ? "deleted" : row.status,
         visibility: row.visibility,
         memberRole: row.memberRole,

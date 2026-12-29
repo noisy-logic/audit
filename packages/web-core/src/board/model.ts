@@ -29,8 +29,6 @@ export const columnFromDrop = (id: string | number) => String(id).slice(COLUMN_D
 
 export const cardDomId = (taskId: string) => `board-card-${taskId}`
 
-export const taskNumber = (key: string) => key.slice(key.lastIndexOf("-") + 1)
-
 /** Each cards array's ids in order, worked out once: a column a change left alone is not sorted again. */
 const lanesByCards = new WeakMap<ReadonlyArray<TaskCard>, ReadonlyArray<string>>()
 

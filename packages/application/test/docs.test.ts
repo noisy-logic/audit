@@ -210,7 +210,7 @@ describe("entity route data", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "ROUTE", name: "Routes", visibility: "workspace" }))
+    )(createProject.execute({ name: "Routes", visibility: "workspace" }))
     const projectId = project.id as ProjectId
     const boardId = (await runAs(database, owner.actor)(defaultBoardId(projectId)))!
     const task = await runAs(
@@ -235,11 +235,11 @@ describe("entity route data", () => {
       owner.actor,
     )(resolveEntities([task.id, projectDoc.id, message.id] as EntityId[]))
     expect(refs[task.id]).toMatchObject({
-      projectKey: "ROUTE",
+      projectSlug: "routes",
       number: 1,
-      key: "ROUTE-1",
+      ref: "routes#1",
     })
-    expect(refs[projectDoc.id]?.projectKey).toBe("ROUTE")
+    expect(refs[projectDoc.id]?.projectSlug).toBe("routes")
     expect(refs[projectDoc.id]?.number).toBeUndefined()
     expect(refs[message.id]?.channelId).toBe(channel.id)
   })
@@ -248,7 +248,7 @@ describe("entity route data", () => {
     const project = await runAs(
       database,
       owner.actor,
-    )(createProject.execute({ key: "SECRET", name: "Secret", visibility: "workspace" }))
+    )(createProject.execute({ name: "Secret", visibility: "workspace" }))
     const boardId = (await runAs(database, owner.actor)(defaultBoardId(project.id as ProjectId)))!
     const task = await runAs(
       database,

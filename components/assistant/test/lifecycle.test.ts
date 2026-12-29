@@ -231,10 +231,7 @@ describe("the adopted assistant", () => {
   })
 
   test("a start that died between the core migration and the adoption adopts on the next, with the moved keys and digests", async () => {
-    const project = await runAs(
-      db,
-      owner.actor,
-    )(createProject.execute({ key: "ZEB", name: "Zebrafinch" }))
+    const project = await runAs(db, owner.actor)(createProject.execute({ name: "Zebrafinch" }))
     const [channel] = await db.superuser`
       select c.id from public.channels c where c.project_id = ${project.id} limit 1`
     await stop()
