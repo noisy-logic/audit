@@ -192,15 +192,18 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
       if (then !== undefined) return then()
       // Back to the "…" it opened from while that is still there; else to the task, or the one
       // now in its place (`keep`), the "…" having been drawn again or the task gone.
+      const keep = () => {
+        const id = menuFor()
+        if (id !== undefined) options.keyboard().keep(id)
+      }
       if (opener?.isConnected === true) {
         requestAnimationFrame(() => {
           if (opener.isConnected) opener.focus({ preventScroll: true })
-          else if (menuFor() !== undefined) options.keyboard().keep(menuFor()!)
+          else keep()
         })
         return
       }
-      const id = menuFor()
-      if (id !== undefined) options.keyboard().keep(id)
+      keep()
     },
     opener: (openAt) => (openMenuAt = openAt),
   }

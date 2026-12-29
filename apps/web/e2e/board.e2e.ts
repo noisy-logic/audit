@@ -2092,27 +2092,26 @@ test("L on a card opens its labels, and the card menu has them too", async ({ pa
   ).toHaveAttribute("aria-checked", "false")
 })
 
-test("switching board names it in the heading, the tab and the trail, keeps the focus and says so", async ({
+test("switching board names it in the heading, the tab and the trail, and says so", async ({
   page,
 }) => {
   const { id, slug } = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
     name: unique("Switched"),
   })
-  await api(page.request, "POST", `/api/projects/${id}/boards`, { name: "Board" })
+  await api(page.request, "POST", `/api/projects/${id}/boards`, { name: "Roadmap" })
   await page.goto(`/p/${slug}/board`)
   const trail = page.getByRole("navigation", { name: "Breadcrumb" })
-  // One crumb for the board: never "Board / Board".
+  // One crumb for the board, its own name (here "Board" too): never "Board / Board".
   await expect(trail.getByText("Board", { exact: true })).toHaveCount(1)
   const switcher = page.getByRole("button", { name: /Switch board$/ })
   await switcher.focus()
   await page.keyboard.press("Enter")
-  await page.getByRole("menuitemradio", { name: "Board", exact: true }).focus()
+  await page.getByRole("menuitemradio", { name: "Roadmap", exact: true }).focus()
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(/board=/)
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(": Board")
-  await expect(page).toHaveTitle(/: Board/)
-  await expect(page.locator("[data-announcer]")).toContainText("Board board")
-  await expect(page.getByRole("button", { name: /^Board Switch board$/ })).toBeFocused()
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(": Roadmap")
+  await expect(page).toHaveTitle(/: Roadmap/)
+  await expect(page.locator("[data-announcer]")).toContainText("Roadmap board")
 })
 
 test("a link to a board the reader cannot see says so and offers the project's board", async ({

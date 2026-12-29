@@ -13,7 +13,15 @@ import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
 import Columns3 from "lucide-solid/icons/columns-3"
 import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
-import { createEffect, createSignal, onCleanup, Show, Suspense, type Accessor } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  Show,
+  Suspense,
+  type Accessor,
+} from "solid-js"
 import { lazy } from "../lib/lazy.ts"
 import { useOnline } from "../lib/reactive.ts"
 import { projectRights, ProjectSkeleton, useProject } from "../projects/project-context.tsx"
@@ -110,10 +118,12 @@ const BoardScreen = (
   const rights = () => projectRights(props.project)
   const boards = useQuery(() => boardsQuery(props.project.id))
   // The board's own name, once the project has more than one board and this one is among them.
-  const boardName = () => {
+  // A memo: the trail is drawn again only when the name changes, not each time the boards' query
+  // stirs (the switch it draws asks for the boards too, which drew it again, without end).
+  const boardName = createMemo(() => {
     if (!boards.isSuccess || boards.data.length < 2) return undefined
     return boards.data.find((board) => board.id === props.boardId)?.name
-  }
+  })
   const label = () => {
     const name = boardName()
     return name === undefined
