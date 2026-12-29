@@ -26,9 +26,9 @@ export const controlAt = (target: Element, area: Element): HTMLElement | null =>
 }
 
 /** Where an opener sits in a list: its item's position, and which of the item's controls it is. */
-type Place = { list: Element; section: Element | null; index: number; control: number }
+export type Place = { list: Element; section: Element | null; index: number; control: number }
 
-const placeOf = (element: HTMLElement): Place | null => {
+export const placeOf = (element: HTMLElement): Place | null => {
   const item = element.closest("li, tr, [role=row], [role=listitem]")
   const list = item?.parentElement
   if (item === null || item === undefined || list === null || list === undefined) return null
@@ -44,7 +44,7 @@ const placeOf = (element: HTMLElement): Place | null => {
  * The opener's item is gone (it was removed): the same control of the item now in its place, or of
  * the last one, else the heading of the section around the list.
  */
-const inPlace = (place: Place): HTMLElement | null => {
+export const inPlace = (place: Place): HTMLElement | null => {
   const items = place.list.isConnected ? [...place.list.children] : []
   const item = items[Math.min(place.index, items.length - 1)]
   const controls = item === undefined ? [] : [...item.querySelectorAll<HTMLElement>(FOCUSABLE)]
