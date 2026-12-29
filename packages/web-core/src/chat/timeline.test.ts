@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test"
 import type { Message } from "@audit/domain/chat/schema"
 import { i18n } from "../i18n.ts"
-import { buildRows, type Row } from "./timeline.ts"
+import { buildRows, newFromOthers, type Row } from "./timeline.ts"
 
 beforeAll(() => i18n.loadAndActivate({ locale: "en", messages: {} }))
 
@@ -82,5 +82,28 @@ describe("buildRows", () => {
       "divider",
       "c",
     ])
+  })
+})
+
+describe("newFromOthers", () => {
+  test("counts only someone else's messages among the rows come at the end", () => {
+    const rows = [
+      ...buildRows(
+        [
+          message("a", "bruno", "2026-03-02T10:00:00Z"),
+          message("b", "ana", "2026-03-03T10:00:00Z"),
+          message("c", "bruno", "2026-03-03T10:01:00Z"),
+          message("d", "ana", "2026-03-03T10:02:00Z"),
+        ],
+        null,
+        "ana",
+        labels,
+        false,
+      ),
+      { kind: "outgoing" as const },
+    ]
+    // Old: the divider, a's day and a; new: b's day, b, c, d and the message being sent.
+    expect(newFromOthers(rows, (index) => index < 3, "ana")).toBe(1)
+    expect(newFromOthers(rows, () => true, "ana")).toBe(0)
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import {
   awaitsResults,
+  exactFirst,
   matchesQuery,
   movesHighlight,
   openProjectFirst,
@@ -57,5 +58,30 @@ describe("palette matching", () => {
     expect(movesHighlight({ key: "n", ctrlKey: true })).toBe(true)
     expect(movesHighlight({ key: "n", ctrlKey: false })).toBe(false)
     expect(movesHighlight({ key: "Enter", ctrlKey: false })).toBe(false)
+  })
+})
+
+describe("an exact title", () => {
+  const groups = [
+    { label: "Go to", items: [{ label: "Projects" }] },
+    {
+      label: "Tasks",
+      items: [{ label: "R3 plan Monday" }, { label: "R3 Plan" }, { label: "R3 plan Tuesday" }],
+    },
+    { label: "Docs", items: [{ label: "R3 Plán" }, { label: "R3 Plan notes" }] },
+  ]
+
+  test("comes first whatever its kind, case and accents aside; the groups keep their order", () => {
+    expect(exactFirst(groups, "  r3 plan ", "Best match")).toEqual([
+      { label: "Best match", items: [{ label: "R3 Plan" }, { label: "R3 Plán" }] },
+      { label: "Go to", items: [{ label: "Projects" }] },
+      { label: "Tasks", items: [{ label: "R3 plan Monday" }, { label: "R3 plan Tuesday" }] },
+      { label: "Docs", items: [{ label: "R3 Plan notes" }] },
+    ])
+  })
+
+  test("nothing named exactly, or nothing typed, leaves the groups as they are", () => {
+    expect(exactFirst(groups, "R3 pl", "Best match")).toBe(groups)
+    expect(exactFirst(groups, " ", "Best match")).toBe(groups)
   })
 })

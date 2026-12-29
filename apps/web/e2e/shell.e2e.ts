@@ -234,6 +234,47 @@ test("Enter in the palette opens the first result, even when results come slowly
   await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(title)
 })
 
+test("a doc's exact title in the palette puts it first, above tasks whose titles start alike", async ({
+  page,
+}) => {
+  const project = await createProject(page, "Exact project")
+  const boards = await api<ReadonlyArray<{ readonly id: string }>>(
+    page.request,
+    "GET",
+    `/api/projects/${project.id}/boards`,
+  )
+  const title = unique("Exact plan")
+  for (const day of ["Monday", "Tuesday"]) {
+    await api(page.request, "POST", `/api/boards/${boards[0]!.id}/tasks`, {
+      title: `${title} ${day}`,
+    })
+  }
+  const doc = await api<{ readonly id: string }>(page.request, "POST", "/api/docs", {
+    parentId: project.id,
+    title,
+  })
+  await expect
+    .poll(async () => {
+      const found = await api<{ readonly hits: ReadonlyArray<{ readonly title: string }> }>(
+        page.request,
+        "GET",
+        `/api/search?q=${encodeURIComponent(title)}`,
+      )
+      return found.hits.length
+    })
+    .toBeGreaterThanOrEqual(3)
+
+  await page.goto(`/p/${project.slug}/board`)
+  await page.locator("body").press("Control+k")
+  const search = page.getByRole("combobox", { name: "Search or run a command" })
+  await search.pressSequentially(title.toLowerCase(), { delay: 20 })
+  const best = page.getByRole("group", { name: "Best match" })
+  await expect(best.getByRole("option")).toHaveCount(1)
+  await expect(best.getByRole("option")).toContainText(title)
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new RegExp(`/${doc.id}`))
+})
+
 test.describe("mobile shell", () => {
   test.use({ viewport: { width: 390, height: 844 } })
 

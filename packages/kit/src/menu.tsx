@@ -18,7 +18,7 @@ import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
 import { claimActingKey } from "./pressed-keys.ts"
 import { cx, groupLabel, item, popup, separator, shortcut } from "./recipes.ts"
-import { focusMovedOn } from "./return-focus.ts"
+import { controlAt, focusMovedOn, menuOpeners } from "./return-focus.ts"
 
 /**
  * Every menu (dropdown, context menu, row menu, split button) is described by the same entries
@@ -358,6 +358,9 @@ export type ContextMenuProps = {
 export const ContextMenu = (props: ContextMenuProps) => {
   let fromKeyboard = false
   let content: HTMLDivElement | undefined
+  let area: HTMLElement | undefined
+  /** The control the menu opened for: given focus back by an overlay one of its items opens. */
+  let opener: HTMLElement | null = null
   const closed = passEscapeWhenClosed()
   const [refused, setRefused] = createSignal(false)
   const ask = (event: Event) =>
@@ -382,6 +385,7 @@ export const ContextMenu = (props: ContextMenuProps) => {
   return (
     <ContextBase modal={false} onOpenChange={(open) => props.onOpenChange?.(open)}>
       <ContextBase.Trigger
+        ref={(element) => (area = element)}
         class={props.class}
         disabled={refused()}
         onKeyDown={(event: KeyboardEvent) => {
@@ -392,7 +396,13 @@ export const ContextMenu = (props: ContextMenuProps) => {
             openAt(event.target, true)
           }
         }}
-        onContextMenu={ask}
+        onContextMenu={(event: MouseEvent) => {
+          opener =
+            event.target instanceof Element && area !== undefined
+              ? controlAt(event.target, area)
+              : null
+          ask(event)
+        }}
         onPointerDown={(event: PointerEvent) => {
           fromKeyboard = false
           ask(event)
@@ -406,6 +416,7 @@ export const ContextMenu = (props: ContextMenuProps) => {
         <ContextBase.Content
           ref={(element) => {
             content = element
+            if (opener !== null) menuOpeners.set(element, opener)
             closed.ref(element)
             holdTouchScroll(element)
           }}

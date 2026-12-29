@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { fireEvent } from "@testing-library/dom"
 import { createSignal } from "solid-js"
+import { Dialog } from "../src/dialog.tsx"
 import { ContextMenu, Menu, type MenuEntry } from "../src/menu.tsx"
 import { expectFocus, focused, render, settle } from "./dom.ts"
 
@@ -139,4 +140,31 @@ test("an entry that arrives above the focused one leaves the focus, and Enter, w
   expect(screen.getByRole("menuitem", { name: "Open" })).toBe(open)
   await user.keyboard("{Enter}")
   expect(run).toEqual(["Delete"])
+})
+
+test("a dialog opened from a context menu's entry gives focus back to the item right-clicked", async () => {
+  const [open, setOpen] = createSignal(false)
+  const { screen, user } = render(() => (
+    <>
+      <ContextMenu entries={[{ label: "Schedule an event", onSelect: () => setOpen(true) }]}>
+        <div>
+          <p>Plan the review</p>
+          <button>Actions</button>
+        </div>
+      </ContextMenu>
+      <Dialog open={open()} onOpenChange={setOpen} title="New event">
+        <input aria-label="Title" />
+      </Dialog>
+    </>
+  ))
+  fireEvent.contextMenu(screen.getByText("Plan the review"), { clientX: 10, clientY: 10 })
+  await settle()
+  screen.getByRole("menuitem", { name: "Schedule an event" }).focus()
+  await user.keyboard("{Enter}")
+  await settle()
+  expect(screen.getByRole("dialog", { name: "New event" })).toBeTruthy()
+  await user.keyboard("{Escape}")
+  await settle()
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expectFocus(screen.getByRole("button", { name: "Actions" }))
 })

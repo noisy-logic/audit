@@ -179,7 +179,8 @@ test("an installed component's results are a group of the page and hits of the p
   // The workspace's own results come first (other specs' tasks match "probe" too), then the
   // component's group, as on the page.
   const option = palette(page)
-    .getByRole("group", { name: "Probe notes" })
+    // Its title typed exactly: the best match, above the component's own group.
+    .getByRole("group", { name: "Best match" })
     .getByRole("option", { name: text })
   await expect(option).toBeVisible()
   await option.click()

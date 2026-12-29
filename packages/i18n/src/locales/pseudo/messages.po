@@ -2924,6 +2924,10 @@ msgstr ""
 msgid "Before you can switch:"
 msgstr ""
 
+#: ../../apps/web/src/shell/palette.tsx
+msgid "Best match"
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.search.tsx
 #~ msgid "Best matches first"
 #~ msgstr ""

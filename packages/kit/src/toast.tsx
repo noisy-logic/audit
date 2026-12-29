@@ -2,7 +2,7 @@ import { Toast, toaster } from "@kobalte/core/toast"
 import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
 import CircleCheck from "lucide-solid/icons/circle-check"
 import X from "lucide-solid/icons/x"
-import { onCleanup, Show, type JSX } from "solid-js"
+import { onCleanup, onMount, Show, type JSX } from "solid-js"
 import { Portal } from "solid-js/web"
 import { cx, iconButton } from "./recipes.ts"
 import { useStrings } from "./strings.tsx"
@@ -99,9 +99,37 @@ export const toast = (options: ToastOptions) =>
 
 export const dismissToast = (id: number) => toaster.dismiss(id)
 
-/** The region toasts appear in; render it once, near the root. */
+/**
+ * The region toasts appear in; render it once, near the root. F8 reaches the toasts only while
+ * one is shown; Escape there (closing the toast) gives focus back to where F8 was pressed.
+ */
 export const Toaster = (props: { label?: string; children?: JSX.Element }) => {
   const strings = useStrings()
+  let list: HTMLOListElement | undefined
+  /** What had focus when F8 was pressed. */
+  let returnTo: HTMLElement | undefined
+  // Before Kobalte's own listener on the document: with no toast shown the key goes no further,
+  // so focus never lands on the empty, unseen list.
+  const onKey = (event: KeyboardEvent) => {
+    if (event.code !== TOAST_KEY || list === undefined) return
+    if (list.childElementCount === 0) {
+      event.stopPropagation()
+      return
+    }
+    const from = document.activeElement
+    if (from instanceof HTMLElement && !list.contains(from)) returnTo = from
+  }
+  onMount(() => window.addEventListener("keydown", onKey, true))
+  onCleanup(() => window.removeEventListener("keydown", onKey, true))
+  const giveBack = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || returnTo === undefined) return
+    const target = returnTo
+    returnTo = undefined
+    // After the toast's own Escape closed it.
+    queueMicrotask(() => {
+      if (target.isConnected) target.focus({ preventScroll: true })
+    })
+  }
   return (
     <Portal>
       <Toast.Region
@@ -111,7 +139,11 @@ export const Toaster = (props: { label?: string; children?: JSX.Element }) => {
         limit={4}
         swipeDirection="right"
       >
-        <Toast.List class="fixed inset-x-4 bottom-(--toast-bottom) z-50 flex flex-col gap-2 outline-none sm:inset-x-auto sm:right-8 sm:w-toast" />
+        <Toast.List
+          ref={(element) => (list = element)}
+          onKeyDown={giveBack}
+          class="fixed inset-x-4 bottom-(--toast-bottom) z-50 flex flex-col gap-2 outline-none sm:inset-x-auto sm:right-8 sm:w-toast"
+        />
       </Toast.Region>
     </Portal>
   )

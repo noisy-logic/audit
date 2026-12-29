@@ -6,6 +6,25 @@ const FRAMES_AFTER = 60
 const FOCUSABLE =
   "a[href], button:not(:disabled), input:not(:disabled):not([type=hidden]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])"
 
+/**
+ * What a menu with no trigger of its own (a context menu) stands for, set as it opens: an overlay
+ * opened from one of its items gives focus back there, the item being gone with the menu.
+ */
+export const menuOpeners = new WeakMap<Element, HTMLElement>()
+
+/**
+ * The control a right click or long press on `target` stands for: the control itself, else the
+ * first control of the nearest element around it that holds one, inside `area` (a card's).
+ */
+export const controlAt = (target: Element, area: Element): HTMLElement | null => {
+  for (let at: Element | null = target; at !== null && at !== area; at = at.parentElement) {
+    if (at.matches(FOCUSABLE)) return at as HTMLElement
+    const inside = at.querySelector<HTMLElement>(FOCUSABLE)
+    if (inside !== null) return inside
+  }
+  return null
+}
+
 /** Where an opener sits in a list: its item's position, and which of the item's controls it is. */
 type Place = { list: Element; section: Element | null; index: number; control: number }
 
@@ -61,6 +80,7 @@ export const createReturnFocus = (open: () => boolean) => {
         const trigger = menu?.getAttribute("aria-labelledby")
         opener =
           (trigger === null || trigger === undefined ? null : document.getElementById(trigger)) ??
+          (menu === null || menu === undefined ? undefined : menuOpeners.get(menu)) ??
           document.activeElement
         place = placeOf(opener)
       }

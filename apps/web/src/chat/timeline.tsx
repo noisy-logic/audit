@@ -16,7 +16,7 @@ import { cx } from "@audit/kit/recipes.ts"
 import { Spinner } from "@audit/kit/spinner"
 import { createVirtualRows } from "@audit/kit/virtualizer.ts"
 import { discardMessage, outbox, retryMessage, type Outgoing } from "@audit/web-core/chat/outbox"
-import { buildRows, type Row } from "@audit/web-core/chat/timeline"
+import { buildRows, newFromOthers, type Row } from "@audit/web-core/chat/timeline"
 import type { ChannelWindow } from "@audit/web-core/chat/window"
 import { t } from "@lingui/core/macro"
 import ArrowDown from "lucide-solid/icons/arrow-down"
@@ -189,6 +189,11 @@ export const Timeline = (props: TimelineProps) => {
   const [stuck, setStuck] = createSignal(true)
   const [below, setBelow] = createSignal(0)
   const [lit, setLit] = createSignal<string>()
+  /** The person sent a message here: what came before it is answered, no longer new. */
+  const [answered, setAnswered] = createSignal(false)
+  const mineWaiting = createMemo(() =>
+    pending().filter((item) => item.channelId === props.window.channelId),
+  )
 
   const rows = createMemo((): ReadonlyArray<TimelineRow> => {
     const current = state()
@@ -199,9 +204,9 @@ export const Timeline = (props: TimelineProps) => {
       { today: t`Today`, yesterday: t`Yesterday` },
       current.status === "ready" && !current.hasOlder,
     )
-    const built = props.noUnread ? all.filter((row) => row.kind !== "divider") : all
+    const built = props.noUnread || answered() ? all.filter((row) => row.kind !== "divider") : all
     if (current.hasNewer) return built
-    const mine = pending().filter((item) => item.channelId === props.window.channelId)
+    const mine = mineWaiting()
     if (mine.length === 0) return built
     const last = built.at(-1)
     const afterMine =
@@ -353,9 +358,11 @@ export const Timeline = (props: TimelineProps) => {
     const target = start - anchor.offset
     if (Math.abs(element.scrollTop - target) > 0.5) element.scrollTop = target
     queueMicrotask(loadAhead)
-    // New messages below while reading back: counted for the Jump button.
+    // Someone else's new messages below while reading back: counted for the Jump button.
     if (before !== undefined && now.length > before.length && now.at(-1) !== before.at(-1)) {
-      setBelow((count) => count + (now.length - before.length))
+      const old = new Set(before)
+      const added = newFromOthers(rows(), (index) => old.has(now[index]!), props.meId)
+      if (added > 0) setBelow((count) => count + added)
     }
   }
 
@@ -438,6 +445,18 @@ export const Timeline = (props: TimelineProps) => {
     setStuck(true)
     toBottom()
   }
+  // A message sent from here goes to the end, where it shows; the "New" line and the count go.
+  let waiting = new Set(untrack(mineWaiting).map((item) => item.key))
+  createEffect(() => {
+    const keys = mineWaiting().map((item) => item.key)
+    const sent = keys.some((key) => !waiting.has(key))
+    waiting = new Set(keys)
+    if (!sent) return
+    untrack(() => {
+      setAnswered(true)
+      jumpToNewest()
+    })
+  })
   const unreadAbove = createMemo(() => {
     const divider = indexOf().get("divider")
     if (divider === undefined) return false

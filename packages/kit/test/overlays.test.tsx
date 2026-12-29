@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test"
+import { beforeEach, describe, expect, test } from "bun:test"
+import { toaster } from "@kobalte/core/toast"
 import { within } from "@testing-library/dom"
 import { Breadcrumbs } from "../src/page.tsx"
 import { Popover } from "../src/popover.tsx"
@@ -131,6 +132,9 @@ describe("Breadcrumbs", () => {
 })
 
 describe("Toast", () => {
+  // The toasts of another file's tests stay in the one toaster there is.
+  beforeEach(() => void toaster.clear())
+
   test("appears in the labelled region with its action and a close button", async () => {
     let undone = false
     const { screen, user } = render(() => <Toaster />)
@@ -174,6 +178,40 @@ describe("Toast", () => {
     expect(region.contains(document.activeElement)).toBe(true)
     await user.click(screen.getByRole("button", { name: "Undo" }))
     await settle()
+  })
+
+  test("F8 with no toast shown leaves focus where it is", async () => {
+    render(() => (
+      <>
+        <button>Board</button>
+        <Toaster />
+      </>
+    ))
+    await settle()
+    const button = document.querySelector("button")!
+    button.focus()
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true }))
+    expectFocus(button)
+  })
+
+  test("Escape in a toast reached with F8 closes it and gives focus back", async () => {
+    const { screen, user } = render(() => (
+      <>
+        <button>Board</button>
+        <Toaster />
+      </>
+    ))
+    toast({ title: "Deleted engineering#409", action: { label: "Undo", onClick: () => {} } })
+    await settle()
+    const button = screen.getByRole("button", { name: "Board" })
+    button.focus()
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true }))
+    await user.tab()
+    expectFocus(screen.getByRole("status"))
+    await user.keyboard("{Escape}")
+    await settle()
+    expect(screen.queryByText("Deleted engineering#409")).toBeNull()
+    expectFocus(button)
   })
 
   test("an action used is not an expiry", async () => {

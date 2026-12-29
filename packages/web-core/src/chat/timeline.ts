@@ -70,3 +70,21 @@ export const buildRows = (
   })
   return rows
 }
+
+/**
+ * How many of the rows that came at the end of the timeline (from the last one back to the first
+ * `isOld`) are someone else's messages: what the Jump button counts as new below. What the person
+ * sends, from here or from another device, and day separators never count.
+ */
+export const newFromOthers = (
+  rows: ReadonlyArray<Row | { readonly kind: "outgoing" }>,
+  isOld: (index: number) => boolean,
+  meId: string,
+): number => {
+  let count = 0
+  for (let index = rows.length - 1; index >= 0 && !isOld(index); index--) {
+    const row = rows[index]!
+    if (row.kind === "message" && row.message.author.id !== meId) count++
+  }
+  return count
+}

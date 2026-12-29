@@ -104,6 +104,8 @@ test("a second board is made, switched to from the board, renamed, restricted an
   await page.setViewportSize({ width: 375, height: 812 })
   const phoneSwitch = page.getByRole("button", { name: /Switch board$/ })
   await expect(phoneSwitch).toHaveCount(1)
+  // The open board's name shows under the project's.
+  await expect(phoneSwitch.getByText("Roadmap", { exact: true })).toBeVisible()
   await phoneSwitch.click()
   await expect(page.getByRole("menuitemradio", { name: "Roadmap" })).toHaveAttribute(
     "aria-checked",

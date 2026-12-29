@@ -2975,6 +2975,10 @@ msgstr "Antes del modo fuente"
 msgid "Before you can switch:"
 msgstr "Antes de poder cambiar:"
 
+#: ../../apps/web/src/shell/palette.tsx
+msgid "Best match"
+msgstr "Mejor coincidencia"
+
 #: ../../apps/web/src/routes/_app.search.tsx
 #~ msgid "Best matches first"
 #~ msgstr "Mejores coincidencias primero"

@@ -6,6 +6,7 @@ import { projectSlugFromPath } from "@audit/web-core/navigation"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { CommandPalette, type CommandGroup, type CommandItem } from "@audit/kit/command"
 import {
+  exactFirst,
   matchesQuery,
   openProjectFirst,
   preferredRow,
@@ -227,7 +228,8 @@ export const Palette = (props: PaletteProps) => {
 
   // With nothing typed: the page's own actions first (in a project, "Create task"), what was
   // opened lately, the places, a few workspace commands (rare ones such as signing out wait to be
-  // searched for). Typed: commands, places, then what the search found.
+  // searched for). Typed: what is named exactly as typed, of any kind; then commands, places, and
+  // what the search found.
   const componentGroups = createMemo((): ReadonlyArray<CommandGroup> =>
     searched() === "" || searched() !== query().trim()
       ? []
@@ -272,13 +274,17 @@ export const Palette = (props: PaletteProps) => {
               .slice(0, 3),
           },
         ]
-      : [
-          { label: t`Commands`, items: [...local().page, ...local().commands] },
-          { label: t`Go to`, items: local().places },
-          ...(searched() === query().trim() ? kindGroups() : []),
-          ...componentGroups(),
-          { label: t`Search`, items: searched() === query().trim() ? searchPage() : [] },
-        ],
+      : exactFirst(
+          [
+            { label: t`Commands`, items: [...local().page, ...local().commands] },
+            { label: t`Go to`, items: local().places },
+            ...(searched() === query().trim() ? kindGroups() : []),
+            ...componentGroups(),
+            { label: t`Search`, items: searched() === query().trim() ? searchPage() : [] },
+          ],
+          query(),
+          t`Best match`,
+        ),
   )
 
   return (

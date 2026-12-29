@@ -78,3 +78,28 @@ export const awaitsResults = (state: {
     query !== "" && (state.searched !== query || state.fetching) && !state.moved && !exactCommand
   )
 }
+
+/** Text as compared for an exact title: without case, accents or the spaces around it. */
+const plain = (text: string): string =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").trim().toLocaleLowerCase()
+
+/**
+ * Lifts the rows named exactly as typed (case and accents aside) out of their groups into a first
+ * group called `label`, whatever their kind: a doc titled "R3 Plan" opens on Enter, not the tasks
+ * whose titles start alike. The other groups keep their order and their other rows.
+ */
+export const exactFirst = <Item extends { readonly label: string }>(
+  groups: ReadonlyArray<{ readonly label: string; readonly items: ReadonlyArray<Item> }>,
+  query: string,
+  label: string,
+): ReadonlyArray<{ readonly label: string; readonly items: ReadonlyArray<Item> }> => {
+  const wanted = plain(query)
+  if (wanted === "") return groups
+  const exact = (item: Item) => plain(item.label) === wanted
+  const best = groups.flatMap((group) => group.items.filter(exact))
+  if (best.length === 0) return groups
+  return [
+    { label, items: best },
+    ...groups.map((group) => ({ ...group, items: group.items.filter((item) => !exact(item)) })),
+  ]
+}
