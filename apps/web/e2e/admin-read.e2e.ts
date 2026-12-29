@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 import { api, paragraph, unique } from "./helpers.ts"
 
+// Choosing the channel from the members list: `admin-read-members.e2e.ts`.
 test("an owner opens a member's private channel read-only, and never their DMs", async ({
   page,
   browser,
@@ -9,12 +10,13 @@ test("an owner opens a member's private channel read-only, and never their DMs",
   const email = `${unique("reader").replaceAll(" ", ".")}@e2e.test`
   const channelName = unique("member secret").toLowerCase().replaceAll(" ", "-")
 
-  await page.goto("/admin/invites")
-  await page.getByLabel("Email", { exact: true }).fill(email)
-  await page.getByRole("button", { name: "Create invite", exact: true }).click()
-  const inviteUrl = await page.getByLabel("Invite link", { exact: true }).inputValue()
+  const { url: inviteUrl } = await api<{ url: string }>(page.request, "POST", "/api/invites", {
+    email,
+    role: "member",
+  })
 
   let channelId = ""
+  let memberId = ""
   const context = await browser.newContext()
   try {
     const member = await context.newPage()
@@ -22,9 +24,11 @@ test("an owner opens a member's private channel read-only, and never their DMs",
     await member.getByLabel("Your name", { exact: true }).fill(name)
     await member.getByLabel("Password", { exact: true }).fill("a fresh password 123")
     await member.getByRole("button", { name: "Create account and join", exact: true }).click()
-    await expect(member).toHaveURL(/\/$/)
+    // Home opens the project list until the home screen is in.
+    await expect(member).toHaveURL(/\/(projects)?$/)
 
     const owner = await api<{ userId: string }>(page.request, "GET", "/api/me")
+    memberId = (await api<{ userId: string }>(member.request, "GET", "/api/me")).userId
     const channel = await api<{ id: string }>(member.request, "POST", "/api/chat/channels", {
       name: channelName,
       kind: "private",
@@ -38,19 +42,22 @@ test("an owner opens a member's private channel read-only, and never their DMs",
     await context.close()
   }
 
-  await page.goto("/admin/members")
-  await page.getByRole("button", { name: `Actions for ${name}`, exact: true }).click()
-  await page.getByRole("menuitem", { name: "Open private channel", exact: true }).click()
-  const picker = page.getByRole("dialog")
   // The DM with the owner is not listed: the private channel is the only entry.
-  await expect(picker.getByRole("listitem")).toHaveCount(1)
-  await picker.getByRole("link", { name: channelName, exact: true }).click()
+  const listed = await api<ReadonlyArray<{ id: string }>>(
+    page.request,
+    "GET",
+    `/api/chat/admin/members/${memberId}/channels`,
+  )
+  expect(listed.map((channel) => channel.id)).toEqual([channelId])
 
-  await expect(page).toHaveURL(new RegExp(`/admin/channels/${channelId}$`))
+  await page.goto(`/admin/channels/${channelId}`)
   await expect(
     page.getByText("You are reading this private channel as an administrator. Access is logged.", {
       exact: true,
     }),
   ).toBeVisible()
   await expect(page.getByText("only for members", { exact: true })).toBeVisible()
+  // Read only: nothing to write with, no actions on the messages.
+  await expect(page.getByRole("textbox", { name: /^Message / })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "More actions", exact: true })).toHaveCount(0)
 })

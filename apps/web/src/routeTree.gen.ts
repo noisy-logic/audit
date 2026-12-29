@@ -18,12 +18,15 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppSplatRouteImport } from './routes/_app.$'
+import { Route as AppChatRouteImport } from './routes/_app._chat'
 import { Route as AppDocsRouteImport } from './routes/_app.docs'
 import { Route as AppInboxRouteImport } from './routes/_app.inbox'
 import { Route as AppMyTasksRouteImport } from './routes/_app.my-tasks'
 import { Route as AppSearchRouteImport } from './routes/_app.search'
 import { Route as AppTagsRouteImport } from './routes/_app.tags'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
+import { Route as AppChatSavedRouteImport } from './routes/_app._chat.saved'
+import { Route as AppChatThreadsRouteImport } from './routes/_app._chat.threads'
 import { Route as AppAdminIndexRouteImport } from './routes/_app.admin.index'
 import { Route as AppAdminAccessRouteImport } from './routes/_app.admin.access'
 import { Route as AppAdminAuditRouteImport } from './routes/_app.admin.audit'
@@ -51,6 +54,9 @@ import { Route as AppSettingsPrivacyRouteImport } from './routes/_app.settings.p
 import { Route as AppSettingsProfileRouteImport } from './routes/_app.settings.profile'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app.settings.security'
 import { Route as AppTTaskIdRouteImport } from './routes/_app.t.$taskId'
+import { Route as AppChatCChannelIdRouteImport } from './routes/_app._chat.c.$channelId'
+import { Route as AppChatChatIndexRouteImport } from './routes/_app._chat.chat.index'
+import { Route as AppAdminChannelsChannelIdRouteImport } from './routes/_app.admin.channels.$channelId'
 import { Route as AppAdminXComponentRouteImport } from './routes/_app.admin.x.$component'
 import { Route as AppPSlugBoardRouteImport } from './routes/_app.p.$slug.board'
 import { Route as AppPSlugDocsRouteImport } from './routes/_app.p.$slug.docs'
@@ -61,6 +67,7 @@ import { Route as AppXComponentSplatRouteImport } from './routes/_app.x.$compone
 import { Route as AppPSlugDocsIndexRouteImport } from './routes/_app.p.$slug.docs.index'
 import { Route as AppPSlugDocsDocIdRouteImport } from './routes/_app.p.$slug.docs.$docId'
 import { Route as AppPSlugTNumberRouteImport } from './routes/_app.p.$slug.t.$number'
+import { Route as AppChatCChannelIdTThreadIdRouteImport } from './routes/_app._chat.c.$channelId.t.$threadId'
 import { Route as AppPSlugXComponentViewRouteImport } from './routes/_app.p.$slug.x.$component.$view'
 
 const AppRoute = AppRouteImport.update({
@@ -107,6 +114,10 @@ const AppSplatRoute = AppSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => AppRoute,
 } as any)
+const AppChatRoute = AppChatRouteImport.update({
+  id: '/_chat',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDocsRoute = AppDocsRouteImport.update({
   id: '/docs',
   path: '/docs',
@@ -136,6 +147,16 @@ const JoinTokenRoute = JoinTokenRouteImport.update({
   id: '/join/$token',
   path: '/join/$token',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppChatSavedRoute = AppChatSavedRouteImport.update({
+  id: '/saved',
+  path: '/saved',
+  getParentRoute: () => AppChatRoute,
+} as any)
+const AppChatThreadsRoute = AppChatThreadsRouteImport.update({
+  id: '/threads',
+  path: '/threads',
+  getParentRoute: () => AppChatRoute,
 } as any)
 const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
   id: '/admin/',
@@ -273,6 +294,22 @@ const AppTTaskIdRoute = AppTTaskIdRouteImport.update({
   path: '/t/$taskId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppChatCChannelIdRoute = AppChatCChannelIdRouteImport.update({
+  id: '/c/$channelId',
+  path: '/c/$channelId',
+  getParentRoute: () => AppChatRoute,
+} as any)
+const AppChatChatIndexRoute = AppChatChatIndexRouteImport.update({
+  id: '/chat/',
+  path: '/chat/',
+  getParentRoute: () => AppChatRoute,
+} as any)
+const AppAdminChannelsChannelIdRoute =
+  AppAdminChannelsChannelIdRouteImport.update({
+    id: '/admin/channels/$channelId',
+    path: '/admin/channels/$channelId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppAdminXComponentRoute = AppAdminXComponentRouteImport.update({
   id: '/admin/x/$component',
   path: '/admin/x/$component',
@@ -323,6 +360,12 @@ const AppPSlugTNumberRoute = AppPSlugTNumberRouteImport.update({
   path: '/t/$number',
   getParentRoute: () => AppPSlugRoute,
 } as any)
+const AppChatCChannelIdTThreadIdRoute =
+  AppChatCChannelIdTThreadIdRouteImport.update({
+    id: '/t/$threadId',
+    path: '/t/$threadId',
+    getParentRoute: () => AppChatCChannelIdRoute,
+  } as any)
 const AppPSlugXComponentViewRoute = AppPSlugXComponentViewRouteImport.update({
   id: '/x/$component/$view',
   path: '/x/$component/$view',
@@ -344,6 +387,8 @@ export interface FileRoutesByFullPath {
   '/search': typeof AppSearchRoute
   '/tags': typeof AppTagsRoute
   '/join/$token': typeof JoinTokenRoute
+  '/saved': typeof AppChatSavedRoute
+  '/threads': typeof AppChatThreadsRoute
   '/admin/access': typeof AppAdminAccessRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/branding': typeof AppAdminBrandingRoute
@@ -371,6 +416,8 @@ export interface FileRoutesByFullPath {
   '/docs/': typeof AppDocsIndexRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
+  '/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
+  '/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
   '/admin/x/$component': typeof AppAdminXComponentRoute
   '/p/$slug/board': typeof AppPSlugBoardRoute
   '/p/$slug/docs': typeof AppPSlugDocsRouteWithChildren
@@ -378,9 +425,11 @@ export interface FileRoutesByFullPath {
   '/p/$slug/settings': typeof AppPSlugSettingsRoute
   '/settings/x/$component': typeof AppSettingsXComponentRoute
   '/x/$component/$': typeof AppXComponentSplatRoute
+  '/chat/': typeof AppChatChatIndexRoute
   '/p/$slug/docs/$docId': typeof AppPSlugDocsDocIdRoute
   '/p/$slug/t/$number': typeof AppPSlugTNumberRoute
   '/p/$slug/docs/': typeof AppPSlugDocsIndexRoute
+  '/c/$channelId/t/$threadId': typeof AppChatCChannelIdTThreadIdRoute
   '/p/$slug/x/$component/$view': typeof AppPSlugXComponentViewRoute
 }
 export interface FileRoutesByTo {
@@ -391,12 +440,14 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/signup': typeof SignupRoute
   '/$': typeof AppSplatRoute
+  '/': typeof AppIndexRoute
   '/inbox': typeof AppInboxRoute
   '/my-tasks': typeof AppMyTasksRoute
   '/search': typeof AppSearchRoute
   '/tags': typeof AppTagsRoute
   '/join/$token': typeof JoinTokenRoute
-  '/': typeof AppIndexRoute
+  '/saved': typeof AppChatSavedRoute
+  '/threads': typeof AppChatThreadsRoute
   '/admin/access': typeof AppAdminAccessRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/branding': typeof AppAdminBrandingRoute
@@ -424,15 +475,19 @@ export interface FileRoutesByTo {
   '/docs': typeof AppDocsIndexRoute
   '/projects': typeof AppProjectsIndexRoute
   '/settings': typeof AppSettingsIndexRoute
+  '/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
+  '/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
   '/admin/x/$component': typeof AppAdminXComponentRoute
   '/p/$slug/board': typeof AppPSlugBoardRoute
   '/p/$slug/list': typeof AppPSlugListRoute
   '/p/$slug/settings': typeof AppPSlugSettingsRoute
   '/settings/x/$component': typeof AppSettingsXComponentRoute
   '/x/$component/$': typeof AppXComponentSplatRoute
+  '/chat': typeof AppChatChatIndexRoute
   '/p/$slug/docs/$docId': typeof AppPSlugDocsDocIdRoute
   '/p/$slug/t/$number': typeof AppPSlugTNumberRoute
   '/p/$slug/docs': typeof AppPSlugDocsIndexRoute
+  '/c/$channelId/t/$threadId': typeof AppChatCChannelIdTThreadIdRoute
   '/p/$slug/x/$component/$view': typeof AppPSlugXComponentViewRoute
 }
 export interface FileRoutesById {
@@ -445,6 +500,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/signup': typeof SignupRoute
   '/_app/$': typeof AppSplatRoute
+  '/_app/_chat': typeof AppChatRouteWithChildren
   '/_app/docs': typeof AppDocsRouteWithChildren
   '/_app/inbox': typeof AppInboxRoute
   '/_app/my-tasks': typeof AppMyTasksRoute
@@ -452,6 +508,8 @@ export interface FileRoutesById {
   '/_app/tags': typeof AppTagsRoute
   '/join/$token': typeof JoinTokenRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/_chat/saved': typeof AppChatSavedRoute
+  '/_app/_chat/threads': typeof AppChatThreadsRoute
   '/_app/admin/access': typeof AppAdminAccessRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/branding': typeof AppAdminBrandingRoute
@@ -479,6 +537,8 @@ export interface FileRoutesById {
   '/_app/docs/': typeof AppDocsIndexRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/_chat/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
+  '/_app/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
   '/_app/admin/x/$component': typeof AppAdminXComponentRoute
   '/_app/p/$slug/board': typeof AppPSlugBoardRoute
   '/_app/p/$slug/docs': typeof AppPSlugDocsRouteWithChildren
@@ -486,9 +546,11 @@ export interface FileRoutesById {
   '/_app/p/$slug/settings': typeof AppPSlugSettingsRoute
   '/_app/settings/x/$component': typeof AppSettingsXComponentRoute
   '/_app/x/$component/$': typeof AppXComponentSplatRoute
+  '/_app/_chat/chat/': typeof AppChatChatIndexRoute
   '/_app/p/$slug/docs/$docId': typeof AppPSlugDocsDocIdRoute
   '/_app/p/$slug/t/$number': typeof AppPSlugTNumberRoute
   '/_app/p/$slug/docs/': typeof AppPSlugDocsIndexRoute
+  '/_app/_chat/c/$channelId/t/$threadId': typeof AppChatCChannelIdTThreadIdRoute
   '/_app/p/$slug/x/$component/$view': typeof AppPSlugXComponentViewRoute
 }
 export interface FileRouteTypes {
@@ -508,6 +570,8 @@ export interface FileRouteTypes {
     | '/search'
     | '/tags'
     | '/join/$token'
+    | '/saved'
+    | '/threads'
     | '/admin/access'
     | '/admin/audit'
     | '/admin/branding'
@@ -535,6 +599,8 @@ export interface FileRouteTypes {
     | '/docs/'
     | '/projects/'
     | '/settings/'
+    | '/c/$channelId'
+    | '/admin/channels/$channelId'
     | '/admin/x/$component'
     | '/p/$slug/board'
     | '/p/$slug/docs'
@@ -542,9 +608,11 @@ export interface FileRouteTypes {
     | '/p/$slug/settings'
     | '/settings/x/$component'
     | '/x/$component/$'
+    | '/chat/'
     | '/p/$slug/docs/$docId'
     | '/p/$slug/t/$number'
     | '/p/$slug/docs/'
+    | '/c/$channelId/t/$threadId'
     | '/p/$slug/x/$component/$view'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -555,12 +623,14 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/signup'
     | '/$'
+    | '/'
     | '/inbox'
     | '/my-tasks'
     | '/search'
     | '/tags'
     | '/join/$token'
-    | '/'
+    | '/saved'
+    | '/threads'
     | '/admin/access'
     | '/admin/audit'
     | '/admin/branding'
@@ -588,15 +658,19 @@ export interface FileRouteTypes {
     | '/docs'
     | '/projects'
     | '/settings'
+    | '/c/$channelId'
+    | '/admin/channels/$channelId'
     | '/admin/x/$component'
     | '/p/$slug/board'
     | '/p/$slug/list'
     | '/p/$slug/settings'
     | '/settings/x/$component'
     | '/x/$component/$'
+    | '/chat'
     | '/p/$slug/docs/$docId'
     | '/p/$slug/t/$number'
     | '/p/$slug/docs'
+    | '/c/$channelId/t/$threadId'
     | '/p/$slug/x/$component/$view'
   id:
     | '__root__'
@@ -608,6 +682,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/signup'
     | '/_app/$'
+    | '/_app/_chat'
     | '/_app/docs'
     | '/_app/inbox'
     | '/_app/my-tasks'
@@ -615,6 +690,8 @@ export interface FileRouteTypes {
     | '/_app/tags'
     | '/join/$token'
     | '/_app/'
+    | '/_app/_chat/saved'
+    | '/_app/_chat/threads'
     | '/_app/admin/access'
     | '/_app/admin/audit'
     | '/_app/admin/branding'
@@ -642,6 +719,8 @@ export interface FileRouteTypes {
     | '/_app/docs/'
     | '/_app/projects/'
     | '/_app/settings/'
+    | '/_app/_chat/c/$channelId'
+    | '/_app/admin/channels/$channelId'
     | '/_app/admin/x/$component'
     | '/_app/p/$slug/board'
     | '/_app/p/$slug/docs'
@@ -649,9 +728,11 @@ export interface FileRouteTypes {
     | '/_app/p/$slug/settings'
     | '/_app/settings/x/$component'
     | '/_app/x/$component/$'
+    | '/_app/_chat/chat/'
     | '/_app/p/$slug/docs/$docId'
     | '/_app/p/$slug/t/$number'
     | '/_app/p/$slug/docs/'
+    | '/_app/_chat/c/$channelId/t/$threadId'
     | '/_app/p/$slug/x/$component/$view'
   fileRoutesById: FileRoutesById
 }
@@ -731,6 +812,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppSplatRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/_chat': {
+      id: '/_app/_chat'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppChatRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/docs': {
       id: '/_app/docs'
       path: '/docs'
@@ -772,6 +860,20 @@ declare module '@tanstack/solid-router' {
       fullPath: '/join/$token'
       preLoaderRoute: typeof JoinTokenRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/_chat/saved': {
+      id: '/_app/_chat/saved'
+      path: '/saved'
+      fullPath: '/saved'
+      preLoaderRoute: typeof AppChatSavedRouteImport
+      parentRoute: typeof AppChatRoute
+    }
+    '/_app/_chat/threads': {
+      id: '/_app/_chat/threads'
+      path: '/threads'
+      fullPath: '/threads'
+      preLoaderRoute: typeof AppChatThreadsRouteImport
+      parentRoute: typeof AppChatRoute
     }
     '/_app/admin/': {
       id: '/_app/admin/'
@@ -962,6 +1064,27 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppTTaskIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/_chat/c/$channelId': {
+      id: '/_app/_chat/c/$channelId'
+      path: '/c/$channelId'
+      fullPath: '/c/$channelId'
+      preLoaderRoute: typeof AppChatCChannelIdRouteImport
+      parentRoute: typeof AppChatRoute
+    }
+    '/_app/_chat/chat/': {
+      id: '/_app/_chat/chat/'
+      path: '/chat'
+      fullPath: '/chat/'
+      preLoaderRoute: typeof AppChatChatIndexRouteImport
+      parentRoute: typeof AppChatRoute
+    }
+    '/_app/admin/channels/$channelId': {
+      id: '/_app/admin/channels/$channelId'
+      path: '/admin/channels/$channelId'
+      fullPath: '/admin/channels/$channelId'
+      preLoaderRoute: typeof AppAdminChannelsChannelIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin/x/$component': {
       id: '/_app/admin/x/$component'
       path: '/admin/x/$component'
@@ -1032,6 +1155,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppPSlugTNumberRouteImport
       parentRoute: typeof AppPSlugRoute
     }
+    '/_app/_chat/c/$channelId/t/$threadId': {
+      id: '/_app/_chat/c/$channelId/t/$threadId'
+      path: '/t/$threadId'
+      fullPath: '/c/$channelId/t/$threadId'
+      preLoaderRoute: typeof AppChatCChannelIdTThreadIdRouteImport
+      parentRoute: typeof AppChatCChannelIdRoute
+    }
     '/_app/p/$slug/x/$component/$view': {
       id: '/_app/p/$slug/x/$component/$view'
       path: '/x/$component/$view'
@@ -1041,6 +1171,34 @@ declare module '@tanstack/solid-router' {
     }
   }
 }
+
+interface AppChatCChannelIdRouteChildren {
+  AppChatCChannelIdTThreadIdRoute: typeof AppChatCChannelIdTThreadIdRoute
+}
+
+const AppChatCChannelIdRouteChildren: AppChatCChannelIdRouteChildren = {
+  AppChatCChannelIdTThreadIdRoute: AppChatCChannelIdTThreadIdRoute,
+}
+
+const AppChatCChannelIdRouteWithChildren =
+  AppChatCChannelIdRoute._addFileChildren(AppChatCChannelIdRouteChildren)
+
+interface AppChatRouteChildren {
+  AppChatSavedRoute: typeof AppChatSavedRoute
+  AppChatThreadsRoute: typeof AppChatThreadsRoute
+  AppChatCChannelIdRoute: typeof AppChatCChannelIdRouteWithChildren
+  AppChatChatIndexRoute: typeof AppChatChatIndexRoute
+}
+
+const AppChatRouteChildren: AppChatRouteChildren = {
+  AppChatSavedRoute: AppChatSavedRoute,
+  AppChatThreadsRoute: AppChatThreadsRoute,
+  AppChatCChannelIdRoute: AppChatCChannelIdRouteWithChildren,
+  AppChatChatIndexRoute: AppChatChatIndexRoute,
+}
+
+const AppChatRouteWithChildren =
+  AppChatRoute._addFileChildren(AppChatRouteChildren)
 
 interface AppDocsRouteChildren {
   AppDocsDocIdRoute: typeof AppDocsDocIdRoute
@@ -1093,6 +1251,7 @@ const AppPSlugRouteWithChildren = AppPSlugRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
+  AppChatRoute: typeof AppChatRouteWithChildren
   AppDocsRoute: typeof AppDocsRouteWithChildren
   AppInboxRoute: typeof AppInboxRoute
   AppMyTasksRoute: typeof AppMyTasksRoute
@@ -1124,6 +1283,7 @@ interface AppRouteChildren {
   AppAdminIndexRoute: typeof AppAdminIndexRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppAdminChannelsChannelIdRoute: typeof AppAdminChannelsChannelIdRoute
   AppAdminXComponentRoute: typeof AppAdminXComponentRoute
   AppSettingsXComponentRoute: typeof AppSettingsXComponentRoute
   AppXComponentSplatRoute: typeof AppXComponentSplatRoute
@@ -1131,6 +1291,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
+  AppChatRoute: AppChatRouteWithChildren,
   AppDocsRoute: AppDocsRouteWithChildren,
   AppInboxRoute: AppInboxRoute,
   AppMyTasksRoute: AppMyTasksRoute,
@@ -1162,6 +1323,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminIndexRoute: AppAdminIndexRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppAdminChannelsChannelIdRoute: AppAdminChannelsChannelIdRoute,
   AppAdminXComponentRoute: AppAdminXComponentRoute,
   AppSettingsXComponentRoute: AppSettingsXComponentRoute,
   AppXComponentSplatRoute: AppXComponentSplatRoute,

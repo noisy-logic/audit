@@ -6,7 +6,7 @@ import { Extension } from "@tiptap/core"
 import type { Node as PmNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
-import { changedRanges } from "./changed-ranges.ts"
+import { changedRanges, textblocksIn } from "./changed-ranges.ts"
 import { codeGrammar, loadedGrammar, loadGrammar, type CodeToken } from "./code-highlight.ts"
 
 const key = new PluginKey<DecorationSet>("codeHighlight")
@@ -40,16 +40,6 @@ const colourBlock = (
       Decoration.inline(pos + 1 + token.from, pos + 1 + token.to, { class: token.classes }),
     )
   }
-}
-
-/** The textblocks of `doc` between `from` and `to`, with their positions. */
-const textblocksIn = (doc: PmNode, from: number, to: number) => {
-  const blocks: Array<{ readonly node: PmNode; readonly pos: number }> = []
-  doc.nodesBetween(from, to, (node, pos) => {
-    if (node.isTextblock) blocks.push({ node, pos })
-    return !node.isTextblock
-  })
-  return blocks
 }
 
 const decorate = (doc: PmNode, request: (grammar: string) => void): DecorationSet => {

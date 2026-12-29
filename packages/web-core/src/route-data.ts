@@ -8,7 +8,9 @@ import type { QueryClient } from "@tanstack/query-core"
 import type { SearchQuery } from "@audit/domain/search/schema"
 import type { BoardPage, ListTasksQuery } from "@audit/domain/tasks/schema"
 import { readSlug } from "@audit/domain/projects/refs"
+import type { ChannelId, MessageId } from "@audit/domain/ids"
 import { callApi } from "./api.ts"
+import { channelQuery, channelsQuery } from "./chat/queries.ts"
 import { homeTasksQuery } from "./home.ts"
 import {
   boardViewQuery,
@@ -230,3 +232,26 @@ export const loadDoc = (
   if (projectSlug === null) loadDocsTree(queryClient, null)
   else loadProjectDocsTree(queryClient, projectSlug)
 }
+
+/** Chat's list of conversations, beside every chat page. */
+export const loadChat = (queryClient: QueryClient): Promise<void> =>
+  settled([queryClient.ensureQueryData({ ...channelsQuery, retry: false })])
+
+/**
+ * A conversation: its header, the list beside it, and the newest page of its messages (or the run
+ * around the message a link points at). The messages are not a query: the run is the channel
+ * window, which realtime patches. Its code comes with the first conversation, not with the shell; the
+ * first load asks for the messages before it is there (`ROUTE_REQUESTS`).
+ */
+export const loadChannel = (
+  queryClient: QueryClient,
+  channelId: ChannelId,
+  messageId: MessageId | undefined,
+): Promise<void> =>
+  settled([
+    queryClient.ensureQueryData({ ...channelsQuery, retry: false }),
+    queryClient.ensureQueryData(channelQuery(channelId)),
+    import("./chat/window.ts").then(({ channelWindow }) =>
+      channelWindow(channelId).open(messageId),
+    ),
+  ])

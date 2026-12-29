@@ -54,6 +54,7 @@ import {
   createEffect,
   createSignal,
   getOwner,
+  onCleanup,
   onMount,
   runWithOwner,
   Show,
@@ -358,8 +359,12 @@ const Surface = (props: EditorSurfaceProps) => {
   ]
   const mountPoint = document.createElement("div")
   mountPoint.className = "min-w-0"
+  // A composer that does not take focus at once (a conversation's, a comment's) gets its view in
+  // the next frame: built with the page around it, editor and view together were the longest
+  // freeze of opening a conversation.
+  const viewLater = variant === "compact" && !props.autofocus
   editor = createEditor({
-    element: mountPoint,
+    element: viewLater ? null : mountPoint,
     extensions,
     ...(variant === "collab" ? {} : { content: (props.content ?? emptyDoc) as JSONContent }),
     editable: props.editable !== false,
@@ -420,11 +425,21 @@ const Surface = (props: EditorSurfaceProps) => {
     if (live.isEditable !== editable) live.setEditable(editable, false)
   })
 
-  onMount(() => {
+  const ready = () => {
     props.onReady?.(live)
     props.filePicker?.(() => pickFile(null, "file"))
     if (props.autofocus === "end") focusEnd(live)
     else if (props.autofocus === true) focusEditor(live)
+  }
+  onMount(() => {
+    if (!viewLater) return ready()
+    // Not after the surface is gone: its cleanup cancels the frame (an editor without a view says
+    // it is destroyed, so that cannot be asked).
+    const frame = requestAnimationFrame(() => {
+      live.mount(mountPoint)
+      ready()
+    })
+    onCleanup(() => cancelAnimationFrame(frame))
   })
 
   return (

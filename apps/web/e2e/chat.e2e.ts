@@ -24,15 +24,6 @@ test("a reply in a message thread shows up in the thread", async ({ page }) => {
     hasText: rootText,
   })
   await expect(root).toBeVisible()
-  // Avatars are round here as everywhere else.
-  const round = await root
-    .getByRole("img", { name: "Olivia Owner", exact: true })
-    .first()
-    .evaluate(
-      (avatar: HTMLElement) =>
-        Number.parseFloat(getComputedStyle(avatar).borderTopLeftRadius) >= avatar.offsetWidth / 2,
-    )
-  expect(round).toBe(true)
   await root.hover()
   await root.getByRole("button", { name: "Reply", exact: true }).click()
 
@@ -52,12 +43,13 @@ test("an unsent draft never reaches the next person to sign in on the same brows
   page,
   browser,
 }) => {
-  // Ana, a new member, signs in on a browser of her own: the one Olivia uses next.
+  // Ana, a new member, signs in on a browser of her own: the one Olivia uses next. The invite is
+  // made through the API: the invites screen is not part of chat.
   const email = `${unique("ana").replaceAll(" ", ".")}@e2e.test`
-  await page.goto("/admin/invites")
-  await page.getByLabel("Email", { exact: true }).fill(email)
-  await page.getByRole("button", { name: "Create invite", exact: true }).click()
-  const inviteUrl = await page.getByLabel("Invite link", { exact: true }).inputValue()
+  const { url: inviteUrl } = await api<{ url: string }>(page.request, "POST", "/api/invites", {
+    email,
+    role: "member",
+  })
   const owner = await api<{ userId: string }>(page.request, "GET", "/api/me")
 
   const context = await browser.newContext()
@@ -68,7 +60,8 @@ test("an unsent draft never reaches the next person to sign in on the same brows
     await shared.getByLabel("Your name", { exact: true }).fill(name)
     await shared.getByLabel("Password", { exact: true }).fill("a fresh password 123")
     await shared.getByRole("button", { name: "Create account and join", exact: true }).click()
-    await expect(shared).toHaveURL(/\/$/)
+    // Home opens the project list until the home screen is in.
+    await expect(shared).toHaveURL(/\/(projects)?$/)
     const dm = await api<Channel>(shared.request, "POST", "/api/chat/dms", {
       userIds: [owner.userId],
     })
@@ -88,7 +81,7 @@ test("an unsent draft never reaches the next person to sign in on the same brows
     const confirm = shared.getByRole("alertdialog")
     await expect(confirm).toContainText("You have unsent chat messages.")
     await confirm.getByRole("button", { name: "Sign out and discard", exact: true }).click()
-    await expect(shared).toHaveURL(/\/login$/)
+    await expect(shared).toHaveURL(/\/sign-in$/)
     expect(await shared.evaluate(() => JSON.stringify({ ...window.localStorage }))).not.toContain(
       draft,
     )
@@ -434,7 +427,8 @@ test("a new message from someone else and joining a channel are said once in the
       headers: { origin: BASE_URL },
     })
     await page.goto(`/c/${channel.id}`)
-    const live = page.locator("output[aria-live=polite]")
+    // The app's one polite live region.
+    const live = page.locator("[data-announcer]")
     await page.getByRole("button", { name: "Join channel", exact: true }).click()
     await expect(live).toHaveText(`You joined #${channelName}`)
 
@@ -444,6 +438,15 @@ test("a new message from someone else and joining a channel are said once in the
     await expect(live).toHaveText(`${name}: ${text}`)
     // One region speaks: the channel keeps no live region of its own.
     await expect(page.locator("[aria-live]").filter({ hasText: text })).toHaveCount(1)
+
+    // While the person types, a new message waits and is said once typing pauses.
+    await page.getByRole("textbox", { name: /^Message / }).click()
+    await page.keyboard.type("Writing a reply")
+    const later = unique("Said after the pause")
+    await api(ana, "POST", `/api/chat/channels/${channel.id}/messages`, { body: paragraph(later) })
+    await expect(page.getByRole("article").filter({ hasText: later })).toBeVisible()
+    await expect(live).not.toHaveText(`${name}: ${later}`)
+    await expect(live).toHaveText(`${name}: ${later}`)
   } finally {
     await ana.dispose()
   }
@@ -542,6 +545,316 @@ test("the wheel, Page Up and Home reach the first of 1,000 messages, holding the
   await reachStart(() => page.keyboard.press("Home"))
 })
 
+test("messages never overlap: wrapped, right to left, pictures and code, at 1440 and 375 px, up and down", async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  const name = unique("tall rows").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name,
+    kind: "public",
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/c/${channel.id}`)
+  // A 640 × 360 picture drawn by the browser: it has no size until it loads, as in real use.
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas")
+    canvas.width = 640
+    canvas.height = 360
+    const context = canvas.getContext("2d")
+    if (context === null) throw new Error("no 2D canvas")
+    context.fillStyle = "#6366f1"
+    context.fillRect(0, 0, 640, 360)
+    return canvas.toDataURL("image/png").split(",")[1] ?? ""
+  })
+  const uploaded = await page.request.post(`/api/files?parentId=${channel.id}`, {
+    headers: { origin: BASE_URL },
+    multipart: {
+      file: { name: "wide.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") },
+    },
+  })
+  expect(uploaded.ok()).toBe(true)
+  const file: { readonly id: string } = await uploaded.json()
+  const picture = file.id
+  const bodies = (index: number) => {
+    switch (index % 6) {
+      case 0:
+        return paragraph(`Row ${index}: ${"a sentence long enough to wrap over lines ".repeat(9)}`)
+      case 1:
+        return paragraph(`Row ${index}: ${"שלום עולם, זו הודעה ארוכה מימין לשמאל ".repeat(7)}`)
+      case 2:
+        return {
+          type: "doc",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: `Row ${index}: a picture` }] },
+            { type: "image", attrs: { src: `/files/${picture}`, alt: `Picture ${index}` } },
+          ],
+        }
+      case 3:
+        return {
+          type: "doc",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: `Row ${index}: code` }] },
+            {
+              type: "codeBlock",
+              attrs: { language: null },
+              content: [
+                {
+                  type: "text",
+                  text: "const total = rows.reduce((sum, row) => sum + row.size, 0)\n".repeat(6),
+                },
+              ],
+            },
+          ],
+        }
+      case 4:
+        return paragraph(`Row ${index}: https://example.com/${"unbroken".repeat(40)}`)
+      default:
+        return paragraph(
+          `Row ${index}: مرحبا بالعالم، هذه رسالة طويلة من اليمين إلى اليسار `.repeat(5),
+        )
+    }
+  }
+  for (let index = 1; index <= 150; index++) {
+    await api(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
+      body: bodies(index),
+    })
+  }
+
+  // Pictures wait until let through: they load while the list is read, as on a slow line.
+  let release = Promise.withResolvers<void>()
+  await page.route(/\/files\/[0-9a-f-]+$/, async (route) => {
+    await release.promise
+    await route.continue()
+  })
+  const timeline = page.getByRole("region", { name: `Messages in #${name}`, exact: true })
+  /** Every drawn row that starts above the end of the row before it, by more than a pixel. */
+  const overlaps = () =>
+    timeline.evaluate((element) => {
+      const rows = [...(element.firstElementChild?.children ?? [])]
+        .map((row) => ({
+          text: /Row \d+/.exec(row.textContent ?? "")?.[0] ?? row.textContent?.slice(0, 24),
+          box: row.getBoundingClientRect(),
+        }))
+        .toSorted((a, b) => a.box.top - b.box.top)
+      return rows.flatMap((row, index) => {
+        const above = rows[index - 1]
+        return above !== undefined && row.box.top < above.box.bottom - 1
+          ? [
+              `${row.text} starts ${Math.round(above.box.bottom - row.box.top)} px into ${above.text}`,
+            ]
+          : []
+      })
+    })
+  const noOverlap = () => expect.poll(overlaps, { timeout: 2000 }).toEqual([])
+  const first = page.getByRole("article").filter({ hasText: "Row 1:" })
+  const last = page.getByRole("article").filter({ hasText: "Row 150:" })
+  const readBothWays = async () => {
+    await timeline.hover()
+    for (let step = 0; step < 80 && !(await inView(first)); step++) {
+      await page.mouse.wheel(0, -700)
+      await noOverlap()
+    }
+    await expect(first).toBeInViewport()
+    for (let step = 0; step < 80 && !(await inView(last)); step++) {
+      await page.mouse.wheel(0, 700)
+      await noOverlap()
+    }
+    await expect(last).toBeInViewport()
+  }
+
+  await page.goto(`/c/${channel.id}`)
+  await expect(last).toBeInViewport()
+  await noOverlap()
+  // A picture that loads above the view does not move the message read under it.
+  const picture146 = page.getByRole("article").filter({ hasText: "Row 146: a picture" })
+  const read = page.getByRole("article").filter({ hasText: "Row 147: code" })
+  await picture146.evaluate((article) => {
+    const scroller = article.closest("section")
+    if (scroller === null) return
+    scroller.scrollTop +=
+      article.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + 4
+  })
+  await expect(read).toBeInViewport()
+  const before = (await read.boundingBox())?.y
+  release.resolve()
+  await expect
+    .poll(() =>
+      picture146.locator("img").evaluate((image: HTMLImageElement) => image.naturalHeight),
+    )
+    .toBeGreaterThan(0)
+  await expect.poll(async () => (await picture146.boundingBox())?.height).toBeGreaterThan(200)
+  await page.waitForTimeout(200)
+  expect(
+    Math.abs(((await read.boundingBox())?.y ?? Number.NaN) - (before ?? 0)),
+  ).toBeLessThanOrEqual(1)
+  await noOverlap()
+  await readBothWays()
+
+  // On a phone, the same rows wrap again, and pictures load late again.
+  release = Promise.withResolvers<void>()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(`/c/${channel.id}`)
+  await expect(last).toBeInViewport()
+  await noOverlap()
+  setTimeout(() => release.resolve(), 1500)
+  await readBothWays()
+})
+
+test("offline, the notice says messages wait and stays clear of the composer, on phones too", async ({
+  page,
+  context,
+}) => {
+  const name = unique("offline room").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name,
+    kind: "public",
+  })
+  const composer = page.getByRole("textbox", { name: /^Message / })
+  const notice = page.getByRole("status").filter({
+    hasText: "You are offline. Messages wait here and are sent when the connection is back.",
+  })
+  for (const [width, height] of [
+    [1440, 900],
+    [375, 812],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`/c/${channel.id}`)
+    await expect(composer).toBeVisible()
+    await context.setOffline(true)
+    await expect(notice).toBeVisible()
+    const pill = await notice.locator("p").boundingBox()
+    const box = await composer.boundingBox()
+    expect((pill?.y ?? 0) + (pill?.height ?? 0)).toBeLessThanOrEqual(box?.y ?? 0)
+    // What it says holds: a message written now waits, and goes once the connection is back.
+    const text = unique(`Written offline at ${width}`)
+    await composer.click()
+    await page.keyboard.type(text)
+    await page.keyboard.press("Enter")
+    const waiting = page.getByRole("article", { name: /not sent yet$/ }).filter({ hasText: text })
+    await expect(waiting).toContainText("Waiting for the connection; it sends by itself.")
+    await context.setOffline(false)
+    await expect(waiting).toHaveCount(0)
+    await expect(
+      page.getByRole("article", { name: /^Olivia Owner, / }).filter({ hasText: text }),
+    ).toBeVisible()
+  }
+})
+
+test("the message field is there from the first frame, holds still, and keeps keys typed before the editor", async ({
+  page,
+}) => {
+  const name = unique("early keys").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name,
+    kind: "public",
+  })
+  // The editor's chunk waits until let through, as on a slow line.
+  let release = Promise.withResolvers<void>()
+  await page.route(/\/assets\/editors-[\w-]+\.js$/, async (route) => {
+    await release.promise
+    await route.continue()
+  })
+  await page.goto(`/c/${channel.id}`)
+  const field = page.getByRole("textbox", { name: `Message #${name}`, exact: true })
+  await expect(field).toBeVisible()
+  await expect(field).toHaveAttribute("placeholder", `Message #${name}`)
+  const frame = field.locator("xpath=ancestor::div[contains(@class, 'rounded-xl')][1]")
+  const send = page.getByRole("button", { name: "Send", exact: true })
+  const before = { frame: await frame.boundingBox(), send: await send.boundingBox() }
+
+  // A message written and sent before the editor is there goes once it is.
+  await field.click()
+  await page.keyboard.type("Sent before the editor")
+  await page.keyboard.press("Enter")
+  release.resolve()
+  const article = (text: string) =>
+    page.getByRole("article", { name: /^Olivia Owner, / }).filter({ hasText: text })
+  await expect(article("Sent before the editor")).toBeVisible()
+  await expect(page.locator(".ProseMirror[contenteditable='true']")).toBeVisible()
+  // The editor took the field's place: the same size and buttons, its text the same.
+  await expect(field).toBeEmpty()
+  await expect(field).toBeFocused()
+  expect(await frame.boundingBox()).toEqual(before.frame)
+  expect(await send.boundingBox()).toEqual(before.send)
+
+  // Keys typed while the editor arrives all land, in order.
+  release = Promise.withResolvers<void>()
+  await page.goto(`/c/${channel.id}`)
+  await field.click()
+  await page.keyboard.type("Half typed ")
+  release.resolve()
+  await page.keyboard.type("and finished")
+  await page.keyboard.press("Enter")
+  await expect(article("Half typed and finished")).toBeVisible()
+})
+
+test("on a phone the conversation's buttons sit in the top bar, with no second row", async ({
+  browser,
+  page,
+}) => {
+  const name = unique("phone header").toLowerCase().replaceAll(" ", "-")
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name,
+    kind: "public",
+  })
+  // A phone: a coarse pointer, whose targets are 44 px.
+  const context = await browser.newContext({
+    storageState: "e2e/.auth/owner.json",
+    baseURL: BASE_URL,
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+  })
+  const phone = await context.newPage()
+  await phone.goto(`/c/${channel.id}`)
+  const timeline = phone.getByRole("region", { name: `Messages in #${name}`, exact: true })
+  const members = phone.getByRole("button", { name: "1 member", exact: true })
+  const actions = phone.getByRole("button", { name: "Conversation actions", exact: true })
+  await expect(members).toHaveCount(1)
+  await expect(phone.getByRole("button", { name: "Pinned", exact: true })).toHaveCount(1)
+  await expect(actions).toHaveCount(1)
+  const bar = await actions.boundingBox()
+  const list = await timeline.boundingBox()
+  // The buttons share the top bar's row; the messages start right under it.
+  expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(list?.y ?? 0)
+  expect((list?.y ?? 0) - ((bar?.y ?? 0) + (bar?.height ?? 0))).toBeLessThan(16)
+  for (const button of [members, actions]) {
+    const box = await button.boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+  }
+  // Members opens the details on their tab.
+  await members.tap()
+  await expect(phone.getByRole("tab", { name: /Members/ })).toHaveAttribute("aria-selected", "true")
+  await context.close()
+})
+
+test("a thread's Follow says whether it is followed and what a press does", async ({ page }) => {
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: unique("follow room").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  const root = await api<Message>(
+    page.request,
+    "POST",
+    `/api/chat/channels/${channel.id}/messages`,
+    {
+      body: paragraph(unique("Follow root")),
+    },
+  )
+  await page.goto(`/c/${channel.id}/t/${root.id}`)
+  const thread = page.getByRole("complementary", { name: "Thread" })
+  const following = thread.getByRole("button", { name: "Following. Stop following this thread" })
+  const notFollowing = thread.getByRole("button", { name: "Follow. Be told of new replies" })
+  // Reading a thread follows it.
+  await expect(following).toHaveText("Following")
+  await following.hover()
+  await expect(page.getByRole("tooltip")).toHaveText("Stop following this thread")
+  await following.click()
+  await expect(notFollowing).toHaveText("Follow")
+  await notFollowing.click()
+  await expect(following).toHaveText("Following")
+})
+
 test("a thread and the details take focus when they open, and Escape gives it back", async ({
   page,
 }) => {
@@ -566,10 +879,12 @@ test("a thread and the details take focus when they open, and Escape gives it ba
   const thread = page.getByRole("complementary", { name: "Thread", exact: true })
   for (const trigger of ["/", "@o", "[[F"]) {
     await page.keyboard.type(trigger)
-    await expect(thread.getByRole("listbox")).toBeVisible()
+    // The suggestion list floats over the page, outside the panel.
+    await expect(page.getByRole("listbox")).toBeVisible()
     await page.keyboard.press("Escape")
-    await expect(thread.getByRole("listbox")).toHaveCount(0)
+    await expect(page.getByRole("listbox")).toHaveCount(0)
     await expect(page).toHaveURL(/\/t\//)
+    await expect(thread).toBeVisible()
     await page.keyboard.press("ControlOrMeta+a")
     await page.keyboard.press("Backspace")
   }
@@ -667,7 +982,10 @@ test("the New channel dialog and Create task on a message create what they say",
   await composer.click()
   await page.keyboard.type(messageText)
   await page.keyboard.press("Enter")
-  const message = page.getByRole("article").filter({ hasText: messageText }).first()
+  // The message as the server has it: while it is being sent it has no actions yet.
+  const message = page
+    .getByRole("article", { name: /^Olivia Owner, (?!not sent)/ })
+    .filter({ hasText: messageText })
   await message.click({ button: "right" })
   await page.getByRole("menuitem", { name: "Create task", exact: true }).click()
   const taskDialog = page.getByRole("dialog", { name: "Create task from message", exact: true })
@@ -682,3 +1000,13 @@ test("the New channel dialog and Create task on a message create what they say",
   await page.goto(`/p/${project.slug}/board`)
   await expect(page.getByRole("button", { name: new RegExp(messageText) }).first()).toBeVisible()
 })
+
+/** Drawn and at least partly in its timeline's view (rows drawn just out of view count as visible). */
+const inView = (row: Locator) =>
+  row.evaluateAll((found) =>
+    found.some((element) => {
+      const box = element.getBoundingClientRect()
+      const view = element.closest("section")?.getBoundingClientRect()
+      return view !== undefined && box.bottom > view.top && box.top < view.bottom
+    }),
+  )

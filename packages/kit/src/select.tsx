@@ -96,8 +96,12 @@ export const Select = (props: SelectProps) => {
       gutter={4}
       sameWidth={false}
       itemComponent={(itemProps) => (
-        <SelectBase.Item item={itemProps.item} class={item}>
-          <SelectBase.ItemLabel class="contents">
+        <SelectBase.Item
+          item={itemProps.item}
+          class={item}
+          aria-label={itemProps.item.rawValue.label}
+        >
+          <SelectBase.ItemLabel class="flex min-w-0 flex-1 items-center gap-[inherit]">
             <OptionRow option={itemProps.item.rawValue} />
           </SelectBase.ItemLabel>
           <SelectBase.ItemIndicator class="ms-auto">
@@ -187,8 +191,12 @@ export const Combobox = (props: ComboboxProps) => {
         input === selected()?.label || option.label.toLowerCase().includes(input.toLowerCase())
       }
       itemComponent={(itemProps) => (
-        <ComboBase.Item item={itemProps.item} class={item}>
-          <ComboBase.ItemLabel class="contents">
+        <ComboBase.Item
+          item={itemProps.item}
+          class={item}
+          aria-label={itemProps.item.rawValue.label}
+        >
+          <ComboBase.ItemLabel class="flex min-w-0 flex-1 items-center gap-[inherit]">
             <OptionRow option={itemProps.item.rawValue} />
           </ComboBase.ItemLabel>
           <ComboBase.ItemIndicator class="ms-auto">
@@ -225,7 +233,13 @@ export const Combobox = (props: ComboboxProps) => {
         <ComboBase.ErrorMessage class={errorText}>{props.error}</ComboBase.ErrorMessage>
       </Show>
       <ComboBase.Portal>
-        <ComboBase.Content {...passEscapeWhenClosed()} class={cx(popup, popupWidth)}>
+        {/* A top layer for the screen reader too: inside a dialog, which hides what is outside it,
+            the options would be there for the eye only. */}
+        <ComboBase.Content
+          {...passEscapeWhenClosed()}
+          data-kb-top-layer=""
+          class={cx(popup, popupWidth)}
+        >
           <ComboBase.Listbox class={listbox} />
           <ComboEmpty />
         </ComboBase.Content>
@@ -288,8 +302,12 @@ export const MultiSelect = (props: MultiSelectProps) => {
       triggerMode="focus"
       removeOnBackspace
       itemComponent={(itemProps) => (
-        <ComboBase.Item item={itemProps.item} class={item}>
-          <ComboBase.ItemLabel class="contents">
+        <ComboBase.Item
+          item={itemProps.item}
+          class={item}
+          aria-label={itemProps.item.rawValue.label}
+        >
+          <ComboBase.ItemLabel class="flex min-w-0 flex-1 items-center gap-[inherit]">
             <OptionRow option={itemProps.item.rawValue} />
           </ComboBase.ItemLabel>
           <ComboBase.ItemIndicator class="ms-auto">
@@ -365,7 +383,13 @@ export const MultiSelect = (props: MultiSelectProps) => {
         <ComboBase.ErrorMessage class={errorText}>{props.error}</ComboBase.ErrorMessage>
       </Show>
       <ComboBase.Portal>
-        <ComboBase.Content {...passEscapeWhenClosed()} class={cx(popup, popupWidth)}>
+        {/* A top layer for the screen reader too: inside a dialog, which hides what is outside it,
+            the options would be there for the eye only. */}
+        <ComboBase.Content
+          {...passEscapeWhenClosed()}
+          data-kb-top-layer=""
+          class={cx(popup, popupWidth)}
+        >
           <ComboBase.Listbox class={listbox} />
           <ComboEmpty />
         </ComboBase.Content>

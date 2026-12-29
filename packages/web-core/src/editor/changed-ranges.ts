@@ -1,7 +1,18 @@
+import type { Node as PmNode } from "@tiptap/pm/model"
 import type { Transaction } from "@tiptap/pm/state"
 
 /** A range of a document, `[from, to]`. */
 export type Span = readonly [number, number]
+
+/** The textblocks of `doc` between `from` and `to`, with their positions. */
+export const textblocksIn = (doc: PmNode, from: number, to: number) => {
+  const blocks: Array<{ readonly node: PmNode; readonly pos: number }> = []
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (node.isTextblock) blocks.push({ node, pos })
+    return !node.isTextblock
+  })
+  return blocks
+}
 
 /** Where a transaction changed its document, in the document before it and in the one after it. */
 export interface ChangedRanges {

@@ -1,12 +1,30 @@
 import type { Editor } from "@tiptap/core"
 
 /**
+ * Moves the keyboard and the caret to the editor at once (`null` leaves the caret where it was).
+ * TipTap's own `focus` waits for the next frame: letters typed until then go where the focus was,
+ * and a field opened in between loses it again. Only an editor that is not on the page yet (its
+ * place is still loading) waits for that frame: nothing off the page can take the keyboard.
+ */
+export const focusNow = (editor: Editor, position: "end" | number | null): void => {
+  const take = () => {
+    if (editor.isDestroyed) return
+    editor.view.focus()
+    if (position === null) return
+    const at = position === "end" ? editor.state.doc.content.size : position
+    editor.chain().setTextSelection(at).scrollIntoView().run()
+  }
+  if (editor.view.dom.isConnected) take()
+  else requestAnimationFrame(take)
+}
+
+/**
  * Puts focus in the editor's text. A read-only editor (reading view, or locked) cannot take a
  * caret, so it takes focus as a whole: keys then still reach the note and its shortcuts.
  */
 export const focusEditor = (editor: Editor): void => {
   if (editor.isEditable) {
-    editor.commands.focus()
+    focusNow(editor, null)
     return
   }
   const dom = editor.view.dom as HTMLElement
@@ -22,13 +40,7 @@ export const focusEditor = (editor: Editor): void => {
  */
 export const focusEnd = (editor: Editor): void => {
   const last = editor.state.doc.lastChild
-  if (last !== null && !last.isTextblock && last.type.name !== "footnotes") {
-    editor
-      .chain()
-      .insertContentAt(editor.state.doc.content.size, { type: "paragraph" })
-      .focus("end")
-      .run()
-    return
-  }
-  editor.commands.focus("end")
+  if (last !== null && !last.isTextblock && last.type.name !== "footnotes")
+    editor.commands.insertContentAt(editor.state.doc.content.size, { type: "paragraph" })
+  focusNow(editor, "end")
 }

@@ -11,7 +11,6 @@ import { createVirtualRows } from "@audit/kit/virtualizer.ts"
 import { defaultRangeExtractor, type Range } from "@tanstack/solid-virtual"
 import Plus from "lucide-solid/icons/plus"
 import {
-  batch,
   createEffect,
   createMemo,
   createSignal,
@@ -111,32 +110,6 @@ export const ColumnView = (props: ColumnViewProps) => {
     overscan: 3,
   })
   const virtualizer = virtual.instance
-  /**
-   * Where the virtualizer has a card now, by the keys it was last given: the order it measures
-   * with, even while a new one waits in a transition (where `ids()` read here is still the old).
-   */
-  const placeOf = (id: string) => {
-    const { count, getItemKey } = virtualizer.options
-    for (let index = 0; index < count; index += 1) if (getItemKey(index) === id) return index
-    return -1
-  }
-  // Rows are measured by the card they draw, from the observer's own entry. The virtualizer's
-  // way reads a row's index from the DOM, which still holds the last order while a new one
-  // comes in: a height then went to the card that took that place. Until its first entry, a row
-  // has its cached or estimated height; nothing is read from the layout on the way.
-  // One batch for the whole entry list: each height the virtualizer takes says it changed, and
-  // the rows are drawn again once for all of them, not once each.
-  const rows = new ResizeObserver((entries) =>
-    batch(() => {
-      for (const entry of entries) {
-        const id = (entry.target as HTMLElement).dataset["rowFor"]
-        const index = id === undefined ? -1 : placeOf(id)
-        const size = entry.borderBoxSize[0]?.blockSize
-        if (index >= 0 && size !== undefined) virtualizer.resizeItem(index, Math.round(size))
-      }
-    }),
-  )
-  onCleanup(() => rows.disconnect())
 
   // A phone shows one column at a time: only the one in view and those beside it draw their
   // cards, the rest keep their height and draw nothing until a swipe brings them near.
@@ -281,10 +254,8 @@ export const ColumnView = (props: ColumnViewProps) => {
                 <li
                   data-row-for={id}
                   data-index={row()?.index}
-                  ref={(element) => {
-                    rows.observe(element)
-                    onCleanup(() => rows.unobserve(element))
-                  }}
+                  // Measured by the card it draws, never by its place (see `createVirtualRows`).
+                  ref={(element) => virtual.measure(element, id)}
                   aria-setsize={props.column.taskCount}
                   aria-posinset={(row()?.index ?? 0) + 1}
                   class="absolute inset-x-0 top-0"

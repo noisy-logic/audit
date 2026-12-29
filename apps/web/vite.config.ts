@@ -40,6 +40,8 @@ const SHARED_CLOSURE_MAX = 128 * 1024
  * imports, so one small file reading the editor would hand the editor to every page of the group.
  */
 let sharedByApp = new Set<string>()
+/** What the sign-in page needs beyond the shell: `codeSplitting` keeps it apart. */
+let signInNeeds = new Set<string>()
 const countAppSharing: Plugin = {
   name: "audit:app-share-count",
   apply: "build",
@@ -67,6 +69,9 @@ const countAppSharing: Plugin = {
       if (!forComponents.test(id))
         for (const target of info.dynamicallyImportedIds) entries.add(target)
     }
+    for (const entry of entries)
+      if (/[\\/]routes[\\/]sign-in\.tsx\?tsr-split=component/.test(entry))
+        signInNeeds = closure(entry)
     const reached = new Map<string, number>()
     for (const entry of entries)
       for (const id of closure(entry)) reached.set(id, (reached.get(id) ?? 0) + 1)
@@ -179,14 +184,22 @@ export default defineConfig({
               test: SHARED_MODULE,
               maxModuleSize: SHARED_MODULE_MAX,
             },
+            // The first page people see gets a file of its own: gathered with the pages' code, its
+            // few parts would bring whatever else happens to be used by the same pages.
+            {
+              name: "sign-in-parts",
+              test: (id) => signInNeeds.has(id) && sharedByApp.has(id),
+              maxModuleSize: SHARED_MODULE_MAX,
+            },
             {
               name: "pages",
               test: (id) => sharedByApp.has(id),
               minShareCount: 2,
               maxModuleSize: SHARED_MODULE_MAX,
               entriesAware: true,
-              // Below this, a group joins the one whose pages are closest to its own.
-              entriesAwareMergeThreshold: 32 * 1024,
+              // Below this, a group joins the one whose pages are closest to its own. Small: the
+              // more pages there are, the more a larger one mixes what a page never uses into it.
+              entriesAwareMergeThreshold: 8 * 1024,
             },
           ],
         },

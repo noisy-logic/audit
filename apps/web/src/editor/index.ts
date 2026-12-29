@@ -12,8 +12,6 @@ export const RichTextEditor = lazy(() =>
   editors().then((module) => ({ default: module.RichTextEditor })),
 )
 
-export const Composer = lazy(() => editors().then((module) => ({ default: module.Composer })))
-
 export const CollabEditor = lazy(() =>
   import("./collab.ts").then((module) => ({ default: module.CollabEditor })),
 )
@@ -24,8 +22,9 @@ export const preloadEditor = (): void => {
 }
 
 export type { RichTextEditorProps } from "./rich-text-editor.tsx"
+export { Composer } from "./composer-field.tsx"
 export type { ComposerProps } from "./composer.tsx"
 export type { CollabEditorProps } from "./collab-editor.tsx"
 export type { CollabSource, EditorContext } from "./editor-surface.tsx"
-export { RichTextView, type RichTextVariant } from "./rich-text-view.tsx"
+export { RichTextGroup, RichTextView, type RichTextVariant } from "./rich-text-view.tsx"
 export { RichTextScopeContext, type RichTextScope } from "./chips.tsx"

@@ -424,7 +424,9 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
   const focusText = (): boolean => {
     const current = editor()
     if (current?.isEditable === true) {
-      current.commands.focus("start")
+      // At once: TipTap's own focus waits a frame, and letters typed until then stay in the title.
+      current.view.focus()
+      current.commands.setTextSelection(0)
       return true
     }
     // A writer's editor may still be loading or becoming editable: the request waits for it.

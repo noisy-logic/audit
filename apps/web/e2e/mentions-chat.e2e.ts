@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { api, mentionDoc, unique } from "./helpers.ts"
 
-// The chat part of `mentions-docs.e2e.ts`: it waits for the chat screen.
-
 interface ProjectDetail {
   readonly id: string
   readonly slug: string
@@ -13,6 +11,9 @@ interface Board {
 interface CreatedTask {
   readonly id: string
   readonly number: number
+  readonly ref: string
+  readonly title: string
+  readonly version: number
 }
 interface Channel {
   readonly id: string
