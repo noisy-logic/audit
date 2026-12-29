@@ -78,7 +78,7 @@ test("a title of one long word wraps inside its card, its drag copy and its toas
   const todo = page.getByRole("region", { name: "To do", exact: true })
   const card = todo.getByRole("button", { name: title, exact: true })
   await expect(card).toBeVisible()
-  const article = todo.locator("article").filter({ has: card })
+  const article = card.locator("xpath=ancestor::article[1]")
   // Nothing between the card and its column is wider than its box: no sideways scroll, no cut text.
   expect(await wider(article.locator(".."), "section")).toEqual([])
   const column = await todo.boundingBox()
