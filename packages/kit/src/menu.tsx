@@ -385,7 +385,7 @@ export const ContextMenu = (props: ContextMenuProps) => {
   return (
     <ContextBase modal={false} onOpenChange={(open) => props.onOpenChange?.(open)}>
       <ContextBase.Trigger
-        ref={area}
+        ref={(element) => (area = element)}
         class={props.class}
         disabled={refused()}
         onKeyDown={(event: KeyboardEvent) => {

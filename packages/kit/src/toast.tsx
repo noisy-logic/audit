@@ -140,7 +140,7 @@ export const Toaster = (props: { label?: string; children?: JSX.Element }) => {
         swipeDirection="right"
       >
         <Toast.List
-          ref={list}
+          ref={(element) => (list = element)}
           onKeyDown={giveBack}
           class="fixed inset-x-4 bottom-(--toast-bottom) z-50 flex flex-col gap-2 outline-none sm:inset-x-auto sm:right-8 sm:w-toast"
         />
