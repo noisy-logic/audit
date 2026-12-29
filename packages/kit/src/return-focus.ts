@@ -61,9 +61,10 @@ export const inPlace = (place: Place): HTMLElement | null => {
 /**
  * Overlays opened by their `open` prop (not by a Kobalte trigger) give focus back to the element
  * that had it when they opened; when that is gone, to the item now in its place in the list, else
- * the list's section heading. Pass the result as the content's `onCloseAutoFocus`.
+ * the list's section heading. Pass the result as the content's `onCloseAutoFocus`. While `wanted`
+ * is false as it closes, the page gives the focus itself.
  */
-export const createReturnFocus = (open: () => boolean) => {
+export const createReturnFocus = (open: () => boolean, wanted: () => boolean = () => true) => {
   let opener: HTMLElement | null = null
   let place: Place | null = null
   // A render effect: it runs as `open` turns true, before the overlay mounts and moves focus.
@@ -93,7 +94,7 @@ export const createReturnFocus = (open: () => boolean) => {
       event.preventDefault()
       return
     }
-    if (focusMovedOn(event)) {
+    if (!wanted() || focusMovedOn(event)) {
       opener = null
       place = null
       event.preventDefault()

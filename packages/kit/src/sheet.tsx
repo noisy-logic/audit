@@ -27,6 +27,11 @@ export type SidePanelProps = {
   onWidthChange?: (width: number) => void
   /** Whether opening it focuses its first control; `false` when the page focuses a part of it. */
   focusOnOpen?: boolean
+  /**
+   * Whether closing it gives focus back to what had it as it opened; `false` when what it shows
+   * changed since and the page puts the focus on that.
+   */
+  returnFocus?: boolean
   /** The children fill its body edge to edge and scroll their own parts (a log over a composer). */
   flush?: boolean
 }
@@ -44,7 +49,10 @@ export const SidePanel = (props: SidePanelProps) => {
   const closed = passEscapeWhenClosed()
   const drag = createSheetDrag("y", () => props.onOpenChange(false))
   let heading: HTMLElement | undefined
-  const returnFocus = createReturnFocus(() => props.open)
+  const returnFocus = createReturnFocus(
+    () => props.open,
+    () => props.returnFocus !== false,
+  )
   return (
     <Base.Root
       open={props.open}

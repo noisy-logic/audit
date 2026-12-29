@@ -172,6 +172,34 @@ test("a row opens the side panel; up and down walk the list; Escape gives focus 
   await expect(page.getByRole("link", { name: "Panel second", exact: true })).toBeFocused()
 })
 
+test("Down, Down and Escape pressed at once go two rows on and leave the focus there", async ({
+  page,
+}) => {
+  const where = await project(page.request, "List quick keys")
+  await task(page.request, where, "Quick first")
+  await task(page.request, where, "Quick second")
+  await task(page.request, where, "Quick third")
+  await page.goto(`/p/${where.slug}/list`)
+  const panel = page.getByRole("dialog")
+  const slow = await page.context().newCDPSession(page)
+  for (const [downs, last] of [
+    [1, "Quick second"],
+    [2, "Quick third"],
+  ] as const) {
+    await page.getByRole("link", { name: "Quick first", exact: true }).click()
+    await expect(page.getByRole("dialog", { name: /Quick first/ })).toBeVisible()
+    await panel.focus()
+    // No wait in between, on a slow machine: the address names each task a while after the key.
+    await slow.send("Emulation.setCPUThrottlingRate", { rate: 6 })
+    for (let step = 0; step < downs; step += 1) await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("Escape")
+    await slow.send("Emulation.setCPUThrottlingRate", { rate: 1 })
+    await expect(panel).toBeHidden()
+    await expect(page.getByRole("link", { name: last, exact: true })).toBeFocused()
+    await expect(page).not.toHaveURL(/task=/)
+  }
+})
+
 test("someone else's change patches the row, and takes it out once it no longer matches", async ({
   page,
   browser,

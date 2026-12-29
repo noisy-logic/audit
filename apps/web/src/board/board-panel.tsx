@@ -240,12 +240,20 @@ export const createBoardPanel = (options: {
    * width: making room at once would leave an empty strip where the panel has not arrived yet.
    */
   const [settled, setSettled] = createSignal(false)
-  /** The card of the task the panel shows, wherever it now is on the board. */
+  /**
+   * The card of the task the panel shows, wherever it now is on the board; after Up or Down, the
+   * one asked for, before the address (which the panel follows) names it.
+   */
   let shownId: string | undefined
-  createEffect(() => {
-    const id = openId()
-    if (id !== undefined) shownId = id
-  })
+  /** Up or Down went to another task: closing gives focus to its card, not to the first one's. */
+  const [stepped, setStepped] = createSignal(false)
+  createEffect(on(opened, (isOpen) => void (isOpen && setStepped(false))))
+  // Only as the address moves: a change to the card shown must not undo a step on its way.
+  createEffect(
+    on(createMemo(openId), (id) => {
+      if (id !== undefined) shownId = id
+    }),
+  )
   /**
    * Once the panel has left: focus is on the card it was opened from, else (that card was drawn
    * anew, in the column a new status put it) on the task's card; then the board goes back to
@@ -361,10 +369,13 @@ export const createBoardPanel = (options: {
       run: (event) => {
         const id = openId()
         if (id === undefined) return
-        const next = cardStep(data.lanes(), selection.collapsed(), id, event.key)
+        // From the last one asked for: pressed again before the address follows, it goes on.
+        const next = cardStep(data.lanes(), selection.collapsed(), shownId ?? id, event.key)
         const task = next === undefined ? undefined : data.tasks().get(next)
         if (task === undefined) return
         event.preventDefault()
+        shownId = next
+        setStepped(true)
         shown.go(shown.keyOf(task), true)
       },
     })
@@ -379,6 +390,7 @@ export const createBoardPanel = (options: {
       }}
       // A comment link focuses that comment once it is drawn, not the panel's first control.
       focusOnOpen={shown.comment() === undefined}
+      returnFocus={!stepped()}
       width={width()}
       onWidthChange={(next) => {
         setWidth(next)
