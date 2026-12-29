@@ -166,6 +166,7 @@ test("a row opens the side panel; up and down walk the list; Escape gives focus 
   await panel.focus()
   await page.keyboard.press("ArrowDown")
   await expect(page).toHaveURL(new RegExp(`task=${second.number}`))
+  await expect(page.getByRole("dialog", { name: /Panel second/ })).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(page.getByRole("dialog")).toBeHidden()
   await expect(page.getByRole("button", { name: "Panel second", exact: true })).toBeFocused()

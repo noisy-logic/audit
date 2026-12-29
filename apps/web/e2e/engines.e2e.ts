@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect as plain, test, type Page } from "@playwright/test"
 import { BASE_URL, CALENDAR_API, api, enableCalendar, paragraph, unique } from "./helpers.ts"
 import { columnsHoldThroughSwitchAndSave } from "./support/calendar.ts"
 import { firefoxMisfit } from "./support/engines.ts"
@@ -13,6 +13,10 @@ import { firefoxMisfit } from "./support/engines.ts"
 const misfit = firefoxMisfit()
 if (misfit !== undefined && process.env.GITHUB_ACTIONS === "true") throw new Error(misfit)
 test.skip(({ browserName }) => browserName === "firefox" && misfit !== undefined, misfit)
+
+// These runs tell whether the pages work, not how fast: a component's code comes after the page's,
+// slowly on a busy machine that draws without a graphics card.
+const expect = plain.configure({ timeout: 20_000 })
 
 interface Fixture {
   readonly projectSlug: string
@@ -192,9 +196,7 @@ test("every main page opens by load and by click, and its everyday thing works",
       name: "Calendar",
       path: "/x/calendar/",
       link: /^Calendar/,
-      // Its code comes after the page's: slow on a busy machine that draws without a graphics card.
-      ready: (at) =>
-        expect(at.locator("main").getByRole("button").first()).toBeVisible({ timeout: 20_000 }),
+      ready: (at) => expect(at.locator("main").getByRole("button").first()).toBeVisible(),
     },
   ]
 
