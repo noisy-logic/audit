@@ -19,19 +19,6 @@ import { fromStore } from "../lib/reactive.ts"
 import { ComponentSlot, createSlotOwner } from "./component-slot.tsx"
 import { componentHost } from "./runtime.ts"
 
-/**
- * The components ready to fill a place, by their id: a fixed order, so their sections and entries
- * keep their places whichever loads first.
- */
-const useReady = () => {
-  const states = fromStore(componentHost.states)
-  return createMemo(() =>
-    [...states().values()]
-      .flatMap((state) => (state.status === "ready" && state.available ? [state] : []))
-      .toSorted((a, b) => a.component.id.localeCompare(b.component.id)),
-  )
-}
-
 /** How a screen frames one section: its title, the component's page, and the slot. */
 export type SectionFrame = (section: {
   readonly title: string
@@ -50,11 +37,19 @@ export const ComponentSections = (props: {
   readonly projectId: string | null
   readonly frame?: SectionFrame
 }) => {
-  const ready = useReady()
+  // A component still loading has its sections listed already, from its manifest, each holding
+  // its place with the slot's skeleton: what follows them (Comments) does not move down as each
+  // component's code arrives.
+  const states = fromStore(componentHost.states)
+  const listed = createMemo(() =>
+    [...states().values()].flatMap((state) =>
+      state.status === "loading" || (state.status === "ready" && state.available) ? [state] : [],
+    ),
+  )
   // In a fixed order (by component), not the order they happened to load in: sections that
   // swap places between two visits read as a different page.
   const sections = () =>
-    [...ready()]
+    [...listed()]
       .sort((a, b) => a.component.id.localeCompare(b.component.id))
       .flatMap((state) =>
         (state.component.contributes.sections ?? [])
@@ -65,9 +60,16 @@ export const ComponentSections = (props: {
             section,
           })),
       )
+  // Rows keyed by component and section, not by the entries made again at every change of state:
+  // a section that becomes ready keeps its row, and its slot swaps the skeleton for the content.
+  const byKey = createMemo(
+    () => new Map(sections().map((entry) => [`${entry.componentId}:${entry.section.id}`, entry])),
+  )
   return (
-    <For each={sections()}>
-      {(entry) => {
+    <For each={[...byKey().keys()]}>
+      {(key) => {
+        const entry = byKey().get(key)
+        if (entry === undefined) return null
         const title = () => localized(entry.section.title, i18n.locale)
         const slot = (
           <ComponentSlot
