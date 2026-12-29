@@ -201,6 +201,8 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     label: () => t`Projects`,
     icon: "folder-kanban",
     path: "/projects",
+    // A project's pages are below Projects: its tab is the current one there.
+    within: ["/p"],
     places: withTab,
     goKey: "p",
   },
