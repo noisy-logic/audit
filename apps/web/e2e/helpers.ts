@@ -98,13 +98,13 @@ export const enableGraph = (request: APIRequestContext) => turnOn(request, "grap
 /** Turns the bundled assistant on as the owner (`turnOn`). */
 export const enableAssistant = (request: APIRequestContext) => turnOn(request, "assistant")
 
-/** Signs the browser in through the sign-in form and waits for the first screen, Projects. */
+/** Signs the browser in through the sign-in form and waits for the first screen, home. */
 export const signIn = async (page: Page, email: string, password: string) => {
   await page.goto("/sign-in")
   await page.getByLabel("Email", { exact: true }).fill(email)
   await page.getByLabel("Password", { exact: true }).fill(password)
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
-  await expect(page).toHaveURL(/\/projects$/)
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/$/)
 }
 
 /**

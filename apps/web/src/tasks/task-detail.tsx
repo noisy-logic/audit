@@ -38,6 +38,7 @@ import { i18n } from "@audit/web-core/i18n"
 import { keys, sessionQuery, taskListQuery } from "@audit/web-core/queries"
 import { tagSuggestQuery } from "@audit/web-core/tags/queries"
 import { fromDayString, toDayString } from "@audit/web-core/tasks/dates"
+import { recordRecentLater } from "@audit/web-core/search"
 import { priorityNames } from "@audit/web-core/tasks/labels"
 import { subtasksQuery } from "@audit/web-core/tasks/queries"
 import { PRIORITY_ORDER } from "@audit/web-core/tasks/search"
@@ -135,6 +136,9 @@ export const TaskDetailView = (props: TaskDetailProps) => {
   const editable = () => props.projectWritable && roleAtLeast(props.task.myRole, "editor")
   const save = (patch: TaskPatch) => update.mutate(patch)
   const page = () => props.layout === "page"
+  // Wherever it shows (its page, the board's panel, beside the inbox), an open task counts as
+  // recently opened for home, the sidebar and the palette, as it did in v2.1.0.
+  createEffect(() => onCleanup(recordRecentLater(queryClient, props.task.id)))
 
   // A new status puts the task at the bottom of its column, as "Move to" and New task do.
   // Its own promise, not callbacks to `mutate`: those run only for the last of two quick changes.

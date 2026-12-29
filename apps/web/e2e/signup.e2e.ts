@@ -113,7 +113,7 @@ test("sign-up by approval: request, reject, approve, copy link, join and sign in
     expect(link).toMatch(/\/join\/\S+/)
 
     await joinWith(guest, link)
-    await expect(guest).toHaveURL(/\/projects$/)
+    await expect(guest).toHaveURL(/^https?:\/\/[^/]+\/$/)
     await expect(guest.locator("main").first()).toBeVisible()
 
     // The invite is single use: the same link no longer works.
@@ -123,7 +123,7 @@ test("sign-up by approval: request, reject, approve, copy link, join and sign in
     // The new password signs in on its own.
     await guest.context().clearCookies()
     await trySignIn(guest, applicant)
-    await expect(guest).toHaveURL(/\/projects$/)
+    await expect(guest).toHaveURL(/^https?:\/\/[^/]+\/$/)
 
     // A rejected request never opens an account.
     const stranger = await browser.newContext({
@@ -178,7 +178,7 @@ test("sign-up by email: mailed invite joins the workspace; a newer request repla
     await owner.getByLabel("Email", { exact: true }).fill("owner@e2e.test")
     await owner.getByLabel("Password", { exact: true }).fill("correct horse battery staple")
     await owner.getByRole("button", { name: "Sign in", exact: true }).click()
-    await expect(owner).toHaveURL(/\/projects$/)
+    await expect(owner).toHaveURL(/^https?:\/\/[^/]+\/$/)
     await signupPolicy(owner.request, "domains", mailUrl)
   } finally {
     await ownerContext.close()
@@ -214,12 +214,12 @@ test("sign-up by email: mailed invite joins the workspace; a newer request repla
     await expect(guest.getByText("Invite unavailable", { exact: true })).toBeVisible()
 
     await joinWith(guest, secondLink ?? "")
-    await expect(guest).toHaveURL(/\/projects$/)
+    await expect(guest).toHaveURL(/^https?:\/\/[^/]+\/$/)
     await expect(guest.locator("main").first()).toBeVisible()
 
     await guest.context().clearCookies()
     await trySignIn(guest, applicant)
-    await expect(guest).toHaveURL(/\/projects$/)
+    await expect(guest).toHaveURL(/^https?:\/\/[^/]+\/$/)
   } finally {
     await visitor.close()
   }

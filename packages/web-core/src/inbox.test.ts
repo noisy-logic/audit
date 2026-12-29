@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { EntityId, NotificationId } from "@audit/domain/ids"
 import type { Notification } from "@audit/domain/notifications/schema"
-import { groupByDay, groupByItem, inboxHref, inView, subjectOf } from "./inbox.ts"
+import { groupByDay, groupByItem, inboxHref, inView, subjectParts } from "./inbox.ts"
 
 const note = (fields: Partial<Notification>): Notification => ({
   id: "n1" as NotificationId,
@@ -30,9 +30,9 @@ describe("inboxHref", () => {
       "/p/ops/t/42?comment=c9",
     ],
     [
-      "a task whose project the reader may not see has no page to open",
+      "a task whose project the reader may not see opens by its id",
       { kind: "task_assigned", payload: { projectId: "p1", number: 42, title: "Plan" } },
-      null,
+      "/t/m1",
     ],
     ["chat mention opens the message", { payload: { channelId: "c1" } }, "/c/c1/t/m1"],
     [
@@ -65,21 +65,22 @@ describe("inboxHref", () => {
   })
 })
 
-describe("subjectOf", () => {
+describe("subjectParts", () => {
   test("a doc comment mention reads as its doc", () => {
     const notification = note({
       entityId: "doc1" as EntityId,
       payload: { docId: "doc1", title: "Quarterly plan", commentId: "c9" },
     })
-    expect(subjectOf(notification)).toBe("Quarterly plan")
+    expect(subjectParts(notification)).toEqual({ ref: null, title: "Quarterly plan" })
   })
 
-  test("a task reads as its current ref and title, and as its title alone without a ref", () => {
+  test("a task reads as its current ref and title, and by its number without a ref", () => {
     const payload = { projectId: "p1", number: 42, title: "Fix login" }
-    expect(subjectOf(note({ payload: { ...payload, ref: "engineering#42" } }))).toBe(
-      "engineering#42 Fix login",
-    )
-    expect(subjectOf(note({ payload }))).toBe("Fix login")
+    expect(subjectParts(note({ payload: { ...payload, ref: "engineering#42" } }))).toEqual({
+      ref: "engineering#42",
+      title: "Fix login",
+    })
+    expect(subjectParts(note({ payload }))).toEqual({ ref: "#42", title: "Fix login" })
   })
 })
 

@@ -426,7 +426,7 @@ export const tasksById = (options: {
 })
 
 /** A task loaded by its id with its project's labels and its board's columns. */
-const TaskById = (props: {
+export const TaskById = (props: {
   taskId: TaskId
   comment: string | undefined
   members: ReadonlyArray<Member>

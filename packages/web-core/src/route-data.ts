@@ -5,19 +5,23 @@
  * The reads a first load needs are also in `preload.ts`, so the boot script can start them.
  */
 import type { QueryClient } from "@tanstack/query-core"
+import type { SearchQuery } from "@audit/domain/search/schema"
 import type { BoardPage, ListTasksQuery } from "@audit/domain/tasks/schema"
 import { readSlug } from "@audit/domain/projects/refs"
 import { callApi } from "./api.ts"
+import { homeTasksQuery } from "./home.ts"
 import {
   boardViewQuery,
   keys,
   labelsQuery,
   membersQuery,
+  notificationsQuery,
   projectsQuery,
   savedFiltersQuery,
   sessionQuery,
 } from "./queries.ts"
 import { quickFindQuery } from "./search.ts"
+import { componentSearchQuery, searchPagesQuery } from "./search-page.ts"
 import { tagTreeQuery } from "./tags/queries.ts"
 import {
   type ListSort,
@@ -48,6 +52,49 @@ export const loadShell = (queryClient: QueryClient) => ({
 /** The project list. */
 export const loadProjectsPage = (queryClient: QueryClient): Promise<void> =>
   settled([
+    queryClient.ensureQueryData({ ...projectsQuery, retry: false }),
+    queryClient.ensureQueryData({ ...membersQuery, retry: false }),
+  ])
+
+/**
+ * Home: the person's open tasks, their inbox, their projects and the people the rows name. The
+ * recently opened items are the sidebar's, read by the shell already.
+ */
+export const loadHome = async (queryClient: QueryClient): Promise<void> => {
+  const reads = [
+    queryClient.ensureQueryData({ ...notificationsQuery(false), retry: false }),
+    queryClient.ensureQueryData({ ...projectsQuery, retry: false }),
+    queryClient.ensureQueryData({ ...membersQuery, retry: false }),
+  ]
+  const me = (await queryClient.ensureQueryData(sessionQuery).catch(() => null))?.userId
+  return settled([
+    ...reads,
+    ...(me === undefined
+      ? []
+      : [queryClient.ensureInfiniteQueryData({ ...homeTasksQuery(me), retry: false })]),
+  ])
+}
+
+/** The inbox, or its archive, with the people and projects its rows name. */
+export const loadInbox = (queryClient: QueryClient, archived: boolean): Promise<void> =>
+  settled([
+    queryClient.ensureQueryData({ ...notificationsQuery(archived), retry: false }),
+    queryClient.ensureQueryData({ ...membersQuery, retry: false }),
+    queryClient.ensureQueryData({ ...projectsQuery, retry: false }),
+  ])
+
+/**
+ * Search: the first page of hits for `query` and the components' results for its words, when it
+ * asks anything, with the projects and people its filters offer.
+ */
+export const loadSearch = (queryClient: QueryClient, query: SearchQuery | null): Promise<void> =>
+  settled([
+    ...(query === null
+      ? []
+      : [queryClient.ensureInfiniteQueryData({ ...searchPagesQuery(query), retry: false })]),
+    ...(query?.q === undefined
+      ? []
+      : [queryClient.ensureQueryData({ ...componentSearchQuery(query.q), retry: false })]),
     queryClient.ensureQueryData({ ...projectsQuery, retry: false }),
     queryClient.ensureQueryData({ ...membersQuery, retry: false }),
   ])

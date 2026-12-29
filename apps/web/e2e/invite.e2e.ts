@@ -23,7 +23,7 @@ test("a new member joins through an invite link and lands in the app", async ({
   await guest.getByLabel("Password", { exact: true }).fill(password)
   await guest.getByRole("button", { name: "Create account and join", exact: true }).click()
 
-  await expect(guest).toHaveURL(/\/projects$/)
+  await expect(guest).toHaveURL(/^https?:\/\/[^/]+\/$/)
   await expect(guest.locator("main").first()).toBeVisible()
 
   // The link is single use.

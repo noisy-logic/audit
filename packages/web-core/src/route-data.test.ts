@@ -9,7 +9,7 @@ import { boardId, boardView, projectId } from "../test/board-fixtures.ts"
 import { discardPreloaded, ROUTE_REQUESTS } from "./preload.ts"
 import { boardViewQuery, labelsQuery, sessionQuery } from "./queries.ts"
 import { createQueryClient } from "./query-client.ts"
-import { loadBoard, loadProjectsPage, loadShell } from "./route-data.ts"
+import { loadBoard, loadHome, loadProjectsPage, loadShell } from "./route-data.ts"
 
 const me: Me = {
   userId: "0190a3c4-0000-7000-8000-0000000000aa" as Me["userId"],
@@ -64,6 +64,12 @@ const answers: Record<string, unknown> = {
   "/api/members": [],
   "/api/projects/at/engineering/board": page,
   "/api/tags": [],
+  [`/api/me/tasks/list?assigneeId=${me.userId}&completed=false&sort=due&sortDir=asc&limit=100`]: {
+    groups: [],
+    nextCursor: null,
+    total: 0,
+  },
+  "/api/notifications?archived=false": [],
 }
 
 /** Leaves a response for every read the boot script starts on a route, as it would. */
@@ -71,7 +77,7 @@ const preloadRoute = (...routes: ReadonlyArray<string>) => {
   const waiting: Record<string, Promise<Response>> = {}
   for (const route of routes) {
     for (const url of ROUTE_REQUESTS[route]?.urls ?? []) {
-      const filled = url.replace("$slug", "engineering")
+      const filled = url.replace("$slug", "engineering").replace("$me", me.userId)
       waiting[filled] = Promise.resolve(Response.json(answers[filled]))
     }
   }
@@ -118,6 +124,16 @@ describe("a first load's reads", () => {
     const queryClient = createQueryClient()
     const shell = loadShell(queryClient)
     await Promise.all([shell.session, shell.sidebar, loadProjectsPage(queryClient)])
+    expect(apiRequests).toEqual([])
+    expect(Object.keys(waiting)).toEqual([])
+  })
+
+  test("home's loader uses what the boot script started, the person's tasks among them", async () => {
+    serveAnswers()
+    const waiting = preloadRoute("_app", "_app.index")
+    const queryClient = createQueryClient()
+    const shell = loadShell(queryClient)
+    await Promise.all([shell.session, shell.sidebar, loadHome(queryClient)])
     expect(apiRequests).toEqual([])
     expect(Object.keys(waiting)).toEqual([])
   })

@@ -152,10 +152,10 @@ export interface ComponentContributions {
     readonly on: ReadonlyArray<string>
     readonly title: LocalizedText
   }>
-  /** Sections on the side of a task's or a doc's page (`sections`). */
+  /** Sections on the side of a task's or a doc's page, or on home (`sections`). */
   readonly sections?: ReadonlyArray<{
     readonly id: string
-    readonly on: "task" | "doc"
+    readonly on: "task" | "doc" | "home"
     readonly title: LocalizedText
   }>
   /** Views of the docs workspace's side pane (`sideViews`). */

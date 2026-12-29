@@ -18,7 +18,9 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppSplatRouteImport } from './routes/_app.$'
+import { Route as AppInboxRouteImport } from './routes/_app.inbox'
 import { Route as AppMyTasksRouteImport } from './routes/_app.my-tasks'
+import { Route as AppSearchRouteImport } from './routes/_app.search'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as AppAdminIndexRouteImport } from './routes/_app.admin.index'
 import { Route as AppAdminAccessRouteImport } from './routes/_app.admin.access'
@@ -98,9 +100,19 @@ const AppSplatRoute = AppSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => AppRoute,
 } as any)
+const AppInboxRoute = AppInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMyTasksRoute = AppMyTasksRouteImport.update({
   id: '/my-tasks',
   path: '/my-tasks',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSearchRoute = AppSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => AppRoute,
 } as any)
 const JoinTokenRoute = JoinTokenRouteImport.update({
@@ -284,7 +296,9 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/signup': typeof SignupRoute
   '/$': typeof AppSplatRoute
+  '/inbox': typeof AppInboxRoute
   '/my-tasks': typeof AppMyTasksRoute
+  '/search': typeof AppSearchRoute
   '/join/$token': typeof JoinTokenRoute
   '/admin/access': typeof AppAdminAccessRoute
   '/admin/audit': typeof AppAdminAuditRoute
@@ -328,7 +342,9 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/signup': typeof SignupRoute
   '/$': typeof AppSplatRoute
+  '/inbox': typeof AppInboxRoute
   '/my-tasks': typeof AppMyTasksRoute
+  '/search': typeof AppSearchRoute
   '/join/$token': typeof JoinTokenRoute
   '/': typeof AppIndexRoute
   '/admin/access': typeof AppAdminAccessRoute
@@ -375,7 +391,9 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/signup': typeof SignupRoute
   '/_app/$': typeof AppSplatRoute
+  '/_app/inbox': typeof AppInboxRoute
   '/_app/my-tasks': typeof AppMyTasksRoute
+  '/_app/search': typeof AppSearchRoute
   '/join/$token': typeof JoinTokenRoute
   '/_app/': typeof AppIndexRoute
   '/_app/admin/access': typeof AppAdminAccessRoute
@@ -423,7 +441,9 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/signup'
     | '/$'
+    | '/inbox'
     | '/my-tasks'
+    | '/search'
     | '/join/$token'
     | '/admin/access'
     | '/admin/audit'
@@ -467,7 +487,9 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/signup'
     | '/$'
+    | '/inbox'
     | '/my-tasks'
+    | '/search'
     | '/join/$token'
     | '/'
     | '/admin/access'
@@ -513,7 +535,9 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/signup'
     | '/_app/$'
+    | '/_app/inbox'
     | '/_app/my-tasks'
+    | '/_app/search'
     | '/join/$token'
     | '/_app/'
     | '/_app/admin/access'
@@ -627,11 +651,25 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppSplatRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/inbox': {
+      id: '/_app/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AppInboxRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/my-tasks': {
       id: '/_app/my-tasks'
       path: '/my-tasks'
       fullPath: '/my-tasks'
       preLoaderRoute: typeof AppMyTasksRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/search': {
+      id: '/_app/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof AppSearchRouteImport
       parentRoute: typeof AppRoute
     }
     '/join/$token': {
@@ -897,7 +935,9 @@ const AppPSlugRouteWithChildren = AppPSlugRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
+  AppInboxRoute: typeof AppInboxRoute
   AppMyTasksRoute: typeof AppMyTasksRoute
+  AppSearchRoute: typeof AppSearchRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAdminAccessRoute: typeof AppAdminAccessRoute
   AppAdminAuditRoute: typeof AppAdminAuditRoute
@@ -931,7 +971,9 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
+  AppInboxRoute: AppInboxRoute,
   AppMyTasksRoute: AppMyTasksRoute,
+  AppSearchRoute: AppSearchRoute,
   AppIndexRoute: AppIndexRoute,
   AppAdminAccessRoute: AppAdminAccessRoute,
   AppAdminAuditRoute: AppAdminAuditRoute,

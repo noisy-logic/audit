@@ -439,7 +439,6 @@
         "effect": "4.1.4",
         "katex": "0.19.1",
         "mermaid": "11.17.2",
-        "temporal-polyfill": "1.0.8",
         "yjs": "13.6.33",
       },
       "devDependencies": {

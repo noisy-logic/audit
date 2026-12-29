@@ -46,6 +46,7 @@
       "user": [{ "key": "loud", "label": "Loud", "type": "boolean", "default": false }],
       "panels": ["workspace", "user"]
     },
+    "sections": [{ "id": "latest", "on": "home", "title": "Latest probe notes" }],
     "slashCommands": [
       {
         "id": "insert-note",

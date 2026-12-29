@@ -1,5 +1,6 @@
 import type { EntityId } from "@audit/domain/ids"
 import type { SearchQuery } from "@audit/domain/search/schema"
+import type { QueryClient } from "@tanstack/query-core"
 import { callApi } from "./api.ts"
 import { queryOptions } from "./query.ts"
 
@@ -39,12 +40,15 @@ export const docSwitchQuery = (q: string) =>
 
 /**
  * Records an item as recently opened once its view has stayed open for a short debounce; call the
- * returned function when the view closes. Failures are ignored: recents are a convenience, never a
- * reason to block the view.
+ * returned function when the view closes. Once recorded, the recent list (home, the sidebar, the
+ * empty palette) is read again, so the item is there on the next page. Failures are ignored:
+ * recents are a convenience, never a reason to block the view.
  */
-export const recordRecentLater = (entityId: EntityId): (() => void) => {
+export const recordRecentLater = (queryClient: QueryClient, entityId: EntityId): (() => void) => {
   const timer = window.setTimeout(() => {
-    void callApi((api) => api.search.recordRecent({ payload: { entityId } })).catch(() => {})
+    void callApi((api) => api.search.recordRecent({ payload: { entityId } }))
+      .then(() => queryClient.invalidateQueries({ queryKey: searchKeys.quick("") }))
+      .catch(() => {})
   }, RECENT_DEBOUNCE_MS)
   return () => window.clearTimeout(timer)
 }
@@ -76,4 +80,25 @@ export const snippetParts = (snippet: string): ReadonlyArray<SnippetPart> => {
     else if (piece !== "") parts.push({ text: decodeEntities(piece), mark: marked })
   }
   return parts
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/**
+ * A result's title and excerpt as they are shown. An excerpt that only repeats the title is left
+ * out, and the words found are marked in the title instead.
+ */
+export const hitTexts = (
+  title: string,
+  snippet: string,
+): { readonly title: ReadonlyArray<SnippetPart>; readonly excerpt: ReadonlyArray<SnippetPart> } => {
+  const parts = snippetParts(snippet)
+  const text = parts.map((part) => part.text).join("")
+  if (!title.includes(text.trim())) return { title: [{ text: title, mark: false }], excerpt: parts }
+  const words = parts.flatMap((part) => (part.mark ? [escapeRegExp(part.text)] : []))
+  if (words.length === 0) return { title: [{ text: title, mark: false }], excerpt: [] }
+  const marked = title
+    .split(new RegExp(`(${words.join("|")})`))
+    .map((piece, index) => ({ text: piece, mark: index % 2 === 1 }))
+  return { title: marked.filter((part) => part.text !== ""), excerpt: [] }
 }

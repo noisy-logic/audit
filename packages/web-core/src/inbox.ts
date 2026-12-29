@@ -1,6 +1,5 @@
 import type { Notification } from "@audit/domain/notifications/schema"
 import { parseTaskRef } from "@audit/domain/projects/refs"
-import { Temporal } from "temporal-polyfill"
 import { i18n } from "./i18n.ts"
 import { docHref, messageHref, taskHref } from "./entity-links.ts"
 import { componentHref } from "./extensions/text.ts"
@@ -56,8 +55,15 @@ export const inboxHref = (notification: Notification): string | null => {
   const ref = text(payload, "ref")
   const task = ref === null ? null : parseTaskRef(ref)
   const commentId = text(payload, "commentId")
-  if (task !== null) {
-    const path = taskHref(task.slug, task.number)
+  // Without a ref the reader may read the task (its entity) but not see its project, whose name
+  // may be confidential: the task opens by its id.
+  const path =
+    task !== null
+      ? taskHref(task.slug, task.number)
+      : typeof payload["number"] === "number"
+        ? `/t/${entityId}`
+        : null
+  if (path !== null) {
     return commentId === null ? path : `${path}?comment=${encodeURIComponent(commentId)}`
   }
   // A doc comment mention is on the doc; older ones carried only the comment.
@@ -93,15 +99,20 @@ export const snippetOf = (notification: Notification): string =>
   ""
 
 /**
- * What the notification is about, as people read it: `engineering#12 Fix login`, a doc or event
- * title.
+ * What the notification is about, as people read it: a task's ref and title (`engineering#12`,
+ * `Fix login`), a doc or event title; each `null` when missing. Two parts, drawn apart, so a
+ * right-to-left title does not take the ref into its own direction.
  */
-export const subjectOf = (notification: Notification): string => {
+export const subjectParts = (
+  notification: Notification,
+): { readonly ref: string | null; readonly title: string | null } => {
   const { payload } = notification
-  const title = text(payload, "title")
-  const ref = text(payload, "ref")
-  if (ref !== null) return title === null ? ref : `${ref} ${title}`
-  return title ?? ""
+  // A task of a project the reader may not see goes by its number alone, as on its page.
+  const number = payload["number"]
+  return {
+    ref: text(payload, "ref") ?? (typeof number === "number" ? `#${number}` : null),
+    title: text(payload, "title"),
+  }
 }
 
 const ASSIGNMENT_KINDS: Readonly<Record<string, true>> = {
@@ -159,18 +170,16 @@ export interface InboxDay {
   readonly groups: ReadonlyArray<InboxGroup>
 }
 
-/** Local calendar date (`YYYY-MM-DD`) of an instant in a time zone. */
-const localDate = (instant: Date, timeZone: string): string =>
-  Temporal.Instant.fromEpochMilliseconds(instant.getTime())
-    .toZonedDateTimeISO(timeZone)
-    .toPlainDate()
-    .toString()
+/** Writes the local calendar date (`YYYY-MM-DD`, as Canadian English does) of an instant in a zone. */
+const localDates = (timeZone: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
 
 /** Splits item groups (newest first) into days by their latest entry, in the reader's time zone. */
 export const groupByDay = (groups: ReadonlyArray<InboxGroup>, timeZone: string): InboxDay[] => {
+  const localDate = localDates(timeZone)
   const days: Array<{ date: string; groups: InboxGroup[] }> = []
   for (const group of groups) {
-    const date = localDate(group.latest.createdAt, timeZone)
+    const date = localDate.format(group.latest.createdAt)
     const last = days.at(-1)
     if (last?.date === date) last.groups.push(group)
     else days.push({ date, groups: [group] })

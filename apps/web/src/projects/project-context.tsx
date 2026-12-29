@@ -9,7 +9,7 @@ import { projectAtQuery, projectsQuery } from "@audit/web-core/queries"
 import { subscribeScopes } from "@audit/web-core/realtime/scopes"
 import { recordRecentLater } from "@audit/web-core/search"
 import { t } from "@lingui/core/macro"
-import { useQuery } from "@tanstack/solid-query"
+import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
 import FolderX from "lucide-solid/icons/folder-x"
 import {
@@ -48,6 +48,7 @@ export const projectRights = (project: ProjectSummary) => ({
  */
 export const ProjectScope = (props: { address: string; children: JSX.Element }) => {
   const projects = useQuery(() => projectsQuery)
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
   const slug = () => readSlug(props.address)
   /** The project last shown, followed by its id when its slug changes under it. */
@@ -84,7 +85,7 @@ export const ProjectScope = (props: { address: string; children: JSX.Element }) 
   })
   createEffect(() => {
     const id = project()?.id
-    if (id !== undefined) onCleanup(recordRecentLater(id))
+    if (id !== undefined) onCleanup(recordRecentLater(queryClient, id))
   })
   return (
     <Switch>

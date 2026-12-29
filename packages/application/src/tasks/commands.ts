@@ -428,7 +428,13 @@ const syncMentions = (
         entityId: taskId,
         projectId: state.projectId,
         actorId: actor,
-        payload: { projectId: state.projectId, number: state.number, ...payload },
+        // Named by its task, as a new comment is, so the inbox and home say what it is about.
+        payload: {
+          projectId: state.projectId,
+          number: state.number,
+          title: state.title,
+          ...payload,
+        },
         groupKey: `mention:${taskId}`,
       })
     }

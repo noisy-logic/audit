@@ -39,17 +39,17 @@ place is touched.
 are a store, so `update` changes only what changed and the component keeps its state;
 `useComponent()` gives the context. `lazy(() => import("./page.tsx"))` loads a slot on first use.
 
-| Key            | Manifest                           | Props                | Where                                                                                                   |
-| -------------- | ---------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------- |
-| `pages`        | `pages[].path`                     | `PageProps`          | `/x/<id><path>`, and items of its own types (`itemTypes[].page`)                                        |
-| `settings`     | `settings.panels`                  | `SettingsPanelProps` | `/admin/x/<id>`, `/settings/x/<id>`, a project's settings, under the form the app draws from the fields |
-| `docBlocks`    | `docBlocks[].type`                 | `DocBlockProps`      | a ` ```<id>.<type> ` fence in a doc                                                                     |
-| `embeds`       | `itemTypes[].embed`                | `EmbedProps`         | an item of its type embedded in a doc                                                                   |
-| `sections`     | `sections[]` (`on: task` or `doc`) | `SectionProps`       | beside a task's or a doc's page                                                                         |
-| `linkCards`    | `links[].card`                     | `LinkCardProps`      | a link its patterns match                                                                               |
-| `sideViews`    | `sideViews[]`                      | `SideViewProps`      | the docs workspace's side pane                                                                          |
-| `projectViews` | `projectViews[]`                   | `ProjectViewProps`   | `/p/<project>/x/<id>/<view>`                                                                            |
-| `signIn`       | `signIn`                           | `SignInProps`        | a sign-in provider's screen                                                                             |
+| Key            | Manifest                                 | Props                | Where                                                                                                   |
+| -------------- | ---------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `pages`        | `pages[].path`                           | `PageProps`          | `/x/<id><path>`, and items of its own types (`itemTypes[].page`)                                        |
+| `settings`     | `settings.panels`                        | `SettingsPanelProps` | `/admin/x/<id>`, `/settings/x/<id>`, a project's settings, under the form the app draws from the fields |
+| `docBlocks`    | `docBlocks[].type`                       | `DocBlockProps`      | a ` ```<id>.<type> ` fence in a doc                                                                     |
+| `embeds`       | `itemTypes[].embed`                      | `EmbedProps`         | an item of its type embedded in a doc                                                                   |
+| `sections`     | `sections[]` (`on: task`, `doc`, `home`) | `SectionProps`       | beside a task's or a doc's page, on home                                                                |
+| `linkCards`    | `links[].card`                           | `LinkCardProps`      | a link its patterns match                                                                               |
+| `sideViews`    | `sideViews[]`                            | `SideViewProps`      | the docs workspace's side pane                                                                          |
+| `projectViews` | `projectViews[]`                         | `ProjectViewProps`   | `/p/<project>/x/<id>/<view>`                                                                            |
+| `signIn`       | `signIn`                                 | `SignInProps`        | a sign-in provider's screen                                                                             |
 
 The app draws a page's frame: the title (the manifest's page title, or what the page sets with
 `setTitle`), the breadcrumb back to the component's first page and the browser tab's name.

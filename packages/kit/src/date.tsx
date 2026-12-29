@@ -111,6 +111,9 @@ const nextOccurrence = (month: number, day: number, today: string): string | nul
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
+/** The short "in" before a count of days or weeks, in the app's languages. */
+const SHORT_LEADS = ["in ", "en ", "em "]
+
 /**
  * Words around a weekday that change nothing: it already means the next one after today ("next
  * friday", "this fri", "el próximo viernes", "viernes que viene", "na próxima sexta").
@@ -120,8 +123,9 @@ const weekdayWords =
 
 /**
  * A day named relative to today in `locale` or English: "today", "tomorrow", "yesterday",
- * "pasado mañana", "in 3 days", "em 2 semanas", "next week", "next month", or a weekday
- * ("friday", "next friday", "sexta"), which means the next one after today.
+ * "pasado mañana", "in 3 days", "em 2 semanas", "en 3 días", "next month", "next week" (its
+ * Monday: weeks start on Monday, as the calendar's do), or a weekday ("friday", "next friday",
+ * "sexta"), which means the next one after today.
  */
 const parseRelativeDay = (text: string, locale: string | undefined, today: string) => {
   const wanted = fold(text)
@@ -132,7 +136,9 @@ const parseRelativeDay = (text: string, locale: string | undefined, today: strin
     for (let days = -1; days <= 2; days++) {
       if (fold(named.format(days, "day")) === wanted) return shift(today, days)
     }
-    if (fold(named.format(1, "week")) === wanted) return shift(today, 7)
+    if (fold(named.format(1, "week")) === wanted) {
+      return shift(today, (8 - dateOf(today).getUTCDay()) % 7 || 7)
+    }
     if (fold(named.format(1, "month")) === wanted) return shiftMonths(today, 1)
     const counted = new Intl.RelativeTimeFormat(tag, { numeric: "always" })
     for (const [unit, size] of [
@@ -140,11 +146,10 @@ const parseRelativeDay = (text: string, locale: string | undefined, today: strin
       ["week", 7],
     ] as const) {
       for (const count of [1, 37]) {
-        const pattern = escapeRegExp(fold(counted.format(count, unit))).replace(
-          String(count),
-          "(\\d{1,3})",
-        )
-        const match = new RegExp(`^${pattern}$`).exec(wanted)
+        const [before = "", after = ""] = fold(counted.format(count, unit)).split(String(count))
+        // People say "en 3 días" where the language writes "dentro de 3 días".
+        const lead = [before, ...SHORT_LEADS].map(escapeRegExp).join("|")
+        const match = new RegExp(`^(?:${lead})(\\d{1,3})${escapeRegExp(after)}$`).exec(wanted)
         if (match !== null) return shift(today, Number(match[1]) * size)
       }
     }

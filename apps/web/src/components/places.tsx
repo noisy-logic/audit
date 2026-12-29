@@ -28,9 +28,9 @@ const useReady = () => {
   )
 }
 
-/** The sections components add beside a task or a doc, each under its title. */
+/** The sections components add beside a task or a doc, or on home, each under its title. */
 export const ComponentSections = (props: {
-  readonly on: "task" | "doc"
+  readonly on: "task" | "doc" | "home"
   readonly id: string
   readonly projectId: string | null
 }) => {

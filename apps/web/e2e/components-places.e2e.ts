@@ -1,10 +1,10 @@
 /**
- * Places of installed components on screens still being rebuilt: the probe's group on the search
- * page and its hit in the palette, its notification in the inbox, and its slash command and doc
- * block in a doc. Turned off, its block shows its source and the doc keeps its fence. The probe is
+ * Places of installed components on screens still being rebuilt: its slash command and doc block
+ * in a doc. Its search group, palette hits and inbox notification are in `search.e2e.ts` and
+ * `inbox.e2e.ts`. Turned off, its block shows its source and the doc keeps its fence. The probe is
  * installed through the API (`components-shared.ts`).
  */
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 import { sidebarEntry, turnOff, turnOnBundled } from "./components-shared.ts"
 import { api, unique } from "./helpers.ts"
 
@@ -12,34 +12,6 @@ test.describe.configure({ mode: "serial" })
 
 test.beforeEach(async ({ page }) => {
   await turnOnBundled(page.request, "probe")
-})
-
-const addNote = async (page: Page) => {
-  const text = unique("probe note")
-  await api(page.request, "POST", "/api/components/probe/notes", { text })
-  return text
-}
-
-test("its notes are a group of the search page and hits of the palette", async ({ page }) => {
-  const text = await addNote(page)
-  await page.goto(`/search?q=${encodeURIComponent(text)}`)
-  const group = page.getByRole("region", { name: "Probe notes" })
-  await expect(group.getByRole("link", { name: text })).toBeVisible()
-
-  await page.keyboard.press("Control+k")
-  const palette = page.getByRole("dialog", { name: "Search or run a command" })
-  await palette.getByRole("combobox").fill(text)
-  await expect(palette.getByRole("option", { name: text })).toHaveAttribute("aria-selected", "true")
-  await palette.getByRole("combobox").press("Enter")
-  await expect(page).toHaveURL(/\/x\/probe\/notes\/\d+$/)
-})
-
-test("its notification opens its page", async ({ page }) => {
-  await page.goto("/x/probe")
-  await page.getByRole("button", { name: "Notify me" }).click()
-  await page.goto("/inbox")
-  await page.getByRole("link", { name: "Probe · Probe says hello" }).first().click()
-  await expect(page).toHaveURL(/\/x\/probe\/notes\/1$/)
 })
 
 test("its slash command inserts its block; turned off, everything is gone and the doc intact", async ({
