@@ -13,6 +13,12 @@ import { applyChange, LoadFailed, usePending } from "../settings/frame.tsx"
 
 const backlogKey = (id: string) => ["admin", "components", id, "events"] as const
 
+/** Made here, not in the dialog: the query keeps its last `queryFn`, and with it what it closes over. */
+const backlogQuery = (id: string) => ({
+  queryKey: backlogKey(id),
+  queryFn: () => callApi((api) => api.componentsAdmin.events({ params: { id: id as never } })),
+})
+
 /**
  * A component's durable events, for the owner: how many wait for it, and those its handler failed
  * on at every attempt, each with the last error, to put back in its queue one by one or all.
@@ -25,8 +31,7 @@ export const ComponentEventsDialog = (props: {
   const queryClient = useQueryClient()
   const id = () => props.component?.id ?? ""
   const backlog = useQuery(() => ({
-    queryKey: backlogKey(id()),
-    queryFn: () => callApi((api) => api.componentsAdmin.events({ params: { id: id() as never } })),
+    ...backlogQuery(id()),
     enabled: props.component !== null,
   }))
   // Not read while pending: that would take the components page under the dialog off the screen.

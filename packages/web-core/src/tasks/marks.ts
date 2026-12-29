@@ -76,6 +76,14 @@ const clean = (mark: TaskMark | undefined): TaskMark | undefined => {
 const same = (a: TaskMark | undefined, b: TaskMark | undefined) =>
   a === b || (a?.icon === b?.icon && a?.label === b?.label && a?.tone === b?.tone)
 
+/**
+ * Drops `batch` once it has gone unwatched for a while. Started here, apart from the watcher: a
+ * timer made inside it would keep the card that left, and its whole page, for that while.
+ */
+const lingerOn = (batch: Batch) => {
+  batch.linger = setTimeout(() => drop(batch), LINGER_MS)
+}
+
 const drop = (batch: Batch) => {
   clearTimeout(batch.linger)
   batch.stop()
@@ -169,7 +177,7 @@ export const watchTaskMarks = (taskId: string, changed: () => void): (() => void
     for (const byTask of asked.values()) {
       const batch = byTask.get(taskId)
       if (batch === undefined || --batch.live > 0) continue
-      batch.linger = setTimeout(() => drop(batch), LINGER_MS)
+      lingerOn(batch)
     }
   }
 }
