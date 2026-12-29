@@ -75,9 +75,9 @@ import { Cause, Context, Effect, Exit, Layer, Semaphore, Stream } from "effect"
 import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
 import { existsSync } from "node:fs"
-import { mkdir, readdir, rename, rm } from "node:fs/promises"
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises"
 import { isIP } from "node:net"
-import { dirname, join, resolve, sep } from "node:path"
+import { dirname, join, relative, resolve, sep } from "node:path"
 import {
   isLinkLocalAddress,
   isLocalName,
@@ -134,6 +134,8 @@ export const defaultDeliveryPolicy: DeliveryPolicy & { readonly pollMs: number }
 
 /** A job of a component that is not running waits this long before it is looked at again. */
 const PARK_MS = 60 * 60_000
+/** A staging folder older than this was left by a crash; unpacking takes seconds. */
+const STAGING_MS = 10 * 60_000
 
 /** The id of the parked copy of job `id`: the same for every attempt of that job. */
 const parkedId = (id: string) => {
@@ -425,9 +427,10 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       }
 
       /**
-       * The unpacked package. Each process unpacks it again from the stored bytes, checked against
+       * The unpacked package. Each process reads it again from the stored bytes, checked against
        * the stored hash, the first time it runs it: files left in DATA_DIR are never imported
-       * unchecked.
+       * unchecked. A folder that holds exactly these files stays: another server of the workspace,
+       * started at the same moment on the same DATA_DIR, may be importing from it.
        */
       const unpack = async (component: ComponentToRun): Promise<string> => {
         const dir = join(cacheRoot, component.sha256)
@@ -438,6 +441,25 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
           throw new Error("Its stored package does not match its SHA-256; reinstall it")
         }
         const zip = new Blob([bytes])
+        const names = new Set<string>()
+        /** Whether the folder already holds this package's files, all of them and no others. */
+        const holds = async () => {
+          const there = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])
+          const files = there.filter((entry) => !entry.isDirectory())
+          if (names.size === 0 || files.length !== names.size) return false
+          for (const file of files) {
+            const path = join(file.parentPath, file.name)
+            const name = relative(dir, path)
+            if (!file.isFile() || !names.has(name)) return false
+            const [found, stored] = await Promise.all([
+              Bun.file(path).bytes(),
+              Bun.file(join(staging, name)).bytes(),
+            ])
+            if (!Buffer.from(found.buffer, found.byteOffset, found.byteLength).equals(stored))
+              return false
+          }
+          return true
+        }
         const staging = `${dir}.${randomUUID()}.tmp`
         try {
           const entries = await runEffect(archive.list(zip, { maxEntries: COMPONENT_MAX_ENTRIES }))
@@ -453,9 +475,20 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
             }
             await mkdir(dirname(target), { recursive: true })
             await Bun.write(target, await runEffect(archive.read(zip, entry)))
+            names.add(relative(staging, target))
           }
-          await rm(dir, { recursive: true, force: true })
-          await rename(staging, dir)
+          while (!(await holds())) {
+            // What is there is not this package. A server that starts at the same moment may put
+            // its own copy there first: then that one is looked at.
+            await rm(dir, { recursive: true, force: true })
+            try {
+              await rename(staging, dir)
+              break
+            } catch (error) {
+              const { code } = error as NodeJS.ErrnoException
+              if (code !== "ENOTEMPTY" && code !== "EEXIST") throw error
+            }
+          }
         } finally {
           await rm(staging, { recursive: true, force: true })
         }
@@ -1496,7 +1529,8 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       }
 
       // Unpacked packages no wanted-running component uses (old versions, uninstalled ones,
-      // staging folders a crash left) are removed at start; nothing imports them any more.
+      // staging folders a crash left) are removed at start; nothing imports them any more. A new
+      // staging folder is another server's, starting at the same moment on the same DATA_DIR.
       const wanted = new Set(
         (yield* store.list())
           .filter(
@@ -1507,10 +1541,19 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
       )
       yield* Effect.promise(async () => {
         const entries = await readdir(cacheRoot).catch((): Array<string> => [])
+        const abandoned = Date.now() - STAGING_MS
         await Promise.all(
-          entries
-            .filter((entry) => !wanted.has(entry))
-            .map((entry) => rm(join(cacheRoot, entry), { recursive: true, force: true })),
+          entries.map(async (entry) => {
+            if (wanted.has(entry)) return
+            const path = join(cacheRoot, entry)
+            const made = entry.endsWith(".tmp")
+              ? await stat(path).then(
+                  (found) => found.mtimeMs,
+                  () => 0,
+                )
+              : 0
+            if (made < abandoned) await rm(path, { recursive: true, force: true })
+          }),
         )
       })
 
