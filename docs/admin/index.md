@@ -28,7 +28,8 @@ holds is managed by the owner. For each member:
   ownership**, which only the owner can use.
 - **Password reset link**: creates a single-use link valid for 24 hours. When email is configured
   the link is emailed to the member and never shown to you. Without email only the owner can create
-  one; share it privately.
+  one; share it privately. It works for an account whose password sign-in was removed too: setting
+  the password gives the account its email and password sign-in back.
 - **Deactivate** and **reactivate**: deactivation revokes all sessions and blocks sign-in.
 - **Revoke sessions**: signs the member out everywhere.
 - **Reset 2FA**: removes two-factor methods and revokes sessions.
@@ -38,7 +39,10 @@ holds is managed by the owner. For each member:
 - **Access and sign-in**: what the member may do, each permission with where it comes from; the
   accounts at sign-in providers linked to theirs, where you link one by hand (it works once they or
   the owner confirm it), confirm or remove one; and the components acting on their behalf, which
-  you can revoke.
+  you can revoke. Removing a sign-in asks first and says what is lost (removing email and password
+  also deletes their password, passkeys and second factor, and ends their sessions). The last sign-in
+  of an account has no **Remove**, and the server refuses it too: to shut someone out, deactivate
+  them instead.
 
 ## Invites
 
@@ -88,8 +92,10 @@ reconnected with their new rights.
 
 ## Audit
 
-Lists audit trail events, filterable by action. **Verify** recomputes the hash chain and reports
-whether it is intact. Requires `trail.read`, which owners and admins have.
+Lists audit trail events in words ("Password reset link created"), each with who did it and what it
+concerned by name; hover a name for its id. Filter by who, action, project and a range of days
+(**From**, **To**). **Verify integrity** recomputes the hash chain and reports whether it is intact;
+**Export CSV** downloads the events. Requires `trail.read`, which owners and admins have.
 
 ## Workspace
 

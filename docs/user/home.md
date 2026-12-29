@@ -25,6 +25,6 @@ invite your team and fill in your profile. Steps you are not allowed to take are
 ## Time zone
 
 Every time and every "today" in the app follows the time zone in your profile (Settings → Profile).
-A new account takes the browser's time zone. When this device is in another time zone, a line under
-the top bar says so once, with two choices: use the device's time zone, or keep your profile's. The
-answer is remembered on this device.
+A new account takes the browser's time zone. When this device is in another time zone, one line under
+the top bar says so once ("Times in UTC. Use Bahia?"): **Yes** uses the device's time zone, **No**
+keeps your profile's. The answer is remembered on this device.
