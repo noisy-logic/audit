@@ -2,13 +2,13 @@
  * Project addresses: choosing a free slug for a new or renamed project and finding the project an
  * address names. The slug rules themselves are `@audit/domain/projects/slug`.
  */
+import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { NotFound } from "@audit/domain/errors"
 import type { ProjectId } from "@audit/domain/ids"
 import { readSlug } from "@audit/domain/projects/refs"
 import { nextFreeSlug, SLUG_MAX, slugify } from "@audit/domain/projects/slug"
 import { Effect } from "effect"
 import { ProjectReads, ProjectStore } from "./ports.ts"
-import { projectSummary } from "./read.ts"
 
 /** Room `nextFreeSlug` may cut from a base for its `-n`: every candidate starts with the rest. */
 const SUFFIX_ROOM = 10
@@ -49,7 +49,15 @@ export const projectAt = (typed: string) =>
     if (slug === null) return yield* notFound
     const found = yield* reads.findProjectBySlug(slug)
     if (found === undefined) return yield* notFound
-    const summary = yield* projectSummary(found.projectId)
-    if (summary.metadataOnly || summary.slug === null) return yield* notFound
-    return { projectId: summary.id, slug: summary.slug }
+    // Its row and the caller's role, as `projectSummary` reads them, without counting its tasks:
+    // a project the caller holds no role on is metadata only, and has no address for them.
+    const userId = actorUserId(yield* CurrentActor)
+    if (userId === null) return yield* notFound
+    const [rows, roles] = yield* Effect.all(
+      [reads.listProjects([found.projectId]), reads.listRolesOn(userId, [found.projectId])],
+      { concurrency: "unbounded" },
+    )
+    const [row] = rows
+    if (row === undefined || roles.length === 0) return yield* notFound
+    return { projectId: row.id, slug: row.slug }
   })
