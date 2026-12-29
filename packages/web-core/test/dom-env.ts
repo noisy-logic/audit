@@ -63,3 +63,13 @@ export const leaveDom = () => {
   for (const key of Object.keys(bun)) dom[key] = Object.getOwnPropertyDescriptor(globalThis, key)
   apply(bun)
 }
+
+const cleanups: Array<() => void> = []
+
+/** What a shared helper puts on the page is taken off again after every test, in every file. */
+export const onPageCleanup = (clean: () => void) => void cleanups.push(clean)
+
+/** Runs after each test of a file that uses the DOM (scripts/test-dom-scope.ts registers it). */
+export const cleanPage = () => {
+  for (const clean of cleanups) clean()
+}

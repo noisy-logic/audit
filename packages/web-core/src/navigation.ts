@@ -6,8 +6,8 @@ import { createStore, type Readable } from "./store.ts"
 /**
  * The navigation registry: every destination of the app, defined once. The sidebar views, the
  * phone tab bar, the phone drawer (the same sidebar views), the command palette, the `g` shortcuts
- * and the shortcuts help all render from it. Built-in features add theirs with `registerWebFeature`
- * (`navigation`), installed components at runtime with `registerNavigationEntry`.
+ * and the shortcuts help all render from it. Features, installed components included, add theirs
+ * with `registerWebFeature` (`navigation`).
  */
 
 /** Icons an entry may name (lucide names); each interface draws them. Installed components pick
@@ -543,30 +543,6 @@ export const navEntriesFor = (
       (view === undefined || viewOfGroup(entry.group) === view),
   )
 
-/** A page an installed component adds to the navigation. */
-export interface ComponentNavEntry {
-  /** Unique within the component set; registering the same id again replaces the entry. */
-  readonly id: string
-  /** Shown as given: the component supplies it in the viewer's language. */
-  readonly label: string
-  /** A name from `NAV_ICON_NAMES`; anything else shows the generic component icon. */
-  readonly icon: string
-  /** Absolute app path, e.g. `/x/mail`. */
-  readonly path: string
-  /**
-   * Where it is listed: the workspace's Components group (default), the settings view (a
-   * personal settings panel) or the admin console (a workspace settings panel, admins only).
-   */
-  readonly view?: "workspace" | "settings" | "admin"
-  readonly badge?: LiveBadge
-}
-
-const COMPONENT_GROUPS = {
-  workspace: "components",
-  settings: "account-components",
-  admin: "admin-components",
-} as const satisfies Record<NonNullable<ComponentNavEntry["view"]>, NavGroup>
-
 /** A destination a feature adds (`registerWebFeature`), placed among the built-in ones. */
 export interface FeatureNavEntry extends NavEntry {
   /** Listed right after the entry with this id; at the end of its group without one. */
@@ -574,10 +550,9 @@ export interface FeatureNavEntry extends NavEntry {
 }
 
 let featureEntries: ReadonlyArray<FeatureNavEntry> = []
-let runtimeEntries: ReadonlyArray<NavEntry> = []
 const allEntries = createStore<ReadonlyArray<NavEntry>>(BUILT_IN_ENTRIES)
 
-/** Every entry: built-in, of the features, and registered at runtime. */
+/** Every entry: built-in and of the features. */
 export const navigationEntries: Readable<ReadonlyArray<NavEntry>> = allEntries
 
 /** The built-in entries with the features' placed among them. */
@@ -594,7 +569,7 @@ const withFeatures = (): ReadonlyArray<NavEntry> => {
 }
 
 const publish = () => {
-  allEntries.set([...withFeatures(), ...runtimeEntries])
+  allEntries.set(withFeatures())
 }
 
 /**
@@ -608,35 +583,5 @@ export const registerFeatureEntries = (entries: ReadonlyArray<FeatureNavEntry>):
     if (!entries.some((entry) => featureEntries.includes(entry))) return
     featureEntries = featureEntries.filter((entry) => !entries.includes(entry))
     publish()
-  }
-}
-
-/**
- * Adds an installed component's page to a Components group of the sidebar and the command palette.
- * Returns a function that removes it again. Paths must stay inside the app.
- */
-export function registerNavigationEntry(entry: ComponentNavEntry): () => void {
-  if (!entry.path.startsWith("/") || entry.path.startsWith("//")) {
-    throw new Error(`Navigation entry "${entry.id}" needs an app path starting with "/".`)
-  }
-  const id = `component:${entry.id}`
-  const view = entry.view ?? "workspace"
-  const navEntry: NavEntry = {
-    id,
-    group: COMPONENT_GROUPS[view],
-    label: () => entry.label,
-    icon: entry.icon,
-    path: entry.path,
-    places: ["sidebar", "palette"],
-    ...(view === "admin" ? { role: "admin" as const } : {}),
-    ...(entry.badge === undefined ? {} : { liveBadge: entry.badge }),
-  }
-  runtimeEntries = [...runtimeEntries.filter((candidate) => candidate.id !== id), navEntry]
-  publish()
-  return () => {
-    if (runtimeEntries.includes(navEntry)) {
-      runtimeEntries = runtimeEntries.filter((candidate) => candidate !== navEntry)
-      publish()
-    }
   }
 }

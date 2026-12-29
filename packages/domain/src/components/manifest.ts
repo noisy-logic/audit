@@ -229,11 +229,20 @@ export type SettingsScope = typeof SettingsScope.Type
 
 const WorkspaceRoleName = Schema.Literals(["owner", "admin", "member", "guest"])
 
+/** A view a component adds somewhere with a title and an icon (a side view, a project view). */
+const TitledView = Schema.Struct({ id: OwnName, title: LocalizedText, icon: Text(64) })
+
 export const ComponentContributions = Schema.Struct({
   navigation: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ page: PagePath, label: LocalizedText, icon: Text(64) })).check(
-      Schema.isMaxLength(20),
-    ),
+    Schema.Array(
+      Schema.Struct({
+        page: PagePath,
+        label: LocalizedText,
+        icon: Text(64),
+        /** Its web module counts something beside it (`badges`). */
+        badge: Schema.optionalKey(Schema.Boolean),
+      }),
+    ).check(Schema.isMaxLength(20)),
   ),
   pages: Schema.optionalKey(
     Schema.Array(
@@ -250,8 +259,36 @@ export const ComponentContributions = Schema.Struct({
       workspace: Schema.optionalKey(SettingsSchema),
       user: Schema.optionalKey(SettingsSchema),
       project: Schema.optionalKey(SettingsSchema),
+      /** Scopes where its web module draws a panel of its own under the form. */
+      panels: Schema.optionalKey(Schema.Array(SettingsScope).check(Schema.isMaxLength(3))),
     }),
   ),
+  /** Keys that run one of its commands: `g m` (one after another) or `Mod+Shift+M`. */
+  shortcuts: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ command: CommandId, keys: Text(32) })).check(
+      Schema.isMaxLength(20),
+    ),
+  ),
+  /** Entries it adds to the menu of items of these kinds (`task`, `doc`, its own types). */
+  menus: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        id: OwnName,
+        on: Schema.Array(Text(64)).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
+        title: LocalizedText,
+      }),
+    ).check(Schema.isMaxLength(20)),
+  ),
+  /** Sections on the side of a task's or a doc's page. */
+  sections: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({ id: OwnName, on: Schema.Literals(["task", "doc"]), title: LocalizedText }),
+    ).check(Schema.isMaxLength(10)),
+  ),
+  /** Views of the docs workspace's side pane. */
+  sideViews: Schema.optionalKey(Schema.Array(TitledView).check(Schema.isMaxLength(5))),
+  /** Views it adds to every project, under `/p/<project>/<id>`. */
+  projectViews: Schema.optionalKey(Schema.Array(TitledView).check(Schema.isMaxLength(5))),
   /** Command palette entries; the web module runs them. */
   commands: Schema.optionalKey(
     Schema.Array(
@@ -295,6 +332,10 @@ export const ComponentContributions = Schema.Struct({
         linkable: Schema.optionalKey(Schema.Boolean),
         searchable: Schema.optionalKey(Schema.Boolean),
         bare: Schema.optionalKey(Schema.Boolean),
+        /** The page an item of this type opens on, with `:id` (`/notes/:id`). */
+        page: Schema.optionalKey(PagePath),
+        /** Its web module draws an item of this type inside docs (`embeds`). */
+        embed: Schema.optionalKey(Schema.Boolean),
       }),
     ).check(Schema.isMaxLength(20)),
   ),
@@ -342,6 +383,8 @@ export const ComponentContributions = Schema.Struct({
         id: OwnName,
         title: LocalizedText,
         patterns: Schema.Array(Text(300)).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
+        /** Its web module draws a link it recognises as a card (`linkCards`). */
+        card: Schema.optionalKey(Schema.Boolean),
       }),
     ).check(Schema.isMaxLength(10)),
   ),
@@ -563,6 +606,17 @@ const manifestProblem = (manifest: typeof ManifestFields.Type): string | undefin
   const missing = contributes.navigation?.find((entry) => !pages.has(entry.page))
   if (missing !== undefined)
     return `navigation opens ${missing.page}, which is not among contributes.pages`
+  const itemPage = contributes.itemTypes?.find(
+    (type) => type.page !== undefined && !pages.has(type.page),
+  )
+  if (itemPage !== undefined)
+    return `item type ${itemPage.name} opens on ${itemPage.page}, which is not among contributes.pages`
+  const commands = new Set(contributes.commands?.map((command) => command.id))
+  const shortcut = contributes.shortcuts?.find((entry) => !commands.has(entry.command))
+  if (shortcut !== undefined)
+    return `shortcut ${shortcut.keys} runs ${shortcut.command}, which is not among contributes.commands`
+  if (contributes.settings?.panels !== undefined && manifest.web === undefined)
+    return "settings panels are drawn by a web module: set web"
   for (const service of Object.keys(manifest.provides ?? {})) {
     if (!service.startsWith(`${manifest.id}.`))
       return `provides ${service}, which is not under its own id (${manifest.id}.…)`
@@ -587,6 +641,14 @@ const manifestProblem = (manifest: typeof ManifestFields.Type): string | undefin
     ["jobs", contributes.jobs?.map((job) => job.name) ?? []],
     ["cli", contributes.cli?.map((command) => command.name) ?? []],
     ["commands", contributes.commands?.map((command) => command.id) ?? []],
+    ["slashCommands", contributes.slashCommands?.map((command) => command.id) ?? []],
+    ["docBlocks", contributes.docBlocks?.map((block) => block.type) ?? []],
+    ["pages", contributes.pages?.map((page) => page.path) ?? []],
+    ["menus", contributes.menus?.map((menu) => menu.id) ?? []],
+    ["sections", contributes.sections?.map((section) => section.id) ?? []],
+    ["sideViews", contributes.sideViews?.map((view) => view.id) ?? []],
+    ["projectViews", contributes.projectViews?.map((view) => view.id) ?? []],
+    ["shortcuts", contributes.shortcuts?.map((entry) => entry.keys) ?? []],
     ["events.subscribe", contributes.events?.subscribe?.map((event) => event.type) ?? []],
     ["events.emit", contributes.events?.emit ?? []],
     ["aliases", contributes.aliases?.map((alias) => alias.path) ?? []],

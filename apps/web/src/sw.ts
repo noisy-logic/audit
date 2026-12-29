@@ -106,6 +106,22 @@ registerRoute(
   }),
 )
 
+// Installed components' web files: their URL names the package's hash, so a cached copy is never
+// stale and an update is another URL; the oldest go once the cache holds more. The server answers
+// only for an enabled component, and the page asks only for those on its list, so a copy kept
+// here after one is turned off is never loaded again.
+registerRoute(
+  ({ url }) =>
+    url.origin === self.location.origin &&
+    /^\/components\/[^/]+\/[0-9a-f]{64}\//.test(url.pathname),
+  new CacheFirst({
+    cacheName: "audit-component-files",
+    plugins: [
+      new ExpirationPlugin({ maxEntries: 60, purgeOnQuotaError: true }),
+    ] as unknown as NonNullable<StrategyOptions["plugins"]>,
+  }),
+)
+
 // The page tells which language it shows (the profile's may differ from the browser's): its
 // catalog joins the runtime cache, so the app opens offline in that language too.
 sw.addEventListener("message", (event) => {

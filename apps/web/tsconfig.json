@@ -21,6 +21,11 @@
     "route-preload.test.ts",
     "playwright.config.ts",
     "e2e",
+    "../../packages/component-sdk/src/web-solid.ts",
+    "../../packages/component-sdk/test/web",
+    "../../docs/components/example/src/web",
+    "../../docs/components/example/src/web.tsx",
+    "../../docs/components/example/test/web",
     "../../components/mail/test/support/hoodiecrow.d.ts"
   ],
   // Server code without the DOM: checked with the root tsconfig.

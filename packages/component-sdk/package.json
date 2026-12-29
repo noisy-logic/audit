@@ -10,12 +10,15 @@
   "exports": {
     "./manifest": "./src/manifest.ts",
     "./server": "./src/server.ts",
+    "./web": "./src/web.ts",
+    "./web/solid": "./src/web-solid.ts",
     "./build": "./src/build.ts",
     "./refs": "./src/refs.ts",
     "./rules": "./src/rules.ts",
     "./shared": "./src/shared.ts",
     "./testing": "./src/testing.ts",
-    "./testing/server": "./src/testing-server.ts"
+    "./testing/server": "./src/testing-server.ts",
+    "./testing/web": "./src/testing-web.ts"
   },
   "dependencies": {
     "@audit/application": "workspace:*",
@@ -23,9 +26,14 @@
     "@audit/infrastructure": "workspace:*",
     "@audit/server": "workspace:*",
     "@audit/testkit": "workspace:*",
+    "@babel/core": "7.29.13",
     "@tailwindcss/node": "4.3.5",
     "@tailwindcss/oxide": "4.3.5",
+    "@tanstack/query-core": "5.108.10",
+    "@types/babel__core": "7.20.5",
+    "babel-preset-solid": "1.9.19",
     "effect": "4.1.4",
+    "solid-js": "1.9.21",
     "tailwindcss": "4.3.5"
   }
 }

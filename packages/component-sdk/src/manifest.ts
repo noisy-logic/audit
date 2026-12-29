@@ -42,6 +42,8 @@ export interface ComponentNavigation {
   readonly label: LocalizedText
   /** A Lucide icon name, such as `mail`. */
   readonly icon: string
+  /** Its web module counts something beside it (`badges` in `@audit/component-sdk/web`). */
+  readonly badge?: boolean
 }
 
 export interface ComponentPage {
@@ -102,6 +104,18 @@ export interface ComponentItemType {
   readonly linkable?: boolean
   /** Its `index` text is found by search. */
   readonly searchable?: boolean
+  /** The page an item of this type opens on, with `:id` (`/notes/:id`); among `pages`. */
+  readonly page?: string
+  /** Its web module draws an item of this type inside docs (`embeds`). */
+  readonly embed?: boolean
+}
+
+/** A view with a title and an icon: a side view of the docs workspace, a project view. */
+export interface ComponentView {
+  readonly id: string
+  readonly title: LocalizedText
+  /** A Lucide icon name. */
+  readonly icon: string
 }
 
 export interface ComponentPermissionDeclaration {
@@ -126,8 +140,28 @@ export interface ComponentContributions {
     readonly workspace?: ReadonlyArray<SettingField>
     readonly user?: ReadonlyArray<SettingField>
     readonly project?: ReadonlyArray<SettingField>
+    /** Scopes where its web module draws a panel of its own under the form (`settings`). */
+    readonly panels?: ReadonlyArray<"workspace" | "user" | "project">
   }
   readonly commands?: ReadonlyArray<ComponentCommand>
+  /** Keys that run one of its `commands`: `g m` (one after another) or `Mod+Shift+M`. */
+  readonly shortcuts?: ReadonlyArray<{ readonly command: string; readonly keys: string }>
+  /** Entries in the menu of items of the kinds in `on` (`task`, `doc`, its own types). */
+  readonly menus?: ReadonlyArray<{
+    readonly id: string
+    readonly on: ReadonlyArray<string>
+    readonly title: LocalizedText
+  }>
+  /** Sections on the side of a task's or a doc's page (`sections`). */
+  readonly sections?: ReadonlyArray<{
+    readonly id: string
+    readonly on: "task" | "doc"
+    readonly title: LocalizedText
+  }>
+  /** Views of the docs workspace's side pane (`sideViews`). */
+  readonly sideViews?: ReadonlyArray<ComponentView>
+  /** Views it adds to every project, under `/p/<project>/<id>` (`projectViews`). */
+  readonly projectViews?: ReadonlyArray<ComponentView>
   readonly slashCommands?: ReadonlyArray<ComponentCommand>
   readonly docBlocks?: ReadonlyArray<ComponentDocBlock>
   /** Title of its group in search results; its server module provides the results. */
@@ -149,6 +183,8 @@ export interface ComponentContributions {
     readonly id: string
     readonly title: LocalizedText
     readonly patterns: ReadonlyArray<string>
+    /** Its web module draws a link it recognises as a card (`linkCards`). */
+    readonly card?: boolean
   }>
   readonly hooks?: ReadonlyArray<BeforeHookName>
   readonly transformers?: ReadonlyArray<TransformerName>
@@ -208,6 +244,7 @@ export interface ComponentManifest {
   readonly phase?: "boot" | "ready"
   /** Server bundle, relative to the package root: one ES module with its dependencies bundled. */
   readonly server?: string
+  /** Web bundle (`@audit/component-sdk/web`), relative to the package root; chunks beside it. */
   readonly web?: string
   readonly style?: string
   /** Folder of `*.sql` files, applied in name order, each once, in the component's own schema. */

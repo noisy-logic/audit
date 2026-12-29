@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import Pencil from "lucide-solid/icons/pencil"
-import { Button, IconButton, Link, SplitButton } from "../src/button.tsx"
+import { Button, IconButton, Link } from "../src/button.tsx"
+import { SplitButton } from "../src/split-button.tsx"
 import { expectFocus, focused, render, settle } from "./dom.ts"
 
 describe("Button", () => {

@@ -18,13 +18,13 @@ shows one small, complete component, then lists everything a component can use.
 5. [Publishing and updating](publishing.md): building, versions, migrations, updates.
 6. [Troubleshooting](troubleshooting.md): the errors you will meet, word for word, and what they
    mean.
-7. [Interface kit](kit.md): the components the app's screens are made of.
+7. [The web API](web-api.md): its pages, panels, blocks and cards, and what the app draws for it.
+8. [Interface kit](kit.md): the components the app's screens are made of.
 
 For a complete example, read [Calendar](calendar.md): an official component, with its server and
 browser halves, on the same API.
 
-The web half of a component (its own pages and panels) is not described yet: it is being written
-together with the new interface, and this guide will gain a page for it then.
+The web half of a component (its pages, panels, blocks and cards) is in [the web API](web-api.md).
 
 ## What a component is
 

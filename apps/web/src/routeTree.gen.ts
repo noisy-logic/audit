@@ -23,9 +23,13 @@ import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as AppPSlugRouteImport } from './routes/_app.p.$slug'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app.projects.index'
 import { Route as AppTTaskIdRouteImport } from './routes/_app.t.$taskId'
+import { Route as AppAdminXComponentRouteImport } from './routes/_app.admin.x.$component'
 import { Route as AppPSlugBoardRouteImport } from './routes/_app.p.$slug.board'
 import { Route as AppPSlugListRouteImport } from './routes/_app.p.$slug.list'
+import { Route as AppSettingsXComponentRouteImport } from './routes/_app.settings.x.$component'
+import { Route as AppXComponentSplatRouteImport } from './routes/_app.x.$component.$'
 import { Route as AppPSlugTNumberRouteImport } from './routes/_app.p.$slug.t.$number'
+import { Route as AppPSlugXComponentViewRouteImport } from './routes/_app.p.$slug.x.$component.$view'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -96,6 +100,11 @@ const AppTTaskIdRoute = AppTTaskIdRouteImport.update({
   path: '/t/$taskId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminXComponentRoute = AppAdminXComponentRouteImport.update({
+  id: '/admin/x/$component',
+  path: '/admin/x/$component',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPSlugBoardRoute = AppPSlugBoardRouteImport.update({
   id: '/board',
   path: '/board',
@@ -106,9 +115,24 @@ const AppPSlugListRoute = AppPSlugListRouteImport.update({
   path: '/list',
   getParentRoute: () => AppPSlugRoute,
 } as any)
+const AppSettingsXComponentRoute = AppSettingsXComponentRouteImport.update({
+  id: '/settings/x/$component',
+  path: '/settings/x/$component',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppXComponentSplatRoute = AppXComponentSplatRouteImport.update({
+  id: '/x/$component/$',
+  path: '/x/$component/$',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPSlugTNumberRoute = AppPSlugTNumberRouteImport.update({
   id: '/t/$number',
   path: '/t/$number',
+  getParentRoute: () => AppPSlugRoute,
+} as any)
+const AppPSlugXComponentViewRoute = AppPSlugXComponentViewRouteImport.update({
+  id: '/x/$component/$view',
+  path: '/x/$component/$view',
   getParentRoute: () => AppPSlugRoute,
 } as any)
 
@@ -126,9 +150,13 @@ export interface FileRoutesByFullPath {
   '/p/$slug': typeof AppPSlugRouteWithChildren
   '/t/$taskId': typeof AppTTaskIdRoute
   '/projects/': typeof AppProjectsIndexRoute
+  '/admin/x/$component': typeof AppAdminXComponentRoute
   '/p/$slug/board': typeof AppPSlugBoardRoute
   '/p/$slug/list': typeof AppPSlugListRoute
+  '/settings/x/$component': typeof AppSettingsXComponentRoute
+  '/x/$component/$': typeof AppXComponentSplatRoute
   '/p/$slug/t/$number': typeof AppPSlugTNumberRoute
+  '/p/$slug/x/$component/$view': typeof AppPSlugXComponentViewRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
@@ -144,9 +172,13 @@ export interface FileRoutesByTo {
   '/p/$slug': typeof AppPSlugRouteWithChildren
   '/t/$taskId': typeof AppTTaskIdRoute
   '/projects': typeof AppProjectsIndexRoute
+  '/admin/x/$component': typeof AppAdminXComponentRoute
   '/p/$slug/board': typeof AppPSlugBoardRoute
   '/p/$slug/list': typeof AppPSlugListRoute
+  '/settings/x/$component': typeof AppSettingsXComponentRoute
+  '/x/$component/$': typeof AppXComponentSplatRoute
   '/p/$slug/t/$number': typeof AppPSlugTNumberRoute
+  '/p/$slug/x/$component/$view': typeof AppPSlugXComponentViewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -164,9 +196,13 @@ export interface FileRoutesById {
   '/_app/p/$slug': typeof AppPSlugRouteWithChildren
   '/_app/t/$taskId': typeof AppTTaskIdRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
+  '/_app/admin/x/$component': typeof AppAdminXComponentRoute
   '/_app/p/$slug/board': typeof AppPSlugBoardRoute
   '/_app/p/$slug/list': typeof AppPSlugListRoute
+  '/_app/settings/x/$component': typeof AppSettingsXComponentRoute
+  '/_app/x/$component/$': typeof AppXComponentSplatRoute
   '/_app/p/$slug/t/$number': typeof AppPSlugTNumberRoute
+  '/_app/p/$slug/x/$component/$view': typeof AppPSlugXComponentViewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -184,9 +220,13 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/t/$taskId'
     | '/projects/'
+    | '/admin/x/$component'
     | '/p/$slug/board'
     | '/p/$slug/list'
+    | '/settings/x/$component'
+    | '/x/$component/$'
     | '/p/$slug/t/$number'
+    | '/p/$slug/x/$component/$view'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -202,9 +242,13 @@ export interface FileRouteTypes {
     | '/p/$slug'
     | '/t/$taskId'
     | '/projects'
+    | '/admin/x/$component'
     | '/p/$slug/board'
     | '/p/$slug/list'
+    | '/settings/x/$component'
+    | '/x/$component/$'
     | '/p/$slug/t/$number'
+    | '/p/$slug/x/$component/$view'
   id:
     | '__root__'
     | '/_app'
@@ -221,9 +265,13 @@ export interface FileRouteTypes {
     | '/_app/p/$slug'
     | '/_app/t/$taskId'
     | '/_app/projects/'
+    | '/_app/admin/x/$component'
     | '/_app/p/$slug/board'
     | '/_app/p/$slug/list'
+    | '/_app/settings/x/$component'
+    | '/_app/x/$component/$'
     | '/_app/p/$slug/t/$number'
+    | '/_app/p/$slug/x/$component/$view'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -337,6 +385,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppTTaskIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin/x/$component': {
+      id: '/_app/admin/x/$component'
+      path: '/admin/x/$component'
+      fullPath: '/admin/x/$component'
+      preLoaderRoute: typeof AppAdminXComponentRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/p/$slug/board': {
       id: '/_app/p/$slug/board'
       path: '/board'
@@ -351,11 +406,32 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppPSlugListRouteImport
       parentRoute: typeof AppPSlugRoute
     }
+    '/_app/settings/x/$component': {
+      id: '/_app/settings/x/$component'
+      path: '/settings/x/$component'
+      fullPath: '/settings/x/$component'
+      preLoaderRoute: typeof AppSettingsXComponentRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/x/$component/$': {
+      id: '/_app/x/$component/$'
+      path: '/x/$component/$'
+      fullPath: '/x/$component/$'
+      preLoaderRoute: typeof AppXComponentSplatRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/p/$slug/t/$number': {
       id: '/_app/p/$slug/t/$number'
       path: '/t/$number'
       fullPath: '/p/$slug/t/$number'
       preLoaderRoute: typeof AppPSlugTNumberRouteImport
+      parentRoute: typeof AppPSlugRoute
+    }
+    '/_app/p/$slug/x/$component/$view': {
+      id: '/_app/p/$slug/x/$component/$view'
+      path: '/x/$component/$view'
+      fullPath: '/p/$slug/x/$component/$view'
+      preLoaderRoute: typeof AppPSlugXComponentViewRouteImport
       parentRoute: typeof AppPSlugRoute
     }
   }
@@ -365,12 +441,14 @@ interface AppPSlugRouteChildren {
   AppPSlugBoardRoute: typeof AppPSlugBoardRoute
   AppPSlugListRoute: typeof AppPSlugListRoute
   AppPSlugTNumberRoute: typeof AppPSlugTNumberRoute
+  AppPSlugXComponentViewRoute: typeof AppPSlugXComponentViewRoute
 }
 
 const AppPSlugRouteChildren: AppPSlugRouteChildren = {
   AppPSlugBoardRoute: AppPSlugBoardRoute,
   AppPSlugListRoute: AppPSlugListRoute,
   AppPSlugTNumberRoute: AppPSlugTNumberRoute,
+  AppPSlugXComponentViewRoute: AppPSlugXComponentViewRoute,
 }
 
 const AppPSlugRouteWithChildren = AppPSlugRoute._addFileChildren(
@@ -384,6 +462,9 @@ interface AppRouteChildren {
   AppPSlugRoute: typeof AppPSlugRouteWithChildren
   AppTTaskIdRoute: typeof AppTTaskIdRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
+  AppAdminXComponentRoute: typeof AppAdminXComponentRoute
+  AppSettingsXComponentRoute: typeof AppSettingsXComponentRoute
+  AppXComponentSplatRoute: typeof AppXComponentSplatRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -393,6 +474,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppPSlugRoute: AppPSlugRouteWithChildren,
   AppTTaskIdRoute: AppTTaskIdRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
+  AppAdminXComponentRoute: AppAdminXComponentRoute,
+  AppSettingsXComponentRoute: AppSettingsXComponentRoute,
+  AppXComponentSplatRoute: AppXComponentSplatRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

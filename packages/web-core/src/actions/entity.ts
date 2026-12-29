@@ -91,10 +91,70 @@ export const registerFeatureActions = (actions: FeatureActions): (() => void) =>
   }
 }
 
+/** An entry a feature adds to the menu of every target of some kinds (an installed component's). */
+export interface FeatureMenuEntry {
+  /** Unique among every feature's entries: `<feature>:<entry>`. */
+  readonly id: string
+  /** Target kinds whose menu lists it: `task`, `doc`, a feature's own kind. */
+  readonly on: ReadonlyArray<string>
+  /** Translated when called. */
+  readonly label: () => string
+  readonly run: (target: { readonly kind: string; readonly id: string }) => void
+}
+
+let menuEntries: ReadonlyArray<FeatureMenuEntry> = []
+
+/** Adds menu entries until the returned function is called. `registerWebFeature` calls it. */
+export const registerFeatureMenuEntries = (
+  entries: ReadonlyArray<FeatureMenuEntry>,
+): (() => void) => {
+  menuEntries = [...menuEntries, ...entries]
+  return () => {
+    menuEntries = menuEntries.filter((entry) => !entries.includes(entry))
+  }
+}
+
+/** The id a target's menu entries receive: the item it is about, whatever its kind's shape. */
+const targetId = (target: EntityTarget): string | undefined => {
+  const value = target as unknown as Readonly<Record<string, unknown>>
+  if (typeof value.id === "string") return value.id
+  const inner = value[target.kind]
+  return typeof inner === "object" &&
+    inner !== null &&
+    "id" in inner &&
+    typeof inner.id === "string"
+    ? inner.id
+    : undefined
+}
+
+/** The features' entries for `target`, as one group after its own. */
+const featureEntriesFor = (target: EntityTarget): ReadonlyArray<ActionGroup> => {
+  const id = targetId(target)
+  if (id === undefined) return []
+  const entries = menuEntries.filter((entry) => entry.on.includes(target.kind))
+  if (entries.length === 0) return []
+  return [
+    entries.map((entry) => ({
+      id: entry.id,
+      label: entry.label(),
+      run: () => entry.run({ kind: target.kind, id }),
+    })),
+  ]
+}
+
 const NOTHING = { data: undefined, pending: false }
 
-/** The action groups for `target`. */
+/** The action groups for `target`, the features' entries last. */
 export const entityActions = (
+  context: ActionContext,
+  target: EntityTarget,
+  data: EntityActionData,
+): ReadonlyArray<ActionGroup> => [
+  ...ownActions(context, target, data),
+  ...featureEntriesFor(target),
+]
+
+const ownActions = (
   context: ActionContext,
   target: EntityTarget,
   data: EntityActionData,

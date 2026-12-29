@@ -1,0 +1,269 @@
+import "../../test/dom.ts"
+import { describe, expect, test } from "bun:test"
+import type { ComponentWeb, Readable, WebContext } from "@audit/component-sdk/web"
+import { lazy, writable } from "@audit/component-sdk/web"
+import type { EnabledComponent } from "@audit/domain/components/schema"
+import { QueryClient } from "@tanstack/query-core"
+
+// Loaded after dom.ts registers the Lingui macro mock.
+const { createComponentHost } = await import("./host.ts")
+const { createWebContext } = await import("./context.ts")
+const { mountSlot } = await import("./slots.ts")
+const { dispatchComponentRealtime } = await import("./realtime.ts")
+const { navigationEntries } = await import("../navigation.ts")
+const { featureCommands } = await import("../palette/commands.ts")
+const { featureSlashCommands } = await import("./slash-commands.ts")
+
+const component = (
+  id: string,
+  contributes: EnabledComponent["contributes"],
+  availability: unknown = null,
+): EnabledComponent => ({
+  id: id as EnabledComponent["id"],
+  version: "1.0.0",
+  name: id[0]!.toUpperCase() + id.slice(1),
+  contributes,
+  permissionsPolicy: [],
+  web: `/components/${id}/${"a".repeat(64)}/web.js`,
+  style: null,
+  availability,
+})
+
+const everyPlace: EnabledComponent["contributes"] = {
+  navigation: [{ page: "/", label: "Fake", icon: "sparkles" }],
+  pages: [{ path: "/", title: "Fake" }],
+  commands: [{ id: "ask", title: "Ask" }],
+  shortcuts: [{ command: "ask", keys: "g a" }],
+  slashCommands: [{ id: "summary", title: "Summary" }],
+  menus: [{ id: "explain", on: ["task"], title: "Explain" }],
+}
+
+/** A host whose modules come from `modules` by URL, as `import()` would give them. */
+const hostWith = (modules: Readonly<Record<string, () => unknown>>) => {
+  const removed: Array<string> = []
+  const host = createComponentHost({
+    publishRuntime: () => Promise.resolve(),
+    importModule: async (url) => modules[url.split("?")[0]!]!(),
+    addStyle: () => Promise.resolve(),
+    removeStyle: (id) => removed.push(id),
+    locale: () => "en",
+    context: (enabled, availability) =>
+      createWebContext(enabled, availability, {
+        queryClient: new QueryClient(),
+        locale: () => "en",
+        timeZone: () => "UTC",
+        user: () => ({ id: "u1", name: "Mia", role: "member" }),
+        navigate: () => {},
+        confirm: async () => true,
+      }),
+    timeoutMs: 1000,
+  })
+  return { host, removed }
+}
+
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+const fakePlaces = () => ({
+  nav: navigationEntries.get().filter((entry) => entry.id.startsWith("component:")).length,
+  commands: featureCommands.get().length,
+  slash: featureSlashCommands.get().length,
+})
+
+/** A slot that draws a counter and follows its server's `ticks` topic. */
+const counter =
+  (log: Array<string>) => (element: HTMLElement, props: { n: number }, context: WebContext) => {
+    const text = document.createElement("p")
+    text.textContent = `n=${props.n}`
+    element.append(text)
+    const stop = context.onRealtime("ticks", () => log.push("tick"))
+    return {
+      update: (next: { n: number }) => {
+        text.textContent = `n=${next.n}`
+      },
+      unmount: () => {
+        stop()
+        text.remove()
+        log.push("unmounted")
+      },
+    }
+  }
+
+const tick = (componentId: string) =>
+  dispatchComponentRealtime({
+    _tag: "ComponentRealtime",
+    componentId,
+    topic: "ticks",
+    data: null,
+  } as Parameters<typeof dispatchComponentRealtime>[0])
+
+describe("component host", () => {
+  test("a slot mounts, updates in place and unmounts leaving nothing behind", async () => {
+    const log: Array<string> = []
+    const enabled = component("fake", { pages: [{ path: "/", title: "Fake" }] })
+    const web: ComponentWeb = { pages: { "/": lazy(async () => counter(log) as never) } }
+    const { host } = hostWith({ [enabled.web!]: () => ({ default: web }) })
+    host.sync([enabled])
+    await settled()
+    const state = host.state("fake").get()
+    expect(state.status).toBe("ready")
+    if (state.status !== "ready") return
+    const element = document.createElement("div")
+    const statuses: Array<string> = []
+    const slot = mountSlot<{ n: number }>(
+      state.web.pages!["/"] as never,
+      element,
+      { n: 1 },
+      state.context,
+      (status) => statuses.push(status.status),
+    )
+    await settled()
+    expect(element.textContent).toBe("n=1")
+    expect(element.getAttribute("data-audit-component")).toBe("fake")
+    slot.update({ n: 2 })
+    expect(element.textContent).toBe("n=2")
+    tick("fake")
+    slot.unmount()
+    tick("fake")
+    expect(element.childNodes.length).toBe(0)
+    expect(log).toEqual(["tick", "unmounted"])
+    expect(statuses).toEqual(["loading", "mounted"])
+    host.dispose()
+  })
+
+  test("a slot left before its code arrived mounts nothing", async () => {
+    const log: Array<string> = []
+    const context = { componentId: "fake" } as WebContext
+    const element = document.createElement("div")
+    const slot = mountSlot(
+      lazy(async () => counter(log) as never),
+      element,
+      { n: 1 },
+      context,
+      () => {},
+    )
+    slot.unmount()
+    await settled()
+    expect(element.childNodes.length).toBe(0)
+    expect(log).toEqual([])
+  })
+
+  test("turned off while open: its places go, its state says so and its stylesheet is removed", async () => {
+    const enabled = component("fake", everyPlace)
+    const web: ComponentWeb = {
+      pages: { "/": () => ({ unmount: () => {} }) },
+      commands: { ask: () => {} },
+      slashCommands: { summary: () => "text" },
+      menus: { explain: () => {} },
+    }
+    const { host, removed } = hostWith({ [enabled.web!]: () => ({ default: web }) })
+    const before = fakePlaces()
+    host.sync([enabled])
+    await settled()
+    expect(fakePlaces()).toEqual({
+      nav: before.nav + 1,
+      commands: before.commands + 1,
+      slash: before.slash + 1,
+    })
+    host.sync([])
+    expect(host.state("fake").get()).toEqual({ status: "off", name: "Fake" })
+    expect(fakePlaces()).toEqual(before)
+    expect(removed).toEqual(["fake"])
+  })
+
+  test("a component that throws fails alone, readably, and loads again on retry", async () => {
+    let broken = true
+    const good = component("good", { pages: [{ path: "/", title: "Good" }] })
+    const bad = component("bad", { pages: [{ path: "/", title: "Bad" }] })
+    const page: ComponentWeb = { pages: { "/": () => ({ unmount: () => {} }) } }
+    const { host } = hostWith({
+      [good.web!]: () => ({ default: page }),
+      [bad.web!]: () => {
+        if (broken) throw new Error("The module exploded")
+        return { default: page }
+      },
+    })
+    host.sync([good, bad])
+    await settled()
+    expect(host.state("good").get().status).toBe("ready")
+    expect(host.state("bad").get()).toMatchObject({
+      status: "failed",
+      error: "The module exploded",
+    })
+    broken = false
+    host.retry("bad")
+    await settled()
+    expect(host.state("bad").get().status).toBe("ready")
+
+    // A slot that throws on mount fails in its place only.
+    const state = host.state("good").get()
+    if (state.status !== "ready") throw new Error("not ready")
+    const element = document.createElement("div")
+    element.append(document.createElement("span"))
+    let failure = ""
+    mountSlot(
+      () => {
+        throw new Error("The page exploded")
+      },
+      element,
+      {},
+      state.context,
+      (status) => {
+        if (status.status === "failed") failure = status.error
+      },
+    )
+    await settled()
+    expect(failure).toBe("The page exploded")
+    expect(element.childNodes.length).toBe(0)
+    expect(host.state("good").get().status).toBe("ready")
+    host.dispose()
+  })
+
+  test("a module that implements a place its manifest does not declare is refused", async () => {
+    const enabled = component("fake", { pages: [{ path: "/", title: "Fake" }] })
+    const web: ComponentWeb = {
+      pages: { "/": () => ({ unmount: () => {} }), "/secret": () => ({ unmount: () => {} }) },
+    }
+    const { host } = hostWith({ [enabled.web!]: () => ({ default: web }) })
+    host.sync([enabled])
+    await settled()
+    expect(host.state("fake").get()).toMatchObject({ status: "failed" })
+    host.dispose()
+  })
+
+  test("while `available` says no, none of its places exist; it changes live", async () => {
+    // Like the assistant: available only when its server says there is a provider for the person.
+    const enabled = component("assistant", everyPlace, { provider: false })
+    const web: ComponentWeb = {
+      available: (context): Readable<boolean> => {
+        const on = writable(false)
+        const follow = () =>
+          on.set((context.availability.get() as { provider?: boolean } | null)?.provider === true)
+        follow()
+        context.availability.subscribe(follow)
+        return on
+      },
+      pages: { "/": () => ({ unmount: () => {} }) },
+      commands: { ask: () => {} },
+      slashCommands: { summary: () => "text" },
+      menus: { explain: () => {} },
+    }
+    const { host } = hostWith({ [enabled.web!]: () => ({ default: web }) })
+    const before = fakePlaces()
+    host.sync([enabled])
+    await settled()
+    expect(host.state("assistant").get()).toMatchObject({ status: "ready", available: false })
+    expect(fakePlaces()).toEqual(before)
+
+    host.sync([{ ...enabled, availability: { provider: true } }])
+    expect(host.state("assistant").get()).toMatchObject({ status: "ready", available: true })
+    expect(fakePlaces()).toEqual({
+      nav: before.nav + 1,
+      commands: before.commands + 1,
+      slash: before.slash + 1,
+    })
+
+    host.sync([{ ...enabled, availability: { provider: false } }])
+    expect(fakePlaces()).toEqual(before)
+    host.dispose()
+  })
+})

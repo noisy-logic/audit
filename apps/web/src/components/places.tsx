@@ -1,0 +1,166 @@
+/**
+ * The places core screens offer installed components, each a Solid component a screen drops in
+ * where the place is: side sections of a task or a doc, embeds of a component's items in docs,
+ * cards of the links it recognises, its views of the docs workspace's side pane and of a project,
+ * and doc blocks for the editor (`componentBlockHost`). Each draws nothing while no component
+ * fills it, so a screen never names a component.
+ */
+import type { EmbedProps, LinkCardProps } from "@audit/component-sdk/web"
+import {
+  parseBlockLanguage,
+  type ComponentBlockHost,
+  type DocBlockMount,
+} from "@audit/web-core/editor/component-blocks"
+import { localized } from "@audit/web-core/extensions/text"
+import { mountSlot, type SlotHandle } from "@audit/web-core/extensions/slots"
+import { i18n } from "@audit/web-core/i18n"
+import { createMemo, For, getOwner } from "solid-js"
+import { fromStore } from "../lib/reactive.ts"
+import { ComponentSlot, createSlotOwner } from "./component-slot.tsx"
+import { componentHost } from "./runtime.ts"
+
+const useReady = () => {
+  const states = fromStore(componentHost.states)
+  return createMemo(() =>
+    [...states().values()].flatMap((state) =>
+      state.status === "ready" && state.available ? [state] : [],
+    ),
+  )
+}
+
+/** The sections components add beside a task or a doc, each under its title. */
+export const ComponentSections = (props: {
+  readonly on: "task" | "doc"
+  readonly id: string
+  readonly projectId: string | null
+}) => {
+  const ready = useReady()
+  const sections = () =>
+    ready().flatMap((state) =>
+      (state.component.contributes.sections ?? [])
+        .filter((section) => section.on === props.on)
+        .map((section) => ({ componentId: state.component.id, section })),
+    )
+  return (
+    <For each={sections()}>
+      {(entry) => (
+        <section
+          aria-label={localized(entry.section.title, i18n.locale)}
+          class="flex flex-col gap-2"
+        >
+          <h2 class="text-sm font-medium text-fg-subtle">
+            {localized(entry.section.title, i18n.locale)}
+          </h2>
+          <ComponentSlot
+            componentId={entry.componentId}
+            size="sm"
+            pick={(state) => state.web.sections?.[entry.section.id]}
+            props={{ on: props.on, id: props.id, projectId: props.projectId }}
+          />
+        </section>
+      )}
+    </For>
+  )
+}
+
+/** The owning component of a stored item type (`<id>:<name>`), if one draws its embeds. */
+const embedOwner = (type: string) => {
+  const [componentId, name] = type.split(":")
+  return componentId === undefined || name === undefined ? undefined : { componentId, name }
+}
+
+/** An item of a component's own type inside a doc; nothing when no component draws it. */
+export const ComponentEmbed = (props: EmbedProps) => {
+  const owner = () => embedOwner(props.type)
+  return (
+    <ComponentSlot
+      componentId={owner()?.componentId ?? ""}
+      size="sm"
+      pick={(state) => {
+        const found = owner()
+        return found === undefined ? undefined : state.web.embeds?.[found.name]
+      }}
+      props={{ type: props.type, id: props.id }}
+    />
+  )
+}
+
+/** A link a component recognises, drawn as its card. */
+export const ComponentLinkCard = (props: LinkCardProps & { readonly componentId: string }) => (
+  <ComponentSlot
+    componentId={props.componentId}
+    size="sm"
+    pick={(state) => state.web.linkCards?.[props.link]}
+    props={{ link: props.link, url: props.url }}
+  />
+)
+
+/** A component's view of the docs workspace's side pane, by its registered id (`<id>:<view>`). */
+export const ComponentSideView = (props: {
+  readonly view: string
+  readonly docId: string | null
+  readonly projectId: string | null
+}) => {
+  const parts = () => props.view.split(":")
+  return (
+    <ComponentSlot
+      componentId={parts()[0] ?? ""}
+      size="sm"
+      pick={(state) => state.web.sideViews?.[parts()[1] ?? ""]}
+      props={{ docId: props.docId, projectId: props.projectId }}
+    />
+  )
+}
+
+/** A component's view of a project, under `/p/<project>/x/<id>/<view>`. */
+export const ComponentProjectView = (props: {
+  readonly componentId: string
+  readonly view: string
+  readonly projectId: string
+  readonly projectSlug: string
+}) => (
+  <ComponentSlot
+    componentId={props.componentId}
+    size="lg"
+    pick={(state) => state.web.projectViews?.[props.view]}
+    props={{ projectId: props.projectId, projectSlug: props.projectSlug }}
+  />
+)
+
+/**
+ * The editor's host of component blocks (`componentBlocks` of web-core): a fenced block whose
+ * language names a ready component's block type is drawn by it. Call it inside the doc screen's
+ * owner, so a Solid block gets the app's contexts.
+ */
+export const useComponentBlockHost = (): ComponentBlockHost => {
+  const owner = getOwner()
+  const mounted = new Map<HTMLElement, SlotHandle<DocBlockMount>>()
+  return {
+    webStatus: (component) => {
+      const state = componentHost.state(component.id).get()
+      return state.status === "ready" ? "ready" : state.status === "failed" ? "failed" : "loading"
+    },
+    // The host loads every enabled component's entry already.
+    loadWeb: () => {},
+    onWebChange: (listener) => componentHost.states.subscribe(listener),
+    mount: (element, block) => {
+      const existing = mounted.get(element)
+      if (existing !== undefined) return existing.update(block)
+      const parsed = parseBlockLanguage(block.language)
+      const state = parsed === null ? undefined : componentHost.state(parsed.componentId).get()
+      const source =
+        parsed === null || state?.status !== "ready"
+          ? undefined
+          : state.web.docBlocks?.[parsed.type]
+      if (source === undefined || state?.status !== "ready") return
+      mounted.set(
+        element,
+        mountSlot(source, element, block, state.context, () => {}, createSlotOwner(owner)),
+      )
+    },
+    unmount: (element) => {
+      mounted.get(element)?.unmount()
+      mounted.delete(element)
+    },
+  }
+}

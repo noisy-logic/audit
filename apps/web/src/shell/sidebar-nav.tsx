@@ -27,14 +27,13 @@ import {
 } from "@audit/web-core/navigation"
 import { openCommandPalette } from "@audit/web-core/palette/store"
 import { modKey } from "@audit/web-core/platform"
-import { notificationUnreadCountQuery } from "@audit/web-core/queries"
 import { pinnedProjects } from "@audit/web-core/sidebar"
 import { sharesName } from "@audit/web-core/projects/names"
 import { t } from "@lingui/core/macro"
-import { useQuery } from "@tanstack/solid-query"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
-import { createMemo, createSignal, For, from, Show, type Accessor, type JSX } from "solid-js"
+import { createMemo, createSignal, For, Show, type Accessor, type JSX } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
+import { EntryBadge } from "./entry-badge.tsx"
 import { navIcon } from "./nav.ts"
 import { WorkspaceMark } from "./workspace-mark.tsx"
 
@@ -63,23 +62,6 @@ export const WorkspaceMenu = (props: { name: string; entries: ReadonlyArray<Menu
       )}
     />
   )
-}
-
-/** The count an entry shows: the inbox's unread, or what an installed component keeps. */
-const EntryBadge = (props: { entry: NavEntry; children: (count: number) => JSX.Element }) => {
-  const unread = useQuery(() => ({
-    ...notificationUnreadCountQuery,
-    enabled: props.entry.badge === "inbox",
-  }))
-  const live = props.entry.liveBadge
-  const liveCount =
-    live === undefined
-      ? () => 0
-      : from<number>((set) => {
-          set(live.count())
-          return live.subscribe(() => set(live.count()))
-        })
-  return props.children(props.entry.badge === "inbox" ? (unread.data ?? 0) : (liveCount() ?? 0))
 }
 
 /** The rows of one view, group by group, as the navigation registry lists them. */
@@ -116,7 +98,7 @@ const EntryGroups = (props: {
                             icon={navIcon(entry.icon)}
                             href={entryPath(entry, props.projectSlug)}
                             current={isEntryActive(entry, props.pathname, props.projectSlug)}
-                            badge={count > 0 ? count : undefined}
+                            badge={count() > 0 ? count() : undefined}
                           />
                         }
                       >

@@ -115,6 +115,43 @@ describe("Dialog", () => {
     await settle()
     expectFocus(screen.getByLabelText("Password", { selector: "input[type=password]" }))
   })
+
+  test("opened from inside another dialog after focus moved there, it takes focus, and Escape closes one at a time", async () => {
+    const [outer, setOuter] = createSignal(false)
+    const [inner, setInner] = createSignal(false)
+    const { screen, user } = render(() => (
+      <>
+        <Button onClick={() => setOuter(true)}>Settings</Button>
+        <Dialog open={outer()} onOpenChange={setOuter} title="Settings">
+          <Field label="Name">
+            <Input />
+          </Field>
+          <Button onClick={() => setInner(true)}>Rename</Button>
+        </Dialog>
+        <Dialog open={inner()} onOpenChange={setInner} title="Rename">
+          <Field label="New name">
+            <Input />
+          </Field>
+        </Dialog>
+      </>
+    ))
+    const opener = screen.getByRole("button", { name: "Settings" })
+    await user.click(opener)
+    await settle()
+    // The outer dialog's focus trap has seen focus inside it before the inner one opens.
+    const rename = screen.getByRole("button", { name: "Rename" })
+    await user.click(rename)
+    await settle()
+    expectFocus(screen.getByRole("textbox", { name: "New name" }))
+    await user.keyboard("{Escape}")
+    await settle()
+    expect(screen.queryByRole("dialog", { name: "Rename" })).toBeNull()
+    expectFocus(rename)
+    await user.keyboard("{Escape}")
+    await settle()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expectFocus(opener)
+  })
 })
 
 describe("ConfirmDialog", () => {

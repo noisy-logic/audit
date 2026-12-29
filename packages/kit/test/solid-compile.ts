@@ -21,9 +21,15 @@ import solid from "babel-preset-solid"
 const KIT = join(import.meta.dir, "..")
 const MACRO_STAND_IN = join(import.meta.dir, "../../web-core/test/lingui-macro.ts")
 const WEB = join(import.meta.dir, "../../../apps/web")
-/** Sources compiled by Solid: the kit and its gallery, and the web app, tests included. */
+const SDK_TESTS = join(import.meta.dir, "../../component-sdk/test")
+const EXAMPLE = join(import.meta.dir, "../../../docs/components/example")
+/**
+ * Sources compiled by Solid: the kit and its gallery, the web app, the SDK's browser tests and the
+ * example component, tests included.
+ */
 export const isSolidSource = (path: string) =>
-  (path.startsWith(KIT + "/") || path.startsWith(WEB + "/")) && path.endsWith(".tsx")
+  [KIT, WEB, SDK_TESTS, EXAMPLE].some((root) => path.startsWith(root + "/")) &&
+  path.endsWith(".tsx")
 
 export const compileSolid = async (source: string, path: string) => {
   const result = await transformAsync(source, {
@@ -51,7 +57,10 @@ plugin({
     }))
     // Test files are compiled by the scope plugin, which also prefixes them (see its header).
     build.onLoad(
-      { filter: /\/(packages\/kit|apps\/web)\/.*(?<!\.test)\.tsx$/ },
+      {
+        filter:
+          /\/(packages\/kit|apps\/web|packages\/component-sdk\/test|docs\/components\/example)\/.*(?<!\.test)\.tsx$/,
+      },
       async ({ path }) => ({
         contents: await compileSolid(await Bun.file(path).text(), path),
         loader: "ts",

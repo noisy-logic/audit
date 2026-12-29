@@ -11,7 +11,9 @@
  * Each test file gets a first import of its own, `test-scope:<path>`, evaluated before the rest of
  * the file (its imports, top-level code and `beforeAll` included): files that import `test/dom.ts`
  * enter the DOM, every other file leaves it. It also sets the file's time limit, which Bun keeps per
- * file; a file's own `setDefaultTimeout` still wins.
+ * file; a file's own `setDefaultTimeout` still wins. And it registers the page's clean-up after each
+ * test (`onPageCleanup` in `dom-env.ts`): Bun keeps an `afterEach` per file too, so one registered
+ * by a shared module ran only for the first file that loaded it.
  *
  * The Solid kit's sources are JSX for Solid, not React; its import registers their compiler and
  * the browser builds of `solid-js`, and its test files are compiled here after the prefix.
@@ -43,7 +45,7 @@ plugin({
     build.onLoad({ filter: /.*/, namespace: "test-scope" }, async ({ path }) => {
       const usesDom = USES_DOM.test(await Bun.file(path).text())
       const scope = usesDom
-        ? `import { enterDom } from ${JSON.stringify(DOM_ENV)}; enterDom();`
+        ? `import { afterEach } from "bun:test"; import { cleanPage, enterDom } from ${JSON.stringify(DOM_ENV)}; enterDom(); afterEach(cleanPage);`
         : `if ("happyDOM" in globalThis) (await import(${JSON.stringify(DOM_ENV)})).leaveDom();`
       return { contents: `${TIME_LIMIT}${scope}`, loader: "js" }
     })

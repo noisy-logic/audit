@@ -5,9 +5,10 @@ import { registerBuiltInRealtime } from "@audit/web-core/realtime/builtin"
 import { startRealtime } from "@audit/web-core/realtime/connection"
 import { loadShell } from "@audit/web-core/route-data"
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/solid-query"
-import { createFileRoute, Outlet, redirect } from "@tanstack/solid-router"
+import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/solid-router"
 import { createEffect, onCleanup, onMount } from "solid-js"
 import { followLocale } from "../lib/locale.ts"
+import { watchComponents } from "../components/watch.ts"
 import { AppShell } from "../shell/app-shell.tsx"
 
 /** The longest the shell waits for the sidebar's projects and recents after the session. */
@@ -59,6 +60,7 @@ const firstLoad = async (
 
 function AppLayout() {
   const queryClient = useQueryClient()
+  const router = useRouter()
   const context = Route.useRouteContext()
   const session = useQuery(() => sessionQuery)
   const me = () => session.data ?? context().me
@@ -66,7 +68,13 @@ function AppLayout() {
   onMount(() => {
     const stopFeatures = registerBuiltInRealtime()
     const stopRealtime = startRealtime(queryClient)
+    const stopComponents = watchComponents({
+      queryClient,
+      navigate: (path, options) =>
+        void router.navigate({ href: path, replace: options?.replace === true }),
+    })
     onCleanup(() => {
+      stopComponents()
       stopRealtime()
       stopFeatures()
     })

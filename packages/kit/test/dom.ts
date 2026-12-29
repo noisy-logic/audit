@@ -1,8 +1,8 @@
-import { afterEach } from "bun:test"
 import { within } from "@testing-library/dom"
 import userEvent from "@testing-library/user-event"
 import type { JSX } from "solid-js"
 import { render as mount } from "solid-js/web"
+import { onPageCleanup } from "../../web-core/test/dom-env.ts"
 
 // Import this file first in every kit test: the root preload (scripts/test-dom-scope.ts) installs
 // happy-dom for each file that imports it. Every render is disposed and removed after its test.
@@ -23,14 +23,14 @@ const cleanup = () => {
   document.body.removeAttribute("tabindex")
 }
 
-// Registered by the first test file that loads this module; `render` also cleans up, for the others.
-afterEach(cleanup)
+onPageCleanup(cleanup)
 
 /**
  * Renders `ui` into a fresh container attached to the document and returns queries over the whole
  * body (popups render in portals) and a keyboard-and-pointer user.
  */
 export const render = (ui: () => JSX.Element) => {
+  // A second render in one test replaces the first.
   cleanup()
   if (!still.isConnected) document.head.append(still)
   const container = document.createElement("div")
