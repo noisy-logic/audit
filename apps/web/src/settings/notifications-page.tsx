@@ -1,7 +1,8 @@
 import type { NotificationChannel, NotificationSettings } from "@audit/domain/notifications/schema"
 import { Button } from "@audit/kit/button"
 import { Switch } from "@audit/kit/choice"
-import { FieldError, Input } from "@audit/kit/field"
+import { TimeField } from "@audit/kit/date"
+import { FieldError } from "@audit/kit/field"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { Skeleton } from "@audit/kit/skeleton"
 import { callApi } from "@audit/web-core/api"
@@ -13,15 +14,7 @@ import { keys, notificationSettingsQuery } from "@audit/web-core/queries"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
-import {
-  createMemo,
-  createSignal,
-  createUniqueId,
-  For,
-  Match,
-  Show,
-  Switch as Choose,
-} from "solid-js"
+import { createMemo, createSignal, For, Match, Show, Switch as Choose } from "solid-js"
 import { applyChange, LoadFailed, SettingsScreen, usePending } from "./frame.tsx"
 
 /** Core's kinds a person can turn off, in the order they matter most. */
@@ -152,8 +145,6 @@ export const NotificationsPage = () => {
 }
 
 const QuietHours = (props: { data: NotificationSettings; onSaved: () => Promise<unknown> }) => {
-  const startId = createUniqueId()
-  const endId = createUniqueId()
   const [start, setStart] = createSignal<string | undefined>()
   const [end, setEnd] = createSignal<string | undefined>()
   const [error, setError] = createSignal<string>()
@@ -196,26 +187,14 @@ const QuietHours = (props: { data: NotificationSettings; onSaved: () => Promise<
           </>
         }
       >
-        <SettingsRow label={t`Start`} for={startId}>
-          <Input
-            id={startId}
-            type="time"
-            class="sm:w-36"
+        <div class="flex flex-wrap gap-x-6 gap-y-3 px-4 py-3">
+          <TimeField
+            label={t`Start`}
             value={value(start(), props.data.quietStart)}
-            invalid={error() !== undefined}
-            onInput={(event) => setStart(event.currentTarget.value)}
+            onChange={setStart}
           />
-        </SettingsRow>
-        <SettingsRow label={t`End`} for={endId}>
-          <Input
-            id={endId}
-            type="time"
-            class="sm:w-36"
-            value={value(end(), props.data.quietEnd)}
-            invalid={error() !== undefined}
-            onInput={(event) => setEnd(event.currentTarget.value)}
-          />
-        </SettingsRow>
+          <TimeField label={t`End`} value={value(end(), props.data.quietEnd)} onChange={setEnd} />
+        </div>
       </SettingsSection>
     </form>
   )
