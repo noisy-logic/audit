@@ -176,6 +176,40 @@ describe("Toast", () => {
     await settle()
   })
 
+  test("F8 with no toast shown leaves focus where it is", async () => {
+    render(() => (
+      <>
+        <button>Board</button>
+        <Toaster />
+      </>
+    ))
+    await settle()
+    const button = document.querySelector("button")!
+    button.focus()
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true }))
+    expectFocus(button)
+  })
+
+  test("Escape in a toast reached with F8 closes it and gives focus back", async () => {
+    const { screen, user } = render(() => (
+      <>
+        <button>Board</button>
+        <Toaster />
+      </>
+    ))
+    toast({ title: "Deleted engineering#409", action: { label: "Undo", onClick: () => {} } })
+    await settle()
+    const button = screen.getByRole("button", { name: "Board" })
+    button.focus()
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true }))
+    await user.tab()
+    expectFocus(screen.getByRole("status"))
+    await user.keyboard("{Escape}")
+    await settle()
+    expect(screen.queryByText("Deleted engineering#409")).toBeNull()
+    expectFocus(button)
+  })
+
   test("an action used is not an expiry", async () => {
     let expired = 0
     const { screen, user } = render(() => <Toaster />)
