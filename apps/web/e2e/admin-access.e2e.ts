@@ -144,7 +144,7 @@ test("branding's accent and default theme apply at once, without a Save or a rel
     await expect(page.getByText("Accent colour saved", { exact: true })).toBeVisible()
     await expect.poll(accent).toBe("#0f766e")
     const other = before.workspace.defaultTheme === "dark" ? "Light" : "Dark"
-    await themes.getByRole("radio", { name: other, exact: true }).check({ force: true })
+    await themes.getByText(other, { exact: true }).click()
     await expect(page.getByText("Default theme saved", { exact: true })).toBeVisible()
     await expect(page.locator("html")).toHaveClass(
       other === "Dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
@@ -163,8 +163,15 @@ test("branding's accent and default theme apply at once, without a Save or a rel
     const label = { light: "Light", dark: "Dark", system: "System" }[
       before.workspace.defaultTheme as "light" | "dark" | "system"
     ]
-    await themes.getByRole("radio", { name: label, exact: true }).check({ force: true })
-    await expect(page.getByText("Default theme saved", { exact: true }).first()).toBeVisible()
+    await themes.getByText(label, { exact: true }).click()
+    await expect(themes.getByRole("radio", { name: label, exact: true })).toBeChecked()
+    await expect
+      .poll(
+        async () =>
+          (await api<{ workspace: { defaultTheme: string } }>(page.request, "GET", "/api/me"))
+            .workspace.defaultTheme,
+      )
+      .toBe(before.workspace.defaultTheme)
     await colour.fill(before.workspace.accentColor)
     await expect.poll(accent).toBe(before.workspace.accentColor)
   }
