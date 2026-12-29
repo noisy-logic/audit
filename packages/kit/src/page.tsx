@@ -131,7 +131,9 @@ export const PageHeader = (props: PageHeaderProps) => {
             class={cx(
               compact() ? page.compactTitle : page.title,
               "min-w-0 break-words outline-none",
-              compact() && "truncate",
+              // As wide as its text, never wider than its track: a shorter title then measures
+              // less after a longer one (switching from a long project name to "QA").
+              compact() && "max-w-full justify-self-start truncate",
             )}
             tabIndex={-1}
             data-route-focus=""
