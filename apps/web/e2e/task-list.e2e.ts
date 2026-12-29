@@ -325,6 +325,9 @@ test('a row has the card\'s menu: right click moves it, "…" and L change its l
   await page.getByRole("menuitemcheckbox", { name: label.name, exact: true }).click()
   await expect(shown).toContainText(label.name)
   await page.keyboard.press("Escape")
+  // Gone, and the focus back on the "…", before the next menu is asked for.
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(shown.getByRole("button", { name: /^Actions for / })).toBeFocused()
 
   const title = page.getByRole("link", { name: "Menu row", exact: true })
   await title.focus()
