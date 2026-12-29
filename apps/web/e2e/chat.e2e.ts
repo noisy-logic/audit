@@ -1034,7 +1034,8 @@ test("Create task in a project's channel starts from its project and first board
   await expect(taskDialog.getByRole("combobox", { name: "Project" })).toHaveValue(projectName)
   const create = taskDialog.getByRole("button", { name: "Create task", exact: true })
   await expect(create).toBeEnabled()
-  await create.click()
+  // By keyboard: the project's list may be open over the button.
+  await create.press("Enter")
   await expect(taskDialog).toBeHidden()
   await expect(message.getByRole("button", { name: "More actions", exact: true })).toBeFocused()
 })

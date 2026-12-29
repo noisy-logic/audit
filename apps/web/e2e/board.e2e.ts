@@ -965,7 +965,8 @@ test("a title saved after an unnoticed delete gets the deleted notice with the t
     const typed = unique("Saved too late")
     await title.fill(typed)
     await page.unroute(stale)
-    await title.press("Enter")
+    // On the page: the title is gone when the news of the delete came first.
+    await page.keyboard.press("Enter")
 
     const notice = page.getByRole("alert").filter({ hasText: "This task was deleted." })
     await expect(notice).toBeVisible()
