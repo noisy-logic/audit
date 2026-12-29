@@ -33,6 +33,7 @@ export type VersionedPackage = (typeof VERSIONED_PACKAGES)[number]
 
 /** Every module of the kit, as imported: `@audit/kit/<name>` for `.tsx`, with `.ts` for `.ts`. */
 export const KIT_MODULES = [
+  "@audit/kit/accent.ts",
   "@audit/kit/attached.ts",
   "@audit/kit/avatar",
   "@audit/kit/badge",

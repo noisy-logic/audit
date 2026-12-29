@@ -36,7 +36,10 @@ import type { TaskMenu } from "../board/task-menu.tsx"
 import { TaskMarks } from "../board/task-marks.tsx"
 import { ROWS, type RowGroup, type TaskRows } from "./list-data.ts"
 
-/** Each row's height: one line, and a 44 px target on touch screens. */
+/**
+ * Each row's height at the default text size: one line, and a 44 px target on touch screens. The
+ * heights grow with the person's text size (`textScale`), as the text in them does.
+ */
 const ROW = 44
 /** A row of a table narrower than 40rem (a phone): the title on two lines, and its project. */
 const NARROW_ROW = 64
@@ -51,6 +54,9 @@ const forcedSelected =
 /** A group's heading row. */
 const HEADING = 36
 const menuIcon = iconCopies(Ellipsis, 14)
+
+/** The root's text size against the default 16 px: 2 at 200 % text. */
+const textScale = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
 
 /** What the table draws, in order: a group's heading, or a task's row. */
 type Item = { readonly heading: RowGroup; readonly count: number } | { readonly task: TaskCard }
@@ -96,14 +102,16 @@ export const TaskTable = (props: {
 }) => {
   const [scroller, scrollerRef] = createAttachedRef<HTMLDivElement>()
   const [narrow, setNarrow] = createSignal(false)
+  const [scale, setScale] = createSignal(textScale())
   const watchWidth = (table: HTMLElement) => {
     const observer = new ResizeObserver(([entry]) => {
       if (entry !== undefined) setNarrow(entry.contentRect.width < NARROW)
+      setScale(textScale())
     })
     observer.observe(table)
     onCleanup(() => observer.disconnect())
   }
-  const rowHeight = () => (narrow() ? NARROW_ROW : ROW)
+  const rowHeight = () => Math.round((narrow() ? NARROW_ROW : ROW) * scale())
   const rows = () => props.rows.rows()
   const items = createMemo((): ReadonlyArray<Item> => {
     const group = props.groupOf
@@ -129,7 +137,7 @@ export const TaskTable = (props: {
       const all = items()
       const row = rowHeight()
       return (index: number) =>
-        all[index] !== undefined && "heading" in all[index] ? HEADING : row
+        all[index] !== undefined && "heading" in all[index] ? Math.round(HEADING * scale()) : row
     },
     get getItemKey() {
       const all = items()

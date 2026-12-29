@@ -1,6 +1,6 @@
 import type { Me } from "@audit/domain/identity/schema"
+import { applyAccent } from "@audit/kit/accent.ts"
 import {
-  applyAccent,
   applyTheme,
   resolveTheme,
   saveTheme,

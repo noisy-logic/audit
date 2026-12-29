@@ -135,10 +135,23 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
   const [issuer, setIssuer] = createSignal("")
   const [subject, setSubject] = createSignal("")
   const ids = { provider: createUniqueId(), issuer: createUniqueId(), subject: createUniqueId() }
+  let linkButton: HTMLButtonElement | undefined
+  let rows: HTMLUListElement | undefined
+  // The form takes the focus on its first field as it opens; closed, it gives it back to "Link a
+  // sign-in". Both once drawn: the control is not there in this update.
+  const open = () => {
+    setAdding(true)
+    requestAnimationFrame(() => document.getElementById(ids.provider)?.focus())
+  }
+  const close = () => {
+    setAdding(false)
+    requestAnimationFrame(() => linkButton?.focus())
+  }
   const proved = <A,>(request: (headers: Record<string, string>) => Promise<A>) =>
     withProof("identity.link", request)
   const link = (event: SubmitEvent) => {
     event.preventDefault()
+    const before = new Set((links.data ?? []).map((entry) => entry.id))
     void applyChange(
       () =>
         proved((headers) =>
@@ -158,7 +171,15 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
         ).then(refresh),
       t`Sign-in linked. It works once ${props.member.displayName} or the owner confirms it.`,
     ).then((linked) => {
-      if (linked) setAdding(false)
+      if (!linked) return
+      setAdding(false)
+      // The new sign-in's row takes the focus, after "Confirm it is you" too.
+      requestAnimationFrame(() => {
+        const row = [...(rows?.querySelectorAll<HTMLElement>("li[data-link-id]") ?? [])].find(
+          (item) => !before.has(item.dataset["linkId"] ?? ""),
+        )
+        ;(row ?? linkButton)?.focus()
+      })
     })
   }
   return (
@@ -172,10 +193,20 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
             when={list().length > 0}
             fallback={<p class="text-sm text-fg-subtle">{t`No sign-in is linked.`}</p>}
           >
-            <ul aria-label={t`Sign-ins`} class="flex flex-col">
+            <ul
+              ref={(element) => (rows = element)}
+              aria-label={t`Sign-ins`}
+              class="@container flex flex-col divide-y divide-hairline"
+            >
               <For each={list()}>
                 {(entry) => (
-                  <li class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+                  // Text above, buttons below at the start in a narrow dialog, beside it wider:
+                  // the same in every row, so a Remove is never taken for the next row's.
+                  <li
+                    data-link-id={entry.id}
+                    tabIndex={-1}
+                    class="flex min-h-11 flex-col gap-2 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-focus @dialog-sm:flex-row @dialog-sm:items-center @dialog-sm:justify-between @dialog-sm:gap-3"
+                  >
                     <span class="flex min-w-0 flex-col">
                       <span class="flex items-center gap-2">
                         <span class="font-medium text-fg-strong">{signInName(entry.provider)}</span>
@@ -183,9 +214,13 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
                           <Badge tone="warning">{t`Not confirmed`}</Badge>
                         </Show>
                       </span>
-                      <span class="truncate text-fg-subtle" dir="ltr">
-                        {entry.issuer} · {entry.subject}
-                      </span>
+                      {/* The built-in sign-in is the email and password: its own issuer and id
+                          say nothing more. */}
+                      <Show when={entry.provider !== "builtin"}>
+                        <span class="truncate text-fg-subtle" dir="ltr">
+                          {entry.issuer} · {entry.subject}
+                        </span>
+                      </Show>
                       <span class="text-fg-subtle">
                         {linkedBy(entry)} · {formatDateTime(entry.createdAt)}
                       </span>
@@ -263,7 +298,12 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
       <Show
         when={adding()}
         fallback={
-          <Button size="sm" class="self-start" onClick={() => setAdding(true)}>
+          <Button
+            ref={(element: HTMLButtonElement) => (linkButton = element)}
+            size="sm"
+            class="self-start"
+            onClick={open}
+          >
             {t`Link a sign-in`}
           </Button>
         }
@@ -312,7 +352,7 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
             )}
           </For>
           <div class="flex justify-end gap-2">
-            <Button type="button" onClick={() => setAdding(false)}>
+            <Button type="button" onClick={close}>
               {t`Cancel`}
             </Button>
             <Button type="submit" variant="primary">

@@ -4,9 +4,7 @@ import { boardsQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import ChevronDown from "lucide-solid/icons/chevron-down"
-import Columns3 from "lucide-solid/icons/columns-3"
 import { Show, type JSX } from "solid-js"
-import { usePaletteCommands } from "../shell/palette.tsx"
 
 interface BoardSwitchProps {
   projectId: ProjectId
@@ -36,23 +34,11 @@ const useBoards = (props: BoardSwitchProps) => {
 
 /**
  * The board's own name after the project in the top bar, a menu of the project's other boards,
- * once the project has more than one; the palette offers them too. Loaded apart: most projects
- * have one board, and the board's page pays only for asking.
+ * once the project has more than one (the board's page offers them in the palette). Loaded apart:
+ * most projects have one board, and the board's page pays only for asking.
  */
 const BoardSwitch = (props: BoardSwitchProps) => {
   const { boards, several, entries } = useBoards(props)
-  usePaletteCommands(() =>
-    several()
-      ? (boards.data ?? [])
-          .filter((board) => board.id !== props.current)
-          .map((board) => ({
-            id: `board:${board.id}`,
-            label: t`Open the board ${board.name}`,
-            icon: Columns3,
-            onSelect: () => props.onChange(board.id),
-          }))
-      : [],
-  )
   return (
     <Show when={several()}>
       <li class="flex shrink-0 items-center text-fg-placeholder" aria-hidden="true">

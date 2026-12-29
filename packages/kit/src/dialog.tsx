@@ -10,7 +10,7 @@ import { Button, IconButton } from "./button.tsx"
 import { Input } from "./field.tsx"
 import { cx } from "./recipes.ts"
 import { passEscapeWhenClosed } from "./escape.ts"
-import { createReturnFocus } from "./return-focus.ts"
+import { createReturnFocus, inPlace, type Place, placeOf } from "./return-focus.ts"
 import { createSheetDrag } from "./sheet-drag.ts"
 import { keepKeysPressedOutside } from "./pressed-keys.ts"
 import { useStrings } from "./strings.tsx"
@@ -48,7 +48,11 @@ type FrameProps = {
   startOnTitle?: boolean
 }
 
-/** The text in a dialog's fields, to tell whether something was typed since it opened. */
+/**
+ * The text in a dialog's fields, to tell whether something was typed since it opened. Empty
+ * fields count for nothing: a form shown inside the dialog later (a "Link a sign-in" that opens
+ * its fields) is not an edit until something is typed in it.
+ */
 const typedIn = (element: HTMLElement | undefined): string =>
   element === undefined
     ? ""
@@ -62,6 +66,7 @@ const typedIn = (element: HTMLElement | undefined): string =>
             ? field.value
             : (field.textContent ?? ""),
         )
+        .filter((text) => text !== "")
         .join("\u0000")
 
 /**
@@ -104,6 +109,35 @@ const Frame = (props: FrameProps) => {
   let body: HTMLDivElement | undefined
   let footer: HTMLElement | undefined
   const titleId = createUniqueId()
+  // The focused control taken away while the dialog is open (a button replaced by the form it
+  // opens, a row removed) would leave focus on the page behind it: it stays in the dialog, on the
+  // same control of the item now in its place, else its section's heading, else the title. A part
+  // that has somewhere better to put it does so once drawn.
+  const keepFocusIn = (content: HTMLElement) => {
+    // The control of this dialog that last held the focus: only its leaving is answered here, not
+    // a dialog over this one closing, which gives the focus back on its own.
+    let held: Element | undefined
+    let place: Place | null = null
+    content.addEventListener("focusin", (event) => {
+      const target = event.target instanceof Element ? event.target : null
+      held = target?.closest("[role=dialog], [role=alertdialog]") === content ? target : undefined
+      place = held instanceof HTMLElement ? placeOf(held) : null
+    })
+    const observer = new MutationObserver(() => {
+      if (!props.open || held === undefined || held.isConnected) return
+      held = undefined
+      const active = document.activeElement
+      if (active !== null && active !== document.body && active.isConnected) return
+      const near = place === null ? null : inPlace(place)
+      if (near !== null && content.contains(near)) return near.focus({ preventScroll: true })
+      const title = document.getElementById(titleId)
+      if (title === null || !content.contains(title)) return content.focus({ preventScroll: true })
+      if (!title.hasAttribute("tabindex")) title.tabIndex = -1
+      title.focus({ preventScroll: true })
+    })
+    observer.observe(content, { childList: true, subtree: true })
+    onCleanup(() => observer.disconnect())
+  }
   // A body taller than the dialog takes focus as a region, so it scrolls from the keyboard too.
   const [scrolls, setScrolls] = createSignal(false)
   const watchBody = (element: HTMLDivElement) => {
@@ -191,6 +225,7 @@ const Frame = (props: FrameProps) => {
               drag.surface(element)
               closed.ref(element)
               keepKeysPressedOutside(element)
+              keepFocusIn(element)
             }}
             onEscapeKeyDown={(event: KeyboardEvent) => {
               closed.onEscapeKeyDown(event)

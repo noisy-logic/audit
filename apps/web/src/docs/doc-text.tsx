@@ -237,9 +237,28 @@ export const DocText = (props: DocTextProps) => {
             holder === document.body ||
             (savedElement !== undefined && holder.contains(savedElement))
           const keep = savedElement === undefined ? undefined : keepPlaceIn(savedElement)
+          // A link of the saved text read from the keyboard: the same link in the editor (by its
+          // place among the links) takes the focus, else the editor; never the page.
+          const link =
+            holder instanceof HTMLElement &&
+            holder !== savedElement &&
+            savedElement?.contains(holder)
+              ? [...savedElement.querySelectorAll("a[href]")].indexOf(holder)
+              : undefined
           setTookOver(true)
           announce(ready)
           if (keep !== undefined) queueMicrotask(() => ready.isDestroyed || keep(ready.view.dom))
+          if (link !== undefined)
+            queueMicrotask(() => {
+              if (ready.isDestroyed || (document.activeElement ?? document.body) !== document.body)
+                return
+              const same = ready.view.dom.querySelectorAll<HTMLElement>("a[href]")[link]
+              same?.focus({ preventScroll: true })
+              if (same !== undefined && document.activeElement === same) return
+              // An editable text's links take no focus of their own: the caret goes to the link.
+              ready.view.dom.focus({ preventScroll: true })
+              if (same !== undefined) ready.commands.setTextSelection(ready.view.posAtDOM(same, 0))
+            })
           if (!pressed || !props.canWrite || props.reading) {
             releaseKeys()
             return

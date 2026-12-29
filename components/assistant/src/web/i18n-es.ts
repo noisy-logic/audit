@@ -170,6 +170,9 @@ export const es: Readonly<Record<Word, string>> = {
   providerDeleted: "Proveedor eliminado",
   providerNotDeleted: "No se pudo eliminar el proveedor",
   deleteProviderTitle: "¿Eliminar {name}?",
+  testProvider: "Probar {name}",
+  editProvider: "Editar {name}",
+  deleteProvider: "Eliminar {name}",
   deleteProviderDescription:
     "Su clave se elimina con él. La IA se detiene si era el proveedor predeterminado.",
   providerOk: "Funciona",

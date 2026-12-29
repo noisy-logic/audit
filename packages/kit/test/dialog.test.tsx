@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { createSignal, Show, type JSX } from "solid-js"
+import { createSignal, For, Show, type JSX } from "solid-js"
 import { Button } from "../src/button.tsx"
 import { ConfirmDialog, Dialog, TypedConfirmDialog } from "../src/dialog.tsx"
 import { Field, Input } from "../src/field.tsx"
@@ -119,6 +119,66 @@ describe("Dialog", () => {
     ))
     await settle()
     expectFocus(screen.getByLabelText("Password", { selector: "input[type=password]" }))
+  })
+
+  test("a focused button replaced by the form it opens leaves focus inside, and that untouched form closes without asking", async () => {
+    const [open, setOpen] = createSignal(true)
+    const [adding, setAdding] = createSignal(false)
+    const { screen, user } = render(() => (
+      <>
+        <Button>Behind</Button>
+        <Dialog open={open()} onOpenChange={setOpen} title="Access" startOnTitle>
+          <Show
+            when={adding()}
+            fallback={<Button onClick={() => setAdding(true)}>Link a sign-in</Button>}
+          >
+            <Field label="Provider">
+              <Input />
+            </Field>
+          </Show>
+        </Dialog>
+      </>
+    ))
+    await settle()
+    const dialog = screen.getByRole("dialog", { name: "Access" })
+    await user.click(screen.getByRole("button", { name: "Link a sign-in" }))
+    await settle()
+    expect(dialog.contains(focused())).toBe(true)
+    expectFocus(screen.getByRole("heading", { name: "Access" }))
+    await user.keyboard("{Escape}")
+    await settle()
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    expect(open()).toBe(false)
+  })
+
+  test("a focused row taken out of a list in it leaves the focus on the row now in its place", async () => {
+    const [rows, setRows] = createSignal(["One", "Two"])
+    const { screen, user } = render(() => (
+      <Dialog open onOpenChange={() => {}} title="Sign-ins">
+        <section>
+          <h3>Linked</h3>
+          <ul>
+            <For each={rows()}>
+              {(row) => (
+                <li>
+                  {row}
+                  <Button onClick={() => setRows((all) => all.filter((other) => other !== row))}>
+                    {`Remove ${row}`}
+                  </Button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </section>
+      </Dialog>
+    ))
+    await settle()
+    await user.click(screen.getByRole("button", { name: "Remove One" }))
+    await settle()
+    expectFocus(screen.getByRole("button", { name: "Remove Two" }))
+    await user.click(screen.getByRole("button", { name: "Remove Two" }))
+    await settle()
+    expectFocus(screen.getByRole("heading", { name: "Linked" }))
   })
 
   test("opened from inside another dialog after focus moved there, it takes focus, and Escape closes one at a time", async () => {
