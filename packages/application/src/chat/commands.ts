@@ -63,9 +63,9 @@ import {
 } from "./queries.ts"
 import { ChannelStore, ChatReads, MessageStore, type ChannelRow, type MessageRow } from "./ports.ts"
 import { newId } from "../shared/ids.ts"
+import { slugPart } from "@audit/domain/projects/slug"
 import { childrenOf, isJsonNode, stringAttr, type JsonNode } from "@audit/editor/json"
 
-const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/
 const MENTION_BROADCAST_MIN = 20
 const BROADCAST_TYPES: ReadonlySet<string> = new Set(["channel", "here"])
 const DM_MAX = 8
@@ -76,11 +76,15 @@ export const invalid = (message: string, field?: string) =>
   new ValidationError(field === undefined ? { message } : { message, field })
 const forbidden = (action: string, message: string) => new Forbidden({ action, message })
 
+/**
+ * A channel's name as project addresses are made (`slugPart`): lowercase letters and digits of
+ * every script joined by dashes, so "Coordenação São Paulo" is `coordenacao-sao-paulo`.
+ */
 const requireName = (raw: string) => {
-  const name = raw.trim().toLowerCase().replace(/\s+/g, "-")
-  return SLUG.test(name)
-    ? Effect.succeed(name)
-    : Effect.fail(invalid("Channel names use lowercase letters, digits and dashes", "name"))
+  const name = slugPart(raw)
+  return name === ""
+    ? Effect.fail(invalid("A channel name needs at least one letter or digit.", "name"))
+    : Effect.succeed(name)
 }
 
 /** A unique-name clash becomes a Conflict. */

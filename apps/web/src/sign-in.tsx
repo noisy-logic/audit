@@ -14,6 +14,7 @@ import { Field, FieldError, Input } from "@audit/kit/field"
 import { cx, layer, link } from "@audit/kit/recipes.ts"
 import { Spinner } from "@audit/kit/spinner"
 import { callApi } from "@audit/web-core/api"
+import { deviceZone } from "@audit/web-core/time"
 import { subscribeOnline } from "@audit/web-core/connection"
 import { errorKind, validationField } from "@audit/web-core/errors"
 import { localized } from "@audit/web-core/extensions/text"
@@ -837,7 +838,7 @@ export const SetupPage = (props: { token?: string }) => {
       name: text(form, "name"),
       email: text(form, "email"),
       password: String(new FormData(form).get("password") ?? ""),
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timezone: deviceZone(),
     }
     setPending(true)
     setFailure(undefined)
@@ -915,7 +916,14 @@ export const JoinPage = (props: { token: string }) => {
     setFailed(undefined)
     try {
       await callApi((api) =>
-        api.join.accept({ payload: { token: props.token, name: text(form, "name"), password } }),
+        api.join.accept({
+          payload: {
+            token: props.token,
+            name: text(form, "name"),
+            password,
+            timezone: deviceZone(),
+          },
+        }),
       )
     } catch (error) {
       setPending(false)

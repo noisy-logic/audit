@@ -44,6 +44,9 @@
             DO_NOT_TRACK = "1";
             shellHook = ''
               export PW_CHROMIUM="$(echo ${pkgs.playwright-driver.browsers}/chromium-*/chrome-linux64/chrome)"
+              # The engines spec (`e2e/engines.e2e.ts`) in Safari's and Firefox's engines.
+              export PW_WEBKIT="$(echo ${pkgs.playwright-driver.browsers}/webkit-*/pw_run.sh)"
+              export PW_FIREFOX="$(echo ${pkgs.playwright-driver.browsers}/firefox-*/firefox/firefox)"
             '';
           };
         }

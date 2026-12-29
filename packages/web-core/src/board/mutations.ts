@@ -294,8 +294,8 @@ export const createTaskMutation = (queryClient: QueryClient, boardId: BoardId) =
       announce(t`Added ${shortTaskRef(task.number)}: ${task.title}`)
       await syncBoardCard(queryClient, boardId, task.id)
     },
-    onError: () => {
-      toast({ tone: "error", title: t`Could not create the task.` })
+    onError: (_error, { title }) => {
+      toast({ tone: "error", title: t`Could not create the task.`, description: title })
     },
   })
 

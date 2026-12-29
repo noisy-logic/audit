@@ -36,9 +36,17 @@ msgstr ""
 msgid "(edited)"
 msgstr ""
 
+#: ../../apps/web/src/editor/rich-text-editor.tsx
+msgid "(empty)"
+msgstr ""
+
 #: ../../apps/web/src/components/ai/generated/library.tsx
 #~ msgid "(opens in a new tab)"
 #~ msgstr ""
+
+#: ../../apps/web/src/docs/doc-properties.tsx
+msgid "(removed)"
+msgstr ""
 
 #: ../../apps/web/src/components/inbox/inbox-list.tsx
 #~ msgid "(unread)"
@@ -2677,6 +2685,7 @@ msgstr ""
 
 #: ../../apps/web/src/shell/reauth-dialog.tsx
 #: ../../apps/web/src/sign-in.tsx
+#: ../web-core/src/actions/run.ts
 msgid "Cannot reach the server. Check your connection."
 msgstr ""
 
@@ -3722,6 +3731,10 @@ msgstr ""
 #~ msgid "Could not change the status."
 #~ msgstr ""
 
+#: ../../apps/web/src/shell/zone-line.tsx
+msgid "Could not change your time zone. Try again."
+msgstr ""
+
 #: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/actions/run.ts
 #: ../web-core/src/editor/restricted-clipboard.ts
@@ -4510,6 +4523,7 @@ msgstr ""
 #: ../../apps/web/src/chat/timeline.tsx
 #: ../../apps/web/src/docs/source/unsaved-actions.tsx
 #: ../../apps/web/src/editor/rich-text-editor.tsx
+#: ../../apps/web/src/kit-strings.ts
 msgid "Discard"
 msgstr ""
 
@@ -4519,6 +4533,10 @@ msgstr ""
 
 #: ../../apps/web/src/docs/source/unsaved-actions.tsx
 msgid "Discard my changes for good"
+msgstr ""
+
+#: ../../apps/web/src/kit-strings.ts
+msgid "Discard what you typed?"
 msgstr ""
 
 #: ../../apps/web/src/editor/rich-text-editor.tsx
@@ -6827,6 +6845,11 @@ msgstr ""
 msgid "Jump to newest"
 msgstr ""
 
+#. placeholder {0}: zoneName(props.zone)
+#: ../../apps/web/src/shell/zone-line.tsx
+msgid "Keep {0}"
+msgstr ""
+
 #: ../../apps/web/src/components/docs/daily-note.tsx
 #~ msgid "Keep a shared project daily note"
 #~ msgstr ""
@@ -6834,6 +6857,22 @@ msgstr ""
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Keep AI conversations for (days)"
 #~ msgstr ""
+
+#: ../../apps/web/src/lib/text-conflict-body.tsx
+msgid "Keep both"
+msgstr ""
+
+#: ../../apps/web/src/lib/text-conflict-body.tsx
+msgid "Keep both puts their text first, then yours."
+msgstr ""
+
+#: ../../apps/web/src/kit-strings.ts
+msgid "Keep editing"
+msgstr ""
+
+#: ../../apps/web/src/lib/text-conflict-body.tsx
+msgid "Keep mine"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: ../../apps/server/src/permission-messages.ts
@@ -6963,8 +7002,7 @@ msgstr ""
 msgid "Last error: {0}"
 msgstr ""
 
-#. placeholder {0}: formatMessageTime(at(), i18n.locale, "short", me()?.timezone ?? undefined)
-#. placeholder {0}: formatMessageTime(at(), i18n.locale, "short", props.timeZone)
+#. placeholder {0}: formatTime(at())
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/chat/message-row.tsx
 msgid "Last reply {0}"
@@ -12605,6 +12643,10 @@ msgstr ""
 #~ msgid "Someone else saved a newer version. Choose which version to keep for each field."
 #~ msgstr ""
 
+#: ../../apps/web/src/lib/text-conflict-body.tsx
+msgid "Someone saved another version meanwhile. Choose what to keep; your text stays here until you do."
+msgstr ""
+
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 #: ../web-core/src/actions/run.ts
 #: ../web-core/src/docs/explorer-mutations.ts
@@ -13005,6 +13047,10 @@ msgstr ""
 #: ../../apps/web/src/docs/doc-properties.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Tags use letters, numbers, - and /, like area/topic."
+msgstr ""
+
+#: ../../apps/web/src/lib/text-conflict-body.tsx
+msgid "Take theirs"
 msgstr ""
 
 #. placeholder {0}: providerName((state() as Extract<SignInState, { _tag: "Redirecting" }>).label)
@@ -13821,6 +13867,10 @@ msgstr ""
 msgid "Their account and access are removed."
 msgstr ""
 
+#: ../../apps/web/src/lib/text-conflict-body.tsx
+msgid "Their version"
+msgstr ""
+
 #: ../../apps/web/src/settings/profile-page.tsx
 #: ../../apps/web/src/shell/app-shell.tsx
 #: ../../apps/web/src/shell/user-menu.tsx
@@ -14118,6 +14168,10 @@ msgstr ""
 msgid "This task was deleted."
 msgstr ""
 
+#: ../../apps/web/src/lib/text-conflict-body.tsx
+msgid "This text changed while you were editing"
+msgstr ""
+
 #: ../../apps/web/src/chat/thread-panel.tsx
 msgid "This thread can’t be opened"
 msgstr ""
@@ -14206,11 +14260,25 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/settings/profile-page.tsx
+#: ../../apps/web/src/shell/zone-line.tsx
 msgid "Time zone"
 msgstr ""
 
 #: ../../apps/web/src/settings/profile-page.tsx
 msgid "Time zone changed"
+msgstr ""
+
+#. placeholder {0}: zoneName(device)
+#: ../../apps/web/src/shell/zone-line.tsx
+msgid "Times are now shown in {0}."
+msgstr ""
+
+#. placeholder {0}: zoneName(props.zone)
+#. placeholder {1}: formatTime(now, props.zone)
+#. placeholder {2}: zoneName(device)
+#. placeholder {3}: formatTime(now, device)
+#: ../../apps/web/src/shell/zone-line.tsx
+msgid "Times are shown in {0} ({1}), your profile's time zone. This device is in {2} ({3})."
 msgstr ""
 
 #: ../../apps/web/src/components/calendar/event-details.tsx
@@ -14836,6 +14904,11 @@ msgstr ""
 #~ msgid "Usage"
 #~ msgstr ""
 
+#. placeholder {0}: zoneName(device)
+#: ../../apps/web/src/shell/zone-line.tsx
+msgid "Use {0}"
+msgstr ""
+
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 #~ msgid "Use 2 to 6 capital letters, like ENG."
 #~ msgstr ""
@@ -15113,6 +15186,10 @@ msgstr ""
 
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 msgid "What you typed here will be lost."
+msgstr ""
+
+#: ../../apps/web/src/kit-strings.ts
+msgid "What you typed in this dialog will be lost."
 msgstr ""
 
 #: ../../apps/web/src/tasks/task-detail.tsx
@@ -15805,6 +15882,6 @@ msgstr ""
 msgid "Your unsaved text from before is back."
 msgstr ""
 
-#: ../../apps/web/src/components/task-panel/conflict-dialog.tsx
-#~ msgid "Your version"
-#~ msgstr ""
+#: ../../apps/web/src/lib/text-conflict-body.tsx
+msgid "Your version"
+msgstr ""

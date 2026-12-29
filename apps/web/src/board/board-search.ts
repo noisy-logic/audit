@@ -1,4 +1,5 @@
 import { DuePreset, dueWindow, type ListTasksQuery } from "@audit/domain/tasks/schema"
+import { today } from "@audit/web-core/time"
 import { validateBoardSearch } from "@audit/web-core/board/model"
 import type { ListSort } from "@audit/web-core/tasks/mine"
 import { parseCommentId, parseOpenTask } from "@audit/web-core/tasks/search"
@@ -70,6 +71,6 @@ export const duePresetOf = (query: ListTasksQuery, now: Date = new Date()): DueP
   query.due ??
   DuePreset.literals.find((preset) => {
     if (preset === "none") return false
-    const range = dueWindow(preset, now)
+    const range = dueWindow(preset, today(now))
     return range.dueAfter === query.dueAfter && range.dueBefore === query.dueBefore
   })

@@ -5,6 +5,7 @@ import { Field, Input } from "@audit/kit/field"
 import { Select } from "@audit/kit/select"
 import { categoryNames } from "@audit/web-core/tasks/labels"
 import { CATEGORY_ORDER } from "@audit/web-core/tasks/search"
+import { serverMessage } from "@audit/web-core/errors"
 import { t } from "@lingui/core/macro"
 import { createEffect, createSignal, createUniqueId, Show } from "solid-js"
 
@@ -68,8 +69,8 @@ export const ColumnDialog = (props: {
     try {
       await props.onSave(save)
       props.onClose()
-    } catch {
-      setError(t`Could not save the column. Try again.`)
+    } catch (caught) {
+      setError(serverMessage(caught) ?? t`Could not save the column. Try again.`)
     } finally {
       setPending(false)
     }

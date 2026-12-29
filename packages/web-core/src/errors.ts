@@ -60,3 +60,18 @@ export const validationField = (error: unknown): string | undefined => {
   if (typeof detail !== "object" || detail === null || !("field" in detail)) return undefined
   return typeof detail.field === "string" ? detail.field : undefined
 }
+
+/**
+ * The server's own sentence for a refusal it explained (a `ValidationError`, `Conflict`…), so a
+ * dialog says what is wrong instead of "Something went wrong"; none for a failure without one.
+ */
+export const serverMessage = (error: unknown): string | undefined => {
+  const kind = errorKind(error)
+  if (kind === "unknown" || kind === "network" || kind === "server") return undefined
+  if (typeof error !== "object" || error === null) return undefined
+  const detail = "detail" in error && typeof error.detail === "object" ? error.detail : error
+  if (detail === null || !("message" in detail)) return undefined
+  return typeof detail.message === "string" && detail.message.trim() !== ""
+    ? detail.message
+    : undefined
+}

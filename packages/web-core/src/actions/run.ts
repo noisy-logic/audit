@@ -6,7 +6,7 @@
 import { t } from "@lingui/core/macro"
 import { MutationObserver, type MutationOptions, type QueryClient } from "@tanstack/query-core"
 import { openHref } from "../entity-links.ts"
-import { errorKind } from "../errors.ts"
+import { errorKind, serverMessage } from "../errors.ts"
 import { ReauthCancelled } from "../reauth.ts"
 import { toast } from "../toast.ts"
 
@@ -21,13 +21,15 @@ export const go = (context: ActionContext, href: string): void => openHref(href,
 
 export const done = (title: string): void => toast({ title, tone: "success" })
 
-/** The sentence for a refused action. */
+/** The sentence for a refused action: the server's own when it gave one. */
 export const refusal = (error: unknown): string =>
   errorKind(error) === "forbidden"
     ? t`You don't have permission to do that.`
     : errorKind(error) === "conflict"
       ? t`This changed elsewhere. Reload and try again.`
-      : t`Something went wrong`
+      : errorKind(error) === "network"
+        ? t`Cannot reach the server. Check your connection.`
+        : (serverMessage(error) ?? t`Something went wrong`)
 
 export interface RunOptions {
   /** Refreshes what the request changed; awaited before `after`. */

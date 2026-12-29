@@ -41,11 +41,18 @@ export type NewAccount = {
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
-/** Refuses a time zone the runtime does not know; quiet hours and reminders format dates in it. */
+/**
+ * Refuses a time zone the runtime does not know; quiet hours and reminders format dates in it.
+ * Any name it formats in is taken as given: browsers report some zones by their older name
+ * (`Asia/Calcutta`), which `Intl.supportedValuesOf` leaves out.
+ */
 export const checkTimezone = (timezone: string | undefined) =>
-  timezone === undefined || Intl.supportedValuesOf("timeZone").includes(timezone)
+  timezone === undefined
     ? Effect.void
-    : Effect.fail(new ValidationError({ message: "Unknown time zone", field: "timezone" }))
+    : Effect.try({
+        try: () => Intl.DateTimeFormat("en", { timeZone: timezone }),
+        catch: () => new ValidationError({ message: "Unknown time zone", field: "timezone" }),
+      }).pipe(Effect.asVoid)
 
 export const createAccount = (input: NewAccount) =>
   Effect.gen(function* () {

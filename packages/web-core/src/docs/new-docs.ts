@@ -7,15 +7,11 @@
 import type { QueryClient } from "@tanstack/query-core"
 import type { DocNode, DocTree } from "@audit/domain/docs/schema"
 import type { EntityId, ProjectId } from "@audit/domain/ids"
-import { clockVars } from "@audit/editor/template-vars"
 import { callApi } from "../api.ts"
 import { docHref } from "../entity-links.ts"
 import { mutationOptions, queryOptions } from "../query.ts"
 import { uploadVault } from "../upload.ts"
 import { editTrees } from "./explorer-mutations.ts"
-
-/** Today (`YYYY-MM-DD`) in the person's time zone. */
-export const todayIn = (timezone: string): string => clockVars(new Date(), timezone).date
 
 export const dailySettingQuery = (projectId: ProjectId) =>
   queryOptions({

@@ -74,6 +74,7 @@ export const KIT_MODULES = [
   "@audit/kit/table",
   "@audit/kit/tabs",
   "@audit/kit/toast",
+  "@audit/kit/today.ts",
   "@audit/kit/tooltip",
   "@audit/kit/tree",
   "@audit/kit/virtual-list",

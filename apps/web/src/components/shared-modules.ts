@@ -53,6 +53,7 @@ export const sharedModules: Readonly<Record<SharedModule, () => Promise<object>>
   "@audit/kit/table": () => import("@audit/kit/table"),
   "@audit/kit/tabs": () => import("@audit/kit/tabs"),
   "@audit/kit/toast": () => import("@audit/kit/toast"),
+  "@audit/kit/today.ts": () => import("@audit/kit/today.ts"),
   "@audit/kit/tooltip": () => import("@audit/kit/tooltip"),
   "@audit/kit/tree": () => import("@audit/kit/tree"),
   "@audit/kit/virtual-list": () => import("@audit/kit/virtual-list"),

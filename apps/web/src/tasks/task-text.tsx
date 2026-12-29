@@ -15,8 +15,10 @@ import { Skeleton } from "@audit/kit/skeleton"
 import { callApi } from "@audit/web-core/api"
 import { isBlankDoc } from "@audit/web-core/chat/composer"
 import { hasDraft } from "@audit/web-core/chat/drafts"
-import { formatDateTime } from "@audit/web-core/format"
+import { formatDateTime } from "@audit/web-core/time"
 import { invalidateTask } from "@audit/web-core/tasks/queries"
+import { taskDetailQuery } from "@audit/web-core/queries"
+import { sameDoc, saveText, type TextBase } from "@audit/web-core/text-conflict"
 import { toast } from "@audit/web-core/toast"
 import { uploadFile } from "@audit/web-core/upload"
 import { t } from "@lingui/core/macro"
@@ -73,7 +75,7 @@ const opensEditor = (event: MouseEvent) =>
 export const Description = (props: {
   readonly task: TaskDetail
   readonly editable: boolean
-  readonly onSave: (description: RichDoc | null) => Promise<unknown>
+  readonly onSave: (description: RichDoc | null, from: TextBase<RichDoc | null>) => Promise<unknown>
 }) => {
   const id = createUniqueId()
   const [editing, setEditing] = createSignal(false)
@@ -108,14 +110,15 @@ export const Description = (props: {
             <RichTextEditor
               {...taskContext(props.task)}
               value={props.task.description}
+              version={props.task.version}
               label={t`Description`}
               saveLabel={t`Save description`}
               placeholder={t`Write, or type / for blocks and @ to mention`}
               draftKey={`task:${props.task.id}:description`}
               tags
               allowEmpty
-              onSave={async (doc) => {
-                await props.onSave(isBlankDoc(doc) ? null : doc)
+              onSave={async (doc, from) => {
+                await props.onSave(isBlankDoc(doc) ? null : doc, from)
                 close()
               }}
               onCancel={close}
@@ -421,13 +424,29 @@ const CommentItem = (
     setEditing(false)
     queueMicrotask(() => edit?.focus())
   }
-  const save = async (body: RichDoc) => {
-    await callApi((api) =>
-      api.tasks.updateComment({
-        params: { commentId: props.comment.id as CommentId },
-        payload: { body, version: props.comment.version },
-      }),
-    )
+  // Saved over the text the editing started from: a change made elsewhere is offered beside it.
+  const save = async (body: RichDoc, from: TextBase<RichDoc | null>) => {
+    await saveText({
+      base: from,
+      mine: body,
+      same: sameDoc,
+      send: (value, version) =>
+        callApi((api) =>
+          api.tasks.updateComment({
+            params: { commentId: props.comment.id as CommentId },
+            payload: { body: value ?? body, ...(version === undefined ? {} : { version }) },
+          }),
+        ),
+      latest: async () => {
+        const task = await queryClient.fetchQuery({
+          ...taskDetailQuery(props.task.id),
+          staleTime: 0,
+        })
+        const comment = task.comments.find((other) => other.id === props.comment.id)
+        if (comment === undefined) throw new Error("The comment was deleted.")
+        return { value: comment.body, version: comment.version }
+      },
+    })
     await invalidateTask(queryClient, props.task.id)
     close()
   }
@@ -507,6 +526,7 @@ const CommentItem = (
             <RichTextEditor
               {...taskContext(props.task)}
               value={props.comment.body}
+              version={props.comment.version}
               label={t`Edit comment`}
               saveLabel={t`Save comment`}
               draftKey={`comment:${props.comment.id}`}

@@ -4,15 +4,22 @@
  */
 import { actorUserId, CurrentActor } from "@audit/domain/actor"
 import { ValidationError } from "@audit/domain/errors"
-import type { TaskId } from "@audit/domain/ids"
+import type { TaskId, UserId } from "@audit/domain/ids"
 import { minimumRole } from "@audit/domain/permissions"
 import { type ResourceRole, roleAtLeast } from "@audit/domain/roles"
 import { taskRef } from "@audit/domain/projects/refs"
 import { parseTagQuery } from "@audit/domain/tags/schema"
-import { dueWindow, searchWords, type TaskCard, type TaskFilter } from "@audit/domain/tasks/schema"
+import {
+  dueWindow,
+  searchWords,
+  todayIn,
+  type TaskCard,
+  type TaskFilter,
+} from "@audit/domain/tasks/schema"
 import { Effect } from "effect"
 import { type TaskRow, type TaskRowFilter, TaskReads } from "./ports.ts"
 import { TagStore } from "../tags/ports.ts"
+import { IdentityStore } from "../identity/ports.ts"
 
 /** Visible, live tasks matching `filter`, in no particular order. */
 export const taskRows = (filter: TaskRowFilter) =>
@@ -20,6 +27,14 @@ export const taskRows = (filter: TaskRowFilter) =>
     const reads = yield* TaskReads
     const actor = yield* CurrentActor
     return yield* reads.listTasks(actor, filter)
+  })
+
+/** Today for `userId`, in their profile's time zone; UTC's for an actor without a profile. */
+const todayOf = (userId: UserId | null) =>
+  Effect.gen(function* () {
+    if (userId === null) return todayIn("UTC")
+    const profile = yield* (yield* IdentityStore).findProfile(userId)
+    return todayIn(profile?.timezone ?? "UTC")
   })
 
 /** Converts a `TaskFilter` to row conditions. `mentionsMe` needs the caller's id. */
@@ -30,8 +45,9 @@ export const filterConditions = (filter: TaskFilter) =>
     const { text, tags: named } = parseTagQuery(filter.text ?? "")
     const words = searchWords(text)
     const tags = [...new Set([...(filter.tag === undefined ? [] : [filter.tag]), ...named])]
-    // A preset is read on the day of the request; with explicit bounds too, both hold.
-    const window = filter.due === undefined ? undefined : dueWindow(filter.due)
+    // A preset is read on the asker's today, in their profile's zone; with explicit bounds too,
+    // both hold.
+    const window = filter.due === undefined ? undefined : dueWindow(filter.due, yield* todayOf(me))
     const after = [filter.dueAfter, window?.dueAfter].filter((day) => day !== undefined)
     const before = [filter.dueBefore, window?.dueBefore].filter((day) => day !== undefined)
     const conditions: TaskRowFilter = {

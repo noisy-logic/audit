@@ -565,12 +565,9 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
           <DocPropertiesPanel
             doc={live.doc()}
             canWrite={canWrite()}
-            timezone={props.me.timezone}
             reviewer={props.me.permissions.workspace.includes("access.override")}
           />
-          <Show when={live.doc().dailyDate}>
-            {(date) => <DailyNotePanel date={date()} timezone={props.me.timezone} />}
-          </Show>
+          <Show when={live.doc().dailyDate}>{(date) => <DailyNotePanel date={date()} />}</Show>
           <Show when={failed()}>
             <p class="mb-4 rounded-lg bg-danger-tint px-3 py-2 text-sm text-danger" role="alert">
               {t`You can no longer open this document.`}

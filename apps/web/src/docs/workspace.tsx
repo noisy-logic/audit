@@ -103,7 +103,6 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
     tree,
     activeDocId: nav.activeDocId,
     person,
-    timezone: () => me().timezone,
     split,
     go,
   })

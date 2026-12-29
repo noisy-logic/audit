@@ -1,12 +1,22 @@
 import { isOnline } from "@audit/web-core/connection"
 import { setStoragePerson } from "@audit/web-core/person-storage"
+import { setProfileZone, today, trackZone } from "@audit/web-core/time"
+import { setTodaySource } from "@audit/kit/today.ts"
 import { mayBeSignedIn, sessionQuery } from "@audit/web-core/queries"
 import { registerBuiltInRealtime } from "@audit/web-core/realtime/builtin"
 import { startRealtime } from "@audit/web-core/realtime/connection"
 import { loadShell } from "@audit/web-core/route-data"
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/solid-router"
-import { createEffect, getOwner, onCleanup, onMount, untrack } from "solid-js"
+import {
+  createComputed,
+  createEffect,
+  createSignal,
+  getOwner,
+  onCleanup,
+  onMount,
+  untrack,
+} from "solid-js"
 import { followLocale } from "../lib/locale.ts"
 import { watchComponents } from "../components/watch.ts"
 import { AppShell } from "../shell/app-shell.tsx"
@@ -47,8 +57,9 @@ const firstLoad = async (
   const { session, sidebar } = loadShell(queryClient)
   const me = await session
   if (me === null) throw signIn()
-  // Before anything renders: the stores read this person's pins and layout.
+  // Before anything renders: the stores read this person's pins and layout, the times their zone.
   setStoragePerson(me.userId)
+  setProfileZone(me.timezone)
   // Never longer than a moment after the session, and not at all offline.
   if (isOnline()) {
     const waited = Promise.withResolvers<void>()
@@ -65,6 +76,15 @@ function AppLayout() {
   const session = useQuery(() => sessionQuery)
   const me = () => session.data ?? context().me
   const owner = getOwner()
+  // Every time on the page is written in the profile's zone and is rewritten when it changes.
+  const [zone, setZone] = createSignal(untrack(() => me().timezone))
+  trackZone(zone)
+  setTodaySource(today)
+  createComputed(() => {
+    const next = me().timezone
+    setProfileZone(next)
+    setZone(next)
+  })
 
   onMount(() => {
     const stopFeatures = registerBuiltInRealtime()

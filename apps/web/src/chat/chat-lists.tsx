@@ -10,9 +10,8 @@ import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import { Breadcrumbs, PageHeader } from "@audit/kit/page"
 import { SkeletonText } from "@audit/kit/skeleton"
 import { entityActions } from "@audit/web-core/actions/entity"
-import { formatMessageTime } from "@audit/web-core/chat/format-time"
+import { formatFullDateTime, formatTime } from "@audit/web-core/time"
 import { savedQuery, threadsQuery } from "@audit/web-core/chat/queries"
-import { i18n } from "@audit/web-core/i18n"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import { Link } from "@tanstack/solid-router"
@@ -68,7 +67,6 @@ const useMessageMenu = () => {
 export const ThreadsPage = () => {
   const threads = useQuery(() => threadsQuery)
   const menu = useMessageMenu()
-  const me = useMe()
   let menuFor: Message | undefined
   return (
     <ListPage title={t`Threads`} count={threads.data?.length}>
@@ -119,11 +117,7 @@ export const ThreadsPage = () => {
                                 </span>
                                 <span>{thread.root.author.name}</span>
                                 <Show when={thread.lastReplyAt}>
-                                  {(at) => (
-                                    <span>
-                                      {t`Last reply ${formatMessageTime(at(), i18n.locale, "short", me()?.timezone ?? undefined)}`}
-                                    </span>
-                                  )}
+                                  {(at) => <span>{t`Last reply ${formatTime(at())}`}</span>}
                                 </Show>
                               </span>
                               <Show
@@ -165,7 +159,6 @@ export const ThreadsPage = () => {
 export const SavedPage = () => {
   const saved = useQuery(() => savedQuery)
   const menu = useMessageMenu()
-  const me = useMe()
   let menuFor: Message | undefined
   return (
     <ListPage title={t`Saved`} count={saved.data?.length}>
@@ -205,7 +198,7 @@ export const SavedPage = () => {
                         {(message) => (
                           <article
                             data-message-id={message.id}
-                            aria-label={`${message.author.name}, ${formatMessageTime(message.createdAt, i18n.locale, "full", me()?.timezone ?? undefined)}`}
+                            aria-label={`${message.author.name}, ${formatFullDateTime(message.createdAt)}`}
                             class="relative flex gap-3 rounded-lg px-3 py-3 hover:bg-tint focus-within:bg-tint"
                           >
                             <Avatar name={message.author.name} size="sm" decorative />
@@ -214,14 +207,7 @@ export const SavedPage = () => {
                                 <span class="font-semibold text-fg-strong">
                                   {message.author.name}
                                 </span>
-                                <span>
-                                  {formatMessageTime(
-                                    message.createdAt,
-                                    i18n.locale,
-                                    "full",
-                                    me()?.timezone ?? undefined,
-                                  )}
-                                </span>
+                                <span>{formatFullDateTime(message.createdAt)}</span>
                               </p>
                               <div class="text-sm" dir="auto">
                                 <RichTextView doc={message.body} variant="compact" />

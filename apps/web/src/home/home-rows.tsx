@@ -3,9 +3,16 @@ import type { TaskCard } from "@audit/domain/tasks/schema"
 import type { Icon } from "@audit/kit/button"
 import { cx } from "@audit/kit/recipes.ts"
 import { taskName, taskPageHref } from "@audit/web-core/entity-links"
-import { formatDateTime, formatShortDay } from "@audit/web-core/format"
-import { i18n } from "@audit/web-core/i18n"
-import { type InboxGroup, relativeTime } from "@audit/web-core/inbox"
+import {
+  daysBetween,
+  dueDay,
+  formatDateTime,
+  formatDay,
+  formatShortDay,
+  relativeTime,
+  today,
+} from "@audit/web-core/time"
+import type { InboxGroup } from "@audit/web-core/inbox"
 import { plural, t } from "@lingui/core/macro"
 import CircleCheck from "lucide-solid/icons/circle-check"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
@@ -23,14 +30,8 @@ const rowClass =
 const rowLink =
   "min-w-0 truncate rounded-sm text-fg-strong underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
 
-const DAY_MS = 86_400_000
-
-/** Days from today (UTC, as due dates are kept) to a due date; below 0 when late. */
-const daysUntil = (dueAt: Date, now: Date = new Date()) =>
-  Math.floor(
-    (dueAt.getTime() - Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) /
-      DAY_MS,
-  )
+/** Days from the person's today to a due day; below 0 when late. */
+const daysUntil = (dueAt: Date) => daysBetween(today(), dueDay(dueAt))
 
 /** When a task is due, as its row says it: late, today, a weekday this week. */
 const dueText = (dueAt: Date) => {
@@ -38,7 +39,7 @@ const dueText = (dueAt: Date) => {
   if (days < 0) return plural(-days, { one: "# day late", other: "# days late" })
   if (days === 0) return t`Today`
   if (days === 1) return t`Tomorrow`
-  return new Intl.DateTimeFormat(i18n.locale, { weekday: "long", timeZone: "UTC" }).format(dueAt)
+  return formatDay(dueDay(dueAt), { weekday: "long" })
 }
 
 /**

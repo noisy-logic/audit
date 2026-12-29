@@ -8,7 +8,7 @@ import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { DataTable } from "@audit/kit/table"
 import { identitiesQuery, ownSecurityQuery, sessionsQuery } from "@audit/web-core/admin"
 import { callApi } from "@audit/web-core/api"
-import { formatDateTime } from "@audit/web-core/format"
+import { formatDateTime } from "@audit/web-core/time"
 import { keys, sessionQuery } from "@audit/web-core/queries"
 import {
   addPasskey,

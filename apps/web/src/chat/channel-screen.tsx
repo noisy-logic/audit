@@ -452,7 +452,6 @@ const Conversation = (
             title={isRoom(channel()) ? `#${channel().name}` : title()}
             meId={me()?.userId ?? ""}
             meName={me()?.displayName ?? ""}
-            timeZone={me()?.timezone ?? undefined}
             lastReadId={lastReadAtOpen}
             highlight={props.highlight}
             readOnly={!canWrite()}
@@ -502,7 +501,6 @@ const Conversation = (
               <ThreadPanel
                 channel={channel()}
                 rootId={rootId()}
-                timeZone={me()?.timezone ?? undefined}
                 phone={phone()}
                 canWrite={canWrite()}
                 editingId={editing()}
@@ -522,7 +520,6 @@ const Conversation = (
               header={props.header}
               tab={tab()}
               meId={me()?.userId ?? ""}
-              timeZone={me()?.timezone ?? undefined}
               onTab={(next) => props.setPane(next)}
               onClose={closePane}
               onJump={(message) => {

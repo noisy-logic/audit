@@ -52,3 +52,32 @@ export const hasDraft = (channelId: string): boolean => {
     return false
   }
 }
+
+/**
+ * The saved text and version a draft of a saved text (a description, a comment) started from,
+ * kept beside it: a draft restored later is saved against what it was written over, so a change
+ * made meanwhile elsewhere is offered beside it rather than overwritten.
+ */
+export const readDraftBase = (
+  key: string,
+): { readonly value: RichDoc | null; readonly version: number | undefined } | undefined => {
+  try {
+    const raw = localStorage.getItem(`${draftPrefix()}${key}:base`)
+    return raw === null ? undefined : JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+}
+
+/** Keeps (or with `null` forgets) what the draft under `key` started from. */
+export const writeDraftBase = (
+  key: string,
+  base: { readonly value: RichDoc | null; readonly version: number | undefined } | null,
+): void => {
+  try {
+    if (base === null) localStorage.removeItem(`${draftPrefix()}${key}:base`)
+    else localStorage.setItem(`${draftPrefix()}${key}:base`, JSON.stringify(base))
+  } catch {
+    // Storage unavailable: the draft is not kept either.
+  }
+}

@@ -30,6 +30,15 @@ const SOFTWARE_GL =
         "--use-vulkan=swiftshader",
       ]
 
+/** The main pages in Safari's and Firefox's engines; Chromium runs every other spec. */
+const ENGINES = "engines.e2e.ts"
+
+/** A browser Nix built (`flake.nix` points at it); Playwright's own elsewhere (CI). */
+const built = (variable: string) => {
+  const path = process.env[variable]
+  return path === undefined || path === "" ? {} : { executablePath: path }
+}
+
 const signedIn = {
   ...devices["Desktop Chrome"],
   // Relative to the working directory (`apps/web`), where the runner invokes Playwright.
@@ -61,7 +70,7 @@ export default defineConfig({
     },
     {
       name: "chromium",
-      testIgnore: ["setup.e2e.ts", GRAPH, ...PENDING_SPECS],
+      testIgnore: ["setup.e2e.ts", GRAPH, ENGINES, ...PENDING_SPECS],
       dependencies: ["setup"],
       use: signedIn,
     },
@@ -77,6 +86,26 @@ export default defineConfig({
           ...launchOptions,
           args: SOFTWARE_GL,
         },
+      },
+    },
+    {
+      name: "webkit",
+      testMatch: ENGINES,
+      dependencies: ["setup"],
+      use: {
+        ...devices["Desktop Safari"],
+        storageState: signedIn.storageState,
+        launchOptions: built("PW_WEBKIT"),
+      },
+    },
+    {
+      name: "firefox",
+      testMatch: ENGINES,
+      dependencies: ["setup"],
+      use: {
+        ...devices["Desktop Firefox"],
+        storageState: signedIn.storageState,
+        launchOptions: built("PW_FIREFOX"),
       },
     },
   ],

@@ -288,7 +288,10 @@ export const ColumnView = (props: ColumnViewProps) => {
   )
 }
 
-/** "Add a task" at the bottom of a column: Enter adds, the field stays for the next one. */
+/**
+ * "Add a task" at the bottom of a column: Enter adds, the field stays for the next one. Titles
+ * entered while one is still being added wait their turn, so a list typed quickly keeps its order.
+ */
 const QuickAdd = (props: {
   column: string
   online: boolean
@@ -298,7 +301,16 @@ const QuickAdd = (props: {
 }) => {
   const strings = useStrings()
   const [value, setValue] = createSignal("")
-  const [busy, setBusy] = createSignal(false)
+  const [adding, setAdding] = createSignal(0)
+  let last: Promise<unknown> = Promise.resolve()
+  const add = (title: string) => {
+    setAdding((count) => count + 1)
+    last = last
+      .then(() => props.onAdd(title))
+      // Back in the field to try again, unless the next one is being typed there.
+      .catch(() => setValue((typed) => (typed.trim() === "" ? title : typed)))
+      .finally(() => setAdding((count) => count - 1))
+  }
   return (
     <div
       class={cx(
@@ -314,7 +326,7 @@ const QuickAdd = (props: {
         placeholder={t`Add a task`}
         dir="auto"
         maxLength={300}
-        aria-busy={busy() || undefined}
+        aria-busy={adding() > 0 || undefined}
         class={cx(fieldInput, "text-base")}
         onInput={(event) => setValue(event.currentTarget.value)}
         onKeyDown={(event) => {
@@ -327,16 +339,9 @@ const QuickAdd = (props: {
           if (event.key !== "Enter" || event.isComposing) return
           event.preventDefault()
           const title = value().trim()
-          if (title === "" || busy() || !props.online) return
-          setBusy(true)
+          if (title === "" || !props.online) return
           setValue("")
-          void props.onAdd(title).then(
-            () => setBusy(false),
-            () => {
-              setBusy(false)
-              setValue(title)
-            },
-          )
+          add(title)
         }}
       />
     </div>

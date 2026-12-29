@@ -16,11 +16,11 @@ import { callApi } from "@audit/web-core/api"
 import { refusal } from "@audit/web-core/actions/run"
 import { channelTitle } from "@audit/web-core/chat/channel-title"
 import { isMuted, isRoom, type DetailsTab } from "@audit/web-core/chat/model"
-import { chatKeys, pinsQuery } from "@audit/web-core/chat/queries"
+import { channelQuery, chatKeys, pinsQuery } from "@audit/web-core/chat/queries"
 import { setStarred, starredChannels } from "@audit/web-core/chat/starred"
-import { formatMessageTime } from "@audit/web-core/chat/format-time"
-import { i18n } from "@audit/web-core/i18n"
+import { formatFullDateTime } from "@audit/web-core/time"
 import { membersQuery } from "@audit/web-core/queries"
+import { joinLines, saveText, TextConflict, type TextBase } from "@audit/web-core/text-conflict"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -32,12 +32,12 @@ import { createSignal, For, onMount, Show } from "solid-js"
 import { askFirst } from "../actions/entity-menu.tsx"
 import { RichTextView } from "../editor/index.ts"
 import { fromStore } from "../lib/reactive.ts"
+import { type ConflictChoice, TextConflictDialog } from "../lib/text-conflict-dialog.tsx"
 
 export interface DetailsPaneProps {
   readonly header: ChannelHeader
   readonly tab: DetailsTab
   readonly meId: string
-  readonly timeZone: string | undefined
   readonly onTab: (tab: DetailsTab) => void
   readonly onClose: () => void
   /** Scrolls the conversation to a pinned message. */
@@ -113,25 +113,95 @@ export const DetailsPane = (props: DetailsPaneProps) => {
     const [name, setName] = createSignal(channel().name)
     const [topic, setTopic] = createSignal(channel().topic)
     const room = () => isRoom(channel())
-    const save = (event: SubmitEvent) => {
-      event.preventDefault()
-      void run(
-        () =>
+    type Text = { readonly name: string; readonly topic: string }
+    /** The name and topic the typing started from, with their version. */
+    let from: TextBase<Text> | undefined
+    const startTyping = () => {
+      from ??= {
+        value: { name: channel().name, topic: channel().topic },
+        version: channel().version,
+      }
+    }
+    const [conflict, setConflict] = createSignal<{ theirs: Text; version: number; mine: Text }>()
+    const send = async (mine: Text, base: TextBase<Text>) => {
+      await saveText({
+        base,
+        mine,
+        same: (a, b) => a.name === b.name && a.topic === b.topic,
+        send: (value, version) =>
           callApi((api) =>
             api.chat.updateChannel({
               params: { channelId: channelId() },
               payload: {
-                ...(room() && manager() && name().trim() !== channel().name
-                  ? { name: name().trim() }
+                ...(room() && manager() && value.name !== base.value.name
+                  ? { name: value.name }
                   : {}),
-                topic: topic().trim(),
-                version: channel().version,
+                topic: value.topic,
+                ...(version === undefined ? {} : { version }),
               },
             }),
           ),
-        t`Details saved`,
-      )
+        latest: async () => {
+          const latest = await queryClient.fetchQuery({
+            ...channelQuery(channelId()),
+            staleTime: 0,
+          })
+          const value = { name: latest.channel.name, topic: latest.channel.topic }
+          return { value, version: latest.channel.version }
+        },
+      })
+      from = undefined
+      await refresh()
+      toast({ tone: "success", title: t`Details saved` })
     }
+    const submit = async (mine: Text, base: TextBase<Text>) => {
+      try {
+        await send(mine, base)
+      } catch (caught) {
+        if (caught instanceof TextConflict) {
+          const theirs = caught.theirs as Text
+          setConflict({ theirs, version: caught.version, mine })
+        } else toast({ tone: "error", title: refusal(caught) })
+      }
+    }
+    const save = (event: SubmitEvent) => {
+      event.preventDefault()
+      startTyping()
+      const mine = {
+        name: room() && manager() ? name().trim() : channel().name,
+        topic: topic().trim(),
+      }
+      void submit(mine, from ?? { value: mine, version: channel().version })
+    }
+    const choose = (choice: ConflictChoice) => {
+      const found = conflict()
+      setConflict(undefined)
+      if (found === undefined) return
+      if (choice === "theirs") {
+        from = undefined
+        setName(found.theirs.name)
+        setTopic(found.theirs.topic)
+        return
+      }
+      const mine =
+        choice === "both"
+          ? { name: found.mine.name, topic: joinLines(found.theirs.topic, found.mine.topic) }
+          : found.mine
+      setName(mine.name)
+      setTopic(mine.topic)
+      from = { value: found.theirs, version: found.version }
+      void submit(mine, from)
+    }
+    const shown = (text: Text) => (
+      <dl class="flex flex-col gap-1 text-sm">
+        <Show when={room()}>
+          <dt class="text-fg-subtle">{t`Name`}</dt>
+          <dd dir="auto">{text.name}</dd>
+        </Show>
+        <dt class="text-fg-subtle">{t`Topic`}</dt>
+        <dd dir="auto">{text.topic === "" ? "—" : text.topic}</dd>
+      </dl>
+    )
     const notify = () =>
       isMuted(channel()) && channel().notifyLevel !== "none"
         ? "muted"
@@ -161,7 +231,10 @@ export const DetailsPane = (props: DetailsPaneProps) => {
               <Input
                 value={name()}
                 readOnly={!manager()}
-                onInput={(event) => setName(event.currentTarget.value)}
+                onInput={(event) => {
+                  startTyping()
+                  setName(event.currentTarget.value)
+                }}
               />
             </Field>
           </Show>
@@ -172,7 +245,10 @@ export const DetailsPane = (props: DetailsPaneProps) => {
             <Input
               value={topic()}
               dir="auto"
-              onInput={(event) => setTopic(event.currentTarget.value)}
+              onInput={(event) => {
+                startTyping()
+                setTopic(event.currentTarget.value)
+              }}
             />
           </Field>
           <div>
@@ -185,6 +261,13 @@ export const DetailsPane = (props: DetailsPaneProps) => {
             </Button>
           </div>
         </form>
+        <TextConflictDialog
+          open={conflict() !== undefined}
+          theirs={<Show when={conflict()}>{(found) => shown(found().theirs)}</Show>}
+          mine={<Show when={conflict()}>{(found) => shown(found().mine)}</Show>}
+          onChoose={choose}
+          onClose={() => setConflict(undefined)}
+        />
         <section class="flex flex-col gap-3" aria-labelledby="details-notify">
           <h3
             id="details-notify"
@@ -403,9 +486,7 @@ export const DetailsPane = (props: DetailsPaneProps) => {
                 >
                   <span class="flex items-baseline gap-2 text-xs">
                     <span class="font-semibold text-fg-strong">{message.author.name}</span>
-                    <span class="text-fg-subtle">
-                      {formatMessageTime(message.createdAt, i18n.locale, "full", props.timeZone)}
-                    </span>
+                    <span class="text-fg-subtle">{formatFullDateTime(message.createdAt)}</span>
                   </span>
                   <span class="line-clamp-4 text-sm text-fg" dir="auto">
                     <RichTextView doc={message.body} variant="compact" />

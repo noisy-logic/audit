@@ -3,28 +3,26 @@
  * name and value, edited in place; a row adds a property by name and type. Folded to one line by
  * default when the doc has none, so a plain note stays plain. Read-only people see the values.
  */
-import type {
-  DocDetail,
-  DocProperties,
-  DocPropertyType,
-  DocPropertyValue,
-} from "@audit/domain/docs/schema"
+import type { DocDetail, DocPropertyType, DocPropertyValue } from "@audit/domain/docs/schema"
 import { normalizeTag } from "@audit/domain/tags/schema"
 import { Badge } from "@audit/kit/badge"
 import { Button } from "@audit/kit/button"
 import { cx, fieldInput, iconButton, quietField, row } from "@audit/kit/recipes.ts"
 import { Select } from "@audit/kit/select"
-import { todayIn } from "@audit/web-core/docs/new-docs"
+import { today } from "@audit/web-core/time"
 import {
   emptyProperty,
   propertyTags,
   PROPERTY_TYPES,
   setAliasesMutation,
-  setPropertiesMutation,
+  setPropertyMutation,
+  bothProperties,
+  type PropertyEdit,
   TAGS_PROPERTY,
   validPropertyName,
 } from "@audit/web-core/docs/properties"
 import { tagSuggestQuery } from "@audit/web-core/tags/queries"
+import { TextConflict } from "@audit/web-core/text-conflict"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useMutation, useQueryClient } from "@tanstack/solid-query"
@@ -34,6 +32,7 @@ import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
 import { createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js"
 import { useTypedQuery } from "../lib/query-signal.ts"
+import { type ConflictChoice, TextConflictDialog } from "../lib/text-conflict-dialog.tsx"
 import { DocAccess } from "./doc-access.tsx"
 
 const typeLabel = (type: DocPropertyType): string => {
@@ -189,12 +188,11 @@ const ValueField = (props: {
 export const DocPropertiesPanel = (props: {
   doc: DocDetail
   canWrite: boolean
-  timezone: string
   /** Holds `access.override`: may see who can open the doc. */
   reviewer: boolean
 }) => {
   const queryClient = useQueryClient()
-  const setProperties = useMutation(() => setPropertiesMutation(queryClient))
+  const setProperty = useMutation(() => setPropertyMutation(queryClient))
   const setAliases = useMutation(() => setAliasesMutation(queryClient))
   const properties = () => props.doc.properties
   const others = () =>
@@ -209,15 +207,44 @@ export const DocPropertiesPanel = (props: {
     enabled: tagText().trim() !== "",
   }))
 
-  const save = (next: DocProperties) =>
-    setProperties.mutate(
-      { docId: props.doc.id, properties: next },
-      { onError: () => toast({ tone: "error", title: t`The properties could not be saved.` }) },
+  /** A property someone else changed while it was being changed here. */
+  const [conflict, setConflict] = createSignal<{
+    readonly name: string
+    readonly theirs: DocPropertyValue | null
+    readonly mine: DocPropertyValue | null
+    readonly version: number
+  }>()
+  const save = (edit: Omit<PropertyEdit, "docId">) =>
+    setProperty.mutate(
+      { docId: props.doc.id, ...edit },
+      {
+        onError: (error) => {
+          if (error instanceof TextConflict) {
+            const theirs = error.theirs as DocPropertyValue | null
+            setConflict({ name: edit.name, theirs, mine: edit.value, version: error.version })
+          } else toast({ tone: "error", title: t`The properties could not be saved.` })
+        },
+      },
     )
-  const put = (name: string, value: DocPropertyValue | null) => {
-    const { [name]: _old, ...rest } = properties()
-    save(value === null ? rest : { ...rest, [name]: value })
+  // Saved over the value shown when it was changed: a change made elsewhere meanwhile is asked about.
+  const put = (name: string, value: DocPropertyValue | null) =>
+    save({ name, value, from: { value: properties()[name] ?? null, version: props.doc.version } })
+  const choose = (choice: ConflictChoice) => {
+    const found = conflict()
+    setConflict(undefined)
+    if (found === undefined || choice === "theirs") return
+    save({
+      name: found.name,
+      value: choice === "both" ? bothProperties(found.theirs, found.mine) : found.mine,
+      from: { value: found.theirs, version: found.version },
+    })
   }
+  const valueText = (value: DocPropertyValue | null) =>
+    value === null
+      ? t`(removed)`
+      : value.type === "list"
+        ? value.value.join(", ")
+        : String(value.value)
   const tags = () => propertyTags(properties())
 
   const [adding, setAdding] = createSignal(false)
@@ -229,7 +256,7 @@ export const DocPropertiesPanel = (props: {
       toast({ tone: "error", title: t`Use a new name of letters, numbers, spaces, - or _.` })
       return
     }
-    put(name, emptyProperty(newType(), todayIn(props.timezone)))
+    put(name, emptyProperty(newType(), today()))
     stopAdding()
   }
   let addRow: HTMLButtonElement | undefined
@@ -415,6 +442,13 @@ export const DocPropertiesPanel = (props: {
           </Show>
         </div>
       </Show>
+      <TextConflictDialog
+        open={conflict() !== undefined}
+        theirs={<p dir="auto">{valueText(conflict()?.theirs ?? null)}</p>}
+        mine={<p dir="auto">{valueText(conflict()?.mine ?? null)}</p>}
+        onChoose={choose}
+        onClose={() => setConflict(undefined)}
+      />
     </section>
   )
 }

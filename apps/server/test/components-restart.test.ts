@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { addBundledComponents } from "@audit/testkit/bundled-components"
 import { makeTestDatabase, type TestDatabase } from "@audit/testkit/database"
 import { setupWorkspace } from "@audit/testkit/fixtures"
-import { mkdir, readdir, rm } from "node:fs/promises"
+import { mkdir, readdir, rm, stat, utimes } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { type RunningServer, startServer } from "../src/main.ts"
 import { buildProbe, client, freePort, signIn } from "./component-helpers.ts"
@@ -93,6 +93,31 @@ test("files changed in the cache are replaced from the stored package at the nex
   ).toBe(original)
   expect((await second.api.get("/api/components/probe/notes", second.cookie)).status).toBe(200)
   await stop()
+}, 60_000)
+
+test("a server that starts beside another on the same data folder takes nothing from under it", async () => {
+  const cache = join(db.config.dataDir, "components")
+  const first = await start()
+  const before = await stat(join(cache, probeSha))
+  // What a third one is unpacking right now, and what a crash left long ago.
+  const fresh = join(cache, "0000.now.tmp")
+  const old = join(cache, "0000.old.tmp")
+  await mkdir(fresh)
+  await mkdir(old)
+  await utimes(old, new Date(0), new Date(0))
+
+  const beside = running
+  const second = await start()
+  expect((await second.api.get("/api/components/probe/notes", second.cookie)).status).toBe(200)
+  expect((await first.api.get("/api/components/probe/notes", first.cookie)).status).toBe(200)
+  // The same folder, not another in its place: the first one's imports still find their files.
+  expect((await stat(join(cache, probeSha))).ino).toBe(before.ino)
+  const left = await readdir(cache)
+  expect(left).toContain("0000.now.tmp")
+  expect(left).not.toContain("0000.old.tmp")
+  await stop()
+  await beside?.stop()
+  await rm(fresh, { recursive: true })
 }, 60_000)
 
 test("safe mode loads nothing, and the list still works", async () => {

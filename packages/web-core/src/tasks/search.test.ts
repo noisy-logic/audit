@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { card, todo } from "../../test/board-fixtures.ts"
-import { dueWindow } from "@audit/domain/tasks/schema"
+import { dueWindow, todayIn } from "@audit/domain/tasks/schema"
 import { CLEARED_FILTERS, matchesTaskQuery, parseTaskSearch, withTaskSearch } from "./search.ts"
 
 describe("due date filters applied in the browser", () => {
@@ -31,12 +31,18 @@ describe("due date filters applied in the browser", () => {
 test("a due preset stays a preset in the address and saved views, and is read on the day used", () => {
   expect(parseTaskSearch({ due: "week" })).toEqual({ due: "week" })
   expect(withTaskSearch({ due: "week" }, CLEARED_FILTERS)).toEqual({})
-  expect(dueWindow("week", new Date("2026-12-26T15:00:00Z"))).toEqual({
+  expect(dueWindow("week", "2026-12-26")).toEqual({
     dueAfter: "2026-12-26",
     dueBefore: "2027-01-02",
   })
-  expect(dueWindow("week", new Date("2027-01-05T01:00:00Z"))).toEqual({
+  // 01:00 UTC on the 5th is still the 4th in Bahia: the week counts from the reader's today.
+  const late = new Date("2027-01-05T01:00:00Z")
+  expect(dueWindow("today", todayIn("America/Bahia", late))).toEqual({
+    dueAfter: "2027-01-04",
+    dueBefore: "2027-01-05",
+  })
+  expect(dueWindow("today", todayIn("Asia/Tokyo", late))).toEqual({
     dueAfter: "2027-01-05",
-    dueBefore: "2027-01-12",
+    dueBefore: "2027-01-06",
   })
 })

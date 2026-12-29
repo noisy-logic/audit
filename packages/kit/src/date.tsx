@@ -2,6 +2,7 @@ import CalendarDays from "lucide-solid/icons/calendar-days"
 import ChevronLeft from "lucide-solid/icons/chevron-left"
 import ChevronRight from "lucide-solid/icons/chevron-right"
 import Clock from "lucide-solid/icons/clock"
+import { todayIso } from "./today.ts"
 import {
   createEffect,
   createMemo,
@@ -81,11 +82,6 @@ const shiftMonths = (iso: string, months: number) => {
   const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()
   date.setUTCDate(Math.min(day, last))
   return isoOf(date)
-}
-/** Today where the reader is, as an ISO date. */
-const todayIso = () => {
-  const now = new Date()
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
 /** The ISO date, or null when the day does not exist in that month and year. */
@@ -185,8 +181,13 @@ const parseNamedDate = (text: string, locale: string | undefined, today: string)
 
 /** The order the locale writes day, month and year in numbers ("en-US": month, day, year). */
 const numericOrder = (locale?: string) =>
-  new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit" })
-    .formatToParts(new Date(2000, 0, 2))
+  new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "UTC",
+  })
+    .formatToParts(Date.UTC(2000, 0, 2))
     .filter((part) => part.type !== "literal")
     .map((part) => part.type)
 

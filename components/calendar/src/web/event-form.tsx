@@ -614,6 +614,7 @@ export const EventDialog = (props: {
         if (pending !== null) pending(null)
         else close()
       }}
+      keepsDraft
       size={asking() === null ? "lg" : "sm"}
       title={
         asking() !== null

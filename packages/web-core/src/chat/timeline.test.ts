@@ -1,8 +1,11 @@
-import { describe, expect, test } from "bun:test"
+import { beforeAll, describe, expect, test } from "bun:test"
 import type { Message } from "@audit/domain/chat/schema"
+import { i18n } from "../i18n.ts"
 import { buildRows, type Row } from "./timeline.ts"
 
-const labels = { today: "Today", yesterday: "Yesterday", locale: "en" }
+beforeAll(() => i18n.loadAndActivate({ locale: "en", messages: {} }))
+
+const labels = { today: "Today", yesterday: "Yesterday" }
 
 const message = (id: string, author: string, at: string, deleted = false): Message =>
   ({

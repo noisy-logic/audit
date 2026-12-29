@@ -231,6 +231,9 @@ export const Menu = (props: MenuProps) => {
           }}
           onEscapeKeyDown={closed.onEscapeKeyDown}
           onCloseAutoFocus={leaveMovedFocus}
+          // A top layer for the screen reader too: inside a dialog, which hides what is outside
+          // it, the entries would be there for the eye only.
+          data-kb-top-layer=""
           class={cx(
             popup,
             // Never wider than the room the screen leaves: long entries are cut, not off screen.
@@ -327,6 +330,9 @@ export const ContextMenu = (props: ContextMenuProps) => {
           }}
           onEscapeKeyDown={closed.onEscapeKeyDown}
           onCloseAutoFocus={leaveMovedFocus}
+          // A top layer for the screen reader too: inside a dialog, which hides what is outside
+          // it, the entries would be there for the eye only.
+          data-kb-top-layer=""
           aria-label={props.label}
           class={popup}
           onFocusIn={(event: FocusEvent) => {

@@ -198,6 +198,26 @@ test("a missing task says so at once, and a name in any case leads to the projec
   await expect(page).toHaveURL(new RegExp(`/p/${slug}/board$`))
 })
 
+test("titles entered faster than they are saved are all added, in order", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Quick list")
+  await page.route(`**/api/boards/${board.boardId}/tasks`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await route.continue()
+  })
+  await page.goto(`/p/${board.slug}/board`)
+  const todo = page.getByRole("region", { name: "To do", exact: true })
+  const add = page.getByRole("textbox", { name: "Add a task to To do", exact: true })
+  await add.focus()
+  const titles = ["Milk", "Bread", "Eggs"].map((name) => unique(name))
+  for (const title of titles) {
+    await page.keyboard.type(title)
+    await page.keyboard.press("Enter")
+  }
+  await expect(todo.locator("[data-card-title]")).toHaveText(titles)
+  await expect(add).toHaveValue("")
+  await expect(add).toBeFocused()
+})
+
 test("the cards are one tab stop: arrows move between cards and columns, Tab reaches a card's controls", async ({
   page,
 }) => {

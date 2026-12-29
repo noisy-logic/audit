@@ -62,7 +62,7 @@ jobs:
           tags: audit:release
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - run: bunx --bun playwright install --with-deps chromium
+      - run: bunx --bun playwright install --with-deps chromium webkit firefox
         working-directory: apps/web
       - run: bun run e2e
         env:

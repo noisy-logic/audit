@@ -33,7 +33,7 @@ import { callApi } from "@audit/web-core/api"
 import { moveManyMutation } from "@audit/web-core/board/mutations"
 import { displayTaskRef, shortTaskRef } from "@audit/domain/projects/refs"
 import { taskPageHref } from "@audit/web-core/entity-links"
-import { formatLongDay } from "@audit/web-core/format"
+import { formatLongDay } from "@audit/web-core/time"
 import { i18n } from "@audit/web-core/i18n"
 import { keys, sessionQuery, taskListQuery } from "@audit/web-core/queries"
 import { tagSuggestQuery } from "@audit/web-core/tags/queries"
@@ -246,7 +246,7 @@ export const TaskDetailView = (props: TaskDetailProps) => {
         <Description
           task={props.task}
           editable={editable()}
-          onSave={(description) => update.mutateAsync({ description })}
+          onSave={(description, from) => update.mutateAsync({ description, from })}
         />
         <Subtasks
           task={props.task}

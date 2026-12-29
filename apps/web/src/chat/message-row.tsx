@@ -13,17 +13,24 @@ import { Menu } from "@audit/kit/menu"
 import { cx, iconButton, iconSize } from "@audit/kit/recipes.ts"
 import { callApi } from "@audit/web-core/api"
 import { refusal } from "@audit/web-core/actions/run"
-import { formatMessageTime } from "@audit/web-core/chat/format-time"
+import { formatFullDateTime, formatTime } from "@audit/web-core/time"
 import { putMessage } from "@audit/web-core/chat/window"
-import { i18n } from "@audit/web-core/i18n"
+import {
+  joinDocs,
+  sameDoc,
+  saveText,
+  TextConflict,
+  type TextBase,
+} from "@audit/web-core/text-conflict"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import CornerDownRight from "lucide-solid/icons/corner-down-right"
 import Ellipsis from "lucide-solid/icons/ellipsis"
 import Pin from "lucide-solid/icons/pin"
 import SmilePlus from "lucide-solid/icons/face-slightly-smiling-plus"
-import { createSignal, For, Show } from "solid-js"
+import { createComputed, createSignal, For, Show, untrack } from "solid-js"
 import { Composer, RichTextView } from "../editor/index.ts"
+import { type ConflictChoice, TextConflictDialog } from "../lib/text-conflict-dialog.tsx"
 
 /** The reactions offered first; any other arrives with the message from someone else. */
 export const QUICK_REACTIONS = ["👍", "❤️", "😄", "🎉", "👀", "✅", "🙏", "🔥"] as const
@@ -32,7 +39,6 @@ export interface MessageRowProps {
   readonly message: Message
   /** Continues the previous message's group: no avatar or name line. */
   readonly compact: boolean
-  readonly timeZone: string | undefined
   /** Read only: no actions, no reactions to give (an administrator's look, a deleted root). */
   readonly readOnly?: boolean
   readonly highlighted?: boolean
@@ -75,17 +81,72 @@ export const MessageRow = (props: MessageRowProps) => {
   // The actions are hidden until the row is hovered or holds focus: their icons are drawn then.
   const [shown, setShown] = createSignal(false)
   const time = (style: "short" | "full") =>
-    formatMessageTime(props.message.createdAt, i18n.locale, style, props.timeZone)
+    style === "short"
+      ? formatTime(props.message.createdAt)
+      : formatFullDateTime(props.message.createdAt)
   const deleted = () => props.message.deletedAt !== null
+  // What the editing started from: an edit made meanwhile in another window is offered beside it.
+  let from: TextBase<RichDoc> | undefined
+  createComputed(() => {
+    if (!props.editing) from = undefined
+    else from ??= untrack(() => ({ value: props.message.body, version: props.message.version }))
+  })
+  const [conflict, setConflict] = createSignal<{
+    readonly theirs: RichDoc
+    readonly mine: RichDoc
+    readonly choose: (choice: ConflictChoice | null) => void
+  }>()
+  const send = (doc: RichDoc, base: TextBase<RichDoc>): Promise<Message | undefined> =>
+    saveText({
+      base,
+      mine: doc,
+      same: sameDoc,
+      send: (body, version) =>
+        callApi((api) =>
+          api.chat.editMessage({
+            params: { messageId: props.message.id as MessageId },
+            payload: version === undefined ? { body } : { body, version },
+          }),
+        ),
+      latest: async () => {
+        // The message as the server has it: its thread holds it (a root, or a recent reply); else
+        // the copy realtime keeps up to date here.
+        const root = (props.message.threadRootId ?? props.message.id) as MessageId
+        const thread = await callApi((api) =>
+          api.chat.thread({ params: { messageId: root }, query: {} }),
+        )
+        const latest =
+          [thread.root, ...thread.replies.messages].find((one) => one.id === props.message.id) ??
+          props.message
+        return { value: latest.body, version: latest.version }
+      },
+    })
   const save = async (doc: RichDoc) => {
-    const saved = await callApi((api) =>
-      api.chat.editMessage({
-        params: { messageId: props.message.id as MessageId },
-        payload: { body: doc, version: props.message.version },
-      }),
-    )
-    putMessage(saved)
-    props.onEditEnd?.()
+    let base = from ?? { value: props.message.body, version: props.message.version }
+    let mine = doc
+    for (;;) {
+      try {
+        const saved = await send(mine, base)
+        if (saved !== undefined) putMessage(saved)
+        props.onEditEnd?.()
+        return
+      } catch (error) {
+        if (!(error instanceof TextConflict)) throw error
+        const theirs = error.theirs as RichDoc
+        const { promise, resolve } = Promise.withResolvers<ConflictChoice | null>()
+        setConflict({ theirs, mine, choose: resolve })
+        const choice = await promise
+        setConflict(undefined)
+        // Closed without a choice: the text stays in the box.
+        if (choice === null) throw error
+        if (choice === "theirs") {
+          props.onEditEnd?.()
+          return
+        }
+        base = { value: theirs, version: error.version }
+        if (choice === "both") mine = joinDocs(theirs, mine)
+      }
+    }
   }
   return (
     <article
@@ -180,6 +241,15 @@ export const MessageRow = (props: MessageRowProps) => {
             />
             <p class="px-3 pb-1.5 text-xs text-fg-subtle">{t`Enter saves · Escape cancels`}</p>
           </div>
+          <TextConflictDialog
+            open={conflict() !== undefined}
+            theirs={
+              <Show when={conflict()}>{(found) => <RichTextView doc={found().theirs} />}</Show>
+            }
+            mine={<Show when={conflict()}>{(found) => <RichTextView doc={found().mine} />}</Show>}
+            onChoose={(choice) => conflict()?.choose(choice)}
+            onClose={() => conflict()?.choose(null)}
+          />
         </Show>
         <Show when={props.message.reactions.length > 0 && !deleted()}>
           <ul class="mt-1 flex flex-wrap gap-1" aria-label={t`Reactions`}>
@@ -217,9 +287,7 @@ export const MessageRow = (props: MessageRowProps) => {
             {props.message.replyCount === 1 ? t`1 reply` : t`${props.message.replyCount} replies`}
             <Show when={props.message.lastReplyAt}>
               {(at) => (
-                <span class="font-normal text-fg-subtle">
-                  {t`Last reply ${formatMessageTime(at(), i18n.locale, "short", props.timeZone)}`}
-                </span>
+                <span class="font-normal text-fg-subtle">{t`Last reply ${formatTime(at())}`}</span>
               )}
             </Show>
           </button>

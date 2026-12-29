@@ -8,6 +8,7 @@ import type { SearchQuery } from "@audit/domain/search/schema"
 import { callApi } from "./api.ts"
 import { infiniteQueryOptions, queryOptions } from "./query.ts"
 import { searchKeys } from "./search.ts"
+import { addDays, dayStart, today } from "./time.ts"
 
 /** Hits per page of the search page. */
 export const SEARCH_PAGE_SIZE = 20
@@ -71,20 +72,16 @@ export const validateSearchAddress = (search: Record<string, unknown>): SearchAd
   }
 }
 
-/** Midnight at the start of the local day `days` before `now`. */
-const daysBefore = (now: Date, days: number) =>
-  new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1)
+/** Midnight in the person's zone at the start of the day `days` before `now`, today counted. */
+const daysBefore = (now: Date, days: number) => dayStart(addDays(today(now), 1 - days))
 
-/** A local ISO day's start, or the start of the day after it (`end`). */
-const localDay = (iso: string, end: boolean) => {
-  const [year = 0, month = 1, day = 1] = iso.split("-").map(Number)
-  return new Date(year, month - 1, day + (end ? 1 : 0))
-}
+/** A day's start in the person's zone, or the start of the day after it (`end`). */
+const localDay = (day: string, end: boolean) => dayStart(end ? addDays(day, 1) : day)
 
 /**
  * What the server is asked for this address, without the page: `types` defaults to `searchable`,
  * the types the interface has a page for, so the limit is not spent on hits nobody can open. A
- * time counts whole days in the reader's own time zone, today included.
+ * time counts whole days in the person's profile time zone, today included.
  */
 export const searchQueryOf = (
   address: SearchAddress,

@@ -21,3 +21,10 @@ component shows only while the component is available to you.
 
 In a workspace with nothing in it yet, home offers three first steps instead: create a project,
 invite your team and fill in your profile. Steps you are not allowed to take are left out.
+
+## Time zone
+
+Every time and every "today" in the app follows the time zone in your profile (Settings → Profile).
+A new account takes the browser's time zone. When this device is in another time zone, a line under
+the top bar says so once, with two choices: use the device's time zone, or keep your profile's. The
+answer is remembered on this device.

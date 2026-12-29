@@ -112,15 +112,34 @@ export type DuePreset = typeof DuePreset.Type
 const utcDay = (date: Date) => date.toISOString().slice(0, 10)
 
 /**
- * The due-date bounds of a preset on the UTC day of `now`, as `dueAfter` (inclusive) and
- * `dueBefore` (exclusive) days. `none` has no bounds: it asks for tasks without a due date.
+ * Today (`YYYY-MM-DD`) for someone in `timeZone` (their profile's): a due date is the same day
+ * for everyone, but whether it is today, late or near depends on where the reader is. An unknown
+ * zone counts as UTC.
+ */
+export const todayIn = (timeZone: string, now: Date = new Date()): string => {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now)
+  } catch {
+    return utcDay(now)
+  }
+}
+
+/**
+ * The due-date bounds of a preset counted from `today` (`YYYY-MM-DD`, the reader's), as
+ * `dueAfter` (inclusive) and `dueBefore` (exclusive) days. `none` has no bounds: it asks for
+ * tasks without a due date.
  */
 export const dueWindow = (
   preset: DuePreset,
-  now: Date = new Date(),
+  today: string,
 ): { readonly dueAfter?: string; readonly dueBefore?: string } => {
-  const today = Date.parse(`${utcDay(now)}T00:00:00Z`)
-  const day = (offset: number) => utcDay(new Date(today + offset * 86_400_000))
+  const start = Date.parse(`${today}T00:00:00Z`)
+  const day = (offset: number) => utcDay(new Date(start + offset * 86_400_000))
   switch (preset) {
     case "overdue":
       return { dueBefore: day(0) }

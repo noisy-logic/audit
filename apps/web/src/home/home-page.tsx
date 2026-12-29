@@ -1,3 +1,4 @@
+import { formatDay, hourOf, today as todayIn } from "@audit/web-core/time"
 import type { Me } from "@audit/domain/identity/schema"
 import type { SearchHit } from "@audit/domain/search/schema"
 import type { Icon } from "@audit/kit/button"
@@ -14,7 +15,6 @@ import {
   unreadByProject,
   waitingForYou,
 } from "@audit/web-core/home"
-import { i18n } from "@audit/web-core/i18n"
 import { inboxHref } from "@audit/web-core/inbox"
 import { setNotificationsRead } from "@audit/web-core/inbox-actions"
 import { membersQuery, notificationsQuery, projectsQuery } from "@audit/web-core/queries"
@@ -94,7 +94,7 @@ export const HomePage = (props: { me: () => Me }) => {
     (inbox.data ?? []).length === 0
 
   const greeting = () => {
-    const hour = new Date().getHours()
+    const hour = hourOf(new Date())
     // The first name: a greeting, not a form. A long full name would take the page's top.
     const name = props.me().displayName.trim().split(/\s+/)[0] ?? ""
     return hour < 12
@@ -103,10 +103,7 @@ export const HomePage = (props: { me: () => Me }) => {
         ? t`Good afternoon, ${name}`
         : t`Good evening, ${name}`
   }
-  const today = () =>
-    new Intl.DateTimeFormat(i18n.locale, { weekday: "long", day: "numeric", month: "long" }).format(
-      new Date(),
-    )
+  const today = () => formatDay(todayIn(), { weekday: "long", day: "numeric", month: "long" })
 
   return (
     <div class={cx(page.frame, page.directory, "flex flex-col gap-8")}>

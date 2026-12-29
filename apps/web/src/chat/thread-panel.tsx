@@ -45,7 +45,6 @@ const readWidth = () => {
 export interface ThreadPanelProps {
   readonly channel: ChannelSummary
   readonly rootId: MessageId
-  readonly timeZone: string | undefined
   readonly phone: boolean
   readonly canWrite: boolean
   readonly onClose: () => void
@@ -285,7 +284,6 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
                       <MessageRow
                         message={view().root}
                         compact={false}
-                        timeZone={props.timeZone}
                         inThread
                         readOnly={!props.canWrite}
                         onMore={(button, fromKeyboard) =>
@@ -323,7 +321,6 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
                           <MessageRow
                             message={message}
                             compact={compact()}
-                            timeZone={props.timeZone}
                             inThread
                             readOnly={!props.canWrite}
                             editing={props.editingId === message.id}

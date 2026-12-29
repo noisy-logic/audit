@@ -1,19 +1,18 @@
 /** On a daily note, under its title: the person's tasks due that day, as in v2.1.0. */
-import { clockVars } from "@audit/editor/template-vars"
 import { taskName, taskPageHref } from "@audit/web-core/entity-links"
 import { myTasksViewQuery } from "@audit/web-core/tasks/mine"
+import { dueDay } from "@audit/web-core/time"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import { createMemo, For, Show } from "solid-js"
 
-export const DailyNotePanel = (props: { date: string; timezone: string }) => {
+export const DailyNotePanel = (props: { date: string }) => {
   const tasks = useQuery(() => myTasksViewQuery({}))
   const due = createMemo(() =>
     (tasks.data?.categories ?? [])
       .flatMap((category) => category.tasks)
-      .filter(
-        (task) => task.dueAt !== null && clockVars(task.dueAt, props.timezone).date === props.date,
-      ),
+      // A due date is a day, the same for everyone: no time zone moves it.
+      .filter((task) => task.dueAt !== null && dueDay(task.dueAt) === props.date),
   )
   return (
     <section aria-label={t`This day`} class="mb-4 border-s border-hairline ps-3 text-sm">

@@ -110,6 +110,9 @@ let live: LiveHandle | null = null
 
 // --- Connection loop --------------------------------------------------------
 
+/** How long before a page follows its scope its data may have been read: it loads, then draws. */
+const READ_AHEAD_MS = 10_000
+
 export interface Resume {
   readonly connectionId: string
   readonly lastSeq: number
@@ -228,6 +231,32 @@ export const startRealtime = (
   // early would otherwise give the next one a position to resume from and skip the resync.
   let mustResync = false
 
+  // The scopes of the last connection, and where the answers of the last moments stood: a page
+  // reads its data first and follows its scope once drawn, so a scope that is new is replayed from
+  // the oldest answer it may have been read with. The connection before it covered those answers
+  // for its own scopes only.
+  let followed: ReadonlySet<string> = new Set()
+  let reads: ReadonlyArray<{ readonly at: number; readonly position: Position }> = []
+  const noteRead = (position: Position) => {
+    const at = Date.now()
+    reads = [...reads.filter((read) => at - read.at < READ_AHEAD_MS), { at, position }]
+  }
+  const oldestRead = (scopes: ReadonlyArray<string>): Position | undefined => {
+    const oldest = takeOldestPosition()
+    if (oldest !== undefined) noteRead(oldest)
+    const gained = scopes.some((scope) => !followed.has(scope))
+    followed = new Set(scopes)
+    if (!gained) return oldest
+    const start = oldest?.connectionId ?? resume?.connectionId
+    const from = Date.now() - READ_AHEAD_MS
+    return reads
+      .filter((read) => read.at > from && read.position.connectionId === start)
+      .reduce<Position | undefined>(
+        (low, { position }) => (low === undefined || position.seq < low.seq ? position : low),
+        oldest,
+      )
+  }
+
   const requestRestart = () => {
     restartRequested = true
     restart?.abort()
@@ -238,6 +267,7 @@ export const startRealtime = (
   // socket opened, answered after) may lack events in between: reconnect from it.
   let covered: Resume | undefined
   const unsubscribePositions = onPosition((position) => {
+    noteRead(position)
     if (
       covered !== undefined &&
       position.connectionId === covered.connectionId &&
@@ -269,7 +299,7 @@ export const startRealtime = (
         if (controller.signal.aborted) break
       }
       const scopes = [WORKSPACE_SCOPE, ...subscriptions.list()]
-      const next = resumeFrom(resume, takeOldestPosition())
+      const next = resumeFrom(resume, oldestRead(scopes))
       if (next === undefined && resume !== undefined) mustResync = true
       resume = mustResync ? undefined : next
       covered = resume
