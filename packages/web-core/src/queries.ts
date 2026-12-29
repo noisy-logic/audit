@@ -339,11 +339,15 @@ export const notificationsQuery = (archived: boolean) =>
     staleTime: LOADED_STALE_TIME,
   })
 
-/** The Inbox badge: a count, not the list. Realtime invalidates it with the notifications prefix. */
+/**
+ * The Inbox badge: a count, not the list. Realtime invalidates it with the notifications prefix,
+ * so a row that shows it again (the sidebar, the phone's bar) does not ask for it again.
+ */
 export const notificationUnreadCountQuery = queryOptions({
   queryKey: keys.notificationUnreadCount,
   queryFn: () => callApi((api) => api.notifications.unreadCount()),
   select: (data) => data.unread,
+  staleTime: LOADED_STALE_TIME,
 })
 
 export const notificationSettingsQuery = queryOptions({

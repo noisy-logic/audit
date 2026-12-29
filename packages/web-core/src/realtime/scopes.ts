@@ -2,20 +2,25 @@ import type { EntityRef } from "@audit/domain/docs/schema"
 import { itemRouteOf } from "../entity-links.ts"
 
 /**
- * Ref-counted set of scopes. Views register the scopes they display; any change restarts the
- * realtime connection with the new set (resuming from the last sequence).
+ * Ref-counted set of scopes. Views register the scopes they display; a change of the set is made
+ * on the realtime connection (resuming from the last sequence). A scope a second view adds, or one
+ * view of two releases, changes nothing and tells nobody.
  */
 export class ScopeRegistry {
   private readonly counts = new Map<string, number>()
   private readonly listeners = new Set<() => void>()
 
   add(scope: string): () => void {
-    this.counts.set(scope, (this.counts.get(scope) ?? 0) + 1)
-    this.emit()
+    const count = this.counts.get(scope) ?? 0
+    this.counts.set(scope, count + 1)
+    if (count === 0) this.emit()
     return () => {
       const next = (this.counts.get(scope) ?? 1) - 1
-      if (next <= 0) this.counts.delete(scope)
-      else this.counts.set(scope, next)
+      if (next > 0) {
+        this.counts.set(scope, next)
+        return
+      }
+      this.counts.delete(scope)
       this.emit()
     }
   }

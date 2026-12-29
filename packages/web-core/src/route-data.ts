@@ -29,6 +29,7 @@ import { docQuery, docTextQuery, docTreeQuery } from "./docs/queries.ts"
 import { quickFindQuery } from "./search.ts"
 import { componentSearchQuery, searchPagesQuery } from "./search-page.ts"
 import {
+  LIST_PAGE,
   type ListSort,
   type MyTasksSearch,
   myTasksFilterOf,
@@ -182,28 +183,50 @@ export const loadMyTasks = async (
   ])
 }
 
-/** The task list of the project at `address`, with what its filters and saved views offer. */
-export const loadTaskList = async (
+/**
+ * The task list of the project at `address`, with what its filters and saved views offer. As for
+ * the board, the first time a project's list is read on this page its first page, labels and saved
+ * filters come in one answer by address, which the boot script can ask for before the app runs;
+ * after that each is read by its id.
+ */
+export const loadTaskList = (
   queryClient: QueryClient,
   address: string,
   filters: ListTasksQuery,
   order: ListSort,
 ): Promise<void> => {
-  const projects = await queryClient
-    .ensureQueryData({ ...projectsQuery, retry: false })
-    .catch(() => [])
-  const project = projects.find((candidate) => candidate.slug === readSlug(address))
-  return settled([
-    ...(project === undefined
-      ? []
-      : [
+  const project = queryClient
+    .getQueryData(projectsQuery.queryKey)
+    ?.find((candidate) => candidate.slug === readSlug(address))
+  const own =
+    project !== undefined && queryClient.getQueryState(keys.labels(project.id)) !== undefined
+      ? [
           queryClient.ensureInfiniteQueryData({
             ...projectTaskListQuery(project.id, filters, order),
             retry: false,
           }),
           queryClient.ensureQueryData({ ...labelsQuery(project.id), retry: false }),
           queryClient.ensureQueryData({ ...savedFiltersQuery(project.id), retry: false }),
-        ]),
+        ]
+      : [
+          callApi((api) =>
+            api.tasks.listPage({
+              params: { address },
+              query: { ...filters, sort: order.sort, sortDir: order.dir, limit: LIST_PAGE },
+            }),
+          ).then((page) => {
+            queryClient.setQueryData(
+              projectTaskListQuery(page.projectId, filters, order).queryKey,
+              { pages: [page.page], pageParams: [null] },
+            )
+            queryClient.setQueryData(keys.labels(page.projectId), page.labels)
+            queryClient.setQueryData(keys.savedFilters(page.projectId), page.savedFilters)
+          }),
+        ]
+  return settled([
+    ...own,
+    // The project scope the list renders in.
+    queryClient.ensureQueryData({ ...projectsQuery, retry: false }),
     queryClient.ensureQueryData({ ...membersQuery, retry: false }),
   ])
 }

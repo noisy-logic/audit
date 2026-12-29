@@ -30,7 +30,7 @@ import {
   UserId,
 } from "@audit/domain/ids"
 import { policyRequiresTwoFactor } from "@audit/domain/identity/schema"
-import { parseTaskRef } from "@audit/domain/projects/refs"
+import { parseTaskRef, taskRef } from "@audit/domain/projects/refs"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { isPrivileged } from "@audit/domain/permissions"
 import { Effect, Schema } from "effect"
@@ -56,7 +56,8 @@ import { projectSummaries } from "../projects/read.ts"
 import { projectAt } from "../projects/slugs.ts"
 import { maskRichText, maskRichTexts } from "../references.ts"
 import { markdownDoc, storedRichDoc } from "../rich-text.ts"
-import { taskRows, toCards } from "../tasks/cards.ts"
+import { taskRows } from "../tasks/cards.ts"
+import { TaskReads, type TaskRow } from "../tasks/ports.ts"
 import { createComment, createTask, linkTask, moveTask, updateTask } from "../tasks/commands.ts"
 import { taskByNumber, taskDetail } from "../tasks/queries.ts"
 import { record } from "../trail.ts"
@@ -221,6 +222,26 @@ export const getTask = (taskId: string) =>
     return detail === null ? null : taskSummary(detail)
   })
 
+/**
+ * `taskSummary` of task rows: their assignees are the one thing a row lacks, so a component's list
+ * of tasks costs one read more, not a card's counts and access checks.
+ */
+const summariesOf = (rows: ReadonlyArray<TaskRow>) =>
+  Effect.gen(function* () {
+    if (rows.length === 0) return []
+    const assignees = Map.groupBy(
+      yield* (yield* TaskReads).listAssigneesOf(rows.map((row) => row.id)),
+      (row) => row.taskId,
+    )
+    return rows.map((row) =>
+      taskSummary({
+        ...row,
+        ref: row.projectSlug === null ? null : taskRef(row.projectSlug, row.number),
+        assignees: (assignees.get(row.id) ?? []).map((item) => item.userId),
+      }),
+    )
+  })
+
 /** The widest window `dueTasksFor` reads: a year and a day. */
 const DUE_WINDOW_MS = 367 * 24 * 60 * 60 * 1000
 
@@ -242,14 +263,13 @@ export const dueTasksFor = (input: {
       return yield* invalid("the window may span at most a year", "to")
     }
     if (projectId !== undefined && !Schema.is(ProjectId)(projectId)) return []
-    const cards = yield* toCards(
+    return yield* summariesOf(
       yield* taskRows({
         dueFrom: from,
         dueTo: to,
         ...(projectId === undefined ? {} : { projectId }),
       }),
     )
-    return cards.map(taskSummary)
   })
 
 /** The most tasks one `tasksFor` call answers. */
@@ -290,20 +310,19 @@ export const tasksFor = (query: {
     ) {
       return []
     }
-    const cards = yield* toCards(
-      yield* taskRows({
-        ...(query.assignee === undefined ? {} : { assigneeId: query.assignee as UserId }),
-        ...(query.open === true ? { open: true as const } : {}),
-        ...(query.projectId === undefined ? {} : { projectId: query.projectId as ProjectId }),
-        ...(query.boardId === undefined ? {} : { boardId: query.boardId as BoardId }),
-        ...(query.updatedFrom === undefined ? {} : { updatedFrom: query.updatedFrom }),
-        ...(query.updatedTo === undefined ? {} : { updatedTo: query.updatedTo }),
-      }),
+    const rows = yield* taskRows({
+      ...(query.assignee === undefined ? {} : { assigneeId: query.assignee as UserId }),
+      ...(query.open === true ? { open: true as const } : {}),
+      ...(query.projectId === undefined ? {} : { projectId: query.projectId as ProjectId }),
+      ...(query.boardId === undefined ? {} : { boardId: query.boardId as BoardId }),
+      ...(query.updatedFrom === undefined ? {} : { updatedFrom: query.updatedFrom }),
+      ...(query.updatedTo === undefined ? {} : { updatedTo: query.updatedTo }),
+    })
+    return yield* summariesOf(
+      rows
+        .toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? -1 : 1))
+        .slice(0, limit),
     )
-    return cards
-      .toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? -1 : 1))
-      .slice(0, limit)
-      .map(taskSummary)
   })
 
 /**

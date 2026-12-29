@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
 import {
+  circularChunks,
   lazyLibrariesInShell,
   measureCatalogs,
   measurePages,
@@ -147,6 +148,26 @@ test("a page weighs all scripts it runs before it shows, not what it loads later
     expect(weights[0]?.gzipBytes).toBe(
       size("index-a", "vendor-b", "_app-f", "menu-m", "_app.board-x", "editor-e"),
     )
+  } finally {
+    await rm(dist, { recursive: true, force: true })
+  }
+})
+
+test("files that import each other in a circle are named, whatever loads later", async () => {
+  const dist = await mkdtemp(join(tmpdir(), "audit-bundle-"))
+  try {
+    await mkdir(join(dist, "assets"))
+    const files: Record<string, string> = {
+      "page.js": `import{a}from"./a.js";a`,
+      "a.js": `import{b}from"./b.js";import"./own.js";export const a=b`,
+      "b.js": `import"./c.js";export const b=1`,
+      "c.js": `import{a}from"./a.js";export const c=()=>a`,
+      // A dynamic import back is no circle: it runs later.
+      "own.js": `export const open=()=>import("./page.js")`,
+    }
+    for (const [name, text] of Object.entries(files))
+      await Bun.write(join(dist, "assets", name), text)
+    expect(await circularChunks(dist)).toEqual([["a.js", "b.js", "c.js"]])
   } finally {
     await rm(dist, { recursive: true, force: true })
   }

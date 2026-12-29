@@ -21,7 +21,16 @@ import FileClock from "lucide-solid/icons/file-clock"
 import Link from "lucide-solid/icons/link"
 import ListTree from "lucide-solid/icons/list-tree"
 import MessageSquare from "lucide-solid/icons/message-square"
-import { createMemo, createUniqueId, For, Show, Suspense, type Accessor, type JSX } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createUniqueId,
+  For,
+  Show,
+  Suspense,
+  type Accessor,
+  type JSX,
+} from "solid-js"
 import { ComponentSideView } from "../components/places.tsx"
 import { BacklinkList } from "../editor/backlinks.tsx"
 import { fromStore } from "../lib/reactive.ts"
@@ -316,6 +325,14 @@ export const SidePane = (props: SidePaneProps) => {
       {(docId) => {
         // A doc this person cannot open has nothing to list: its views would only fail.
         const doc = useQuery(() => docQuery(docId))
+        // The mentions view's two lists are asked for together, as the pane opens, not each as
+        // its part draws.
+        const queryClient = useQueryClient()
+        createEffect(() => {
+          if (value() !== "backlinks" || !doc.isSuccess) return
+          void queryClient.prefetchQuery(backlinksQuery(docId as EntityId))
+          void queryClient.prefetchQuery(unlinkedQuery(docId))
+        })
         return (
           <Show
             when={!doc.isError}

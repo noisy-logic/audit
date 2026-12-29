@@ -1,5 +1,7 @@
 import { CurrentActor } from "@audit/domain/actor"
-import type { BoardId, ColumnId, ProjectId, TaskId } from "@audit/domain/ids"
+import type { BoardId, ColumnId, ProjectId, TaskId, UserId } from "@audit/domain/ids"
+import { minimumRole } from "@audit/domain/permissions"
+import { roleAtLeast } from "@audit/domain/roles"
 import {
   type BoardColumnQuery,
   type BoardViewQuery,
@@ -23,15 +25,20 @@ import { Authz } from "../authz.ts"
 import { currentUser } from "../current-user.ts"
 import { readReasons } from "../notifications/links.ts"
 import { maskRichFields, maskRichText } from "../references.ts"
-import { NotFound, ValidationError } from "@audit/domain/errors"
+import { Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import { projectLabels } from "../projects/queries.ts"
-import { projectSummary } from "../projects/read.ts"
+import { defaultBoardId } from "../projects/read.ts"
 import { projectAt } from "../projects/slugs.ts"
 import { taskRef } from "@audit/domain/projects/refs"
 import { ColumnCategory } from "@audit/domain/projects/schema"
 import { describeActivity } from "./activity.ts"
-import { filterConditions, taskRows, toCards } from "./cards.ts"
-import { type TaskPageKey, TaskReads, type TaskSortField as SortField } from "./ports.ts"
+import { cardsAndRoles, filterConditions, taskRows, toCards } from "./cards.ts"
+import {
+  type TaskPageKey,
+  TaskReads,
+  type TaskRow,
+  type TaskSortField as SortField,
+} from "./ports.ts"
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -399,23 +406,64 @@ export const myTaskState = (taskId: TaskId, filter: MyTasksFilter) =>
  */
 export const taskDetail = (taskId: TaskId) =>
   Effect.gen(function* () {
-    const reads = yield* TaskReads
-    const authz = yield* Authz
-    yield* authz.requireOn("task.read", taskId)
-    const me = yield* currentUser("task.read")
     const [row] = yield* taskRows({ id: taskId })
     if (!row) return yield* new NotFound({ entity: "task", id: taskId })
-    const [card] = yield* toCards([row])
-    if (!card) return yield* new NotFound({ entity: "task", id: taskId })
+    return yield* detailOf(row)
+  })
 
-    const watcherIds = yield* reads.listWatchers(taskId)
-    const description = yield* maskRichText(yield* reads.findDescription(taskId))
+/**
+ * The detail of a task the caller sees (`taskRows` checked it): its role on the task, read with its
+ * card, is the one access check, and every part is read at once.
+ */
+const detailOf = (row: TaskRow) =>
+  Effect.gen(function* () {
+    const reads = yield* TaskReads
+    const me = yield* currentUser("task.read")
+    const taskId = row.id
+    const { card, watcherIds, description, relations, comments, activity } = yield* Effect.all(
+      {
+        card: cardsAndRoles([row]),
+        watcherIds: reads.listWatchers(taskId),
+        description: Effect.flatMap(reads.findDescription(taskId), maskRichText),
+        relations: relationsOf(taskId),
+        comments: Effect.flatMap(reads.listComments(taskId), (found) =>
+          maskRichFields(found, ["body", "anchor"]),
+        ),
+        activity: activityOf(me, row),
+      },
+      { concurrency: "unbounded" },
+    )
+    const myRole = card.roles.get(taskId)
+    const [cardOf] = card.cards
+    if (myRole === undefined || !cardOf) return yield* new NotFound({ entity: "task", id: taskId })
+    if (!roleAtLeast(myRole, minimumRole("task.read"))) {
+      return yield* new Forbidden({
+        action: "task.read",
+        message: `task.read needs the ${minimumRole("task.read")} role`,
+      })
+    }
+    const detail: TaskDetail = {
+      ...cardOf,
+      description,
+      creatorId: row.creatorId,
+      watching: watcherIds.includes(me),
+      watchers: [...watcherIds],
+      relations,
+      comments: [...comments],
+      activity: [...activity],
+      myRole,
+    }
+    return detail
+  })
 
-    const targets = yield* reads.listRelations(taskId)
-    const visibleTargets =
-      targets.length === 0
-        ? []
-        : yield* taskRows({ ids: targets.map((target) => target.targetId as TaskId) })
+/** The task's relations to tasks the caller may see. */
+const relationsOf = (taskId: TaskId) =>
+  Effect.gen(function* () {
+    const targets = yield* (yield* TaskReads).listRelations(taskId)
+    if (targets.length === 0) return []
+    const visibleTargets = yield* taskRows({
+      ids: targets.map((target) => target.targetId as TaskId),
+    })
     const byId = new Map(visibleTargets.map((other) => [other.id as string, other]))
     const relations: Array<Relation> = []
     for (const target of targets) {
@@ -431,15 +479,24 @@ export const taskDetail = (taskId: TaskId) =>
         title: other.title,
       })
     }
+    return relations
+  })
 
-    const comments = yield* maskRichFields(yield* reads.listComments(taskId), ["body", "anchor"])
-    const entries = yield* reads.listActivity(taskId, 50)
-    const reasons = yield* readReasons(
-      me,
-      entries.map((entry) => entry.reason),
+/** The task's last 50 activity entries, each with its reason and changes in the caller's words. */
+const activityOf = (me: UserId, row: TaskRow) =>
+  Effect.gen(function* () {
+    const entries = yield* (yield* TaskReads).listActivity(row.id, 50)
+    const [reasons, changes] = yield* Effect.all(
+      [
+        readReasons(
+          me,
+          entries.map((entry) => entry.reason),
+        ),
+        describeActivity(entries, row),
+      ],
+      { concurrency: "unbounded" },
     )
-    const changes = yield* describeActivity(entries, row)
-    const activity = entries.map(({ reason: _stored, details: _details, ...entry }, at) => {
+    return entries.map(({ reason: _stored, details: _details, ...entry }, at) => {
       const reason = reasons[at]
       const changed = changes[at] ?? []
       return {
@@ -448,28 +505,13 @@ export const taskDetail = (taskId: TaskId) =>
         ...(changed.length === 0 ? {} : { changes: changed }),
       }
     })
-
-    const myRole = (yield* authz.roleOn(me, taskId)) ?? "viewer"
-
-    const detail: TaskDetail = {
-      ...card,
-      description,
-      creatorId: row.creatorId,
-      watching: watcherIds.includes(me),
-      watchers: [...watcherIds],
-      relations,
-      comments: [...comments],
-      activity: [...activity],
-      myRole,
-    }
-    return detail
   })
 
 export const taskByNumber = (projectId: ProjectId, number: number) =>
   Effect.gen(function* () {
     const [row] = yield* taskRows({ projectId, number })
     if (!row) return yield* new NotFound({ entity: "task", id: `${number}` })
-    return yield* taskDetail(row.id)
+    return yield* detailOf(row)
   })
 
 export const subtasksOf = (taskId: TaskId) =>
@@ -481,13 +523,21 @@ export const subtasksOf = (taskId: TaskId) =>
 
 /**
  * A task's page by its address (`engineering`, `#34`): the task and its subtasks in one answer, so
- * the page's boot script can ask for it before the app knows the project's id.
+ * the page's boot script can ask for it before the app knows the project's id. The task's row is
+ * read once, and its subtasks beside its detail: `taskRows` shows only what the caller may see.
  */
 export const taskPage = (address: string, number: number) =>
   Effect.gen(function* () {
     const found = yield* projectAt(address)
-    const task = yield* taskByNumber(found.projectId, number)
-    return { task, subtasks: yield* subtasksOf(task.id) }
+    const [row] = yield* taskRows({ projectId: found.projectId, number })
+    if (!row) return yield* new NotFound({ entity: "task", id: `${number}` })
+    return yield* Effect.all(
+      {
+        task: detailOf(row),
+        subtasks: Effect.flatMap(taskRows({ parentId: row.id }), toCards),
+      },
+      { concurrency: "unbounded" },
+    )
   })
 
 export const savedFiltersOf = (projectId: ProjectId) =>
@@ -517,13 +567,33 @@ export const savedFiltersOf = (projectId: ProjectId) =>
 export const boardPage = (address: string, query: BoardViewQuery) =>
   Effect.gen(function* () {
     const found = yield* projectAt(address)
-    const project = yield* projectSummary(found.projectId)
-    return {
-      projectId: project.id,
-      slug: found.slug,
-      view:
-        project.defaultBoardId === null ? null : yield* boardView(project.defaultBoardId, query),
-      labels: yield* projectLabels(project.id),
-      savedFilters: yield* savedFiltersOf(project.id),
-    }
+    const { view, labels, savedFilters } = yield* Effect.all(
+      {
+        view: Effect.flatMap(defaultBoardId(found.projectId), (boardId) =>
+          boardId === null ? Effect.succeed(null) : boardView(boardId, query),
+        ),
+        labels: projectLabels(found.projectId),
+        savedFilters: savedFiltersOf(found.projectId),
+      },
+      { concurrency: "unbounded" },
+    )
+    return { projectId: found.projectId, slug: found.slug, view, labels, savedFilters }
+  })
+
+/**
+ * The task list page of the project at this address, as `boardPage` is for the board: its first
+ * page of tasks under `query`, its labels and the caller's saved filters, read together.
+ */
+export const listPage = (address: string, query: ListTasksPageQuery) =>
+  Effect.gen(function* () {
+    const found = yield* projectAt(address)
+    const { page, labels, savedFilters } = yield* Effect.all(
+      {
+        page: listTasks(found.projectId, query),
+        labels: projectLabels(found.projectId),
+        savedFilters: savedFiltersOf(found.projectId),
+      },
+      { concurrency: "unbounded" },
+    )
+    return { projectId: found.projectId, slug: found.slug, page, labels, savedFilters }
   })

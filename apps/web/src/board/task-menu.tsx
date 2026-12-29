@@ -14,7 +14,7 @@ import ArrowRightLeft from "lucide-solid/icons/arrow-right-left"
 import SquareCheck from "lucide-solid/icons/square-check"
 import SquareX from "lucide-solid/icons/square-x"
 import Tag from "lucide-solid/icons/tag"
-import { createSelector, createSignal } from "solid-js"
+import { createMemo, createSelector, createSignal } from "solid-js"
 import { actionEntries } from "../actions/entity-menu.tsx"
 import type { BoardData } from "./board-data.ts"
 import type { BoardKeyboard } from "./board-keyboard.ts"
@@ -50,11 +50,17 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
   const navigate = useNavigate()
 
   const [menuTick, setMenuTick] = createSignal(0)
-  /** The task's detail, which some actions need, asked for as the menu opens. */
-  const prefetch = (id: string) =>
-    void queryClient
-      .prefetchQuery(taskDetailQuery(id as TaskId))
-      .then(() => setMenuTick((tick) => tick + 1))
+  /**
+   * The task's detail, which some actions need, asked for as the menu opens. Only an answer that
+   * changed it builds the actions again: one already held changes nothing in the menu.
+   */
+  const prefetch = (id: string) => {
+    const held = queryClient.getQueryData(keys.task(id as TaskId))
+    void queryClient.prefetchQuery(taskDetailQuery(id as TaskId)).then(() => {
+      if (queryClient.getQueryData(keys.task(id as TaskId)) !== held)
+        setMenuTick((tick) => tick + 1)
+    })
+  }
   const taskMenu = (task: TaskCard): ReadonlyArray<MenuEntry> => {
     menuTick()
     const editable = options.editable()
@@ -131,11 +137,19 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
     openMenuAt?.(element, fromKeyboard)
   }
 
-  const entries = (): ReadonlyArray<MenuEntry> => {
+  const task = createMemo(() => {
     const id = menuFor()
-    const task = id === undefined ? undefined : options.data().tasks().get(id)
-    if (id === undefined || task === undefined) return []
-    if (labelsOnly()) return labelEntries(task)
+    return id === undefined ? undefined : options.data().tasks().get(id)
+  })
+  /**
+   * The entries that need no detail of the task, apart: when its detail arrives, only the
+   * actions are built again, and the menu keeps the rest as drawn.
+   */
+  const ownEntries = createMemo((): ReadonlyArray<MenuEntry> => {
+    const id = menuFor()
+    const shown = task()
+    if (id === undefined || shown === undefined) return []
+    if (labelsOnly()) return labelEntries(shown)
     const selected = options.selection().selected().has(id)
     // A selection only leads to writes: who cannot write is not offered one.
     return options.editable()
@@ -146,7 +160,7 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
             onSelect: () => options.selection().toggle(id, !selected),
           },
           { type: "separator" as const },
-          moveEntry(task),
+          moveEntry(shown),
           ...(labelled()
             ? [
                 {
@@ -154,15 +168,19 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
                   label: t`Labels`,
                   icon: Tag,
                   shortcut: "L",
-                  entries: labelEntries(task),
+                  entries: labelEntries(shown),
                 },
               ]
             : []),
           ...(options.extra === undefined ? [] : [options.extra(id)]),
-          ...taskMenu(task),
         ]
-      : taskMenu(task)
-  }
+      : []
+  })
+  const actions = createMemo((): ReadonlyArray<MenuEntry> => {
+    const shown = task()
+    return shown === undefined || labelsOnly() ? [] : taskMenu(shown)
+  })
+  const entries = (): ReadonlyArray<MenuEntry> => [...ownEntries(), ...actions()]
 
   /** The props of the `ContextMenu` around every card or row. */
   const menu: Omit<ContextMenuProps, "children" | "class"> = {

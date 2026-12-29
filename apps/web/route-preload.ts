@@ -21,7 +21,9 @@ export type PreloadRequest = readonly [
   url: string,
   search: ReadonlyArray<string> | null,
   /** 1: started only for someone this browser does not remember signed in (the sign-in page). */
-  signedOut?: 1,
+  signedOut?: 0 | 1,
+  /** Not started when this browser keeps this value under this key (`$me` the person's id). */
+  unless?: readonly [key: string, value: string],
 ]
 
 /**
@@ -122,8 +124,15 @@ export const preload = (
   })
   const requested: Record<string, true> = {}
   for (const index of best[2]) {
-    const [url, allowed, signedOut] = table.requests[index] ?? ["", null]
+    const [url, allowed, signedOut, unless] = table.requests[index] ?? ["", null]
     if ((me === null) !== (signedOut === 1)) continue
+    if (unless !== undefined) {
+      let stored: string | null = null
+      try {
+        stored = localStorage.getItem(unless[0].replace("$me", me ?? ""))
+      } catch {}
+      if (stored === unless[1]) continue
+    }
     if (allowed !== null && keys.some((key) => allowed.indexOf(key) < 0)) continue
     const filled = url.replace(/\$(\w+)/g, (_match, name: string) =>
       encodeURIComponent(params[name] ?? ""),
@@ -269,10 +278,14 @@ export const preloadTable = (
         }
         const layoutReads = requests[layout]
         for (const url of layoutReads?.urls ?? []) {
+          const unless = layoutReads?.unless?.[url]
+          const signedOut = layoutReads?.signedOut === true ? 1 : 0
           const read: PreloadRequest =
-            layoutReads?.signedOut === true
-              ? [url, layoutReads.search ?? null, 1]
-              : [url, layoutReads?.search ?? null]
+            unless !== undefined
+              ? [url, layoutReads?.search ?? null, signedOut, unless]
+              : signedOut === 1
+                ? [url, layoutReads?.search ?? null, 1]
+                : [url, layoutReads?.search ?? null]
           const key = JSON.stringify(read)
           if (!readIndex.has(key)) {
             readIndex.set(key, reads.length)

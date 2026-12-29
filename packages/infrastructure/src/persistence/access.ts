@@ -123,13 +123,19 @@ const uuidList = (values: ReadonlyArray<string>) =>
 /**
  * Each person's role on each target, one row (`user_id`, `entity_id`, `role`) per pair that has
  * one. `targets` selects `id`, `access_path`, `type` and `project_id`; `people` selects `user_id`.
+ * Deactivated people are dropped before the roles are gathered, not after: filtered at the end,
+ * the planner drove the whole union once per profile in the workspace. The targets' paths are
+ * unnested once (`nodes`), so grants join on a key instead of testing `any(access_path)` for every
+ * pair of target and grant.
  */
 const rolesOn = (people: SQL, targets: SQL) => sql`
   with targets as (${targets}),
-  people as (${people}),
+  people as (select pp.user_id from (${people}) pp where ${activeUser(sql`pp.user_id`)}),
+  nodes as (select t.id, n.node from targets t cross join unnest(t.access_path) n(node)),
   roles as (
     select p.user_id, t.id, 'viewer' as role from people p cross join targets t
-    where exists (select 1 from entities d where d.id = any(t.access_path) and ${inDirectory("d")})
+    where exists (select 1 from nodes tn join entities d on d.id = tn.node
+      where tn.id = t.id and ${inDirectory("d")})
     union all
     select p.user_id, t.id, 'viewer' from people p cross join targets t
     where ${visibleProjectTeam(sql`p.user_id`, "t")}
@@ -137,17 +143,16 @@ const rolesOn = (people: SQL, targets: SQL) => sql`
     select p.user_id, t.id, 'manager' from people p cross join targets t
     where ${adminManaged(sql`p.user_id`, "t")}
     union all
-    select p.user_id, t.id, ca.role from people p cross join targets t
-    join container_access ca on ca.container_id = any(t.access_path) and ca.user_id = p.user_id
+    select p.user_id, tn.id, ca.role from people p cross join nodes tn
+    join container_access ca on ca.container_id = tn.node and ca.user_id = p.user_id
     join entities k on k.id = ca.container_id and k.is_container
     union all
-    select p.user_id, t.id, ae.role from people p cross join targets t
-    join access_entries ae on ae.resource_id = any(t.access_path)
+    select p.user_id, tn.id, ae.role from people p cross join nodes tn
+    join access_entries ae on ae.resource_id = tn.node
     join entities r on r.id = ae.resource_id
     where not r.is_container and ${entryMatchesUser(sql`p.user_id`)}
   )
   select distinct on (r.user_id, r.id) r.user_id, r.id as entity_id, r.role from roles r
-  where ${activeUser(sql`r.user_id`)}
   order by r.user_id, r.id, ${roleRank(sql`r.role`)} desc
 `
 

@@ -498,6 +498,19 @@ export const BoardPage = Schema.Struct({
 })
 export type BoardPage = typeof BoardPage.Type
 
+/**
+ * The task list page of a project by its address: its first page of tasks, its labels and the
+ * caller's saved filters, with the canonical slug, as `BoardPage` is for the board.
+ */
+export const TaskListPage = Schema.Struct({
+  projectId: ProjectId,
+  slug: ProjectSlug,
+  page: TaskListResult,
+  labels: Schema.Array(Label),
+  savedFilters: Schema.Array(SavedFilter),
+})
+export type TaskListPage = typeof TaskListPage.Type
+
 const SavedFilterName = Schema.String.check(
   Schema.isTrimmed(),
   Schema.isMinLength(1),

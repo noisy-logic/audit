@@ -85,28 +85,46 @@ const earliest = (field: string, values: ReadonlyArray<string>) =>
 
 /** Builds cards for rows with batched lookups for assignees, labels, subtasks and comments. */
 export const toCards = (rows: ReadonlyArray<TaskRow>) =>
+  Effect.map(cardsAndRoles(rows), ({ cards }) => cards)
+
+/**
+ * `toCards`, with the caller's role on each task it read to decide `canDelete`: a task's detail
+ * takes its `myRole` from there instead of asking again.
+ */
+export const cardsAndRoles = (rows: ReadonlyArray<TaskRow>) =>
   Effect.gen(function* () {
     const reads = yield* TaskReads
     const ids = rows.map((row) => row.id)
-    if (ids.length === 0) return [] as TaskCard[]
-    const assigneeRows = yield* reads.listAssigneesOf(ids)
-    const labelRows = yield* reads.listLabelsOf(ids)
-    const tagRows = yield* (yield* TagStore).listTagsOf(ids)
+    if (ids.length === 0) {
+      return { cards: [] as TaskCard[], roles: new Map() as ReadonlyMap<TaskId, ResourceRole> }
+    }
+    const tags = yield* TagStore
     const actor = yield* CurrentActor
-    const subtaskRows = yield* reads.countSubtasks(actor, ids)
-    const commentRows = yield* reads.countComments(ids)
-    // Who may delete, as `canDeleteTask` decides it: the creator as an editor, else a manager.
     const me = actorUserId(actor)
-    const roles = me === null ? new Map<TaskId, ResourceRole>() : yield* reads.rolesOn(me, ids)
     // Subtasks name their parent, when it is one the caller may see.
     const parentIds = [
       ...new Set(rows.flatMap((row) => (row.parentId === null ? [] : [row.parentId]))),
     ]
-    const parents = new Map(
-      (parentIds.length === 0 ? [] : yield* reads.listTasks(actor, { ids: parentIds })).map(
-        (parent) => [parent.id, parent.number] as const,
-      ),
-    )
+    // The lookups are independent: one round trip's wait for all of them, not one each.
+    const { assigneeRows, labelRows, tagRows, subtaskRows, commentRows, roles, parentRows } =
+      yield* Effect.all(
+        {
+          assigneeRows: reads.listAssigneesOf(ids),
+          labelRows: reads.listLabelsOf(ids),
+          tagRows: tags.listTagsOf(ids),
+          subtaskRows: reads.countSubtasks(actor, ids),
+          commentRows: reads.countComments(ids),
+          // Who may delete, as `canDeleteTask` decides it: the creator as an editor, else a manager.
+          roles:
+            me === null ? Effect.succeed(new Map<TaskId, ResourceRole>()) : reads.rolesOn(me, ids),
+          parentRows:
+            parentIds.length === 0
+              ? Effect.succeed([] as ReadonlyArray<TaskRow>)
+              : reads.listTasks(actor, { ids: parentIds }),
+        },
+        { concurrency: "unbounded" },
+      )
+    const parents = new Map(parentRows.map((parent) => [parent.id, parent.number] as const))
     const canDelete = (row: TaskRow) => {
       const role = roles.get(row.id)
       return (
@@ -122,7 +140,7 @@ export const toCards = (rows: ReadonlyArray<TaskRow>) =>
     const subtasks = new Map(subtaskRows.map((row) => [row.parentId, row]))
     const commentCounts = new Map(commentRows.map((row) => [row.taskId, row.count]))
 
-    return rows.map((row): TaskCard => ({
+    const cards = rows.map((row): TaskCard => ({
       id: row.id,
       number: row.number,
       ref: row.projectSlug === null ? null : taskRef(row.projectSlug, row.number),
@@ -150,6 +168,7 @@ export const toCards = (rows: ReadonlyArray<TaskRow>) =>
       updatedAt: row.updatedAt,
       canDelete: canDelete(row),
     }))
+    return { cards, roles }
   })
 
 const groupBy = <T, K>(items: ReadonlyArray<T>, key: (item: T) => K) => {

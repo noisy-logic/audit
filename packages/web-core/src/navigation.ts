@@ -570,6 +570,12 @@ export interface FeatureNavEntry extends NavEntry {
 
 let featureEntries: ReadonlyArray<FeatureNavEntry> = []
 const allEntries = createStore<ReadonlyArray<NavEntry>>(BUILT_IN_ENTRIES)
+/**
+ * Each feature entry as listed, made once: lists key their rows by entry, so an entry made again at
+ * every `publish` would mount its row (and its badge, which reads its count) again whenever any
+ * other feature comes or goes.
+ */
+const listed = new WeakMap<FeatureNavEntry, NavEntry>()
 
 /** Every entry: built-in and of the features. */
 export const navigationEntries: Readable<ReadonlyArray<NavEntry>> = allEntries
@@ -581,7 +587,13 @@ export const navigationEntries: Readable<ReadonlyArray<NavEntry>> = allEntries
 const withFeatures = (): ReadonlyArray<NavEntry> => {
   const entries: Array<NavEntry> = [...BUILT_IN_ENTRIES]
   for (const entry of featureEntries.toSorted((a, b) => b.id.localeCompare(a.id))) {
-    const { after, ...navEntry } = entry
+    const { after } = entry
+    let navEntry = listed.get(entry)
+    if (navEntry === undefined) {
+      const { after: _after, ...own } = entry
+      navEntry = own
+      listed.set(entry, own)
+    }
     const anchor =
       after === undefined
         ? -1

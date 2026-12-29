@@ -34,6 +34,7 @@ import {
   TaskCard,
   TaskDetail,
   TaskFilter,
+  TaskListPage,
   TaskListResult,
   UpdateCommentInput,
   UpdateTaskInput,
@@ -82,6 +83,14 @@ export const TasksApi = HttpApiGroup.make("tasks")
       ...projectParams,
       query: ListTasksPageQuery,
       success: TaskListResult,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("listPage", "/api/projects/at/:address/list", {
+      params: { address: Schema.String.check(Schema.isMaxLength(200)) },
+      query: ListTasksPageQuery,
+      success: TaskListPage,
       error: CommandErrors,
     }),
   )
