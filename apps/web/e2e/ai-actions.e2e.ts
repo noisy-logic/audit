@@ -448,7 +448,7 @@ test("chat: a channel and a thread are summarized in the panel; a drafted reply 
       { body: paragraph("We ship on Friday. Who writes the notes?") },
     )
     // The assistant's code held back: the conversation's menu, opened before its actions are
-    // there, gets them at its end once they come, moving nothing above them.
+    // there, gets them once they come, above what removes it (Delete, Archive) and below the rest.
     const arrive = await hold(page, "**/components/assistant/*/web.js")
     await page.goto(`/c/${channel.id}`, { waitUntil: "domcontentloaded" })
     await page.getByRole("button", { name: "Conversation actions", exact: true }).click()
@@ -456,9 +456,8 @@ test("chat: a channel and a thread are summarized in the panel; a drafted reply 
     const first = await menu.getByRole("menuitem").first().textContent()
     await expect(menu.getByRole("menuitem", { name: "Summarize the conversation" })).toHaveCount(0)
     arrive()
-    await expect(menu.getByRole("menuitem").last()).toHaveAccessibleName(
-      "Summarize the conversation",
-    )
+    await expect(menu.getByRole("menuitem", { name: "Summarize the conversation" })).toBeVisible()
+    await expect(menu.getByRole("menuitem").last()).toHaveAccessibleName("Archive")
     await expect(menu.getByRole("menuitem").first()).toHaveText(first ?? "")
     await page.keyboard.press("Escape")
     // The message field's hint stays on one line on a phone.

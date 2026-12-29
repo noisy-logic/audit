@@ -152,7 +152,7 @@ export const mentionDoc = (mention: { id: string; type: string; label: string })
 export const chooseView = async (page: Page, view: "Read" | "Edit" | "Source") => {
   await page
     .getByRole("region", { name: "Status bar" })
-    .getByRole("button", { name: /^Views: / })
+    .getByRole("button", { name: /^View: / })
     .click()
   await page.getByRole("menuitemradio", { name: view, exact: true }).click()
 }

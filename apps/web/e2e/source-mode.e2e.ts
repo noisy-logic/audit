@@ -71,7 +71,7 @@ test("source mode edits the doc's Markdown and returns to live preview when the 
     await expect(page.getByRole("textbox", { name: "Document Markdown", exact: true })).toHaveCount(
       0,
     )
-    await page.getByRole("button", { name: /^Views: / }).click()
+    await page.getByRole("button", { name: /^View: / }).click()
     await expect(page.getByRole("menuitemradio", { name: "Source" })).toHaveCount(0)
     await page.keyboard.press("Escape")
     await expect(page.locator(".ProseMirror").first()).toContainText("Added in source mode")
