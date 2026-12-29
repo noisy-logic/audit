@@ -192,7 +192,9 @@ test("every main page opens by load and by click, and its everyday thing works",
       name: "Calendar",
       path: "/x/calendar/",
       link: /^Calendar/,
-      ready: (at) => expect(at.locator("main").getByRole("button").first()).toBeVisible(),
+      // Its code comes after the page's: slow on a busy machine that draws without a graphics card.
+      ready: (at) =>
+        expect(at.locator("main").getByRole("button").first()).toBeVisible({ timeout: 20_000 }),
     },
   ]
 

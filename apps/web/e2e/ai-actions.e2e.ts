@@ -245,6 +245,8 @@ test("a text action previews under the selection; Replace is one undo step, Esca
     await page.keyboard.press("ArrowLeft")
     await expect(page.getByRole("button", { name: "More actions", exact: true })).toBeFocused()
     await page.keyboard.press("Enter")
+    // Open: the menu has put the focus on its first entry, and does not take it back any more.
+    await expect(page.getByRole("menuitem").first()).toBeFocused()
     await page.getByRole("menuitem", { name: "Make shorter", exact: true }).focus()
     await page.keyboard.press("Enter")
     const shorter = page.getByRole("region", { name: "Shorter", exact: true })
