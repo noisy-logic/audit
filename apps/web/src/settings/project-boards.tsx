@@ -33,13 +33,17 @@ export const roleOptions = (): ReadonlyArray<{
 /**
  * After a change draws a table again: the focus goes to the first control of the row that names
  * `name` (the one just added) in the table labelled `table`, once it is drawn and once a closing
- * dialog has given its focus back. A table stacked on a phone is a list.
+ * dialog has given its focus back. A table is named by its caption; stacked on a phone it is a
+ * list named by its label.
  */
 export const focusInRow = (table: string, name: string) => {
   let tries = 30
   const attempt = () => {
     const container = [...document.querySelectorAll<HTMLElement>("table, ul")].find(
-      (candidate) => candidate.getAttribute("aria-label") === table,
+      (candidate) =>
+        (candidate instanceof HTMLTableElement
+          ? candidate.caption?.textContent
+          : candidate.getAttribute("aria-label")) === table,
     )
     const row = [...(container?.querySelectorAll<HTMLElement>("tr, li") ?? [])].find(
       (candidate) => candidate.textContent?.includes(name) === true,

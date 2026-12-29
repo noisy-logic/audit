@@ -1,4 +1,4 @@
-import type { UserId } from "@audit/domain/ids"
+import type { TeamId, UserId } from "@audit/domain/ids"
 import type { Member } from "@audit/domain/identity/schema"
 import type { AccessEntry, BoardColumn, ColumnCategory, Label } from "@audit/domain/projects/schema"
 import type { ResourceRole } from "@audit/domain/roles"
@@ -20,11 +20,12 @@ import {
   labelsQuery,
   membersQuery,
   projectAccessQuery,
+  teamMembersQuery,
   teamsQuery,
 } from "@audit/web-core/queries"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
-import { useQuery, useQueryClient } from "@tanstack/solid-query"
+import { useQueries, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
 import ArrowDown from "lucide-solid/icons/arrow-down"
 import ArrowUp from "lucide-solid/icons/arrow-up"
@@ -359,16 +360,29 @@ const PeopleSection = () => {
   const teams = useQuery(() => teamsQuery)
   const [who, setWho] = createSignal<string>()
   const [role, setRole] = createSignal<ResourceRole>("editor")
+  /** The project's grants to teams, and who is in each of those teams. */
+  const teamGrants = () => (access.data ?? []).filter((grant) => grant.principalType === "team")
+  const teamMembers = useQueries(() => ({
+    queries: teamGrants().map((grant) => teamMembersQuery(grant.principalId as TeamId)),
+  }))
   /**
-   * A wider role a person has in the project through their workspace role, when it is wider than
-   * the one given to them here: rights add up, so theirs then adds nothing.
+   * The widest role a person has in the project through their workspace role or one of their
+   * teams, when it is wider than the one given to them here: rights add up, so theirs then adds
+   * nothing.
    */
   const wider = (entry: AccessEntry) => {
     if (entry.principalType !== "user" || access.isPending || members.isPending) return undefined
     const workspaceRole = members.data?.find((member) => member.userId === entry.principalId)?.role
-    if (workspaceRole === undefined) return undefined
+    const teams = teamGrants()
     const through = (access.data ?? [])
-      .filter((grant) => grant.principalType === "role" && grant.principalId === workspaceRole)
+      .filter((grant) =>
+        grant.principalType === "role"
+          ? grant.principalId === workspaceRole
+          : grant.principalType === "team" &&
+            teamMembers[teams.indexOf(grant)]?.data?.some(
+              (member) => member.userId === entry.principalId,
+            ) === true,
+      )
       .toSorted((a, b) => RANK[b.role] - RANK[a.role])[0]
     return through !== undefined && RANK[through.role] > RANK[entry.role] ? through : undefined
   }
@@ -416,7 +430,8 @@ const PeopleSection = () => {
       <div class="flex flex-wrap items-end gap-2 px-4 py-3">
         <Combobox
           label={t`Add a person or team`}
-          class="min-w-0 flex-1 sm:max-w-72"
+          // A line of its own on a phone, where Role and Add leave it no room.
+          class="min-w-0 basis-full sm:max-w-72 sm:flex-1 sm:basis-0"
           value={who()}
           options={candidates()}
           onChange={setWho}
@@ -471,7 +486,9 @@ const PeopleSection = () => {
                 <Show when={wider(entry)}>
                   {(through) => (
                     <span class="text-sm text-fg-subtle">
-                      {t`${roleLabel(through().role)} through the workspace role ${principalLabel(through())}: this role adds nothing`}
+                      {through().principalType === "team"
+                        ? t`${roleLabel(through().role)} through the team ${principalLabel(through())}: this role adds nothing`
+                        : t`${roleLabel(through().role)} through the workspace role ${principalLabel(through())}: this role adds nothing`}
                     </span>
                   )}
                 </Show>

@@ -86,6 +86,10 @@ test("a second board is made, switched to from the board, renamed, restricted an
   await create.getByLabel("Board name").fill("Roadmap")
   await create.getByRole("button", { name: "Create board" }).click()
   await expect(boards.getByText("Roadmap", { exact: true })).toBeVisible()
+  // The new board's row takes the focus.
+  await expect(
+    boards.getByRole("row").filter({ hasText: "Roadmap" }).locator(":focus"),
+  ).toHaveCount(1)
 
   // The board's trail switches to it, and the address keeps it.
   await page.goto(`/p/${project.slug}/board`)
@@ -122,8 +126,9 @@ test("a second board is made, switched to from the board, renamed, restricted an
   await page.getByRole("button", { name: "More actions: Later", exact: true }).click()
   await page.getByRole("menuitem", { name: "Who may see it", exact: true }).click()
   await expect(page.getByRole("dialog", { name: "Who may see Later" })).toBeVisible()
-  // Its person picker opens on focus: the first Escape closes the list, the second the dialog.
-  await page.keyboard.press("Escape")
+  // Its person picker has the focus, its list closed: one Escape closes the dialog.
+  await expect(page.getByRole("combobox", { name: "Add a person or team" })).toBeFocused()
+  await expect(page.getByRole("listbox")).toHaveCount(0)
   await page.keyboard.press("Escape")
   await expect(page.getByRole("dialog", { name: "Who may see Later" })).toBeHidden()
 
@@ -180,6 +185,14 @@ test("a person given less than the workspace gives them is told their role adds 
   await expect(
     page.getByText("Editor through the workspace role Member: this role adds nothing"),
   ).toBeVisible()
+  // The new row takes the focus, not the page.
+  await expect(
+    page
+      .getByRole("table", { name: "People and teams" })
+      .getByRole("row")
+      .filter({ hasText: "Someone" })
+      .locator(":focus"),
+  ).toHaveCount(1)
 })
 
 test("moving a column keeps the focus on its button and says where it went", async ({ page }) => {
@@ -192,4 +205,42 @@ test("moving a column keeps the focus on its button and says where it went", asy
   await page.keyboard.press("Enter")
   await expect(page.getByText(/^Backlog moved to position 2 of \d+$/)).toBeVisible()
   await expect(page.getByRole("button", { name: "Move Backlog right", exact: true })).toBeFocused()
+})
+
+test("a role a person also has through a team says the team's wider one wins", async ({
+  page,
+  browser,
+}) => {
+  const someone = await anotherMember(page, browser)
+  const { userId } = await api<{ userId: string }>(someone.context.request, "GET", "/api/me")
+  await someone.context.close()
+  const teamName = unique("Wide team")
+  const team = await api<{ id: string }>(page.request, "POST", "/api/teams", {
+    name: teamName,
+    slug: teamName.toLowerCase().replaceAll(" ", "-"),
+  })
+  await api(page.request, "POST", "/api/teams/members", { teamId: team.id, userId, role: "member" })
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Team project"),
+  })
+  // Everyone else in the workspace sees only: the team's Manager is the widest grant.
+  await api(page.request, "POST", `/api/projects/${project.id}/access`, {
+    principalType: "role",
+    principalId: "member",
+    role: "viewer",
+  })
+  await api(page.request, "POST", `/api/projects/${project.id}/access`, {
+    principalType: "team",
+    principalId: team.id,
+    role: "manager",
+  })
+  await api(page.request, "POST", `/api/projects/${project.id}/access`, {
+    principalType: "user",
+    principalId: userId,
+    role: "commenter",
+  })
+  await page.goto(`/p/${project.slug}/settings`)
+  await expect(
+    page.getByText(`Manager through the team ${teamName}: this role adds nothing`),
+  ).toBeVisible()
 })
