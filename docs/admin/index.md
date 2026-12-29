@@ -3,6 +3,10 @@
 Admins (`owner` and `admin` workspace roles) open the admin console from the workspace menu. It has
 these pages, in the order shown in the navigation.
 
+The instance loads fastest behind a reverse proxy that speaks HTTP/2 or HTTP/3 to browsers: the
+server itself speaks HTTP/1.1, where a browser fetches the app's files six at a time. See
+[Docker](../install/docker.md).
+
 ## Overview
 
 Shows counts, the running version and `GIT_SHA` (when set), and a button to verify audit trail
