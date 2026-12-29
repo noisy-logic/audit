@@ -99,6 +99,11 @@ test("a second board is made, switched to from the board, renamed, restricted an
   await expect(page.getByRole("button", { name: /^Roadmap Switch board/ })).toBeVisible()
   await page.reload()
   await expect(page.getByRole("button", { name: /^Roadmap Switch board/ })).toBeVisible()
+  // The palette offers the other board once, under one id.
+  await page.keyboard.press("Control+k")
+  const other = page.getByRole("option", { name: /^Open the board / })
+  await expect(other).toHaveCount(1)
+  await page.keyboard.press("Escape")
 
   // A phone shows no trail: the project's name in its top bar opens the boards.
   await page.setViewportSize({ width: 375, height: 812 })
