@@ -124,3 +124,36 @@ test("only a comment's author resolves and reopens it; a resolved comment takes 
     await someone.context.close()
   }
 })
+
+test("after a comment is posted and a description cleared, no draft is offered to continue", async ({
+  page,
+}) => {
+  const { task, path } = await setUp(page)
+  const keptDraft = (field: string) =>
+    page.evaluate(
+      (suffix) => Object.keys(localStorage).some((key) => key.endsWith(suffix)),
+      `task:${task.id}:${field}`,
+    )
+  await page.goto(path)
+
+  await page.getByRole("button", { name: "Write a comment…" }).click()
+  await page.keyboard.type(unique("Totals checked"), { delay: 5 })
+  // Typing paused: the draft is kept, as it would be for a reload.
+  await expect.poll(() => keptDraft("comment")).toBe(true)
+  await page.keyboard.press("Control+Enter")
+  const write = page.getByRole("button", { name: "Write a comment…" })
+  await expect(write).toBeFocused()
+  expect(await keptDraft("comment")).toBe(false)
+
+  await page.getByRole("button", { name: "Add a description…" }).click()
+  await page.keyboard.type(unique("Check the totals"), { delay: 5 })
+  await expect.poll(() => keptDraft("description")).toBe(true)
+  await page.keyboard.press("Control+Enter")
+  await page.getByRole("button", { name: "Edit description" }).click()
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.press("Backspace")
+  await expect.poll(() => keptDraft("description")).toBe(true)
+  await page.keyboard.press("Control+Enter")
+  await expect(page.getByRole("button", { name: "Add a description…" })).toBeFocused()
+  expect(await keptDraft("description")).toBe(false)
+})

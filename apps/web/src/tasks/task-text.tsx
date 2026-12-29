@@ -14,7 +14,7 @@ import { cx } from "@audit/kit/recipes.ts"
 import { Skeleton } from "@audit/kit/skeleton"
 import { callApi } from "@audit/web-core/api"
 import { isBlankDoc } from "@audit/web-core/chat/composer"
-import { hasDraft } from "@audit/web-core/chat/drafts"
+import { draftsVersion, hasDraft } from "@audit/web-core/chat/drafts"
 import { formatDateTime } from "@audit/web-core/time"
 import { invalidateTask } from "@audit/web-core/tasks/queries"
 import { taskDetailQuery } from "@audit/web-core/queries"
@@ -41,6 +41,19 @@ import {
   RichTextScopeContext,
   RichTextView,
 } from "../editor/index.ts"
+import { fromStore } from "../lib/reactive.ts"
+
+/**
+ * Whether a draft is kept under a key, read again as drafts are kept and cleared: the editor
+ * closed by a save stores its last words as it goes, and only then is the draft forgotten.
+ */
+const useKeptDraft = () => {
+  const version = fromStore(draftsVersion)
+  return (key: string) => {
+    version()
+    return hasDraft(key)
+  }
+}
 
 /** What the editor of a task's text knows about the task. */
 const taskContext = (task: TaskDetail) => ({
@@ -78,6 +91,7 @@ export const Description = (props: {
   readonly onSave: (description: RichDoc | null, from: TextBase<RichDoc | null>) => Promise<unknown>
 }) => {
   const id = createUniqueId()
+  const kept = useKeptDraft()
   const [editing, setEditing] = createSignal(false)
   let edit: HTMLButtonElement | undefined
   let add: HTMLButtonElement | undefined
@@ -138,7 +152,7 @@ export const Description = (props: {
               {...warm}
               onClick={() => setEditing(true)}
             >
-              {hasDraft(`task:${props.task.id}:description`)
+              {kept(`task:${props.task.id}:description`)
                 ? t`Continue your description…`
                 : t`Add a description…`}
             </Button>
@@ -214,6 +228,7 @@ export const Comments = (props: {
     close()
   }
   const draftKey = () => `task:${props.task.id}:comment`
+  const kept = useKeptDraft()
   /** What a comment's view reads, live: the comment as last fetched and what the reader may do. */
   const item = (id: string): CommentItemProps => {
     // A comment being removed keeps its last state until its item goes.
@@ -277,7 +292,7 @@ export const Comments = (props: {
               {...warm}
               onClick={() => setWriting(true)}
             >
-              {hasDraft(draftKey()) ? t`Continue your comment…` : t`Write a comment…`}
+              {kept(draftKey()) ? t`Continue your comment…` : t`Write a comment…`}
             </Button>
           }
         >
