@@ -64,10 +64,8 @@ const wider = (from: Locator, stop: string) =>
 test("a title of one long word wraps inside its card, its drag copy and its toast", async ({
   page,
 }) => {
-  const { slug } = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
-    name: unique("Long word"),
-  })
-  await page.goto(`/p/${slug}/board`)
+  const board = await projectWithBoard(page.request, "Long word")
+  await page.goto(`/p/${board.slug}/board`)
   // A pasted address: one word far wider than a column.
   const word = `https://example.test/${"a1b2c3d4e5f6".repeat(6)}`
   const title = `${word} ${Date.now().toString(36)}`
@@ -103,7 +101,11 @@ test("a title of one long word wraps inside its card, its drag copy and its toas
   await page.mouse.up()
 
   // Added where the search hides it, the task is confirmed by a toast that repeats its title.
+  await createTask(page.request, board, unique("Out of the search"))
+  const hidden = page.getByRole("button", { name: /^Out of the search/ })
+  await expect(hidden).toBeVisible()
   await page.getByPlaceholder("Search tasks").fill(word)
+  await expect(hidden).toHaveCount(0)
   const other = `https://example.org/${"f6e5d4c3b2a1".repeat(6)}`
   await field.focus()
   await page.keyboard.insertText(other)
