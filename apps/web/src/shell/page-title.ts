@@ -48,6 +48,8 @@ const claimNavigation = (name: string) => {
  * rests on the page for a moment, and that is not a heading lost.
  */
 const focusHeading = (opener: Element | null) => {
+  // Needed for the first claim only: kept longer, it kept the page the navigation left.
+  let leftFrom = opener
   let settled = false
   /** What this last focused: the heading or the main area. */
   let held: HTMLElement | null = null
@@ -57,8 +59,9 @@ const focusHeading = (opener: Element | null) => {
     const active = document.activeElement
     const free = settled
       ? active === held || (active === document.body && held?.isConnected === false)
-      : active === null || active === document.body || active === main || focusLeftBehind(opener)
+      : active === null || active === document.body || active === main || focusLeftBehind(leftFrom)
     settled = true
+    leftFrom = null
     if (!free) return stop()
     const target = main.querySelector<HTMLElement>("[data-route-focus]") ?? main
     held = target

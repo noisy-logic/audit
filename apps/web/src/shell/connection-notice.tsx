@@ -3,7 +3,7 @@ import { t } from "@lingui/core/macro"
 import CloudOff from "lucide-solid/icons/cloud-off"
 import Wifi from "lucide-solid/icons/wifi"
 import { createEffect, createSignal, on, onCleanup, Show } from "solid-js"
-import { useOnline } from "../lib/reactive.ts"
+import { createRegistry, useOnline } from "../lib/reactive.ts"
 
 /** How long "Back online" stays after the connection returns. */
 const BACK_MS = 3000
@@ -18,21 +18,19 @@ export interface NoticeClaim {
   readonly above?: () => HTMLElement | undefined
 }
 
-const [claims, setClaims] = createSignal<ReadonlyArray<NoticeClaim>>([])
+const claims = createRegistry<NoticeClaim>()
 
 /**
  * A page tells the notice what it reads offline and what it must not cover, until the page goes.
  * The latest claim that says something wins: a thread opened beside a conversation keeps the
  * notice above its own composer, and the conversation's text.
  */
-export const claimConnectionNotice = (claim: NoticeClaim) => {
-  setClaims((current) => [...current, claim])
-  onCleanup(() => setClaims((current) => current.filter((other) => other !== claim)))
-}
+export const claimConnectionNotice = (claim: NoticeClaim) => claims.add(claim)
 
 /** The offline text of the latest claim that has one. */
 const claimedText = () =>
-  claims()
+  claims
+    .items()
     .findLast((claim) => claim.offline?.() !== undefined)
     ?.offline?.()
 
@@ -59,7 +57,8 @@ export const ConnectionNotice = () => {
   const [lift, setLift] = createSignal<number>()
   createEffect(() => {
     const elements = shown()
-      ? claims()
+      ? claims
+          .items()
           .flatMap((claim) => claim.above?.() ?? [])
           .toReversed()
       : []

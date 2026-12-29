@@ -22,6 +22,34 @@ export const fromStore = <T>(store: Readable<T>): Accessor<T> => {
   return value
 }
 
+/**
+ * What the parts of the page put in one place for as long as each is drawn: a page's palette
+ * commands, what it says about the connection. A list kept in a signal lost removals: a page drawn
+ * during a navigation (a Solid transition) wrote its addition to the transition's copy, a page that
+ * left meanwhile removed itself from the committed value, and the commit put it back for good, with
+ * every closure of the page that had left. The items live outside the signal, which only notifies.
+ */
+export const createRegistry = <T>() => {
+  const items = new Set<T>()
+  const [version, changed] = createSignal(undefined, { equals: false })
+  return {
+    /** The items in the order they came; read in a computation, it follows them. */
+    items: (): ReadonlyArray<T> => {
+      version()
+      return [...items]
+    },
+    /** Adds `item` until the calling owner (component, effect run) is disposed. */
+    add: (item: T) => {
+      items.add(item)
+      changed()
+      onCleanup(() => {
+        items.delete(item)
+        changed()
+      })
+    },
+  }
+}
+
 const onlineStore: Readable<boolean> = { get: isOnline, subscribe: subscribeOnline }
 
 /** Whether the server can be reached: the browser is online and the server answered last time. */
