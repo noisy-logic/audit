@@ -48,7 +48,11 @@ type FrameProps = {
   startOnTitle?: boolean
 }
 
-/** The text in a dialog's fields, to tell whether something was typed since it opened. */
+/**
+ * The text in a dialog's fields, to tell whether something was typed since it opened. Empty
+ * fields count for nothing: a form shown inside the dialog later (a "Link a sign-in" that opens
+ * its fields) is not an edit until something is typed in it.
+ */
 const typedIn = (element: HTMLElement | undefined): string =>
   element === undefined
     ? ""
@@ -62,6 +66,7 @@ const typedIn = (element: HTMLElement | undefined): string =>
             ? field.value
             : (field.textContent ?? ""),
         )
+        .filter((text) => text !== "")
         .join("\u0000")
 
 /**
@@ -104,6 +109,22 @@ const Frame = (props: FrameProps) => {
   let body: HTMLDivElement | undefined
   let footer: HTMLElement | undefined
   const titleId = createUniqueId()
+  // The focused control taken away while the dialog is open (a button replaced by the form it
+  // opens, a row removed) would leave focus on the page behind it: it comes back to the dialog,
+  // on its title. A part that has somewhere better to put it does so in the same update.
+  const keepFocusIn = (content: HTMLElement) => {
+    const observer = new MutationObserver(() => {
+      if (!props.open) return
+      const active = document.activeElement
+      if (active !== null && active !== document.body && active.isConnected) return
+      const title = document.getElementById(titleId)
+      if (title === null || !content.contains(title)) return content.focus({ preventScroll: true })
+      if (!title.hasAttribute("tabindex")) title.tabIndex = -1
+      title.focus({ preventScroll: true })
+    })
+    observer.observe(content, { childList: true, subtree: true })
+    onCleanup(() => observer.disconnect())
+  }
   // A body taller than the dialog takes focus as a region, so it scrolls from the keyboard too.
   const [scrolls, setScrolls] = createSignal(false)
   const watchBody = (element: HTMLDivElement) => {
@@ -191,6 +212,7 @@ const Frame = (props: FrameProps) => {
               drag.surface(element)
               closed.ref(element)
               keepKeysPressedOutside(element)
+              keepFocusIn(element)
             }}
             onEscapeKeyDown={(event: KeyboardEvent) => {
               closed.onEscapeKeyDown(event)
