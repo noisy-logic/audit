@@ -176,13 +176,39 @@ export type ComboboxProps = Common & {
   onInputChange?: (text: string) => void
 }
 
+/**
+ * A combobox's list opens on a press in its field, on typing and on the arrows, not when focus
+ * merely arrives (Tab, a dialog that opens on the field): Escape then closes the dialog at once,
+ * instead of a list nobody asked for.
+ */
+const createPressOpen = () => {
+  const [open, setOpen] = createSignal(false)
+  /** The field took focus from a press, or holds it since one. */
+  let pressed = false
+  return {
+    open,
+    setOpen,
+    onOpenChange: (next: boolean, mode?: string) => {
+      if (next && mode === "focus" && !pressed) return
+      setOpen(next)
+    },
+    input: {
+      onPointerDown: () => (pressed = true),
+      onBlur: () => (pressed = false),
+    },
+  }
+}
+
 /** Pick one value from a long list by typing to filter it. */
 export const Combobox = (props: ComboboxProps) => {
   const strings = useStrings()
   const selected = () => props.options.find((option) => option.value === props.value) ?? null
+  const list = createPressOpen()
   return (
     <ComboBase<Option>
       class={cx(props.size === "row" ? row.root : "flex min-w-0 flex-col gap-1.5", props.class)}
+      open={list.open()}
+      onOpenChange={list.onOpenChange}
       options={[...props.options]}
       optionValue="value"
       optionTextValue="label"
@@ -226,7 +252,7 @@ export const Combobox = (props: ComboboxProps) => {
         class={cx(field(props.size), "pe-1")}
         data-invalid={props.error ? "" : undefined}
       >
-        <ComboBase.Input class={fieldInput} onKeyDown={enterTakesFirst} />
+        <ComboBase.Input class={fieldInput} onKeyDown={enterTakesFirst} {...list.input} />
         <ComboBase.Trigger class={iconButton("ghost", "sm")} aria-label={strings.showOptions}>
           <ComboBase.Icon>
             <ChevronsUpDown size={14} aria-hidden="true" />
@@ -298,13 +324,13 @@ export type MultiSelectProps = Common & {
 export const MultiSelect = (props: MultiSelectProps) => {
   const strings = useStrings()
   const selected = () => props.options.filter((option) => props.value.includes(option.value))
-  const [open, setOpen] = createSignal(false)
+  const list = createPressOpen()
   return (
     <ComboBase<Option>
       class={cx(props.size === "row" ? row.root : "flex min-w-0 flex-col gap-1.5", props.class)}
       multiple
-      open={open()}
-      onOpenChange={setOpen}
+      open={list.open()}
+      onOpenChange={list.onOpenChange}
       options={[...props.options]}
       optionValue="value"
       optionTextValue="label"
@@ -312,7 +338,7 @@ export const MultiSelect = (props: MultiSelectProps) => {
       optionDisabled="disabled"
       value={selected()}
       onChange={(options) => {
-        setOpen(false)
+        list.setOpen(false)
         props.onChange(options.map((option) => option.value))
       }}
       placeholder={props.value.length === 0 ? props.placeholder : undefined}
@@ -383,6 +409,7 @@ export const MultiSelect = (props: MultiSelectProps) => {
                   "h-6 min-w-4 basis-4 focus:min-w-20 focus:basis-20",
                 )}
                 onKeyDown={enterTakesFirst}
+                {...list.input}
               />
             </div>
             <ComboBase.Trigger class={iconButton("ghost", "sm")} aria-label={strings.showOptions}>

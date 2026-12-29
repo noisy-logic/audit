@@ -129,6 +129,28 @@ describe("MultiSelect", () => {
   })
 })
 
+describe("Combobox", () => {
+  test("focus arriving opens no list, so Escape is left to what holds it; a press opens it", async () => {
+    const { screen, user } = render(() => (
+      <Combobox label="Assignee" options={statuses} onChange={() => {}} />
+    ))
+    const input = screen.getByRole("combobox", { name: "Assignee" })
+    await user.tab()
+    expectFocus(input)
+    await settle()
+    expect(screen.queryByRole("listbox")).toBeNull()
+    await user.keyboard("{ArrowDown}")
+    await settle()
+    expect(screen.getByRole("listbox")).toBeTruthy()
+    await user.keyboard("{Escape}")
+    await settle()
+    expect(screen.queryByRole("listbox")).toBeNull()
+    await user.click(input)
+    await settle()
+    expect(screen.getByRole("listbox")).toBeTruthy()
+  })
+})
+
 describe("Combobox with a value", () => {
   test("opening it lists every option, not only the chosen one", async () => {
     const { screen, user } = render(() => (
