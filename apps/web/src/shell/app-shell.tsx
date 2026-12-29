@@ -37,7 +37,6 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  lazy,
   on,
   onCleanup,
   onMount,
@@ -46,6 +45,7 @@ import {
   type Accessor,
   type JSX,
 } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 import { ConfirmHost } from "../actions/entity-menu.tsx"
 import { useOpenItem } from "../lib/open-item.ts"
 import { fromStore, useNavigationEntries, useSystemDark } from "../lib/reactive.ts"
