@@ -231,12 +231,15 @@ test("hundreds of tasks: only the rows in view are drawn, and the rest load on s
   page,
 }) => {
   const where = await project(page.request, "List long")
-  for (let start = 0; start < 300; start += 50)
+  const create = (index: number) =>
+    task(page.request, where, `Row ${String(index).padStart(3, "0")}`)
+  // Tasks sent together are numbered in any order: the first and the last go alone.
+  await create(0)
+  for (let start = 1; start < 299; start += 50)
     await Promise.all(
-      Array.from({ length: 50 }, (_, index) =>
-        task(page.request, where, `Row ${String(start + index).padStart(3, "0")}`),
-      ),
+      Array.from({ length: Math.min(50, 299 - start) }, (_, index) => create(start + index)),
     )
+  await create(299)
   await page.goto(`/p/${where.slug}/list?sort=number`)
   await expect(table(page, where)).toHaveAttribute("aria-rowcount", "301")
   await expect(row(page, where, "Row 000")).toBeVisible()
