@@ -91,16 +91,6 @@ export const taskFilters = (options: {
         { value: "none", label: t`No due date` },
       ],
     },
-    ...(tags.length === 0
-      ? []
-      : [
-          {
-            id: "tag",
-            label: t`Tag`,
-            single: true,
-            options: tags.map((path) => ({ value: path, label: `#${path}` })),
-          },
-        ]),
     ...(options.labels.length === 0
       ? []
       : [
@@ -134,6 +124,17 @@ export const taskFilters = (options: {
             label: t`Mentions`,
             single: true,
             options: [{ value: "me", label: t`Mentions or assigned to me` }],
+          },
+        ]),
+    // Last: the tags come after the menu opened, and must not push an entry away from the pointer.
+    ...(tags.length === 0
+      ? []
+      : [
+          {
+            id: "tag",
+            label: t`Tag`,
+            single: true,
+            options: tags.map((path) => ({ value: path, label: `#${path}` })),
           },
         ]),
   ]
