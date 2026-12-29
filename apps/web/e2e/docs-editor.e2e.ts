@@ -214,9 +214,13 @@ test("a comment on a selection and a reply are sent without a complaint, and kee
   await editor.click()
   await page.keyboard.type("A line to talk about")
   await page.keyboard.press("Shift+Home")
+  // Typed on at once: the field is not there yet, and the selected line must stay as it is.
   await page.keyboard.press("ControlOrMeta+Alt+m")
-  await expect(page.getByText("A line to talk about").nth(1)).toBeVisible()
   await page.keyboard.type("Is it true?")
+  await expect(page.getByRole("textbox", { name: "Comment on the selected text" })).toHaveText(
+    "Is it true?",
+  )
+  await expect(editor).toHaveText("A line to talk about")
   await page.keyboard.press("ControlOrMeta+Enter")
   const thread = page.locator("li[data-comment-id]")
   await expect(thread).toContainText("Is it true?")

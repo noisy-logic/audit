@@ -25,6 +25,7 @@ import {
   setShownComment,
   shownComment,
 } from "./comment-state.ts"
+import { handTyping } from "./typing-hold.ts"
 
 export interface CommentsViewProps {
   readonly docId: DocId
@@ -305,6 +306,7 @@ export const CommentsView = (props: CommentsViewProps) => {
                 label={t`Comment on the selected text`}
                 placeholder={t`Add a comment`}
                 autofocus
+                onReady={handTyping}
                 onEscape={() => setPendingComment(null)}
                 onSend={(body) => create.mutateAsync({ body, parent: null })}
               />

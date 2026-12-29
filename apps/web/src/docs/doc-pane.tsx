@@ -51,6 +51,7 @@ import { lazy } from "../lib/lazy.ts"
 import { fromStore, useOnline } from "../lib/reactive.ts"
 import { preloadEditor } from "../editor/index.ts"
 import { anchorOf, setPendingComment, setShownComment } from "./comments/comment-state.ts"
+import { holdTyping, releaseTyping } from "./comments/typing-hold.ts"
 import { holdPlace } from "./hold-place.ts"
 import { caretColour } from "@audit/web-core/editor/caret-colours"
 import { DailyNotePanel } from "./daily-note-panel.tsx"
@@ -263,10 +264,12 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
       return true
     }
     const quote = current.state.doc.textBetween(from, to, " ").slice(0, 500)
+    // What is typed from here on is the comment, not a new text for the selection.
+    holdTyping(t`Comment on the selected text`)
     // Loaded with the editor's text already, so this resolves at once.
     void import("@audit/web-core/editor/comments-anchor").then(({ anchorFor }) => {
       const anchor = anchorFor(current, from, to)
-      if (anchor === null) return
+      if (anchor === null) return releaseTyping()
       setPendingComment({ docId: props.docId, ...anchor, quote })
       props.actions.showSideView("comments")
     })
