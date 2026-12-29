@@ -81,9 +81,12 @@ const BoardSwitch = (props: BoardSwitchProps) => {
   )
 }
 
-/** The phone's top bar has no trail: with several boards, the project's name opens them. */
+/**
+ * The phone's top bar has no trail: with several boards, the project's name opens them, the open
+ * board's name small under it.
+ */
 export const PhoneBoardSwitch = (props: BoardSwitchProps & { title: string }) => {
-  const { several, entries } = useBoards(props)
+  const { boards, several, entries } = useBoards(props)
   const plain = (): JSX.Element => (
     <p class="min-w-0 truncate text-base font-medium text-fg-strong">{props.title}</p>
   )
@@ -96,9 +99,14 @@ export const PhoneBoardSwitch = (props: BoardSwitchProps & { title: string }) =>
             {...trigger}
             data-board-switch=""
             type="button"
-            class="flex min-h-11 min-w-0 items-center gap-1 rounded-md px-1 text-base font-medium text-fg-strong hover:bg-fill"
+            class="flex min-h-11 min-w-0 items-center gap-1 rounded-md px-1 text-start text-fg-strong hover:bg-fill"
           >
-            <span class="min-w-0 truncate">{props.title}</span>
+            <span class="flex min-w-0 flex-col">
+              <span class="truncate text-base leading-tight font-medium">{props.title}</span>
+              <span class="truncate text-xs text-fg-subtle" dir="auto">
+                {boards.data?.find((board) => board.id === props.current)?.name}
+              </span>
+            </span>
             <span class="sr-only">{t`Switch board`}</span>
             <ChevronDown size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
           </button>
