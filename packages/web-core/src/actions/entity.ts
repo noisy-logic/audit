@@ -88,10 +88,13 @@ const featureActions = new Map<string, TargetActions<never>>()
  */
 export const registerFeatureActions = (actions: FeatureActions): (() => void) => {
   const added = Object.entries(actions) as Array<[string, TargetActions<never>]>
+  if (added.length === 0) return () => {}
   for (const [kind, list] of added) featureActions.set(kind, list)
+  offeredActionsChanged()
   return () => {
     for (const [kind, list] of added)
       if (featureActions.get(kind) === list) featureActions.delete(kind)
+    offeredActionsChanged()
   }
 }
 
@@ -112,9 +115,14 @@ let menuEntries: ReadonlyArray<FeatureMenuEntry> = []
 export const registerFeatureMenuEntries = (
   entries: ReadonlyArray<FeatureMenuEntry>,
 ): (() => void) => {
+  if (entries.length === 0) return () => {}
+  // A menu built before a component's code came (a card's, opened at once after a load) gets
+  // its entries as they come, and loses them as they go.
   menuEntries = [...menuEntries, ...entries]
+  offeredActionsChanged()
   return () => {
     menuEntries = menuEntries.filter((entry) => !entries.includes(entry))
+    offeredActionsChanged()
   }
 }
 

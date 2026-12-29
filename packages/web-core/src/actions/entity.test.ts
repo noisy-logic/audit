@@ -228,3 +228,23 @@ describe("a task's delete", () => {
     expect(offered(true)).toBe(true)
   })
 })
+
+describe("a component's menu entries", () => {
+  test("a menu built before they came is told when they come and when they go", async () => {
+    const { registerFeatureMenuEntries } = await import("./entity.ts")
+    const { offeredActionsChange } = await import("./offered-change.ts")
+    const target: EntityTarget = { kind: "task", task: card("a", todo, "a0") }
+    let told = 0
+    const stop = offeredActionsChange.subscribe(() => told++)
+    expect(find(target, "calendar:schedule")).toBeUndefined()
+    const release = registerFeatureMenuEntries([
+      { id: "calendar:schedule", on: ["task"], label: () => "Schedule an event", run: () => {} },
+    ])
+    expect(told).toBe(1)
+    expect(find(target, "calendar:schedule")?.label).toBe("Schedule an event")
+    release()
+    expect(told).toBe(2)
+    expect(find(target, "calendar:schedule")).toBeUndefined()
+    stop()
+  })
+})
