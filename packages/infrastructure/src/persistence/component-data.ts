@@ -4,6 +4,7 @@
  */
 import {
   ComponentData,
+  type ItemLinkRow,
   type ItemPrincipal,
   type PersonalTable,
 } from "@audit/application/components/ports"
@@ -13,6 +14,7 @@ import type { EntityId, ProjectId, UserId } from "@audit/domain/ids"
 import { desc, eq, type SQL, sql } from "drizzle-orm"
 import { PgDialect } from "drizzle-orm/pg-core"
 import { Effect, Layer } from "effect"
+import { SqlClient } from "effect/sql"
 import { Db } from "../database.ts"
 import { visibleTo } from "./access.ts"
 
@@ -21,6 +23,29 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const COLUMN = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?$/
 
 const dialect = new PgDialect()
+
+interface ListedItem {
+  readonly id: string
+  readonly type: string
+  readonly title: string
+  readonly parent_id: string | null
+  readonly project_id: string | null
+  readonly updated_at: Date
+}
+
+const toListed = (row: ListedItem) => ({
+  id: row.id as EntityId,
+  type: row.type,
+  title: row.title,
+  parentId: row.parent_id as EntityId | null,
+  projectId: row.project_id as ProjectId | null,
+  updatedAt: row.updated_at,
+})
+
+const likeEscape = (text: string) => text.replace(/[\\%_]/g, "\\$&")
+
+/** Ids up to which a statement over an id array stays prepared (`planned`). */
+const PREPARED_IDS_MAX = 200
 
 /**
  * `visibleTo` as plain SQL text for a component's own queries: the person's id inlined (checked to
@@ -55,6 +80,21 @@ export const ComponentDataLive = Layer.effect(
         Effect.map((result) => result.rows as unknown as ReadonlyArray<A>),
         Effect.orDie,
       )
+    const sqlClient = yield* SqlClient.SqlClient
+    /**
+     * `rows`, unprepared: a statement over an id array a page long is planned for its array each
+     * time. Prepared, Postgres would switch to a generic plan after a few runs, one that guesses
+     * the array holds 10 ids and scans each link against all of them: seconds instead of tens of
+     * milliseconds once the array holds thousands. A short array stays prepared: planning the access
+     * checks again each time would cost more than a plan that guessed wrong by little.
+     */
+    const planned = <A>(query: SQL, ids: number) => {
+      if (ids <= PREPARED_IDS_MAX) return rows<A>(query)
+      const { sql: text, params } = dialect.sqlToQuery(query)
+      return sqlClient
+        .unsafe<A & object>(text, params as Array<never>)
+        .unprepared.pipe(Effect.orDie) as Effect.Effect<ReadonlyArray<A>>
+    }
     /** The declared tables that exist: a component whose migrations never ran has none. */
     const existingTables = (componentId: ComponentId, tables: ReadonlyArray<PersonalTable>) =>
       rows<{ table_name: string; column_name: string }>(
@@ -277,11 +317,14 @@ export const ComponentDataLive = Layer.effect(
       tags: (userId, ids) =>
         ids.length === 0
           ? Effect.succeed(new Map())
-          : rows<{ entity_id: string; path: string }>(sql`
+          : planned<{ entity_id: string; path: string }>(
+              sql`
               select et.entity_id, t.path from entity_tags et join tags t on t.id = et.tag_id
               where et.entity_id = any(${sql.param([...ids])}::uuid[])
                 and ${visibleTo(userId, sql`et.entity_id`)}
-              order by et.entity_id, t.path`).pipe(
+              order by et.entity_id, t.path`,
+              ids.length,
+            ).pipe(
               Effect.map((found) => {
                 const byItem = new Map<EntityId, Array<string>>()
                 for (const row of found) {
@@ -291,6 +334,130 @@ export const ComponentDataLive = Layer.effect(
                 }
                 return byItem
               }),
+            ),
+      listItems: (userId, query) => {
+        const conditions: Array<SQL> = [
+          sql`e.deleted_at is null`,
+          sql`e.type = any(${sql.param([...query.types])}::text[])`,
+        ]
+        if (query.projectId !== null) conditions.push(sql`e.project_id = ${query.projectId}::uuid`)
+        if (query.under !== null) {
+          conditions.push(sql`e.id in (
+            with recursive subtree(id) as (
+              select c.id from entities c where c.parent_id = ${query.under}::uuid
+              union all
+              select c.id from entities c join subtree s on c.parent_id = s.id
+            ) select id from subtree)`)
+        }
+        if (query.tag !== null) {
+          conditions.push(sql`exists (
+            select 1 from entity_tags et join tags tg on tg.id = et.tag_id
+            where et.entity_id = e.id
+              and (tg.path = ${query.tag} or tg.path like ${`${likeEscape(query.tag)}/%`}))`)
+        }
+        if (query.updatedFrom !== null) conditions.push(sql`e.updated_at >= ${query.updatedFrom}`)
+        if (query.updatedTo !== null) conditions.push(sql`e.updated_at < ${query.updatedTo}`)
+        if (query.after !== null) {
+          conditions.push(
+            sql`(e.updated_at, e.id) < (${query.after.updatedAt}, ${query.after.id}::uuid)`,
+          )
+        }
+        conditions.push(visibleTo(userId, sql`e.id`))
+        return rows<ListedItem>(sql`
+          select e.id, e.type, e.title, e.parent_id, e.project_id, e.updated_at from entities e
+          where ${sql.join(conditions, sql` and `)}
+          order by e.updated_at desc, e.id desc limit ${query.limit}`).pipe(
+          Effect.map((found) => found.map(toListed)),
+        )
+      },
+      describeItems: (userId, ids) =>
+        ids.length === 0
+          ? Effect.succeed([])
+          : planned<ListedItem>(
+              sql`
+              select e.id, e.type, e.title, e.parent_id, e.project_id, e.updated_at
+              from entities e
+              where e.id = any(${sql.param([...ids])}::uuid[]) and ${visibleTo(userId, sql`e.id`)}`,
+              ids.length,
+            ).pipe(Effect.map((found) => found.map(toListed))),
+      // Each end is checked once, however many references reach it: the asked ids first, then
+      // the other ends they lead to. Among the asked ids alone, only they are checked, and the
+      // links are read source by source in order, so a page stops once it is full and the next
+      // starts at its cursor's source instead of reading the links before it again. The rows come
+      // out in the port's shape, so the 100,000 of a page are not copied again.
+      referencePage: (userId, ids, among, after, limit) => {
+        if (ids.length === 0) return Effect.succeed([])
+        if (among) {
+          return planned<ItemLinkRow>(
+            sql`
+            with asked as materialized (
+              select a.id from unnest(${sql.param([...ids])}::uuid[]) as a(id)
+              where ${visibleTo(userId, sql`a.id`)}
+            )
+            select s.id as "sourceId", l.target_id as "targetId", l.kind
+            from (
+              select id from asked
+              ${after === null ? sql`` : sql`where id >= ${after.sourceId}::uuid`}
+              order by id
+            ) s
+            cross join lateral (
+              select distinct r.target_id, r.kind from "references" r
+              where r.source_id = s.id and r.target_id in (select id from asked)
+            ) l
+            ${
+              after === null
+                ? sql``
+                : sql`where (s.id, l.target_id, l.kind) >
+                    (${after.sourceId}::uuid, ${after.targetId}::uuid, ${after.kind})`
+            }
+            order by 1, 2, 3 limit ${limit}`,
+            ids.length,
+          )
+        }
+        const cursor =
+          after === null
+            ? sql``
+            : sql`and (r.source_id, r.target_id, r.kind) >
+                (${after.sourceId}::uuid, ${after.targetId}::uuid, ${after.kind})`
+        return planned<ItemLinkRow>(
+          sql`
+              with asked as materialized (
+                select a.id from unnest(${sql.param([...ids])}::uuid[]) as a(id)
+                where ${visibleTo(userId, sql`a.id`)}
+              ), links as materialized (
+                select r.source_id, r.target_id, r.kind from "references" r
+                where r.source_id in (select id from asked) and r.target_id is not null
+                union
+                select r.source_id, r.target_id, r.kind from "references" r
+                where r.target_id in (select id from asked)
+              ), ends as materialized (
+                select source_id as id from links union select target_id from links
+                except select id from asked
+              ), readable as materialized (
+                select id from asked
+                union all
+                select n.id from ends n where ${visibleTo(userId, sql`n.id`)}
+              )
+              select r.source_id as "sourceId", r.target_id as "targetId", r.kind from links r
+              where r.source_id in (select id from readable)
+                and r.target_id in (select id from readable) ${cursor}
+              order by 1, 2, 3 limit ${limit}`,
+          ids.length,
+        )
+      },
+      taggedItems: (userId, paths, limit) =>
+        paths.length === 0
+          ? Effect.succeed([])
+          : rows<{ entity_id: string; path: string }>(sql`
+              select et.entity_id, tg.path from entity_tags et
+              join tags tg on tg.id = et.tag_id
+              join entities e on e.id = et.entity_id
+              where tg.path = any(${sql.param([...paths])}::text[])
+                and ${visibleTo(userId, sql`e.id`)}
+              order by e.updated_at desc, e.id desc limit ${limit}`).pipe(
+              Effect.map((found) =>
+                found.map((row) => ({ itemId: row.entity_id as EntityId, path: row.path })),
+              ),
             ),
       file: (userId, fileId) =>
         rows<{

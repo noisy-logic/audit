@@ -349,6 +349,38 @@ export interface ItemReferenceRow {
   readonly kind: string
 }
 
+/** A live item as a person may see it, as `listItems` and `describeItems` read it. */
+export interface ListedItemRow {
+  readonly id: EntityId
+  readonly type: string
+  readonly title: string
+  readonly parentId: EntityId | null
+  readonly projectId: ProjectId | null
+  readonly updatedAt: Date
+}
+
+/** Which live items `listItems` reads: those matching every condition given. */
+export interface ItemListQuery {
+  readonly types: ReadonlyArray<string>
+  readonly projectId: ProjectId | null
+  /** Under this item, at any depth. */
+  readonly under: EntityId | null
+  /** Carrying this tag or one under it. */
+  readonly tag: string | null
+  readonly updatedFrom: Date | null
+  readonly updatedTo: Date | null
+  /** After this item of the order (most recently changed first, then by id). */
+  readonly after: { readonly updatedAt: Date; readonly id: EntityId } | null
+  readonly limit: number
+}
+
+/** A reference between two live items, as `referencePage` reads it. */
+export interface ItemLinkRow {
+  readonly sourceId: EntityId
+  readonly targetId: EntityId
+  readonly kind: string
+}
+
 export interface ComponentDelegationRow {
   readonly id: string
   readonly componentId: ComponentId
@@ -447,6 +479,34 @@ export interface ComponentDataShape {
     userId: UserId,
     ids: ReadonlyArray<EntityId>,
   ) => Effect.Effect<ReadonlyMap<EntityId, ReadonlyArray<string>>>
+  /** Live items the person may read that match `query`, most recently changed first. */
+  readonly listItems: (
+    userId: UserId,
+    query: ItemListQuery,
+  ) => Effect.Effect<ReadonlyArray<ListedItemRow>>
+  /** The live items among `ids` the person may read. */
+  readonly describeItems: (
+    userId: UserId,
+    ids: ReadonlyArray<EntityId>,
+  ) => Effect.Effect<ReadonlyArray<ListedItemRow>>
+  /**
+   * References between live items from or to any of `ids` (both ends among them when `among`)
+   * whose both ends the person may read, once per source, target and kind, in that order after
+   * `after`, at most `limit`.
+   */
+  readonly referencePage: (
+    userId: UserId,
+    ids: ReadonlyArray<EntityId>,
+    among: boolean,
+    after: ItemLinkRow | null,
+    limit: number,
+  ) => Effect.Effect<ReadonlyArray<ItemLinkRow>>
+  /** Live items the person may read carrying exactly one of `paths`, most recently changed first. */
+  readonly taggedItems: (
+    userId: UserId,
+    paths: ReadonlyArray<string>,
+    limit: number,
+  ) => Effect.Effect<ReadonlyArray<{ readonly itemId: EntityId; readonly path: string }>>
   readonly file: (
     userId: UserId,
     fileId: EntityId,

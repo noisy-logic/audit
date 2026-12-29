@@ -3,9 +3,7 @@
  */
 import type { PersistencePorts } from "@audit/application/services"
 import { contributionsLayer, type Contributions } from "@audit/application/contributions"
-import { featuresLayer } from "@audit/server/src/features.ts"
 import type { Authz } from "@audit/application/authz"
-import type { GraphReads } from "@audit/application/graph/ports"
 import { PersistenceLive } from "@audit/infrastructure/persistence/index"
 import type { EventBus } from "@audit/application/shared/event-bus"
 import { inProcessEventBusLayer } from "@audit/infrastructure/events/in-process-event-bus"
@@ -83,7 +81,6 @@ export const testConfig = (databaseUrl: string, dataDir: string): AppConfigShape
 
 /** Everything commands and queries need, as in the server. */
 export type TestServices =
-  | GraphReads
   | InstanceSignals
   | AppConfig
   | Db
@@ -276,7 +273,7 @@ export const makeTestDatabase = async (): Promise<TestDatabase> => {
   ).pipe(Layer.provideMerge(base))
   const runtime = ManagedRuntime.make(
     linkDirectoryLayer.pipe(
-      Layer.provideMerge(featuresLayer.pipe(Layer.provideMerge(layer))),
+      Layer.provideMerge(layer),
       Layer.provideMerge(instanceSignalsLayer.pipe(Layer.provide(base))),
       Layer.orDie,
     ),

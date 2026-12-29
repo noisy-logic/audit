@@ -58,7 +58,14 @@ import { createComment, createTask, linkTask, moveTask, updateTask } from "../ta
 import { taskByNumber, taskDetail } from "../tasks/queries.ts"
 import { record } from "../trail.ts"
 import { InstanceSignals } from "../shared/signals.ts"
-import { ComponentData, type ComponentDelegationRow, type ItemTextRow } from "./ports.ts"
+import { ItemTypeStore, itemRoutes } from "../items.ts"
+import {
+  ComponentData,
+  type ComponentDelegationRow,
+  type ItemLinkRow,
+  type ItemTextRow,
+  type ListedItemRow,
+} from "./ports.ts"
 
 const invalid = (message: string, field?: string) =>
   new ValidationError(field === undefined ? { message } : { message, field })
@@ -898,6 +905,189 @@ export const itemTags = (userId: string, ids: ReadonlyArray<string>) =>
     if (!Schema.is(UserId)(userId)) return {}
     const tags = yield* (yield* ComponentData).tags(userId, entityIds(ids))
     return Object.fromEntries(tags)
+  })
+
+/** At most this many ids per `describe` and `references.page` call, and items per `list` page. */
+const ITEMS_MAX = 5000
+/** At most this many references per `references.page` page. */
+const REFERENCES_PAGE_MAX = 50_000
+/** At most this many types per `list`, and tag paths per `tags.items`. */
+const NAMES_MAX = 100
+
+/** The registered item types that are not hidden: core's, and those of components that run. */
+export const visibleItemTypes = Effect.flatMap(Effect.service(ItemTypeStore), (store) =>
+  store.visibleTypes(),
+)
+
+/**
+ * Listed rows with where each opens, by their types' resolvers, as `userId` may read them: a
+ * project's slug only for who may see the project. Nothing for someone who is no active member.
+ */
+const described = (userId: UserId, rows: ReadonlyArray<ListedItemRow>) =>
+  Effect.gen(function* () {
+    if (rows.length === 0) return []
+    const role = yield* (yield* Authz).workspaceRole(userId)
+    if (role === null) return []
+    const routes = yield* itemRoutes(rows).pipe(
+      Effect.provideService(CurrentActor, { _tag: "user", userId, role }),
+    )
+    return rows.map((row) => {
+      const route = routes.get(row.id)
+      return {
+        id: row.id as string,
+        type: row.type,
+        title: route?.title ?? row.title,
+        parentId: row.parentId as string | null,
+        projectId: row.projectId as string | null,
+        href: route?.href ?? null,
+        startsAt: route?.startsAt ?? null,
+        updatedAt: row.updatedAt,
+      }
+    })
+  })
+
+/** A page's cursor: the last item's change time and id, as `list` hands it back. */
+const listCursor = (row: ListedItemRow) => `${row.updatedAt.toISOString()}_${row.id}`
+
+const readListCursor = (cursor: string) => {
+  const [at, id] = cursor.split("_")
+  const updatedAt = new Date(at ?? "")
+  return Number.isNaN(updatedAt.getTime()) || !Schema.is(EntityId)(id)
+    ? Effect.fail(invalid("after is not a cursor list returned", "after"))
+    : Effect.succeed({ updatedAt, id })
+}
+
+const pageLimit = (limit: number | undefined, fallback: number, max: number) =>
+  limit === undefined
+    ? Effect.succeed(fallback)
+    : Number.isInteger(limit) && limit >= 1 && limit <= max
+      ? Effect.succeed(limit)
+      : Effect.fail(invalid(`limit is 1 to ${max}`, "limit"))
+
+const optionalDate = (value: Date | undefined, field: string) =>
+  value === undefined
+    ? Effect.succeed(null)
+    : value instanceof Date && !Number.isNaN(value.getTime())
+      ? Effect.succeed(value)
+      : Effect.fail(invalid(`${field} is not a date`, field))
+
+/** What `host.items.list` takes. */
+export interface ItemListInput {
+  readonly types: ReadonlyArray<string>
+  readonly projectId?: string
+  readonly under?: string
+  readonly tag?: string
+  readonly updatedFrom?: Date
+  readonly updatedTo?: Date
+  readonly after?: string | null
+  readonly limit?: number
+}
+
+/**
+ * Live items the person may read that match every condition, most recently changed first, a page
+ * at a time: what a component's own overview of core's and other components' items starts from.
+ */
+export const itemList = (userId: string, input: ItemListInput) =>
+  Effect.gen(function* () {
+    if (input.types.length === 0 || input.types.length > NAMES_MAX) {
+      return yield* invalid(`types holds 1 to ${NAMES_MAX} types`, "types")
+    }
+    const limit = yield* pageLimit(input.limit, 500, ITEMS_MAX)
+    const projectId =
+      input.projectId === undefined ? null : yield* idOf(ProjectId, input.projectId, "projectId")
+    const under = input.under === undefined ? null : yield* idOf(EntityId, input.under, "under")
+    const after =
+      input.after === undefined || input.after === null ? null : yield* readListCursor(input.after)
+    const updatedFrom = yield* optionalDate(input.updatedFrom, "updatedFrom")
+    const updatedTo = yield* optionalDate(input.updatedTo, "updatedTo")
+    const tag = input.tag?.trim().replace(/^#/, "").toLowerCase() ?? ""
+    if (!Schema.is(UserId)(userId)) return { items: [], next: null }
+    const rows = yield* (yield* ComponentData).listItems(userId, {
+      types: [...new Set(input.types)],
+      projectId,
+      under,
+      tag: tag === "" ? null : tag,
+      updatedFrom,
+      updatedTo,
+      after,
+      limit: limit + 1,
+    })
+    const page = rows.slice(0, limit)
+    const last = page.at(-1)
+    return {
+      items: yield* described(userId, page),
+      next: rows.length > limit && last !== undefined ? listCursor(last) : null,
+    }
+  })
+
+/** The live items among `ids` the person may read, with where each opens. */
+export const itemDescriptions = (userId: string, ids: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    if (ids.length > ITEMS_MAX) return yield* invalid(`At most ${ITEMS_MAX} ids`, "itemIds")
+    if (!Schema.is(UserId)(userId)) return []
+    const asked = [...new Set(entityIds(ids))]
+    return yield* described(userId, yield* (yield* ComponentData).describeItems(userId, asked))
+  })
+
+const referenceCursor = (row: ItemLinkRow) => `${row.sourceId}_${row.targetId}_${row.kind}`
+
+const readReferenceCursor = (cursor: string) => {
+  const [sourceId, targetId, ...kind] = cursor.split("_")
+  return Schema.is(EntityId)(sourceId) && Schema.is(EntityId)(targetId) && kind.length > 0
+    ? Effect.succeed({ sourceId, targetId, kind: kind.join("_") })
+    : Effect.fail(invalid("after is not a cursor references.page returned", "after"))
+}
+
+/**
+ * References between items from or to any of `ids` (both ends among them with `among`), both ends
+ * live and readable by the person, once per source, target and kind, a page at a time.
+ */
+export const itemReferencePage = (
+  userId: string,
+  input: {
+    readonly itemIds: ReadonlyArray<string>
+    readonly among?: boolean
+    readonly after?: string | null
+    readonly limit?: number
+  },
+) =>
+  Effect.gen(function* () {
+    if (input.itemIds.length > ITEMS_MAX) {
+      return yield* invalid(`At most ${ITEMS_MAX} ids`, "itemIds")
+    }
+    const limit = yield* pageLimit(input.limit, 10_000, REFERENCES_PAGE_MAX)
+    const after =
+      input.after === undefined || input.after === null
+        ? null
+        : yield* readReferenceCursor(input.after)
+    if (!Schema.is(UserId)(userId)) return { references: [], next: null }
+    if (input.among !== undefined && typeof input.among !== "boolean") {
+      return yield* invalid("among is true or false", "among")
+    }
+    const rows = yield* (yield* ComponentData).referencePage(
+      userId,
+      [...new Set(entityIds(input.itemIds))],
+      input.among === true,
+      after,
+      limit + 1,
+    )
+    if (rows.length <= limit) return { references: rows, next: null }
+    const page = rows.slice(0, limit)
+    return { references: page, next: referenceCursor(page[limit - 1] as ItemLinkRow) }
+  })
+
+/** Live items the person may read carrying exactly one of `paths`, most recently changed first. */
+export const taggedItems = (userId: string, paths: ReadonlyArray<string>, limit: number) =>
+  Effect.gen(function* () {
+    if (paths.length > NAMES_MAX) return yield* invalid(`At most ${NAMES_MAX} paths`, "paths")
+    const max = yield* pageLimit(limit, limit, ITEMS_MAX)
+    if (!Schema.is(UserId)(userId)) return []
+    const found = yield* (yield* ComponentData).taggedItems(
+      userId,
+      [...new Set(paths.map((path) => path.trim().replace(/^#/, "").toLowerCase()))],
+      max,
+    )
+    return found.map((row) => ({ itemId: row.itemId as string, path: row.path }))
   })
 
 export const fileFor = (userId: string, fileId: string) =>

@@ -1,7 +1,7 @@
 /**
  * Unlinked mentions: other docs that name a doc (its title or an alias) in plain text without
  * linking it, and the command that turns one into a `[[wikilink]]`. Part of a doc's side panel,
- * as its backlinks are: core's docs, not the graph's.
+ * as its backlinks are.
  *
  * Candidates come from full-text search over the docs the caller can see; each is confirmed in its
  * stored content with the same matcher the link command uses, so every listed hit can be linked.

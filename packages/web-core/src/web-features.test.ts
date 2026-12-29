@@ -9,7 +9,6 @@ import type { ActionContext } from "./actions/run.ts"
 import type { NavEntry } from "./navigation.ts"
 
 // Loaded after dom.ts registers the Lingui macro mock; static imports evaluate too early.
-const { registerBuiltInFeatures } = await import("./built-in-features.ts")
 const { registerWebFeature } = await import("./web-features.ts")
 const { navigationEntries } = await import("./navigation.ts")
 const { backlinkHref, entityHref } = await import("./entity-links.ts")
@@ -49,16 +48,14 @@ const idsOf = (group: NavEntry["group"]) =>
     .filter((entry) => entry.group === group)
     .map((entry) => entry.id)
 
-describe("the built-in features", () => {
-  test("sit where they were and leave nothing behind once removed", () => {
-    const release = registerBuiltInFeatures()
+describe("core alone", () => {
+  test("has its own entries and views, and none of a component's", () => {
     expect(idsOf("workspace")).toEqual(["chat", "docs", "projects"])
-    expect(idsOf("knowledge")).toEqual(["tags", "graph"])
+    expect(idsOf("knowledge")).toEqual(["tags"])
     expect(idsOf("project")).toEqual([
       "project-board",
       "project-list",
       "project-docs",
-      "project-graph",
       "project-settings",
     ])
     expect(projectViews()).toEqual(["board", "list", "docs", "settings"])
@@ -68,15 +65,10 @@ describe("the built-in features", () => {
       "outline",
       "tags",
       "properties",
-      "graph",
       "comments",
       "versions",
     ])
-    expect(parseLayout(JSON.stringify({ rightView: "graph" })).rightView).toBe("graph")
-
-    release()
-    expect(navigationEntries.get().some((entry) => entry.id.includes("graph"))).toBe(false)
-    expect(rightViews.get()).not.toContain("graph")
+    // A layout saved while a component's view was open falls back to core's first.
     expect(parseLayout(JSON.stringify({ rightView: "graph" })).rightView).toBe("backlinks")
   })
 })

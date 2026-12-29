@@ -25,7 +25,6 @@ import { pgBossLayer } from "@audit/infrastructure/jobs"
 import { Layer, Option, Redacted } from "effect"
 import { jobDefinitions } from "@audit/application/jobs"
 import { contributionsLayer } from "@audit/application/contributions"
-import { featureJobs, featuresLayer } from "../features.ts"
 import { observabilityLayer } from "@audit/infrastructure/observability"
 import { componentBundlesLayer } from "@audit/infrastructure/components/bundles"
 import { componentSchemasLayer } from "@audit/infrastructure/components/schemas"
@@ -66,13 +65,12 @@ export const makeInfrastructureLayer = (config: AppConfigShape) => {
     pgBossLayer({
       url: config.databaseUrl,
       setupUrl: config.databaseMigratorUrl,
-      jobs: [...jobDefinitions, ...featureJobs],
+      jobs: jobDefinitions,
     }),
     contributionsLayer,
   )
-  // The built-in features register into the same registries (`Contributions`, `ItemResolvers`).
   return linkDirectoryLayer.pipe(
-    Layer.provideMerge(featuresLayer.pipe(Layer.provideMerge(services))),
+    Layer.provideMerge(services),
     Layer.provideMerge(instanceSignalsLayer),
     Layer.provideMerge(base),
   )

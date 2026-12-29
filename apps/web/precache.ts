@@ -81,7 +81,7 @@ export interface SizedChunk extends BuiltChunk {
 }
 
 /**
- * Large chunks only some pages load (the editor engine, the source editor, the graph): left to the
+ * Large chunks only some pages load (the editor engine, the source editor): left to the
  * worker's runtime cache, so a first visit does not download them all after the page. What the
  * entry loads stays precached, however large.
  */

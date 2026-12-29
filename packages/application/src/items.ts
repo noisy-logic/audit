@@ -148,16 +148,16 @@ export const itemRoutes = (items: ReadonlyArray<{ readonly id: string; readonly 
   Effect.gen(function* () {
     const resolvers = yield* ItemResolvers
     const viewer = yield* CurrentActor
-    const batches = new Map<ItemResolver, Array<EntityId>>()
+    const batches = new Map<ItemResolver, Set<EntityId>>()
     for (const item of items) {
       const resolver = resolvers.forType(item.type)
       if (resolver === undefined) continue
       const batch = batches.get(resolver)
-      if (batch === undefined) batches.set(resolver, [item.id as EntityId])
-      else if (!batch.includes(item.id as EntityId)) batch.push(item.id as EntityId)
+      if (batch === undefined) batches.set(resolver, new Set([item.id as EntityId]))
+      else batch.add(item.id as EntityId)
     }
     const routes = yield* Effect.forEach([...batches], ([resolver, ids]) =>
-      resolver.routes(ids, viewer),
+      resolver.routes([...ids], viewer),
     )
     return new Map<string, ItemRoute>(routes.flat().map((route) => [route.id, route]))
   })
@@ -182,6 +182,11 @@ export interface EntityTypeRow {
   readonly container: boolean
   readonly linkable: boolean
   readonly searchable: boolean
+}
+
+/** A registered entity type, with the component that owns it (`null` for core's). */
+export interface VisibleEntityType extends EntityTypeRow {
+  readonly componentId: string | null
 }
 
 /** A type already holds entities and was declared with another `container`. */
@@ -211,8 +216,8 @@ export interface ItemTypeStoreShape {
   readonly findActiveNotificationKind: (
     kind: string,
   ) => Effect.Effect<{ readonly componentId: string | null } | undefined>
-  /** Linkable item types (not containers) of the components that run: an event, say. */
-  readonly linkableComponentItems: () => Effect.Effect<ReadonlyArray<EntityType>>
+  /** The registered types that are not hidden (those of components that run), by name. */
+  readonly visibleTypes: () => Effect.Effect<ReadonlyArray<VisibleEntityType>>
 }
 
 export class ItemTypeStore extends Context.Service<ItemTypeStore, ItemTypeStoreShape>()(

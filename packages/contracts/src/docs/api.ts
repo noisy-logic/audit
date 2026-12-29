@@ -60,6 +60,8 @@ import {
   SetDocAliasesInput,
   SetFolderRestrictedInput,
   UpdateDocCommentInput,
+  LinkMentionInput,
+  UnlinkedMention,
 } from "@audit/domain/docs/schema"
 import { VaultImport, VaultImportId } from "@audit/domain/docs/vault"
 
@@ -366,6 +368,23 @@ export const DocsApi = HttpApiGroup.make("docs")
       ...docParams,
       payload: ResolveDocLinkInput,
       success: ResolvedDocLink,
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    /** Docs naming this one (its title or an alias) in plain text without linking it. */
+    HttpApiEndpoint.get("unlinkedMentions", "/api/docs/:docId/unlinked-mentions", {
+      ...docParams,
+      success: Schema.Array(UnlinkedMention),
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    /** Turns the source's first unlinked mention of the doc into a `[[wikilink]]`. */
+    HttpApiEndpoint.post("linkMention", "/api/docs/:docId/unlinked-mentions/link", {
+      ...docParams,
+      payload: LinkMentionInput,
+      success: DocNode,
       error: CommandErrors,
     }),
   )

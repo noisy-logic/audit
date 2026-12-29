@@ -114,6 +114,9 @@ afterAll(async () => {
 describe("process error listeners", () => {
   test("are registered only while some component's code is loaded", async () => {
     const count = () => process.listenerCount("unhandledRejection")
+    // The bundled graph, turned on at start where a workspace exists, is loaded until it is off.
+    expect(count()).toBe(listenersBefore + 1)
+    expect((await api.post("/api/admin/components/graph/disable", cookie)).status).toBe(200)
     expect(count()).toBe(listenersBefore)
     const file = await buildCustom(
       bundled,

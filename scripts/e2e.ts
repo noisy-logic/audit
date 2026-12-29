@@ -35,8 +35,8 @@ const log = (message: string) => console.log(`[e2e] ${message}`)
 
 /**
  * The bundled components the server offers: the probe test component, one that fails when it
- * starts, for the components spec, Mail with its test seam, and Calendar and the assistant, whose
- * data the server adopts at start.
+ * starts, for the components spec, Mail with its test seam, and Calendar, the assistant and the
+ * graph, whose data the server adopts at start.
  */
 const buildComponents = async (): Promise<string> => {
   const out = await mkdtemp(join(tmpdir(), "audit-e2e-components-"))
@@ -63,6 +63,7 @@ const buildComponents = async (): Promise<string> => {
   await buildMail(out)
   await buildComponent({ dir: join(root, "components/calendar"), outDir: out })
   await buildComponent({ dir: join(root, "components/assistant"), outDir: out })
+  await buildComponent({ dir: join(root, "components/graph"), outDir: out })
   // The image runs as its own user, and `mkdtemp` folders are closed to others.
   await chmod(out, 0o755)
   return out

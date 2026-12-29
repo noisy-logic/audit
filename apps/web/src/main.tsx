@@ -1,6 +1,5 @@
 import "./styles.css"
 import { offerReloadOnStaleChunks } from "@audit/web-core/app-update"
-import { registerBuiltInFeatures } from "@audit/web-core/built-in-features"
 import { refuseStrayFileDrops } from "@audit/web-core/file-drops"
 import { activateInitialLocale } from "@audit/web-core/i18n"
 import { followWorkerNavigation } from "@audit/web-core/worker-navigation"
@@ -10,9 +9,6 @@ import { router } from "./router.tsx"
 
 offerReloadOnStaleChunks(window)
 refuseStrayFileDrops(window)
-// Before anything renders: the features' places, item routes and actions are in every list the
-// shell draws. Those the interface has no page for stay out of the lists (`hasScreen`).
-registerBuiltInFeatures()
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   followWorkerNavigation(navigator.serviceWorker, (path) => void router.navigate({ href: path }))

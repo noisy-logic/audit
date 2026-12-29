@@ -1,44 +1,10 @@
 /**
- * The built-in feature this server runs: the graph. It registers itself in one place (its
- * `feature.ts`, as a component's manifest and `register` would), with its adapters, API and routes
- * listed here. Nothing else outside the feature's own folders names it (the dependency-rule test);
- * core asks the registries it fills. A feature that becomes a component leaves this list, and its
- * data's move is listed in `adoptions`.
+ * The built-in features that became components, and how each bundled component takes over its
+ * data at start (`adoptBundledComponents`). This is the one file of core that names them (the
+ * dependency-rule test); core runs no built-in feature any more.
  */
 import type { Adoption } from "@audit/application/components/adoption"
 import type { AdoptionTransaction } from "@audit/application/components/ports"
-import { type Feature, featureJobDefinitions, featureLayer } from "@audit/application/features"
-import { graphFeature } from "@audit/application/graph/feature"
-import { AuditApi } from "@audit/contracts/api"
-import { GraphHttpApi } from "@audit/contracts/graph/api"
-import { GraphReadsLive } from "@audit/infrastructure/persistence/graph"
-import { OpenApi } from "effect/http-api"
-import { Layer } from "effect"
-import { graphApi, type GraphServices } from "./presentation/http/api/graph.ts"
-import type { FeatureHttp } from "./presentation/http/app.ts"
-
-/** The features' declarations, for what is read before anything runs (jobs, operator commands). */
-export const features: ReadonlyArray<{ readonly feature: Feature<never> }> = [
-  { feature: graphFeature as Feature<never> },
-]
-
-/** The queues the features' jobs need, made at start with core's. */
-export const featureJobs = featureJobDefinitions(features.map(({ feature }) => feature))
-
-/** Every feature registered, with its adapters. */
-export const featuresLayer = Layer.mergeAll(
-  featureLayer(graphFeature).pipe(Layer.provideMerge(GraphReadsLive)),
-)
-
-/** What the features' handlers need: core's services and the features'. */
-export type FeatureServices = GraphServices
-
-/** The features' APIs and public routes, and the document of everything served under `/api`. */
-export const featureHttp: FeatureHttp<FeatureServices> = {
-  apis: [graphApi],
-  routes: [],
-  openApi: OpenApi.fromApi(AuditApi.addHttpApi(GraphHttpApi)),
-}
 
 /**
  * The assistant's step of its adoption: the provider keys core sealed become the component's
@@ -97,8 +63,8 @@ const moveAssistant = async (tx: AdoptionTransaction) => {
 }
 
 /**
- * Features whose data their bundled component takes over at start (`adoptBundledComponents`), once
- * the core migration moved their tables.
+ * Features whose data their bundled component takes over at start, once the core migration moved
+ * their tables.
  */
 export const adoptions: ReadonlyArray<Adoption> = [
   {
@@ -120,5 +86,13 @@ export const adoptions: ReadonlyArray<Adoption> = [
     enabled: `select exists (select 1 from component_assistant.ai_settings s
       where s.enabled and s.default_provider_id is not null) as enabled`,
     move: moveAssistant,
+  },
+  {
+    // Graph: it kept nothing of its own; the core migration made its schema and its empty table of
+    // saved layouts. Every set-up workspace had the graph, so it starts enabled where a workspace
+    // exists, and off on a database no one has set up yet.
+    componentId: "graph",
+    baseline: ["0001_graph.sql"],
+    enabled: "select exists (select 1 from public.workspace) as enabled",
   },
 ]

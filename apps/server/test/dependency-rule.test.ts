@@ -98,8 +98,6 @@ const PRESENTATION_ENTRIES = [
   "realtime/socket-tracker.ts",
   "realtime/websocket.ts",
   "socket-data.ts",
-  // What the feature registration (`features.ts`) wires: each built-in feature's API and routes.
-  "http/api/graph.ts",
 ].map((entry) => join(presentation, entry))
 
 /** Shared web and server libraries: no workspace package, no runtime. */
@@ -482,10 +480,9 @@ describe("layer dependency rule", () => {
 })
 
 /**
- * Built-in features that will become components, by the folders and files that are theirs and the
- * names only they use. Outside those and the registration files, nothing imports or names them:
- * core asks the registries they fill (`Contributions`, `ItemResolvers`, `registerWebFeature`), as
- * it asks a component.
+ * The built-in features that became components, by the folders that are theirs and the names only
+ * they use. Outside those and the adoptions, nothing in core imports or names them: core asks the
+ * registries components fill (`Contributions`, `ItemResolvers`, `registerWebFeature`).
  */
 const FEATURES: ReadonlyArray<{
   readonly name: string
@@ -499,17 +496,12 @@ const FEATURES: ReadonlyArray<{
     names:
       /\b(calendars|eventAttendees|eventReminders|CalendarId|EventId|CalendarStore|CalendarReads|CalendarItems|CalendarItem|CalendarQuery|CalendarHttpApi|EventChanged|CalendarChanged|icalTokenHash|ical_token_hash|recurrence_parent_id|EventOccurrence|CalendarSummary|CalendarHost|callCalendarApi|calendarKeys|calendarRealtime|calendarWebFeature|watchCalendar|eventWrites|calendarWrites|parseCalendarSearch|createCalendarDrag|component_calendar|component-calendar)\b/,
   },
+  // A component now: all of it, server and browser modules, is in `components/graph`.
   {
     name: "graph",
-    paths: [
-      "packages/domain/src/graph",
-      "packages/contracts/src/graph",
-      "packages/application/src/graph",
-      "packages/infrastructure/src/persistence/graph.ts",
-      "apps/server/src/presentation/http/api/graph.ts",
-      "packages/web-core/src/graph",
-    ],
-    names: /\b(GraphReads|GraphHttpApi|GraphNodeType|callGraphApi|graphKeys|graphWebFeature)\b/,
+    paths: ["components/graph"],
+    names:
+      /\b(GraphReads|GraphHttpApi|GraphNodeType|GraphQuery|GraphNode|GraphEdge|callGraphApi|graphKeys|graphWebFeature|graphApi|GraphHost|drawGraph|component_graph|component-graph)\b/,
   },
   // A component now: all of it is in `components/assistant`; core keeps no table, key or name of it.
   {
@@ -520,11 +512,8 @@ const FEATURES: ReadonlyArray<{
   },
 ]
 
-/** The files that list the features: the server's, with their adapters, APIs and routes, and the web's. */
-const FEATURE_REGISTRATIONS = [
-  join(root, "apps/server/src/features.ts"),
-  join(root, "packages/web-core/src/built-in-features.ts"),
-]
+/** The one file that names them: how each bundled component takes over its feature's data. */
+const FEATURE_REGISTRATIONS = [join(root, "apps/server/src/adoptions.ts")]
 
 /** Core, on the server and the web logic every interface shares. */
 const CORE_DIRS = [
@@ -573,7 +562,7 @@ const featureViolations = (file: string, text: string): ReadonlyArray<string> =>
   return [...new Set(found)]
 }
 
-describe("built-in features stay out of core", () => {
+describe("the features that became components stay out of core", () => {
   test("outside its own files and the registration, no core file imports or names a feature", () => {
     const violations: Array<string> = []
     for (const dir of CORE_DIRS) {
@@ -595,18 +584,19 @@ describe("built-in features stay out of core", () => {
     const file = join(root, "packages/application/src/search/example.ts")
     const source = [
       `import { createToolbox } from "../../../../components/assistant/src/toolbox.ts"`,
-      `import type { GraphReads } from "../graph/ports.ts"`,
+      `import { readGraph } from "../../../../components/graph/src/graph.ts"`,
       `import { watchCalendar } from "../../../../components/calendar/src/web/live.ts"`,
       `// AiModels in a comment is prose`,
       `const table = aiProviders`,
+      `type Node = GraphNode`,
       `await sql\`select 1 from component_assistant.ai_settings\``,
     ].join("\n")
     expect(featureViolations(file, source)).toEqual([
       "imports assistant: ../../../../components/assistant/src/toolbox.ts",
-      "imports graph: ../graph/ports.ts",
+      "imports graph: ../../../../components/graph/src/graph.ts",
       "imports calendar: ../../../../components/calendar/src/web/live.ts",
       "names calendar: watchCalendar",
-      "names graph: GraphReads",
+      "names graph: GraphNode",
       "names assistant: aiProviders",
       "names assistant: component_assistant",
     ])

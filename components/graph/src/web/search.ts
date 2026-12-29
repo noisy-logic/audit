@@ -1,11 +1,10 @@
 /** The global graph's URL state, parsed in the route definition (kept light: it is in the app shell). */
-import type { FolderId } from "@audit/domain/ids"
 
 export interface GraphSearch {
   readonly types?: string | undefined
   readonly tag?: string | undefined
   /** Only what is inside this folder, at any depth (the folder chooser lists `moveTargets`). */
-  readonly folder?: FolderId | undefined
+  readonly folder?: string | undefined
   readonly from?: string | undefined
   readonly to?: string | undefined
 }
@@ -22,9 +21,9 @@ export const searchDay = (value: unknown): string | undefined => {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** A folder id, or `undefined` for anything else (the server would refuse it). */
-export const searchFolder = (value: unknown): FolderId | undefined => {
+export const searchFolder = (value: unknown): string | undefined => {
   const parsed = searchText(value)
-  return parsed !== undefined && UUID.test(parsed) ? (parsed as FolderId) : undefined
+  return parsed !== undefined && UUID.test(parsed) ? parsed : undefined
 }
 
 export const parseGraphSearch = (raw: Record<string, unknown>): GraphSearch => ({

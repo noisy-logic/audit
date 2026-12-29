@@ -171,7 +171,6 @@ test("no durable event is lost or handled twice at once across crashes, and orde
   // that instance dies, the other takes it over.
   await fourth.crash()
   const holder = await start("during")
-  const other = await start(undefined, join(db.config.dataDir, "other-instance"))
   expect(
     (await holder.api.patch(`/api/projects/${one}`, holder.cookie, { name: "One, held" })).status,
   ).toBe(200)
@@ -181,6 +180,9 @@ test("no durable event is lost or handled twice at once across crashes, and orde
       return rows.length > 0 ? rows : undefined
     })
   )[0]!
+  // Started once the holder has the delivery: any instance may take an event first (another one
+  // polls every second), so one already running could win it from the holder on a busy machine.
+  const other = await start(undefined, join(db.config.dataDir, "other-instance"))
   // Real time on purpose: the lease lives in the database across processes. Past the 10 s lease
   // twice over it is still renewed, so the other instance never starts the delivery.
   await Bun.sleep(22_000)

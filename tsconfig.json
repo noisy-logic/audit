@@ -31,6 +31,8 @@
     "components/mail/test/web",
     "components/calendar/src/web",
     "components/calendar/test/web",
+    "components/graph/src/web",
+    "components/graph/test/web",
     "apps/server/src/notify-messages.ts",
     "apps/server/src/permission-messages.ts"
   ]

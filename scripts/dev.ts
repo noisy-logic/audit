@@ -1,6 +1,6 @@
 // Runs the API server and the Vite dev server together. Ctrl+C stops both.
 // The official components are built into `components/dist` first: the server adopts the data of
-// calendar and the assistant from their packages at every start and refuses to start without them.
+// calendar, the assistant and the graph from their packages at every start and refuses to start without them.
 import { join } from "node:path"
 import { buildBundledComponents, root } from "./ops-lib.ts"
 

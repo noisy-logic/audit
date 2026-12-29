@@ -17,6 +17,8 @@
  *    name gives (with projects added whose names make one slug or are in other scripts), every
  *    stored link and mention opens the same item by the new name, and task notifications show the
  *    project's current name.
+ *    The graph is on and draws every link v2.1.0 kept (`graph.ts`); its first migration makes the
+ *    schema the core migration made.
  *
  * See docs/operations/restore-drill.md.
  */
@@ -50,6 +52,7 @@ import {
   readCounts,
   readSnapshot,
 } from "./upgrade-fixture/assertions.ts"
+import { checkGraph } from "./upgrade-fixture/graph.ts"
 import {
   checkMovedKeys,
   checkScenario,
@@ -392,6 +395,9 @@ try {
   console.log(
     `${await checkStoredNotifications(before, databaseUrl(named))} notifications hold project and number`,
   )
+  step("the graph is on where v2.1.0 had a workspace, and draws the links it kept")
+  const graphProblems = await checkGraph(owner, expected.links)
+  if (graphProblems.length > 0) throw new Error(`the graph:\n  ${graphProblems.join("\n  ")}`)
 
   step("the calendar's data moved into its component unchanged")
   const moved = compareCalendarData(
@@ -417,10 +423,23 @@ try {
   step("the assistant's first migration makes the schema its move left")
   const baseline = await compareBaseline(
     releasedUrl,
+    "component_assistant",
     await Bun.file(join(root, "components/assistant/migrations/0001_assistant.sql")).text(),
   )
   if (baseline.length > 0) {
     throw new Error(`0001_assistant.sql differs from the moved tables:\n  ${baseline.join("\n  ")}`)
+  }
+
+  step("the graph's first migration makes the schema the core migration made")
+  const graphBaseline = await compareBaseline(
+    releasedUrl,
+    "component_graph",
+    await Bun.file(join(root, "components/graph/migrations/0001_graph.sql")).text(),
+  )
+  if (graphBaseline.length > 0) {
+    throw new Error(
+      `0001_graph.sql differs from the core migration:\n  ${graphBaseline.join("\n  ")}`,
+    )
   }
 
   step("digests move with their channel and a delegation; one without a channel stops and says so")

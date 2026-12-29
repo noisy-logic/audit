@@ -1,0 +1,67 @@
+{
+  "manifestVersion": 2,
+  "id": "graph",
+  "name": "Graph",
+  "version": "1.0.0",
+  "description": {
+    "en": "A map of how docs, tasks, people, tags and other components' items link to each other: the whole workspace, a project, or a doc's neighbourhood, with filters and saved layouts. Each person sees only what they may read.",
+    "es": "Un mapa de cómo se enlazan documentos, tareas, personas, etiquetas y elementos de otros componentes: todo el espacio de trabajo, un proyecto o el entorno de un documento, con filtros y diseños guardados. Cada persona ve solo lo que puede leer.",
+    "pt-BR": "Um mapa de como documentos, tarefas, pessoas, tags e itens de outros componentes se ligam: o espaço de trabalho inteiro, um projeto ou a vizinhança de um documento, com filtros e layouts salvos. Cada pessoa vê só o que pode ler."
+  },
+  "author": "audit",
+  "license": "Apache-2.0",
+  "icon": "waypoints",
+  "engines": { "audit": ">=2.1.0 <4" },
+  "server": "dist/server.js",
+  "migrations": "migrations",
+  "permissions": ["members.read", "content.read"],
+  "contributes": {
+    "settings": {
+      "user": [
+        {
+          "key": "depth",
+          "label": {
+            "en": "Links around a doc",
+            "es": "Enlaces alrededor de un documento",
+            "pt-BR": "Ligações em volta de um documento"
+          },
+          "help": {
+            "en": "How far a doc's graph reaches: its own links, or the links of those too.",
+            "es": "Hasta dónde llega el grafo de un documento: sus propios enlaces, o también los de esos.",
+            "pt-BR": "Até onde vai o grafo de um documento: as próprias ligações, ou também as dessas."
+          },
+          "type": "select",
+          "default": "1",
+          "options": [
+            {
+              "value": "1",
+              "label": { "en": "Its links", "es": "Sus enlaces", "pt-BR": "As ligações dele" }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "Links of links",
+                "es": "Enlaces de enlaces",
+                "pt-BR": "Ligações das ligações"
+              }
+            }
+          ]
+        },
+        {
+          "key": "tags",
+          "label": { "en": "Show tags", "es": "Mostrar etiquetas", "pt-BR": "Mostrar tags" },
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "people",
+          "label": { "en": "Show people", "es": "Mostrar personas", "pt-BR": "Mostrar pessoas" },
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    "aliases": [{ "path": "/graph" }, { "path": "/p/:slug/graph" }],
+    "personalData": [{ "table": "layouts", "column": "user_id" }]
+  }
+}

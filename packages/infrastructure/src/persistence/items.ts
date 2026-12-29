@@ -108,7 +108,7 @@ const coreItemResolver = (db: Database): ItemResolver => ({
           left join projects own on own.id = m.id
           left join tasks t on t.id = m.id
           left join messages ms on ms.id = m.id
-          where m.id in (${textList(ids)})`,
+          where m.id = any(${sql.param([...ids])}::uuid[])`,
       )
       .pipe(
         Effect.map((result) =>
@@ -217,16 +217,29 @@ export const ItemTypeStoreLive = Layer.effect(
             }),
             Effect.orDie,
           ),
-      linkableComponentItems: () =>
+      visibleTypes: () =>
         db
-          .execute<{ type: string }>(
-            sql`select type from entity_types
-              where component_id is not null and linkable and not container
-                and not (type = any(audit_hidden_entity_types()))
+          .execute<{
+            type: string
+            component_id: string | null
+            container: boolean
+            linkable: boolean
+            searchable: boolean
+          }>(
+            sql`select type, component_id, container, linkable, searchable from entity_types
+              where not (type = any(audit_hidden_entity_types()))
               order by type`,
           )
           .pipe(
-            Effect.map((result) => result.rows.map((row) => row.type as EntityType)),
+            Effect.map((result) =>
+              result.rows.map((row) => ({
+                type: row.type as EntityType,
+                componentId: row.component_id,
+                container: row.container,
+                linkable: row.linkable,
+                searchable: row.searchable,
+              })),
+            ),
             Effect.orDie,
           ),
     })

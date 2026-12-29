@@ -113,7 +113,6 @@ afterAll(() => database.drop())
 test("rotation re-encrypts the VAPID key under the current secret", async () => {
   const result = await runAs(database, system)(rotateSecrets(OLD).execute({}))
   expect(result).toEqual({
-    sealed: [],
     vapid: true,
     twoFactor: 0,
     componentSecrets: 0,
@@ -196,7 +195,6 @@ test("rotation re-seals the trail HMAC key under the current secret", async () =
 
   const result = await runAs(database, system)(rotateSecrets(other).execute({}))
   expect(result).toEqual({
-    sealed: [],
     vapid: true,
     twoFactor: 0,
     componentSecrets: 0,

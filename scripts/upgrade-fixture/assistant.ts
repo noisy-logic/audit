@@ -410,16 +410,16 @@ const readShape = async (tx: SQL, schema: string) => {
 }
 
 /**
- * The component's first migration, run into a scratch schema of `databaseUrl` and rolled back,
- * against the schema the move left: the same tables, columns, constraints and indexes.
+ * A component's first migration, run into a scratch schema of `databaseUrl` and rolled back,
+ * against the schema the move left (`schema`): the same tables, columns, constraints and indexes.
  */
-export const compareBaseline = (databaseUrl: string, baselineSql: string) =>
+export const compareBaseline = (databaseUrl: string, schema: string, baselineSql: string) =>
   withSql(databaseUrl, async (sql) => {
-    const scratch = "baseline_assistant"
+    const scratch = `baseline_${schema}`
     const problems: Array<string> = []
     await sql
       .begin(async (tx) => {
-        const moved = await readShape(tx, "component_assistant")
+        const moved = await readShape(tx, schema)
         await tx.unsafe(`create schema "${scratch}"`)
         await tx.unsafe(`set local search_path = "${scratch}", public`)
         await tx.unsafe(baselineSql)
