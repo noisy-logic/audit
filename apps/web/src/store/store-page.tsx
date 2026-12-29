@@ -313,7 +313,11 @@ export const StorePage = () => {
                       <Menu
                         placement="bottom-end"
                         entries={[
-                          { label: t`Settings`, onSelect: () => setSettingsOf(component) },
+                          // Only for one with a workspace form; one person's or one project's are
+                          // in their own settings pages.
+                          ...(contributesOf(component.id)?.settings?.workspace === undefined
+                            ? []
+                            : [{ label: t`Settings`, onSelect: () => setSettingsOf(component) }]),
                           { label: t`Events`, onSelect: () => setEventsOf(component) },
                           { type: "separator" as const },
                           {
