@@ -50,7 +50,7 @@ const row = (page: Page, where: Project, title: string) =>
   table(page, where)
     .getByRole("row")
     .filter({
-      has: page.getByRole("button", { name: title, exact: true }),
+      has: page.getByRole("link", { name: title, exact: true }),
     })
 
 test("the list shows the project's tasks as a table, sorted by the server", async ({ page }) => {
@@ -77,7 +77,7 @@ test("the list shows the project's tasks as a table, sorted by the server", asyn
   await expect(priority).toHaveAttribute("aria-sort", "ascending")
   await expect(page).toHaveURL(/sort=priority/)
   const titles = () =>
-    table(page, where).locator("[data-task-id] button[id^='board-card-']").allInnerTexts()
+    table(page, where).locator("[data-task-id] a[id^='board-card-']").allInnerTexts()
   await expect.poll(titles).toEqual(["Low one", "Urgent one"])
   await priority.getByRole("button").click()
   await expect(priority).toHaveAttribute("aria-sort", "descending")
@@ -97,17 +97,17 @@ test("the list's filters and saved views are the board's", async ({ page }) => {
   await expect(row(page, where, "High priority")).toBeVisible()
   await expect(row(page, where, "No priority")).toHaveCount(0)
 
-  await page.getByRole("button", { name: /^View: / }).click()
+  await page.getByRole("button", { name: /^Views: / }).click()
   await page.getByRole("menuitem", { name: "Save as a view…", exact: true }).click()
   const name = unique("Urgent work")
   const dialog = page.getByRole("dialog", { name: "Save view" })
   await dialog.getByLabel("Name").fill(name)
   await dialog.getByRole("button", { name: "Save view" }).click()
-  await expect(page.getByRole("button", { name: `View: ${name}` })).toBeVisible()
+  await expect(page.getByRole("button", { name: `Views: ${name}` })).toBeVisible()
 
   // The same view on the board.
   await page.goto(`/p/${where.slug}/board`)
-  await page.getByRole("button", { name: /^View: / }).click()
+  await page.getByRole("button", { name: /^Views: / }).click()
   await page.getByRole("menuitemradio", { name }).click()
   await expect(page.getByRole("button", { name: "High priority", exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "No priority", exact: true })).toHaveCount(0)
@@ -119,7 +119,7 @@ test("selected rows move together from the bulk bar", async ({ page }) => {
   await task(page.request, where, "Second pick")
   await page.goto(`/p/${where.slug}/list`)
 
-  await page.getByRole("button", { name: "First pick", exact: true }).focus()
+  await page.getByRole("link", { name: "First pick", exact: true }).focus()
   await page.keyboard.press("x")
   await page.keyboard.press("ArrowDown")
   await page.keyboard.press("x")
@@ -141,7 +141,7 @@ test("a key right after an arrow acts on the row it moved to", async ({ page }) 
   await task(page.request, where, "Quick second")
   await page.goto(`/p/${where.slug}/list`)
 
-  await page.getByRole("button", { name: "Quick first", exact: true }).focus()
+  await page.getByRole("link", { name: "Quick first", exact: true }).focus()
   // All three before the next frame, as they queue up on a busy machine.
   await page.evaluate(() => {
     for (const key of ["x", "ArrowDown", "x"])
@@ -159,7 +159,7 @@ test("a row opens the side panel; up and down walk the list; Escape gives focus 
   const first = await task(page.request, where, "Panel first")
   const second = await task(page.request, where, "Panel second")
   await page.goto(`/p/${where.slug}/list`)
-  await page.getByRole("button", { name: "Panel first", exact: true }).click()
+  await page.getByRole("link", { name: "Panel first", exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`task=${first.number}`))
   const panel = page.getByRole("dialog", { name: /Panel first/ })
   await expect(panel).toBeVisible()
@@ -169,7 +169,7 @@ test("a row opens the side panel; up and down walk the list; Escape gives focus 
   await expect(page.getByRole("dialog", { name: /Panel second/ })).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(page.getByRole("dialog")).toBeHidden()
-  await expect(page.getByRole("button", { name: "Panel second", exact: true })).toBeFocused()
+  await expect(page.getByRole("link", { name: "Panel second", exact: true })).toBeFocused()
 })
 
 test("someone else's change patches the row, and takes it out once it no longer matches", async ({
@@ -226,7 +226,7 @@ test("at phone width the list fits; the project switcher keeps the list", async 
   await task(page.request, where, "Phone row")
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto(`/p/${where.slug}/list`)
-  await expect(page.getByRole("button", { name: "Phone row", exact: true })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Phone row", exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -252,13 +252,15 @@ test("the bulk bar labels the selected rows; the filters find them by kind of co
   await task(page.request, where, "Finished one", { columnId: where.columns.get("Done") })
   await page.goto(`/p/${where.slug}/list`)
 
-  await page.getByRole("button", { name: "Open one", exact: true }).focus()
+  await page.getByRole("link", { name: "Open one", exact: true }).focus()
   await page.keyboard.press("x")
   const bar = page.getByRole("toolbar", { name: "Selected tasks" })
   await bar.getByRole("button", { name: "Label", exact: true }).click()
-  await page.getByRole("menuitem", { name: label.name, exact: true }).click()
+  await page.getByRole("menuitemcheckbox", { name: label.name, exact: true }).click()
   await expect(row(page, where, "Open one")).toContainText(label.name)
+  // A label is a check that stays open: Escape closes it before the filters are used.
   await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
 
   await page.getByRole("button", { name: "Filter", exact: true }).click()
   await page.getByRole("menuitem", { name: "Open or done" }).click()
@@ -285,14 +287,14 @@ test("Group by puts each row under its group's heading, and the address keeps it
   await task(page.request, where, "Another urgent", { priority: "urgent" })
   await page.goto(`/p/${where.slug}/list`)
 
-  await page.getByRole("button", { name: /^View: / }).click()
+  await page.getByRole("button", { name: /^Views: / }).click()
   await page.getByRole("menuitem", { name: "Group by" }).click()
   await page.getByRole("menuitemradio", { name: "Priority", exact: true }).click()
   await expect(page).toHaveURL(/groupBy=priority/)
 
   const headings = table(page, where).getByRole("columnheader", { name: /^(Urgent|Low)/ })
   await expect(headings).toHaveText(["Urgent2", "Low1"])
-  const titles = table(page, where).locator("[data-task-id] button[id^='board-card-']")
+  const titles = table(page, where).locator("[data-task-id] a[id^='board-card-']")
   await expect(titles).toHaveText(["Urgent one", "Another urgent", "Low one"])
 
   await page.reload()
@@ -323,12 +325,69 @@ test('a row has the card\'s menu: right click moves it, "…" and L change its l
   await page.getByRole("menuitemcheckbox", { name: label.name, exact: true }).click()
   await expect(shown).toContainText(label.name)
   await page.keyboard.press("Escape")
+  // Gone, and the focus back on the "…", before the next menu is asked for.
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(shown.getByRole("button", { name: /^Actions for / })).toBeFocused()
 
-  const title = page.getByRole("button", { name: "Menu row", exact: true })
+  const title = page.getByRole("link", { name: "Menu row", exact: true })
   await title.focus()
   await page.keyboard.press("l")
   await page.getByRole("menuitemcheckbox", { name: label.name, exact: true }).click()
   await expect(shown).not.toContainText(label.name)
   await page.keyboard.press("Escape")
   await expect(title).toBeFocused()
+
+  // Escape from the menu "…" opened gives the focus back to the "…".
+  const actions = shown.getByRole("button", { name: /^Actions for / })
+  await actions.focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(actions).toBeFocused()
+})
+
+test("a row's menu ends with Delete; after a delete the focus is on the row now in its place", async ({
+  page,
+}) => {
+  const where = await project(page.request, "List delete")
+  for (const title of ["Delete first", "Delete second", "Delete third"])
+    await task(page.request, where, title)
+  await page.goto(`/p/${where.slug}/list?sort=number`)
+  const remove = async (title: string) => {
+    await row(page, where, title)
+      .getByRole("button", { name: /^Actions for / })
+      .focus()
+    await page.keyboard.press("Enter")
+    const menu = page.getByRole("menu")
+    // Delete is last, in a group of its own.
+    await expect(menu.getByRole("menuitem").last()).toHaveText("Delete")
+    await menu.getByRole("menuitem", { name: "Delete", exact: true }).focus()
+    await page.keyboard.press("Enter")
+    await expect(row(page, where, title)).toHaveCount(0)
+  }
+  // The next row; the previous one when it was the last; the search when none is left.
+  await remove("Delete first")
+  await expect(row(page, where, "Delete second").locator(":focus")).toHaveCount(1)
+  await remove("Delete third")
+  await expect(row(page, where, "Delete second").locator(":focus")).toHaveCount(1)
+  await remove("Delete second")
+  await expect(page.getByRole("searchbox", { name: "Search this list" })).toBeFocused()
+})
+
+test("after a delete from the bulk bar the focus is on the row now in their place", async ({
+  page,
+}) => {
+  const where = await project(page.request, "List bulk delete")
+  for (const title of ["Bulk first", "Bulk second", "Bulk third"])
+    await task(page.request, where, title)
+  await page.goto(`/p/${where.slug}/list?sort=number`)
+  await page.getByRole("link", { name: "Bulk second", exact: true }).focus()
+  await page.keyboard.press("x")
+  await page
+    .getByRole("toolbar", { name: "Selected tasks" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click()
+  await expect(row(page, where, "Bulk second")).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "Bulk third", exact: true })).toBeFocused()
 })

@@ -102,3 +102,41 @@ describe("Menu", () => {
     )
   })
 })
+
+test("an entry that arrives above the focused one leaves the focus, and Enter, where they were", async () => {
+  const run: Array<string> = []
+  const entry = (label: string): MenuEntry => ({ label, onSelect: () => run.push(label) })
+  const [entries, setEntries] = createSignal<ReadonlyArray<MenuEntry>>([
+    entry("Open"),
+    entry("Watch"),
+    { type: "separator" },
+    entry("Delete"),
+  ])
+  const { screen, user } = render(() => (
+    <Menu entries={entries()} trigger={(props) => <button {...props}>Actions</button>} />
+  ))
+  await user.click(screen.getByRole("button", { name: "Actions" }))
+  const remove = screen.getByRole("menuitem", { name: "Delete" })
+  remove.focus()
+  const open = screen.getByRole("menuitem", { name: "Open" })
+  // A component's code arrives: its entries come before what removes; another changed its name.
+  setEntries([
+    entry("Open"),
+    entry("Unwatch"),
+    { type: "separator" },
+    entry("Summarize"),
+    { type: "separator" },
+    entry("Delete"),
+  ])
+  await settle()
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+    "Open",
+    "Unwatch",
+    "Summarize",
+    "Delete",
+  ])
+  expect(document.activeElement).toBe(remove)
+  expect(screen.getByRole("menuitem", { name: "Open" })).toBe(open)
+  await user.keyboard("{Enter}")
+  expect(run).toEqual(["Delete"])
+})

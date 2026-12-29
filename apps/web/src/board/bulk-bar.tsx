@@ -12,8 +12,9 @@ import type { BoardData } from "./board-data.ts"
 import type { BoardSelection } from "./board-selection.ts"
 
 /**
- * What can be done to the selected cards at once: move, assign, label (one project's), delete
- * (with Undo). The board moves them to a column, My tasks to a column category.
+ * What can be done to the selected cards at once: move, assign, label or unlabel (one project's),
+ * delete (with Undo). The board moves them to a column, My tasks to a column category. It takes a
+ * row of its own at the end of the page, centred on it: nothing it covers is out of reach.
  */
 export const BulkBar = (props: {
   data: Pick<BoardData, "members" | "memberNames" | "taskName" | "tasks" | "bulk">
@@ -26,20 +27,34 @@ export const BulkBar = (props: {
   editable: boolean
   /** The project's labels "Label" adds; none on My tasks, whose tasks come from many projects. */
   labels?: ReadonlyArray<Label>
+  /** What the page shows a task as, for the hint on adding more: the list's rows, else cards. */
+  unit?: "row"
 }) => {
   const count = () => props.selection.selected().size
-  const label = (target: Label) => {
+  /** Whether every selected task has the label: then its entry is checked, and takes it off. */
+  const onAll = (target: Label) =>
+    [...props.selection.selected()].every((id) =>
+      props.data.tasks().get(id)?.labels.includes(target.id),
+    )
+  const label = (target: Label, on: boolean) => {
     const ids = [...props.selection.selected()] as Array<TaskId>
     const taskName = props.data.taskName
-    props.data.bulk({ _tag: "label", taskIds: ids, add: [target.id as LabelId] }).then(
-      () =>
-        announce(
-          ids.length === 1
-            ? t`Labelled ${taskName(ids[0] ?? "")} ${target.name}.`
-            : t`Labelled ${ids.length} tasks ${target.name}.`,
-        ),
-      () => undefined,
-    )
+    const change = [target.id as LabelId]
+    props.data
+      .bulk({ _tag: "label", taskIds: ids, add: on ? change : [], remove: on ? [] : change })
+      .then(
+        () =>
+          announce(
+            on
+              ? ids.length === 1
+                ? t`Labelled ${taskName(ids[0] ?? "")} ${target.name}.`
+                : t`Labelled ${ids.length} tasks ${target.name}.`
+              : ids.length === 1
+                ? t`Took ${target.name} off ${taskName(ids[0] ?? "")}.`
+                : t`Took ${target.name} off ${ids.length} tasks.`,
+          ),
+        () => undefined,
+      )
   }
   const assign = (userId: string) => {
     const ids = [...props.selection.selected()] as Array<TaskId>
@@ -86,73 +101,82 @@ export const BulkBar = (props: {
   }
   return (
     <Show when={count() > 0}>
-      <div
-        role="toolbar"
-        aria-label={t`Selected tasks`}
-        ref={(bar) => bar.addEventListener("keydown", (event) => moveFocus(bar, event))}
-        class="fixed inset-x-4 bottom-20 z-40 mx-auto flex max-w-max items-center gap-1 rounded-xl bg-surface p-1.5 ps-3.5 shadow-lg ring-1 ring-line toast-motion forced-colors:bg-[Canvas] forced-colors:outline-1 forced-colors:outline-solid md:bottom-6"
-      >
-        <span class="flex flex-col pe-2">
-          <span class="text-base font-medium whitespace-nowrap text-fg-strong tabular-nums">
-            {plural(count(), { one: "# selected", other: "# selected" })}
+      {/* In the page's flow at its end, held at the bottom of what scrolls: centred on the page,
+          not on the window, and the columns or rows end above it instead of under it. */}
+      <div class="pointer-events-none sticky bottom-0 z-40 flex shrink-0 justify-center px-4 pt-2 pb-4 md:pb-6">
+        <div
+          role="toolbar"
+          aria-label={t`Selected tasks`}
+          ref={(bar) => bar.addEventListener("keydown", (event) => moveFocus(bar, event))}
+          class="pointer-events-auto flex max-w-full min-w-0 items-center gap-1 rounded-xl bg-surface p-1.5 ps-3.5 shadow-lg ring-1 ring-line toast-motion forced-colors:bg-[Canvas] forced-colors:outline-1 forced-colors:outline-solid"
+        >
+          <span class="flex flex-col pe-2">
+            <span class="text-base font-medium whitespace-nowrap text-fg-strong tabular-nums">
+              {plural(count(), { one: "# selected", other: "# selected" })}
+            </span>
+            {/* How to add more: the board shows no boxes until a selection starts. */}
+            <span class="text-xs text-fg-subtle max-md:hidden">
+              {props.unit === "row"
+                ? t`X adds a row, Shift+click a run`
+                : t`${modKey()}+click or X adds a card, Shift+click a run`}
+            </span>
           </span>
-          {/* How to add more: the board shows no boxes until a selection starts. */}
-          <span class="text-xs text-fg-subtle max-md:hidden">
-            {t`${modKey()}+click or X adds a card, Shift+click a run`}
-          </span>
-        </span>
-        <Show when={props.editable}>
-          <Menu
-            placement="top-start"
-            entries={props.targets.map((target) => ({
-              label: target.name,
-              onSelect: () => props.onMove(target.id),
-            }))}
-            trigger={(trigger) => (
-              <Button {...trigger} size="sm" variant="ghost">
-                {t`Move to`}
-              </Button>
-            )}
-          />
-          <Menu
-            placement="top-start"
-            entries={(props.data.members.data ?? []).map((member) => ({
-              label: member.displayName,
-              onSelect: () => assign(member.userId),
-            }))}
-            trigger={(trigger) => (
-              <Button {...trigger} size="sm" variant="ghost">
-                {t`Assign`}
-              </Button>
-            )}
-          />
-          <Show when={(props.labels?.length ?? 0) > 0}>
+          <Show when={props.editable}>
             <Menu
               placement="top-start"
-              entries={(props.labels ?? []).map((target) => ({
+              entries={props.targets.map((target) => ({
                 label: target.name,
-                onSelect: () => label(target),
+                onSelect: () => props.onMove(target.id),
               }))}
               trigger={(trigger) => (
                 <Button {...trigger} size="sm" variant="ghost">
-                  {t`Label`}
+                  {t`Move to`}
                 </Button>
               )}
             />
+            <Menu
+              placement="top-start"
+              entries={(props.data.members.data ?? []).map((member) => ({
+                label: member.displayName,
+                onSelect: () => assign(member.userId),
+              }))}
+              trigger={(trigger) => (
+                <Button {...trigger} size="sm" variant="ghost">
+                  {t`Assign`}
+                </Button>
+              )}
+            />
+            <Show when={(props.labels?.length ?? 0) > 0}>
+              <Menu
+                placement="top-start"
+                entries={(props.labels ?? []).map((target) => ({
+                  type: "checkbox" as const,
+                  label: target.name,
+                  color: target.color,
+                  checked: onAll(target),
+                  onChange: (on: boolean) => label(target, on),
+                }))}
+                trigger={(trigger) => (
+                  <Button {...trigger} size="sm" variant="ghost">
+                    {t`Label`}
+                  </Button>
+                )}
+              />
+            </Show>
+            {/* Only when the server lets this person delete every selected task. */}
+            <Show when={deletable()}>
+              <Button size="sm" variant="ghost" icon={Trash2} class="text-danger" onClick={remove}>
+                {t`Delete`}
+              </Button>
+            </Show>
           </Show>
-          {/* Only when the server lets this person delete every selected task. */}
-          <Show when={deletable()}>
-            <Button size="sm" variant="ghost" icon={Trash2} class="text-danger" onClick={remove}>
-              {t`Delete`}
-            </Button>
-          </Show>
-        </Show>
-        <IconButton
-          label={t`Clear the selection`}
-          icon={X}
-          size="sm"
-          onClick={() => props.selection.clear()}
-        />
+          <IconButton
+            label={t`Clear the selection`}
+            icon={X}
+            size="sm"
+            onClick={() => props.selection.clear()}
+          />
+        </div>
       </div>
     </Show>
   )

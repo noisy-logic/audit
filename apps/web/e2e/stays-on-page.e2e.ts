@@ -228,3 +228,29 @@ test("a page once drawn stays while the rest of it loads", async ({ page }) => {
     expect(await takeSuspends(page), path).toEqual([])
   }
 })
+
+test("the first click on Filter opens its menu on the board, the list and My tasks, the tags answering late", async ({
+  page,
+}) => {
+  const project = await createProject(page.request, "Stays filter")
+  await createTask(page.request, project, unique("Filtered"))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  // Only the tags are slow: the menu asks for them as it opens.
+  await page.route("**/api/tags**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await route.fallback()
+  })
+  for (const path of [`/p/${project.slug}/board`, `/p/${project.slug}/list`, "/my-tasks"]) {
+    await page.goto(path)
+    const filter = page.getByRole("button", { name: "Filter", exact: true })
+    await expect(filter).toBeVisible()
+    await page.waitForLoadState("networkidle")
+    await filter.click()
+    await expect(page.getByRole("menu")).toBeVisible()
+    await expect(filter).toHaveAttribute("aria-expanded", "true")
+    // Still open once the tags are in.
+    await page.waitForTimeout(800)
+    await expect(page.getByRole("menu")).toBeVisible()
+    await page.keyboard.press("Escape")
+  }
+})

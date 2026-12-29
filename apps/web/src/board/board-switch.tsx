@@ -14,10 +14,14 @@ interface BoardSwitchProps {
   onChange: (boardId: string) => void
 }
 
-/** The project's boards, and whether there is more than one to switch between. */
+/**
+ * The project's boards, and whether there is more than one to switch between (and the current one
+ * is among them: a board the reader cannot see offers no switch).
+ */
 const useBoards = (props: BoardSwitchProps) => {
   const boards = useQuery(() => boardsQuery(props.projectId))
-  const several = () => (boards.data?.length ?? 0) > 1
+  const several = () =>
+    (boards.data?.length ?? 0) > 1 && boards.data!.some((board) => board.id === props.current)
   const entries = (): MenuEntry[] => [
     {
       type: "radio",
@@ -31,9 +35,9 @@ const useBoards = (props: BoardSwitchProps) => {
 }
 
 /**
- * The board's name after "Board" in the top bar, a menu of the project's other boards, once the
- * project has more than one; the palette offers them too. Loaded apart: most projects have one
- * board, and the board's page pays only for asking.
+ * The board's own name after the project in the top bar, a menu of the project's other boards,
+ * once the project has more than one; the palette offers them too. Loaded apart: most projects
+ * have one board, and the board's page pays only for asking.
  */
 const BoardSwitch = (props: BoardSwitchProps) => {
   const { boards, several, entries } = useBoards(props)
@@ -60,6 +64,7 @@ const BoardSwitch = (props: BoardSwitchProps) => {
           trigger={(trigger) => (
             <button
               {...trigger}
+              data-board-switch=""
               type="button"
               class="flex min-w-0 items-center gap-1 rounded-md px-1 font-medium text-fg-strong hover:bg-fill pointer-coarse:min-h-11"
             >
@@ -89,6 +94,7 @@ export const PhoneBoardSwitch = (props: BoardSwitchProps & { title: string }) =>
         trigger={(trigger) => (
           <button
             {...trigger}
+            data-board-switch=""
             type="button"
             class="flex min-h-11 min-w-0 items-center gap-1 rounded-md px-1 text-base font-medium text-fg-strong hover:bg-fill"
           >

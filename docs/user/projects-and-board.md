@@ -22,10 +22,16 @@ progress and Done.
   project leads it at first; **No lead** is allowed.
 - **Role of everyone else in the workspace** (under Visibility, for a project everyone can see):
   what members not added to the project may do in it, from Viewer to Manager.
+- **People and teams**: who is in the project and their role, from Viewer to Manager. Rights add
+  up: a role given here never takes away what a wider grant gives. When a person has more through
+  their workspace role or one of their teams, their row says so ("Editor through the team Design:
+  this role adds nothing").
 - **Boards**: add more boards, rename them, restrict one to its project's managers and the people
   and teams you add under **Who may see it**, or delete one with its columns and tasks. The first
-  board opens with the project; the board's name in the top bar switches to the others (on a
-  phone, the project's name at the top), and the address keeps the one shown (`?board=`).
+  board opens with the project; once there are several, the board's name in the top bar switches
+  to the others (on a phone, the project's name at the top), the page's heading names the board
+  shown, and the address keeps it (`?board=`). A link to a board you cannot see says so and leads
+  to the project's board.
   **Columns** has a picker for the board whose columns you edit.
 
 ## Columns
@@ -51,7 +57,7 @@ A column may have a **WIP limit** (1–999). Going over it shows a warning. It n
 - **Comments**: threaded, edited in place, and deleted. The author of a comment can resolve and
   reopen it.
 - **Activity**: the change history of the task, folded under the comments; open it with
-  **Activity**.
+  **Activity**. Each change says what changed, from what to what ("moved it from To do to Done").
 - **Watching**: you watch the tasks you create. Assignees are notified when assigned.
 
 Who else has the board or list open shows as faces in the top bar; in a task's panel, the faces of
@@ -81,16 +87,22 @@ then use the arrow keys. Screen readers announce each step.
   them, assign them, add a label to them, or delete them; a deletion can be undone for a few
   seconds.
 - A card's menu (`Shift`+`F10`) has **Labels** to put a label on the card or take it off; `L` on a
-  focused card opens its labels at once.
+  focused card opens its labels at once. **Delete** is always last in the menu.
+- After a task is deleted, from its menu or the bulk bar, the keyboard focus moves to the task now
+  in its place (the one before it if it was the last); with none left, to the search field.
+- A middle click on a card opens the task in a new tab.
 
 ## List
 
 The **List** page shows a project's tasks as a table: title, number, status, priority, assignees,
 due date and tags. Sort it by number, priority or due date from the column headers. It has the
-board's filters, saved views, selection and side panel; the arrow keys move between rows. **Group
-by** in the view menu groups the rows by status, assignee, priority or label, each under a heading
+board's filters, saved views, selection and side panel; the arrow keys move between rows. A
+row's title is a link: a click opens the task in the side panel, `Ctrl/⌘`+click or a middle click
+in a new tab. **Group by**, under **Layout** in the views menu, groups the rows by status, assignee, priority or label, each under a heading
 with its count; a task with several assignees or labels is under the first of them by name. A
 row has the card's menu: right click, `Shift`+`F10` or its **…** button, and `L` for its labels.
+On a phone the list keeps the title, on two lines, and the due date; on a touch screen a tap
+anywhere on a row opens its task.
 
 ## My tasks
 

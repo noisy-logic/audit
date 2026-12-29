@@ -327,6 +327,35 @@ export const Comment = Schema.Struct({
 })
 export type Comment = typeof Comment.Type
 
+/**
+ * One thing an activity entry changed, in words the reader may see: names in place of ids (a
+ * column, a person, a label, the parent task's title). A value the reader may not see is `null`
+ * with `hidden` set; `null` alone is "none" (no due date, no parent).
+ */
+export const ActivityChange = Schema.Struct({
+  field: Schema.Literals([
+    "status",
+    "title",
+    "priority",
+    "parent",
+    "assignees",
+    "labels",
+    "tags",
+    "startAt",
+    "dueAt",
+    "estimate",
+    "description",
+  ]),
+  from: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  to: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** People, labels or tags added and removed, by name. */
+  added: Schema.optionalKey(Schema.Array(Schema.String)),
+  removed: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** A value was left out because the reader may not see it (a parent task elsewhere). */
+  hidden: Schema.optionalKey(Schema.Boolean),
+})
+export type ActivityChange = typeof ActivityChange.Type
+
 export const ActivityEntry = Schema.Struct({
   id: Schema.String,
   action: Schema.String,
@@ -335,6 +364,8 @@ export const ActivityEntry = Schema.Struct({
   diff: Schema.NullOr(Schema.Unknown),
   /** Why a component made the change, as the reader may see it. */
   reason: Schema.optionalKey(Schema.String),
+  /** What it changed, from what to what; none for entries that say it all (created, deleted). */
+  changes: Schema.optionalKey(Schema.Array(ActivityChange)),
 })
 export type ActivityEntry = typeof ActivityEntry.Type
 

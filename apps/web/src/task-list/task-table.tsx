@@ -8,6 +8,7 @@ import { ContextMenu } from "@audit/kit/menu"
 import { cx, iconButton } from "@audit/kit/recipes.ts"
 import { Skeleton } from "@audit/kit/skeleton"
 import { createVirtualRows } from "@audit/kit/virtualizer.ts"
+import { taskPageHref } from "@audit/web-core/entity-links"
 import type { ListSort } from "@audit/web-core/tasks/mine"
 import { priorityNames } from "@audit/web-core/tasks/labels"
 import { t } from "@lingui/core/macro"
@@ -16,7 +17,17 @@ import ArrowUp from "lucide-solid/icons/arrow-up"
 import Check from "lucide-solid/icons/check"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Ellipsis from "lucide-solid/icons/ellipsis"
-import { createEffect, createMemo, createSelector, For, Index, Show, type JSX } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSelector,
+  createSignal,
+  For,
+  Index,
+  onCleanup,
+  Show,
+  type JSX,
+} from "solid-js"
 import type { BoardKeyboard } from "../board/board-keyboard.ts"
 import type { TaskKey } from "../board/board-panel.tsx"
 import type { BoardSelection } from "../board/board-selection.ts"
@@ -27,6 +38,16 @@ import { ROWS, type RowGroup, type TaskRows } from "./list-data.ts"
 
 /** Each row's height: one line, and a 44 px target on touch screens. */
 const ROW = 44
+/** A row of a table narrower than 40rem (a phone): the title on two lines, and its project. */
+const NARROW_ROW = 64
+/** The width below which the table keeps only the title and the due date. */
+const NARROW = 640
+/**
+ * A selected row under forced colours: the system's highlight, and its text on everything in it
+ * (the ref, the project, the due date keep their own colours otherwise, unreadable on it).
+ */
+const forcedSelected =
+  "forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[&_*]:text-[HighlightText]"
 /** A group's heading row. */
 const HEADING = 36
 const menuIcon = iconCopies(Ellipsis, 14)
@@ -44,9 +65,10 @@ const SORTS: Record<SortColumn, ListSort["sort"]> = {
 
 /**
  * A project's tasks, or My tasks, as a table: title, ref, status, priority, assignees, due date
- * and tags, sorted by the server. It draws only the rows in view and loads the next page as the
- * end comes near, so thousands of rows stay fast. A row opens its task in the side panel; the
- * keys, the selection and the bulk bar are the board's.
+ * and labels, sorted by the server. It draws only the rows in view and loads the next page as the
+ * end comes near, so thousands of rows stay fast. A row's title is a link to the task's page that
+ * a plain click opens in the side panel; the keys, the selection and the bulk bar are the board's.
+ * On a phone it keeps the title, on two lines, and the due date.
  */
 export const TaskTable = (props: {
   label: string
@@ -73,6 +95,15 @@ export const TaskTable = (props: {
   groupOf?: (task: TaskCard) => RowGroup
 }) => {
   const [scroller, scrollerRef] = createAttachedRef<HTMLDivElement>()
+  const [narrow, setNarrow] = createSignal(false)
+  const watchWidth = (table: HTMLElement) => {
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined) setNarrow(entry.contentRect.width < NARROW)
+    })
+    observer.observe(table)
+    onCleanup(() => observer.disconnect())
+  }
+  const rowHeight = () => (narrow() ? NARROW_ROW : ROW)
   const rows = () => props.rows.rows()
   const items = createMemo((): ReadonlyArray<Item> => {
     const group = props.groupOf
@@ -96,8 +127,9 @@ export const TaskTable = (props: {
     getScrollElement: () => scroller() ?? null,
     get estimateSize() {
       const all = items()
+      const row = rowHeight()
       return (index: number) =>
-        all[index] !== undefined && "heading" in all[index] ? HEADING : ROW
+        all[index] !== undefined && "heading" in all[index] ? HEADING : row
     },
     get getItemKey() {
       const all = items()
@@ -111,6 +143,11 @@ export const TaskTable = (props: {
       }
     },
     overscan: 10,
+  })
+  // Rows of another height: every row is placed again.
+  createEffect(() => {
+    rowHeight()
+    virtual.instance.measure()
   })
   // The next page comes in before the end is reached.
   createEffect(() => {
@@ -177,6 +214,7 @@ export const TaskTable = (props: {
   return (
     <ContextMenu class="flex min-h-0 flex-1 flex-col short:flex-none" {...props.menu.menu}>
       <div
+        ref={watchWidth}
         role="table"
         aria-label={props.label}
         aria-rowcount={props.rows.total() + 1 + (items().length - rows().length)}
@@ -189,9 +227,9 @@ export const TaskTable = (props: {
           <div
             role="row"
             aria-rowindex={1}
-            class={cx(grid, "h-10 border-b border-line text-sm text-fg-subtle")}
+            class={cx(grid, "h-10 border-b border-line text-sm text-fg-subtle pointer-coarse:h-11")}
           >
-            <div role="columnheader" class="px-2">
+            <div role="columnheader" class={cx("px-2", mid)}>
               <span class="sr-only">{t`Selected`}</span>
             </div>
             <div role="columnheader" class={cx(cell, "font-semibold text-fg-strong")}>
@@ -207,7 +245,7 @@ export const TaskTable = (props: {
             </div>
             <SortHeader column="due" label={t`Due`} />
             <div role="columnheader" class={cx(cell, full, "font-semibold text-fg-strong")}>
-              {t`Tags`}
+              {t`Labels and tags`}
             </div>
           </div>
         </div>
@@ -285,13 +323,14 @@ export const TaskTable = (props: {
                               data-task-id={id()}
                               class={cx(
                                 grid,
-                                "group/row absolute inset-x-0 top-0 h-11 border-b border-hairline text-sm hover:bg-tint",
+                                "group/row absolute inset-x-0 top-0 border-b border-hairline text-sm hover:bg-tint",
                                 (isSelected(id()) || isOpen(props.keyOf(shown()))) && "bg-tint",
+                                isSelected(id()) && forcedSelected,
                               )}
-                              style={{ transform: top() }}
+                              style={{ transform: top(), height: `${rowHeight()}px` }}
                               onContextMenu={() => props.menu.prefetch(id())}
                             >
-                              <div role="cell" class="flex justify-center">
+                              <div role="cell" class={cx("flex justify-center", mid)}>
                                 <Show when={props.editable}>
                                   <button
                                     type="button"
@@ -300,7 +339,7 @@ export const TaskTable = (props: {
                                     aria-checked={isSelected(id())}
                                     aria-label={t`Select ${nameOf(shown())}`}
                                     class={cx(
-                                      "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:size-5 touch-hit",
+                                      "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:z-10 pointer-coarse:size-5 touch-hit",
                                       isSelected(id())
                                         ? "bg-checked ring-checked"
                                         : "bg-surface ring-control",
@@ -317,27 +356,29 @@ export const TaskTable = (props: {
                                   </button>
                                 </Show>
                               </div>
-                              <div role="cell" class={cx(cell, "flex flex-col")}>
+                              {/* No clipping here: the title link fills the row on touch screens, the "…" is 44 px. */}
+                              <div role="cell" class="flex min-w-0 flex-col px-2">
                                 <div class="flex min-w-0 items-center gap-2">
-                                  <button
-                                    type="button"
+                                  {/* A link: Ctrl+click and a middle click open the task in a tab. */}
+                                  <a
+                                    href={taskPageHref(shown())}
                                     id={`board-card-${id()}`}
                                     tabIndex={isTabStop(id()) ? 0 : -1}
                                     aria-current={isOpen(props.keyOf(shown())) ? "true" : undefined}
                                     dir="auto"
-                                    class="min-w-0 truncate rounded-sm text-start font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                                    class="min-w-0 truncate rounded-sm text-start font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:before:absolute pointer-coarse:before:inset-0 @max-[40rem]:line-clamp-2 @max-[40rem]:whitespace-normal @max-[40rem]:wrap-break-word"
                                     onFocus={() => props.selection.setActive(id())}
                                     onKeyDown={(event) => props.menu.titleKey(event, id())}
                                     onClick={(event) => {
-                                      if (props.editable && (event.ctrlKey || event.metaKey))
-                                        props.selection.toggle(id(), !isSelected(id()))
-                                      else if (props.editable && event.shiftKey)
+                                      if (event.ctrlKey || event.metaKey || event.altKey) return
+                                      event.preventDefault()
+                                      if (props.editable && event.shiftKey)
                                         props.selection.selectRun(id())
                                       else props.onOpen(shown())
                                     }}
                                   >
                                     {shown().title}
-                                  </button>
+                                  </a>
                                   <TaskMarks taskId={id()} class="shrink-0" />
                                   <button
                                     type="button"
@@ -347,7 +388,8 @@ export const TaskTable = (props: {
                                     aria-expanded={props.menu.hasMenu(id())}
                                     class={cx(
                                       iconButton("ghost", "xs"),
-                                      "ms-auto shrink-0 pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
+                                      // Its own 20 px in the row, a 44 px target on touch screens, above the title's.
+                                      "ms-auto shrink-0 pointer-coarse:z-10 pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
                                       // As the select box: up on hover and focus, always on touch screens.
                                       !props.menu.hasMenu(id()) &&
                                         "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",

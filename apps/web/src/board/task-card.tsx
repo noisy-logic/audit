@@ -3,6 +3,7 @@ import type { TaskCard } from "@audit/domain/tasks/schema"
 import { BoardCard } from "@audit/kit/board"
 import { iconCopies } from "@audit/kit/icon-copy.ts"
 import { cx, iconButton } from "@audit/kit/recipes.ts"
+import { taskPageHref } from "@audit/web-core/entity-links"
 import { t } from "@lingui/core/macro"
 import Ellipsis from "lucide-solid/icons/ellipsis"
 import GripVertical from "lucide-solid/icons/grip-vertical"
@@ -71,10 +72,11 @@ export const TaskCardView = (props: TaskCardViewProps) => {
   }
   const tabIndex = () => (props.active ? 0 : -1)
   const name = () => props.name ?? shortTaskRef(props.task.number)
-  // Small on touch screens too, so the card stays compact; the tap target is an invisible 44 px.
+  // Small on touch screens too, so the card stays compact; the tap target is an invisible 44 px,
+  // above the avatars beside it.
   const control = cx(
     iconButton("ghost", "xs"),
-    "pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
+    "pointer-coarse:z-10 pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
   )
   return (
     <div
@@ -128,6 +130,15 @@ export const TaskCardView = (props: TaskCardViewProps) => {
           onFocus: () => props.onFocus(),
           onKeyDown: (event) => props.onTitleKey(event),
           onClick: (event: MouseEvent) => props.onOpen(event),
+          // A middle click opens the task's page in a new tab, as on a link; Ctrl+click selects.
+          onMouseDown: (event: MouseEvent) => {
+            if (event.button === 1) event.preventDefault()
+          },
+          onAuxClick: (event: MouseEvent) => {
+            if (event.button !== 1) return
+            event.preventDefault()
+            window.open(taskPageHref(props.task), "_blank", "noopener")
+          },
         }}
         selecting={props.selecting && props.editable}
         grip={

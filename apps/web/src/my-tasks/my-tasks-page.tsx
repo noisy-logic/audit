@@ -255,25 +255,38 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
               ? plural(shown.open, { one: "# open", other: "# open" })
               : plural(shown.total, { one: "# task", other: "# tasks" })
           })()}
+          // The layout switch beside New task: in the toolbar it wrapped to a row of its own.
           actions={
-            <Show when={writableProjects().length > 0}>
-              {/* As on the board: short of room, the button keeps its icon only. */}
-              <Button
-                variant="primary"
-                icon={Plus}
-                class="max-md:hidden @max-header-label:hidden"
-                onClick={newTask}
-              >
-                {t`New task`}
-              </Button>
-              <IconButton
-                variant="primary"
-                icon={Plus}
-                label={t`New task`}
-                class="max-md:hidden @header-label:hidden"
-                onClick={newTask}
+            <>
+              <SegmentedControl
+                label={t`Layout`}
+                iconOnly
+                value={layout()}
+                onChange={(value) => setLayout(value as MyTasksLayout)}
+                options={[
+                  { value: "board", label: t`Board`, icon: Columns3 },
+                  { value: "list", label: t`List`, icon: List },
+                ]}
               />
-            </Show>
+              <Show when={writableProjects().length > 0}>
+                {/* As on the board: short of room, the button keeps its icon only. */}
+                <Button
+                  variant="primary"
+                  icon={Plus}
+                  class="max-md:hidden @max-header-label:hidden"
+                  onClick={newTask}
+                >
+                  {t`New task`}
+                </Button>
+                <IconButton
+                  variant="primary"
+                  icon={Plus}
+                  label={t`New task`}
+                  class="max-md:hidden @header-label:hidden"
+                  onClick={newTask}
+                />
+              </Show>
+            </>
           }
           toolbar={
             <FilterBar
@@ -310,18 +323,6 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
               onMenuOpen={tags.want}
               searchWidth="fixed"
               size="base"
-              end={
-                <SegmentedControl
-                  label={t`Layout`}
-                  iconOnly
-                  value={layout()}
-                  onChange={(value) => setLayout(value as MyTasksLayout)}
-                  options={[
-                    { value: "board", label: t`Board`, icon: Columns3 },
-                    { value: "list", label: t`List`, icon: List },
-                  ]}
-                />
-              }
             />
           }
         />
@@ -564,7 +565,10 @@ const MyTasksBoard = (props: LayoutProps) => {
           selection.clear()
           reorder.moveTo(ids, category)
         }}
-        onDelete={(ids, label) => deleteTasksLater(queryClient, ids, label)}
+        onDelete={(ids, label) => {
+          keyboard.leave(ids)
+          deleteTasksLater(queryClient, ids, label)
+        }}
         editable={props.editable()}
       />
       {panel.element}
@@ -686,7 +690,10 @@ const MyTasksList = (props: LayoutProps) => {
           selection.clear()
           move(ids, category)
         }}
-        onDelete={(ids, label) => deleteTasksLater(queryClient, ids as TaskId[], label)}
+        onDelete={(ids, label) => {
+          keyboard.leave(ids)
+          deleteTasksLater(queryClient, ids as TaskId[], label)
+        }}
         editable={props.editable()}
       />
       {panel.element}

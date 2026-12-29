@@ -104,6 +104,7 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
     (options.labels() ?? []).map((label) => ({
       type: "checkbox" as const,
       label: label.name,
+      color: label.color,
       checked: task.labels.includes(label.id),
       onChange: (checked: boolean) =>
         mutate(queryClient, updateCardMutation(queryClient, task.boardId), {
@@ -123,6 +124,12 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
   /** What a menu entry does once the menu has closed. */
   let afterMenu: (() => void) | undefined
   let openMenuAt: ((anchor: HTMLElement, fromKeyboard: boolean) => void) | undefined
+  /** The "…" (or title, for `L`) the menu opened under; none for a right click. */
+  let anchor: HTMLElement | undefined
+  const openUnder = (element: HTMLElement, fromKeyboard: boolean) => {
+    anchor = element
+    openMenuAt?.(element, fromKeyboard)
+  }
 
   const entries = (): ReadonlyArray<MenuEntry> => {
     const id = menuFor()
@@ -177,13 +184,26 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
     onOpenChange: (open) => {
       setMenuOpen(open)
       if (!open) setLabelsOnly(false)
-      // The menu hands focus back to the "…" it opened from, which may have been drawn again.
       if (open) return
       const then = afterMenu
+      const opener = anchor
       afterMenu = undefined
+      anchor = undefined
       if (then !== undefined) return then()
-      const id = menuFor()
-      if (id !== undefined) options.keyboard().keep(id)
+      // Back to the "…" it opened from while that is still there; else to the task, or the one
+      // now in its place (`keep`), the "…" having been drawn again or the task gone.
+      const keep = () => {
+        const id = menuFor()
+        if (id !== undefined) options.keyboard().keep(id)
+      }
+      if (opener?.isConnected === true) {
+        requestAnimationFrame(() => {
+          if (opener.isConnected) opener.focus({ preventScroll: true })
+          else keep()
+        })
+        return
+      }
+      keep()
     },
     opener: (openAt) => (openMenuAt = openAt),
   }
@@ -194,14 +214,14 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
     hasMenu: createSelector(() => (menuOpen() ? menuFor() : undefined)),
     prefetch,
     /** Opens the menu under a task's "…" button. */
-    openAt: (anchor: HTMLElement, fromKeyboard: boolean) => openMenuAt?.(anchor, fromKeyboard),
+    openAt: openUnder,
     /** A key on a task's title: `L` opens its labels, the rest are the board's keys. */
     titleKey: (event: KeyboardEvent, id: string) => {
       if (event.key === "l" && !event.altKey && !event.ctrlKey && !event.metaKey && labelled()) {
         event.preventDefault()
         setMenuFor(id)
         setLabelsOnly(true)
-        openMenuAt?.(event.currentTarget as HTMLElement, true)
+        openUnder(event.currentTarget as HTMLElement, true)
         return
       }
       options.keyboard().titleKey(event, id)

@@ -80,10 +80,17 @@ export const FilterBar = (props: FilterBarProps) => {
             set(filter.id, toggled(props.active[filter.id] ?? [], option.value, on)),
         }))
   const applied = () => props.filters.filter((filter) => (props.active[filter.id] ?? []).length > 0)
-  // Pills keep their own height in a 36 px toolbar too, centred on its row.
-  const pillHeight = "h-6.5 pointer-coarse:h-7 touch-hit"
+  // Pills keep their own height in a 36 px toolbar too, centred on its row; on touch screens
+  // each button in them is a 44 px target (on the buttons: one on the pill would cover them).
+  const pillHeight = "h-6.5 pointer-coarse:h-7"
   return (
-    <div class={cx("flex flex-wrap items-center gap-2", props.class)} role="search">
+    <div
+      class={cx(
+        "flex flex-wrap items-center gap-2 pointer-coarse:gap-x-3 pointer-coarse:gap-y-4",
+        props.class,
+      )}
+      role="search"
+    >
       <Show when={props.views}>
         {(views) => (
           <SegmentedControl
@@ -119,7 +126,11 @@ export const FilterBar = (props: FilterBarProps) => {
           <button
             {...trigger}
             type="button"
-            class={cx(dashedPill, pillHeight, "px-2.5 text-sm hover:bg-tint hover:text-fg")}
+            class={cx(
+              dashedPill,
+              pillHeight,
+              "px-2.5 text-sm hover:bg-tint hover:text-fg touch-hit",
+            )}
           >
             <Plus size={12} aria-hidden="true" />
             {strings.addFilter}
@@ -141,7 +152,7 @@ export const FilterBar = (props: FilterBarProps) => {
                   <button
                     {...trigger}
                     type="button"
-                    class="flex h-full min-w-0 items-center gap-1 rounded-s-full ps-2.5 pe-1 hover:bg-fill"
+                    class="flex h-full min-w-0 items-center gap-1 rounded-s-full ps-2.5 pe-1 hover:bg-fill touch-hit"
                   >
                     <span class="text-fg-subtle">{filter.label}:</span>
                     <span class="max-w-40 truncate">{labels()}</span>

@@ -199,7 +199,10 @@ export type BreadcrumbsProps = {
   page?: JSX.Element
   /** The view's own page, when `after` goes deeper (a doc in a project's docs). */
   pageHref?: string
-  /** Steps after the view (a doc's folders), as `<li>` items; the last is the current page. */
+  /**
+   * Steps after the view (a doc's folders), as `<li>` items; the last is the current page. Without
+   * a `page`, they follow the object (a board's own name and its switch), which links to its page.
+   */
   after?: JSX.Element
   /** Other objects of the type, offered by the ⌃⌄ switcher. */
   siblings?: ReadonlyArray<Sibling>
@@ -246,8 +249,10 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
           </li>
           <li class="flex min-w-0 items-center gap-0.5">
             <Base.Link
-              current={props.page === undefined}
-              href={props.page === undefined ? undefined : props.objectHref}
+              current={props.page === undefined && props.after === undefined}
+              href={
+                props.page === undefined && props.after === undefined ? undefined : props.objectHref
+              }
               class="flex min-w-0 gap-1 rounded-md px-1 font-medium text-fg-strong"
               title={props.object}
             >
@@ -297,6 +302,7 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
             </li>
             {props.after}
           </Show>
+          <Show when={props.page === undefined}>{props.after}</Show>
         </Show>
       </ol>
     </Base>
