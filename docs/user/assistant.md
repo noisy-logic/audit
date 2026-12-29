@@ -3,16 +3,37 @@
 The assistant is a component that comes with the server: the owner turns it on, and an admin then
 enables AI and turns on features one by one (see the [admin guide](../admin/assistant.md)). A user
 can use AI only if their workspace role is in the allowed roles (default: owner, admin, member;
-guests are excluded) and a default provider is configured. Its conversations are at
-`/x/assistant/`, and your own settings at `/x/assistant/settings`.
+guests are excluded) and a default provider is configured. Until all of this holds, nothing of AI
+shows anywhere: no button, panel, command or menu entry. It appears on the pages you have open as
+soon as it does, and goes the same way when an admin turns it off.
+
+Your own settings are under **Settings → Components → Assistant**. **Use AI** there turns it off
+for you alone: everything of AI goes for you but that switch, and turning it on again brings it
+back at once.
 
 When AI is enabled, text needed for each request is sent to the provider the admin configured. See
 [security model](/security#ai-data-handling).
 
 ## Assistant panel
 
-The panel holds conversations (50 per page). The assistant answers in your language and can look up
-information through read tools:
+Open the panel with **Assistant** in the top bar, **Ask the assistant** in the command palette, or
+Ctrl+Shift+L (⌘+Shift+L on a Mac). From 1024 px wide it sits beside the page, which stays usable;
+drag its edge to make it wider or narrower. On smaller screens it opens over the page, and on a
+phone as a sheet. It stays open, with its conversation, as you go from page to page, and it is open
+again when you come back. Escape or **Close** closes it and puts you back where you were.
+
+It uses what you have open: the project, the task, doc or channel, and the cards you selected,
+shown under the message field. Remove any of them before you send; a new page brings them back.
+**Insert** puts an answer into the text you last wrote in, and **Undo** takes it out again.
+
+The answer appears as it is written. Scroll up to read earlier answers: the page stays where you
+are while the answer goes on. **Stop** ends an answer and keeps what arrived; **Retry** asks the
+same question again. If your connection drops in the middle, your question is kept: retry once
+you are back online. Open in two windows, each shows the other's new conversations and answers.
+
+Find an older conversation by its title in the list at the top, start a new one with **New
+conversation**, or delete one. The assistant answers in your language and can look up information
+through read tools:
 
 - search the workspace (documents are searched section by section, cut at headings; answers cite
   the section they used as a `[[Doc#Heading]]` link that opens at that heading)
@@ -62,8 +83,12 @@ Write tools never change data directly. They create a **proposal**:
 - create a document, propose a document edit
 - link entities, draft a message
 
-Proposals appear as pending. Approve to run the change with your permissions, or reject it.
-Proposals expire after 24 hours. You receive an inbox notification when a proposal is created.
+Proposals appear as pending, with what they would change; a document edit shows the lines it
+removes and adds. Approve to run the change with your permissions, or reject it. If someone
+changed the document after the edit was proposed, approving it is refused and nothing of their
+change is lost; ask again for a new proposal. Proposals expire after 24 hours. You receive an inbox
+notification when a proposal is created, and every waiting proposal is under **Changes to review**,
+linked from the panel.
 
 Two tools can be approved automatically if you turn them on in your assistant settings
 (**Changes without review**): `link_entities` and `draft_message`. All other tools always need your approval.

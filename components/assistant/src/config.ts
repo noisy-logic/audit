@@ -113,14 +113,20 @@ export const SettingsInput = Schema.Struct({
 })
 
 export const PreferencesInput = Schema.Struct({
+  /** The person's own switch: off, nothing of AI shows for them but this switch. */
+  enabled: Schema.optionalKey(Schema.Boolean),
   autoApproveTools: Schema.optionalKey(
     Schema.Array(Schema.String.check(Schema.isMaxLength(100))).check(Schema.isMaxLength(50)),
   ),
   generativeUi: Schema.optionalKey(Schema.Boolean),
 })
 
-/** A person's own choices: tools that may act without asking, and generated blocks in answers. */
+/**
+ * A person's own choices: AI at all, tools that may act without asking, and generated blocks in
+ * answers.
+ */
 export interface Preferences {
+  readonly enabled: boolean
   /** Full names of auto-approvable tools whose proposals are made at once, as the assistant. */
   readonly autoApproveTools: ReadonlyArray<string>
   readonly generativeUi: boolean
@@ -385,12 +391,15 @@ export const createConfig = (host: ServerHost): Config => {
 
   const preferences = async (userId: string): Promise<Preferences> => {
     const [row] = await host.db.query<{
+      enabled: boolean
       auto_approve_tools: ReadonlyArray<string>
       generative_ui: boolean
-    }>("select auto_approve_tools, generative_ui from ai_user_preferences where user_id = $1", [
-      userId,
-    ])
+    }>(
+      "select enabled, auto_approve_tools, generative_ui from ai_user_preferences where user_id = $1",
+      [userId],
+    )
     return {
+      enabled: row?.enabled ?? true,
       autoApproveTools: row?.auto_approve_tools ?? [],
       generativeUi: row?.generative_ui ?? true,
     }
@@ -399,14 +408,15 @@ export const createConfig = (host: ServerHost): Config => {
   const savePreferences = async (userId: string, input: typeof PreferencesInput.Type) => {
     const current = await preferences(userId)
     await host.db.query(
-      `insert into ai_user_preferences (user_id, auto_approve_tools, generative_ui)
-       values ($1, $2, $3)
+      `insert into ai_user_preferences (user_id, auto_approve_tools, generative_ui, enabled)
+       values ($1, $2, $3, $4)
        on conflict (user_id) do update set auto_approve_tools = excluded.auto_approve_tools,
-         generative_ui = excluded.generative_ui, updated_at = now()`,
+         generative_ui = excluded.generative_ui, enabled = excluded.enabled, updated_at = now()`,
       [
         userId,
         [...(input.autoApproveTools ?? current.autoApproveTools)],
         input.generativeUi ?? current.generativeUi,
+        input.enabled ?? current.enabled,
       ],
     )
     return preferences(userId)

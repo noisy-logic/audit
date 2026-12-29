@@ -27,6 +27,8 @@ export type SidePanelProps = {
   onWidthChange?: (width: number) => void
   /** Whether opening it focuses its first control; `false` when the page focuses a part of it. */
   focusOnOpen?: boolean
+  /** The children fill its body edge to edge and scroll their own parts (a log over a composer). */
+  flush?: boolean
 }
 
 /**
@@ -123,7 +125,12 @@ export const SidePanel = (props: SidePanelProps) => {
               )}
             />
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto p-4 short:flex-none short:overflow-visible">
+          <div
+            class={cx(
+              "min-h-0 flex-1 short:flex-none short:overflow-visible",
+              props.flush ? "flex flex-col overflow-hidden" : "overflow-y-auto p-4",
+            )}
+          >
             {props.children}
           </div>
           <Show when={props.footer}>

@@ -8,7 +8,7 @@ import type { ServerHost } from "@audit/component-sdk/server"
 import { hasGeneratedBlocks } from "@audit/genui/segments"
 import { textVersion } from "@audit/genui/text"
 import { isUuid } from "./config.ts"
-import { notFound } from "./http.ts"
+import { invalid, notFound } from "./http.ts"
 
 export type Part =
   | { readonly type: "text"; readonly text: string }
@@ -61,11 +61,19 @@ export interface Conversations {
   readonly remove: (userId: string, conversationId: string) => Promise<void>
   /** Every stored message, in order, as stored: pass them through `visible` before showing. */
   readonly messages: (conversationId: string) => Promise<ReadonlyArray<Message>>
-  /** Stores messages in order, in one transaction: a call is never kept without its result. */
+  /**
+   * Stores messages in order, in one transaction: a call is never kept without its result.
+   * Returns their ids, in the same order.
+   */
   readonly append: (
     conversationId: string,
     entries: ReadonlyArray<{ readonly role: Message["role"]; readonly parts: ReadonlyArray<Part> }>,
-  ) => Promise<void>
+  ) => Promise<ReadonlyArray<string>>
+  /**
+   * Deletes what was stored after question `messageId` so it can be answered again in its place.
+   * Only the conversation's last question can be.
+   */
+  readonly reopen: (conversationId: string, messageId: string) => Promise<void>
   /**
    * Stored messages as `userId` may see them now: each tool result about an item they may no
    * longer read is masked. With `plain`, answers lose their generated blocks for their text.
@@ -181,6 +189,7 @@ export const createConversations = (host: ServerHost): Conversations => {
     ).map((row) => ({ id: row.id, role: row.role, parts: row.parts, createdAt: row.created_at }))
 
   const append: Conversations["append"] = async (conversationId, entries) => {
+    const ids = entries.map(() => crypto.randomUUID())
     await host.db.transaction(async (tx) => {
       // Strictly rising times, so messages stored in one go keep their order.
       const at = Date.now()
@@ -188,7 +197,7 @@ export const createConversations = (host: ServerHost): Conversations => {
         await tx.query(
           "insert into ai_messages (id, conversation_id, role, parts, created_at) values ($1, $2, $3, $4::text::jsonb, $5)",
           [
-            crypto.randomUUID(),
+            ids[index],
             conversationId,
             entry.role,
             JSON.stringify(entry.parts),
@@ -200,7 +209,22 @@ export const createConversations = (host: ServerHost): Conversations => {
         conversationId,
       ])
     })
+    return ids
   }
+
+  const reopen: Conversations["reopen"] = async (conversationId, messageId) =>
+    host.db.transaction(async (tx) => {
+      const [last] = await tx.query<{ id: string; created_at: Date }>(
+        `select id, created_at from ai_messages where conversation_id = $1 and role = 'user'
+         order by created_at desc, id desc limit 1 for update`,
+        [conversationId],
+      )
+      if (last?.id !== messageId) throw invalid("Only the last question can be asked again")
+      await tx.query(
+        "delete from ai_messages where conversation_id = $1 and (created_at, id) > ($2::timestamptz, $3::uuid)",
+        [conversationId, last.created_at, last.id],
+      )
+    })
 
   const visible: Conversations["visible"] = async (userId, rows, plain) => {
     const inputs = new Map<string, unknown>()
@@ -250,5 +274,5 @@ export const createConversations = (host: ServerHost): Conversations => {
     return removed.length
   }
 
-  return { own, list, create, remove, messages, append, visible, exportFor, purgeIdle }
+  return { own, list, create, remove, messages, append, reopen, visible, exportFor, purgeIdle }
 }

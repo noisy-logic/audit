@@ -17,12 +17,22 @@ const EditorSurface = lazy(() =>
 const RichTextView = lazy(() =>
   import("../editor/rich-text-view.tsx").then((module) => ({ default: module.RichTextView })),
 )
+// Markdown is read into the editor's JSON with the reader, never in a component's bundle.
+const MarkdownView = lazy(() =>
+  Promise.all([import("../editor/rich-text-view.tsx"), import("@audit/editor/markdown")]).then(
+    ([view, markdown]) => ({
+      default: (props: { readonly markdown: string }) => (
+        <view.RichTextView doc={markdown.markdownToJson(props.markdown)} />
+      ),
+    }),
+  ),
+)
 
 /**
- * Draws `draw(props)` into `element` under `owner`. A new `value` draws it again: the editor reads
- * its text once, and a component passes another value only to replace the text.
+ * Draws `draw(props)` into `element` under `owner`. A new `value` (or `markdown`) draws it again:
+ * the editor reads its text once, and a component passes another value only to replace the text.
  */
-const mountUnder = <P extends { readonly value: unknown }>(
+const mountUnder = <P extends { readonly value?: unknown; readonly markdown?: string }>(
   owner: Owner | null,
   element: HTMLElement,
   props: P,
@@ -35,6 +45,7 @@ const mountUnder = <P extends { readonly value: unknown }>(
         <Suspense fallback={<Skeleton class="h-9 w-full" />}>
           {(() => {
             void state.value
+            void state.markdown
             return untrack(() => draw(state))
           })()}
         </Suspense>
@@ -63,7 +74,11 @@ export const richTextHost = (fallback: () => Owner | null): RichTextHost => ({
       />
     )),
   view: (element, props) =>
-    mountUnder(getOwner() ?? fallback(), element, props, (state) => (
-      <RichTextView doc={state.value} linkCards />
-    )),
+    mountUnder(getOwner() ?? fallback(), element, props, (state) =>
+      state.markdown === undefined ? (
+        <RichTextView doc={state.value} linkCards />
+      ) : (
+        <MarkdownView markdown={state.markdown} />
+      ),
+    ),
 })

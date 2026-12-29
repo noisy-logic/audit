@@ -28,6 +28,8 @@ import { takePreloaded } from "../preload.ts"
 import { withProof } from "../reauth.ts"
 import { toast } from "../toast.ts"
 import { sendRequest } from "../writes.ts"
+import { openContext } from "./open-context.ts"
+import { hidePanel, openPanel, showPanel, togglePanel } from "./panels.ts"
 import { onComponentRealtime } from "./realtime.ts"
 import { componentHref } from "./text.ts"
 
@@ -158,6 +160,20 @@ const linksOf = (componentId: string): WebContext["links"] => {
 export const itemHrefOf = (item: ItemReference): string | undefined =>
   item.restricted || item.deleted ? undefined : item.href
 
+/** Its own panels, by the id its manifest gives them. */
+const panelsOf = (componentId: string): WebContext["panels"] => {
+  const full = (id: string) => `${componentId}:${id}`
+  return {
+    open: (id, data) => showPanel(full(id), data),
+    close: (id) => hidePanel(full(id)),
+    toggle: (id) => togglePanel(full(id)),
+    isOpen: (id) => ({
+      get: () => openPanel.get()?.id === full(id),
+      subscribe: openPanel.subscribe,
+    }),
+  }
+}
+
 /** The context of `component`; `availability` is its server's answer, kept current by the host. */
 export const createWebContext = (
   component: Pick<EnabledComponent, "id">,
@@ -219,6 +235,8 @@ export const createWebContext = (
     return withProof(action, request)
   },
   availability,
+  panels: panelsOf(component.id),
+  openContext,
   richText: deps.richText,
   links: linksOf(component.id),
 })

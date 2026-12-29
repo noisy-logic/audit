@@ -320,6 +320,87 @@ test("marks on a board of 2,000 cards are asked only for the cards in view and c
   expect(middle(runs.marked) / middle(runs.plain)).toBeLessThan(1.5)
 })
 
+test("its panel opens by shortcut beside the page, follows what is open and takes its actions; all of it goes while it is not available", async ({
+  page,
+}) => {
+  const project = await api<{ id: string; slug: string; name: string; defaultBoardId: string }>(
+    page.request,
+    "POST",
+    "/api/projects",
+    { name: unique("Probe panel project") },
+  )
+  const title = unique("Probe panel task")
+  const task = await api<{ id: string }>(
+    page.request,
+    "POST",
+    `/api/boards/${project.defaultBoardId}/tasks`,
+    { title },
+  )
+  await page.goto(`/p/${project.slug}/board`)
+  const toggle = page.getByRole("button", { name: "Probe panel", exact: true })
+  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  // Nothing of the panel is drawn before it opens.
+  await expect(page.getByTestId("probe-panel")).toHaveCount(0)
+
+  await page.keyboard.press("ControlOrMeta+Shift+Y")
+  const panel = page.getByRole("complementary", { name: "Probe panel", exact: true })
+  await expect(
+    panel.getByText(
+      `Probe panel side on /p/${project.slug}/board, project ${project.name}, no item`,
+    ),
+  ).toBeVisible()
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  // The page narrows for it: nothing scrolls sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    page.viewportSize()?.width ?? 1280,
+  )
+
+  // An action on an item's menu opens it with what it asked.
+  await page.getByRole("button", { name: "Actions for #1", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Probe look", exact: true }).click()
+  await expect(panel.getByText(`Asked: {"looked":"${title}"}`)).toBeVisible()
+
+  // It stays open from page to page (a reload too) and names the task the page shows; it writes
+  // into the field last written in, undoably.
+  await page.goto(`/t/${task.id}`)
+  await expect(panel.getByText(new RegExp(`, task ${title}$`))).toBeVisible()
+  await page.getByRole("button", { name: "Write a comment…" }).click()
+  const comment = page.getByRole("textbox", { name: "New comment" })
+  await comment.click()
+  await panel.getByRole("button", { name: "Write into the field" }).click()
+  await expect(comment).toContainText("from the probe panel")
+  await shoot(page, "probe-panel")
+
+  // Escape closes it and focus goes back to its toggle.
+  await panel.getByRole("button", { name: "Done with the probe" }).focus()
+  await page.keyboard.press("Escape")
+  await expect(panel).toHaveCount(0)
+  await expect(toggle).toBeFocused()
+
+  // Over the page on a phone, as a sheet.
+  await page.setViewportSize({ width: 375, height: 812 })
+  await toggle.click()
+  await expect(
+    page.getByRole("dialog", { name: "Probe panel" }).getByTestId("probe-panel"),
+  ).toContainText("Probe panel over")
+  await page.keyboard.press("Escape")
+  await page.setViewportSize({ width: 1280, height: 720 })
+
+  // Not available for the person: its toggle, panel, menu entries and page go at once, and come
+  // back the same way. On the home page, whose sidebar lists the workspace's pages.
+  await page.goto("/")
+  await expect(sidebarEntry(page)).toBeVisible()
+  await toggle.click()
+  await expect(panel).toBeVisible()
+  await post(page, "/api/components/probe/away", { on: true })
+  await expect(panel).toHaveCount(0)
+  await expect(toggle).toHaveCount(0)
+  await expect(sidebarEntry(page)).toHaveCount(0)
+  await post(page, "/api/components/probe/away", { on: false })
+  await expect(toggle).toBeVisible()
+  await expect(sidebarEntry(page)).toBeVisible()
+})
+
 test("turned off while its page is open, it says so, and its places are gone", async ({ page }) => {
   await page.goto("/x/probe")
   await expect(page.getByRole("heading", { name: "Probe", level: 1 })).toBeVisible()

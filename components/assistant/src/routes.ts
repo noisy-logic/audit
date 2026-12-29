@@ -37,9 +37,19 @@ const ConversationInput = Schema.Struct({
   contextEntityId: Schema.optionalKey(Schema.String),
 })
 
+/** What the person has open and keeps in the turn's context: a few items, each named. */
+const OpenItem = Schema.Struct({
+  kind: Schema.String.check(Schema.isMaxLength(40)),
+  id: Schema.String.check(Schema.isMaxLength(64)),
+  title: Schema.String.check(Schema.isMaxLength(300)),
+})
+
+const TurnContext = Schema.optionalKey(Schema.Array(OpenItem).check(Schema.isMaxLength(10)))
 const ChatInput = Schema.Struct({
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(8000)),
+  context: TurnContext,
 })
+const RetryInput = Schema.Struct({ context: TurnContext })
 
 /** The latest request to embed everything again, as the admin's maintenance page shows it. */
 export interface ReembedStatus {
@@ -118,9 +128,15 @@ export const assistantRoutes = (deps: RouteDeps) => {
   })
 
   route("GET", "/conversations", async ({ user }) => json(await conversations.list(user.id)))
+  // The person's other windows follow their conversations and proposals.
+  const changed = (userId: string, topic: "conversations" | "proposals", data?: unknown) =>
+    host.realtime.publish({ to: "user", userId }, topic, data)
+
   route("POST", "/conversations", async ({ request, user }) => {
     await access.allow(user.id, "assistant")
-    return json(await conversations.create(user.id, await body(request, ConversationInput)), 201)
+    const created = await conversations.create(user.id, await body(request, ConversationInput))
+    await changed(user.id, "conversations", { conversationId: created.id })
+    return json(created, 201)
   })
   route("GET", "/conversations/:conversationId", async ({ params, user }) => {
     const conversation = await conversations.own(user.id, params.conversationId ?? "")
@@ -136,14 +152,33 @@ export const assistantRoutes = (deps: RouteDeps) => {
   })
   route("DELETE", "/conversations/:conversationId", async ({ params, user }) => {
     await conversations.remove(user.id, params.conversationId ?? "")
+    await changed(user.id, "conversations", {
+      conversationId: params.conversationId,
+      deleted: true,
+    })
     return new Response(null, { status: 204 })
   })
-  route("POST", "/conversations/:conversationId/messages", async (request) => {
-    const { text } = await body(request.request, ChatInput)
-    const stream = await chat.turn(request, request.params.conversationId ?? "", text)
-    return new Response(stream, {
+  const streamed = (stream: ReadableStream<Uint8Array>) =>
+    new Response(stream, {
       headers: { "content-type": "text/event-stream", "cache-control": "no-store" },
     })
+  route("POST", "/conversations/:conversationId/messages", async (request) => {
+    const { text, context } = await body(request.request, ChatInput)
+    return streamed(
+      await chat.turn(request, request.params.conversationId ?? "", { text }, context ?? []),
+    )
+  })
+  // The last question answered again, in place of the answer it got.
+  route("POST", "/conversations/:conversationId/messages/:messageId/retry", async (request) => {
+    const { context } = await body(request.request, RetryInput)
+    return streamed(
+      await chat.turn(
+        request,
+        request.params.conversationId ?? "",
+        { retry: request.params.messageId ?? "" },
+        context ?? [],
+      ),
+    )
   })
 
   route("POST", "/actions", async ({ request, person, user }) =>
@@ -175,12 +210,16 @@ export const assistantRoutes = (deps: RouteDeps) => {
       }),
     )
   })
-  route("POST", "/proposals/:proposalId/accept", async ({ params, person }) =>
-    json(await proposals.accept(person, params.proposalId ?? "")),
-  )
-  route("POST", "/proposals/:proposalId/reject", async ({ params, user }) =>
-    json(await proposals.reject(user.id, params.proposalId ?? "")),
-  )
+  route("POST", "/proposals/:proposalId/accept", async ({ params, person }) => {
+    const accepted = await proposals.accept(person, params.proposalId ?? "")
+    await changed(person.userId, "proposals")
+    return json(accepted)
+  })
+  route("POST", "/proposals/:proposalId/reject", async ({ params, user }) => {
+    const rejected = await proposals.reject(user.id, params.proposalId ?? "")
+    await changed(user.id, "proposals")
+    return json(rejected)
+  })
 
   configure("GET", "/admin/settings", async () => json(await config.settings()))
   configure("PUT", "/admin/settings", async ({ request }) => {
@@ -248,10 +287,17 @@ export const assistantRoutes = (deps: RouteDeps) => {
          from ai_usage where created_at >= $1 and created_at < $2 group by 1 order by 1`,
         [from, to],
       )
+    // People by name, as the admin reads them; one deleted since is named by nothing.
+    const byPerson = await Promise.all(
+      (await group("user_id")).map(async (row) => ({
+        ...row,
+        key: row.key === null ? null : ((await host.people.get(row.key))?.name ?? row.key),
+      })),
+    )
     return json({
       month,
       byFeature: await group("feature"),
-      byPerson: await group("user_id"),
+      byPerson,
       byProvider: await group("provider_id"),
     })
   })

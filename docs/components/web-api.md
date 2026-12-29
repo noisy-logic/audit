@@ -50,6 +50,10 @@ are a store, so `update` changes only what changed and the component keeps its s
 | `sideViews`    | `sideViews[]`                            | `SideViewProps`      | the docs workspace's side pane                                                                          |
 | `projectViews` | `projectViews[]`                         | `ProjectViewProps`   | `/p/<project>/x/<id>/<view>`                                                                            |
 | `signIn`       | `signIn`                                 | `SignInProps`        | a sign-in provider's screen                                                                             |
+| `panels`       | `panels[]`                               | `PanelProps`         | a panel of the whole app: beside the page from 1024 px, over it below, a sheet on phones                |
+
+`actions` (manifest `actions[]`) is data the app draws: an entry in the menus of the places it
+names, described under [Actions](#actions).
 
 The app draws a page's frame: the title (the manifest's page title, or what the page sets with
 `setTitle`), the breadcrumb back to the component's first page and the browser tab's name. A page
@@ -202,6 +206,64 @@ Offline, a place whose code the browser never stored (opened for the first time,
 service worker) says it opens once back online, and loads by itself when the connection returns.
 What the place read before stays in `context.queryClient` and shows offline.
 
+### A panel
+
+A panel belongs to the whole app, not to a page: the top bar has a toggle for each, named by the
+manifest's `title` with its `icon`. One panel is open at a time. From 1024 px it sits beside the
+page, which narrows for it, with a handle for its width; below, it opens over the page, as a sheet
+on phones. It stays open from page to page (a reload too), and its width and open state are kept
+for the person. Escape or Close closes it, and focus goes back to where it was. Its code loads the
+first time it opens.
+
+```ts
+interface PanelProps {
+  open: OpenContext // what the person has open, followed live
+  request: PanelRequest | null // the last `context.panels.open(id, data)`, as `{ id, data }`
+  layout: "side" | "over"
+  close: () => void
+}
+```
+
+`context.panels` opens, closes and toggles the component's own panels (`open(id, data?)`,
+`close(id)`, `toggle(id)`, `isOpen(id)`); a command does it with `context.panels.toggle("chat")`.
+`OpenContext` is `{ path, project, item, selection, field }`: the page's project, the task, doc or
+channel it shows, what is selected on it (cards of a board), and the text field the person last
+wrote in while it is still on the screen. Items are `{ kind, id, title }` and only ever what the
+person may see. `context.openContext` gives the same outside a panel.
+
+A text field (`TextField`) is any editor of the app: `selection()` and `text()` read it as
+Markdown, `insert(markdown)` and `replace(markdown)` write into it as one step of its own undo, and
+the app offers Undo in a notice. Both answer `false` when the field is gone or read-only.
+
+### Actions
+
+An action is an entry the app puts in its own menus. The manifest names where it is offered:
+
+```json
+"actions": [{ "id": "summarize", "title": { "en": "Summarize" }, "on": ["selection", "doc"] }]
+```
+
+| `on`                     | Where                                                         |
+| ------------------------ | ------------------------------------------------------------- |
+| `selection`, `text`      | an editor's selection bar or menu (doc, description, comment) |
+| `composer`               | a message being written                                       |
+| `column`                 | a board column's menu                                         |
+| `task`, `doc`, `channel` | the item's menu                                               |
+| `calendar`               | the calendar's menus                                          |
+
+The web module runs it:
+
+```ts
+actions: {
+  summarize: (target, context) => context.panels.open("chat", { ask: target.field?.selection() }),
+  // Or hidden live while an admin turned its feature off:
+  rewrite: { run: (target) => target.field?.replace("…"), shown: (context) => featureOn(context) },
+}
+```
+
+`target` is `{ place, item, project, field }`; for text places `field` keeps the range the action
+was offered on, so the answer can be written back after waiting for it.
+
 ### A sign-in screen
 
 ```tsx
@@ -331,24 +393,34 @@ The probe test component marks every card; `components.e2e.ts` measures a board 
 ## Whether its places apply: `available`
 
 ```ts
-available?: (context: WebContext) => boolean | Readable<boolean>
+available?: (context: WebContext) => Availability | Readable<Availability>
+type Availability = boolean | "settings"
 ```
 
 While it says `false`, nothing of the component exists for the person: no navigation, command,
-shortcut, menu entry, slash command, section, embed or card. It may change its answer at any
-time; the places come and go at once. `context.availability` is what its server's
+shortcut, panel, action, menu entry, slash command, section, embed or card. Only its workspace
+settings stay, for those who configure it, so that it can be made to work (an admin connects a
+provider there). `"settings"` keeps the person's own settings too: a person who turned it off
+for themselves turns it on again there. It may change its answer at any time; the places come and
+go at once, an open panel too. `context.availability` is what its server's
 `host.http.availability` answered for this person, kept current: the list of components is
-fetched again whenever one is enabled, disabled or updated. The assistant's rule:
+fetched again whenever one is enabled, disabled or updated. A change only the component knows
+(an admin's switch, a person's own) reaches open tabs through its own realtime topic. The
+assistant's rule:
 
 ```ts
 available: (context) => {
-  const on = writable(false)
-  const follow = () => on.set((context.availability.get() as { ready?: boolean } | null)?.ready === true)
-  follow()
-  context.availability.subscribe(follow)
-  return on
+  const answer = writable<Availability>(availabilityOf(context.availability.get()))
+  context.availability.subscribe(() => answer.set(availabilityOf(context.availability.get())))
+  context.onRealtime("availability", () =>
+    context.api.json("GET", "/availability").then((next) => answer.set(availabilityOf(next))),
+  )
+  return answer
 },
 ```
+
+where `availabilityOf` answers `true` when its server says AI is there, `"settings"` when the
+person turned it off, and `false` otherwise.
 
 ## The context
 
@@ -373,6 +445,8 @@ available: (context) => {
 | `openDailyNote` | opens the daily note of a day (`YYYY-MM-DD`): the person's own, or a project's with `{ projectId }`; the app makes it from the daily template the first time. Rejects when the server refuses (the project's daily notes are off)       |
 | `withProof`     | runs a request and, when the server asks the person to confirm it is them, asks and runs it again with `Reauth-Proof`                                                                                                                   |
 | `availability`  | what its server's `host.http.availability` said for this person                                                                                                                                                                         |
+| `panels`        | opens, closes and toggles its own panels: `open(id, data?)`, `close(id)`, `toggle(id)`, `isOpen(id)`                                                                                                                                    |
+| `openContext`   | `Readable<OpenContext>`: what the person has open (project, item, selection, the text field last written in)                                                                                                                            |
 | `richText`      | the app's rich text: `edit(element, props)` draws its editor, `view(element, { value })` its reader; loaded the first time one is drawn                                                                                                 |
 | `links`         | its own link providers as the person sees them: `preview(addresses)` (at most 20) and `search(link, query, limit?)`, with the app's caches and limits. `links.changed` on `onRealtime` names keys to ask for again                      |
 

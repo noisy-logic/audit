@@ -28,6 +28,7 @@ import Plus from "lucide-solid/icons/plus"
 import Trash from "lucide-solid/icons/trash"
 import { createSignal, createUniqueId, For, Show } from "solid-js"
 import { projectRights, useProject } from "../projects/project-context.tsx"
+import { ComponentSettingsPanel } from "../components/component-settings.tsx"
 import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { SchemaSettingsForm } from "../store/schema-form.tsx"
 import { Allowed, applyChange, SettingsScreen, usePending } from "./frame.tsx"
@@ -162,16 +163,29 @@ export const ProjectSettingsPage = () => {
 
         <For
           each={(components.data ?? []).filter(
-            (component) => component.contributes.settings?.project !== undefined,
+            (component) =>
+              component.contributes.settings?.project !== undefined ||
+              component.contributes.settings?.panels?.includes("project") === true,
           )}
         >
           {(component) => (
-            <SchemaSettingsForm
-              componentId={component.id}
-              scope="project"
-              projectId={project().id}
-              title={component.name}
-            />
+            <>
+              <Show when={component.contributes.settings?.project !== undefined}>
+                <SchemaSettingsForm
+                  componentId={component.id}
+                  scope="project"
+                  projectId={project().id}
+                  title={component.name}
+                />
+              </Show>
+              <Show when={component.contributes.settings?.panels?.includes("project") === true}>
+                <ComponentSettingsPanel
+                  componentId={component.id}
+                  scope="project"
+                  projectId={project().id}
+                />
+              </Show>
+            </>
           )}
         </For>
 

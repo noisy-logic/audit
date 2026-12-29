@@ -238,6 +238,8 @@ describe("the adopted assistant", () => {
     // The adoption is one transaction: a crash in it leaves what the core migration left, the
     // keys sealed for core and the digests without their delegation, and no component row.
     await db.superuser`delete from public.components where id = 'assistant'`
+    // The component's own migrations came after the move: the core left the table without them.
+    await db.superuser`alter table component_assistant.ai_user_preferences drop column enabled`
     const sealed = await Effect.runPromise(
       makeSecrets(db.config.secretKey).seal("ai-key", "sk-moved-5678"),
     )
@@ -258,7 +260,10 @@ describe("the adopted assistant", () => {
     expect(await status()).toBe("enabled")
     const migrations = await db.superuser`
       select name from public.component_migrations where component_id = 'assistant' order by name`
-    expect(migrations.map((row: { name: string }) => row.name)).toEqual(["0001_assistant.sql"])
+    expect(migrations.map((row: { name: string }) => row.name)).toEqual([
+      "0001_assistant.sql",
+      "0002_personal_switch.sql",
+    ])
     expect(
       await db.superuser`
         select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -349,8 +354,11 @@ test("two servers starting at once on an upgraded workspace adopt it once", asyn
       where action = 'component.adopted' and meta -> 'details' ->> 'componentId' = 'assistant'`
     expect(adopted[0]?.n).toBe(1)
     const migrations = await fresh.superuser`
-      select name from public.component_migrations where component_id = 'assistant'`
-    expect(migrations.map((row: { name: string }) => row.name)).toEqual(["0001_assistant.sql"])
+      select name from public.component_migrations where component_id = 'assistant' order by name`
+    expect(migrations.map((row: { name: string }) => row.name)).toEqual([
+      "0001_assistant.sql",
+      "0002_personal_switch.sql",
+    ])
   } finally {
     await Promise.all(servers.map((server) => server.crash()))
     await fresh.drop()

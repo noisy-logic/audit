@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { mkdir } from "node:fs/promises"
+import { EVERY_KIND, shoot } from "./ai-shared.ts"
 import { api, ASSISTANT_API, BASE_URL, enableAssistant, unique } from "./helpers.ts"
 import { startMockOpenAi } from "./support/mock-openai.ts"
 
@@ -12,7 +12,6 @@ interface Settings {
 }
 
 const MARKER = "# Generated blocks"
-const SHOTS = "/tmp/audit-shots/genui"
 
 const ANSWER = [
   "Here is where the work stands.",
@@ -30,20 +29,6 @@ const ANSWER = [
 
 const prompts = async (mockUrl: string) =>
   (await (await fetch(`${mockUrl}/__prompts`)).json()) as ReadonlyArray<string>
-
-/** Screenshots in light and dark, at desktop and phone width, for review. */
-const shoot = async (page: Page, name: string, fullPage = false) => {
-  for (const colorScheme of ["light", "dark"] as const) {
-    for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: 900 })
-      await page.emulateMedia({ colorScheme })
-      await page.waitForTimeout(150)
-      await page.screenshot({ path: `${SHOTS}/${name}-${colorScheme}-${width}.png`, fullPage })
-    }
-  }
-  await page.setViewportSize({ width: 1280, height: 720 })
-  await page.emulateMedia({ colorScheme: "light" })
-}
 
 const ask = async (page: Page, text: string) => {
   const composer = page.getByRole("textbox", { name: "Message the assistant", exact: true })
@@ -111,8 +96,7 @@ test("answers with a generated table, chart and button; each switch turns them o
     await expect(block.getByText("Overdue", { exact: true })).toBeVisible()
     await expect(page.getByText("Most open work sits in Review.")).toBeVisible()
     expect((await prompts(mock.url)).at(-1)).toContain(MARKER)
-    await mkdir(SHOTS, { recursive: true })
-    await shoot(page, "answer")
+    await shoot(page, "generated-answer")
 
     // Docked from 1024 px: the page stays usable beside it, and it stays open across pages.
     await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible()
@@ -125,11 +109,11 @@ test("answers with a generated table, chart and button; each switch turns them o
       ["docs", "/docs"],
     ] as const) {
       await page.goto(path)
-      await expect(page.getByRole("complementary", { name: "Assistant" })).toBeVisible()
-      await page.screenshot({ path: `${SHOTS}/docked-${name}-1280.png` })
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        1280,
-      )
+      await expect(page.getByRole("complementary", { name: "Assistant" }), name).toBeVisible()
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        name,
+      ).toBeLessThanOrEqual(1280)
     }
     await openAssistant(page)
     await page.getByRole("combobox", { name: "Conversation" }).click()
@@ -143,13 +127,28 @@ test("answers with a generated table, chart and button; each switch turns them o
     ).toBeVisible()
     await expect.poll(async () => (await prompts(mock.url)).length).toBe(before + 1)
 
+    // Every kind of block, as the person sees it.
+    await fetch(`${mock.url}/__script`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ reply: EVERY_KIND, noTool: true }),
+    })
+    await ask(page, "Show me everything")
+    await expect(
+      page
+        .getByRole("region", { name: "Generated content" })
+        .last()
+        .getByRole("tab", { name: "Late" }),
+    ).toBeVisible()
+    await shoot(page, "generated-every-kind")
+
     // Off for this person: no instructions, and earlier answers read as text.
     await page.keyboard.press("Escape")
-    await page.goto("/x/assistant/settings")
+    await page.goto("/settings/x/assistant")
     const personal = page.getByRole("switch", { name: "Generated answers", exact: true })
     await expect(personal).toBeChecked()
-    await shoot(page, "settings-personal", true)
-    await personal.click()
+    await shoot(page, "settings-personal")
+    await personal.press("Space")
     await expect(personal).not.toBeChecked()
     await openAssistant(page)
     await ask(page, "And now?")
@@ -162,18 +161,18 @@ test("answers with a generated table, chart and button; each switch turns them o
     // Off for the workspace: the personal switch is disabled with the reason, nobody gets them.
     await api(page.request, "PATCH", `${ASSISTANT_API}/preferences`, { generativeUi: true })
     await page.keyboard.press("Escape")
-    await page.goto("/x/assistant/admin")
+    await page.goto("/admin/x/assistant")
     await page.getByRole("heading", { name: "Answers" }).scrollIntoViewIfNeeded()
     await shoot(page, "settings-admin")
-    await page.getByRole("switch", { name: "Generated answers", exact: true }).click()
+    await page.getByRole("switch", { name: "Generated answers", exact: true }).press("Space")
     await page.getByRole("button", { name: "Save", exact: true }).click()
     await expect(page.getByText("AI settings saved", { exact: true })).toBeVisible()
-    await page.goto("/x/assistant/settings")
+    await page.goto("/settings/x/assistant")
     await expect(page.getByText(/Generated answers are off for this workspace/)).toBeVisible()
     await expect(
       page.getByRole("switch", { name: "Generated answers", exact: true }),
     ).toBeDisabled()
-    await shoot(page, "settings-personal-workspace-off", true)
+    await shoot(page, "settings-personal-generated-off")
     const refused = await page.request.fetch(`${ASSISTANT_API}/preferences`, {
       method: "PATCH",
       data: { generativeUi: true },

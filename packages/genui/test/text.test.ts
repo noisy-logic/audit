@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { COMPONENT_NAMES } from "../src/library.ts"
+import { COMPONENT_NAMES } from "../src/names.ts"
 import { MAX_PROGRAM_CHARS, MAX_TEXT_CHARS } from "../src/limits.ts"
 import { inspectProgram } from "../src/program.ts"
 import { hasGeneratedBlocks } from "../src/segments.ts"

@@ -1,5 +1,4 @@
 import { defineConfig, devices } from "@playwright/test"
-import { PENDING_SPECS } from "./e2e/pending.ts"
 
 // The suite runs against a live server. `bun run e2e` (repo root) builds the web app, starts the
 // server on a fresh database and sets E2E_BASE_URL; running Playwright directly needs it too.
@@ -48,8 +47,6 @@ const signedIn = {
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "*.e2e.ts",
-  // Specs whose screens the interface does not have yet (`e2e/pending.ts`).
-  testIgnore: [...PENDING_SPECS],
   // One worker: specs share the owner session and the sign-in rate limit is 5 per minute per IP.
   fullyParallel: false,
   workers: 1,
@@ -70,7 +67,7 @@ export default defineConfig({
     },
     {
       name: "chromium",
-      testIgnore: ["setup.e2e.ts", GRAPH, ENGINES, ...PENDING_SPECS],
+      testIgnore: ["setup.e2e.ts", GRAPH, ENGINES],
       dependencies: ["setup"],
       use: signedIn,
     },

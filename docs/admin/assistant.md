@@ -16,7 +16,13 @@ folder (`COMPONENTS_DIR`). The workspace **owner** turns it on and off under
 
 ## Configuring it
 
-Under the assistant's admin page (`/x/assistant/admin`):
+Under **Admin → Components → Assistant** (`/admin/x/assistant`). This page stays for those who
+hold **Configure AI** while AI does not work yet; nobody else sees anything of AI until it is on
+for the workspace, a default provider is chosen and their role is allowed. Once that holds, the
+assistant appears on the pages people have open, without a reload, and it goes the same way when
+you turn it off or remove the default provider. People can still turn it off for themselves under
+**Settings → Components → Assistant**. Nothing is sent to a provider until someone asks the
+assistant something, or you test a provider.
 
 - **Settings**: turn AI on for the workspace, choose the default provider and the embedding
   provider, the roles allowed to use it (default `owner`, `admin`, `member`; guests are excluded),

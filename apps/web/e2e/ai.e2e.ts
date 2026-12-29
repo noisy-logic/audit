@@ -28,14 +28,15 @@ test("the assistant proposes a task and approving it adds the task to the board"
       `/api/projects/${project.id}/boards`,
     )
     const column = board?.columns[0]
-    if (column === undefined) throw new Error("the new project has no board column")
+    if (board === undefined || column === undefined)
+      throw new Error("the new project has no board column")
 
     const title = unique("Assistant task")
     const scripted = await fetch(`${mock.url}/__script`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        columnId: column.id,
+        boardId: board.id,
         title,
         description: "Created from the assistant e2e test.",
         reply: "I proposed the task. Approve it to add it to the board.",
@@ -45,8 +46,8 @@ test("the assistant proposes a task and approving it adds the task to the board"
 
     // Configure the mock as the workspace's OpenAI-compatible provider.
     const providerName = unique("Mock provider")
-    await page.goto("/x/assistant/admin")
-    await page.getByRole("combobox", { name: "Kind", exact: true }).click()
+    await page.goto("/admin/x/assistant")
+    await page.getByRole("button", { name: /^Kind/ }).click()
     await page.getByRole("option", { name: "OpenAI-compatible", exact: true }).click()
     await page.getByLabel("Name", { exact: true }).fill(providerName)
     await page.getByLabel("Base URL (optional)", { exact: true }).fill(`${mock.url}/v1`)
@@ -59,9 +60,12 @@ test("the assistant proposes a task and approving it adds the task to the board"
     await expect(page.getByText(/••••Lw4x/).first()).toBeVisible()
     await expect(page.locator("body")).not.toContainText(PROVIDER_KEY)
 
-    await page.getByRole("switch", { name: "AI enabled", exact: true }).click()
-    await page.getByRole("switch", { name: "Assistant", exact: true }).click()
-    await page.locator("#defaultProvider").click()
+    const enabled = page.getByRole("switch", { name: "AI enabled", exact: true })
+    if (!(await enabled.isChecked())) await enabled.press("Space")
+    // The assistant's conversations are a feature of their own, on unless an admin turned it off.
+    const conversations = page.getByRole("switch", { name: "Assistant", exact: true })
+    if (!(await conversations.isChecked())) await conversations.press("Space")
+    await page.getByRole("button", { name: /^Default provider/ }).click()
     await page.getByRole("option", { name: providerName, exact: true }).click()
     await page.getByRole("button", { name: "Save", exact: true }).click()
     await expect(page.getByText("AI settings saved", { exact: true })).toBeVisible()

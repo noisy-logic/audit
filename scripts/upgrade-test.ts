@@ -103,6 +103,13 @@ const scenario = databaseName("upgrade_digests")
 const unused = databaseName("upgrade_no_ai")
 // The fixture with projects v2.1.0 allowed whose names make one slug or are in other scripts.
 const named = databaseName("upgrade_names")
+/** All migrations of a component, in their order. */
+const migrationsOf = async (component: string) => {
+  const dir = join(root, "components", component, "migrations")
+  const files = (await readdir(dir)).filter((file) => file.endsWith(".sql")).toSorted()
+  return (await Promise.all(files.map((file) => Bun.file(join(dir, file)).text()))).join("\n")
+}
+
 /** Sets up the fresh database's workspace, choosing the official components. */
 const FRESH_SETUP_TOKEN = "upgrade-test-fresh-setup-token"
 
@@ -474,25 +481,27 @@ try {
   const schema = compareSchemas(await readSchema(databaseUrl(fresh)), upgradedSchema)
   if (schema.length > 0) throw new Error(`the schemas differ:\n  ${schema.join("\n  ")}`)
 
-  step("the assistant's first migration makes the schema its move left")
+  step("the assistant's migrations make the schema its move left")
   const baseline = await compareBaseline(
     releasedUrl,
     "component_assistant",
-    await Bun.file(join(root, "components/assistant/migrations/0001_assistant.sql")).text(),
+    await migrationsOf("assistant"),
   )
   if (baseline.length > 0) {
-    throw new Error(`0001_assistant.sql differs from the moved tables:\n  ${baseline.join("\n  ")}`)
+    throw new Error(
+      `the assistant's migrations differ from the moved tables:\n  ${baseline.join("\n  ")}`,
+    )
   }
 
-  step("the graph's first migration makes the schema the core migration made")
+  step("the graph's migrations make the schema the core migration made")
   const graphBaseline = await compareBaseline(
     releasedUrl,
     "component_graph",
-    await Bun.file(join(root, "components/graph/migrations/0001_graph.sql")).text(),
+    await migrationsOf("graph"),
   )
   if (graphBaseline.length > 0) {
     throw new Error(
-      `0001_graph.sql differs from the core migration:\n  ${graphBaseline.join("\n  ")}`,
+      `the graph's migrations differ from the core migration:\n  ${graphBaseline.join("\n  ")}`,
     )
   }
 

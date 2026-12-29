@@ -10,13 +10,15 @@
  * one with unknown components still yields its text.
  */
 import type { ASTNode } from "@openuidev/lang-core"
-import { propOrder, REFERENCE_KINDS } from "./library.ts"
+import { REFERENCE_KINDS } from "./names.ts"
 import { linkHost, safeLink } from "./links.ts"
 import { MAX_DEPTH, MAX_ELEMENTS, MAX_TEXT_CHARS } from "./limits.ts"
 import { entryOf, isActionCall, readStatements } from "./program.ts"
+import { propOrder } from "./schema.ts"
 import { hasGeneratedBlocks, splitAnswer } from "./segments.ts"
 
-type Value =
+/** A program's value, evaluated from its statements: what a renderer draws. */
+export type Value =
   | string
   | number
   | boolean
@@ -31,8 +33,8 @@ type Value =
   | { readonly kind: "action"; readonly name: string; readonly args: ReadonlyArray<Value> }
   | { readonly kind: "object"; readonly entries: ReadonlyArray<readonly [string, Value]> }
 
-type Element = Extract<Value, { kind: "element" }>
-type Action = Extract<Value, { kind: "action" }>
+export type Element = Extract<Value, { kind: "element" }>
+export type Action = Extract<Value, { kind: "action" }>
 type ObjectValue = Extract<Value, { kind: "object" }>
 
 const isObject = (value: Value | undefined): value is ObjectValue =>
@@ -335,6 +337,19 @@ const itemList = (items: ReadonlyArray<Value>): Value => {
 
 const clamp = (text: string) =>
   text.length <= MAX_TEXT_CHARS ? text : `${text.slice(0, MAX_TEXT_CHARS).trimEnd()}\n\n…`
+
+/**
+ * The root element of a program, evaluated within the same bounds as its text version (references
+ * once per path, `MAX_DEPTH`, `MAX_ELEMENTS`): what a renderer draws once `inspectProgram` passed
+ * it. `null` without a root.
+ */
+export const programTree = (program: string): Element | null => {
+  const statements = readStatements(program)
+  const entry = entryOf(statements)
+  if (entry === undefined) return null
+  const root = evaluator(statements)(entry, 0, new Set(["root"]))
+  return isElement(root) ? root : null
+}
 
 /** The text version of one program. */
 export const programToMarkdown = (program: string): string => {

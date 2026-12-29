@@ -3,7 +3,9 @@
  * and the check that decides whether the program renders or is shown as its text version.
  */
 import { type ASTNode, createParser, parseExpression, split, tokenize } from "@openuidev/lang-core"
-import { library, ROOT_COMPONENT } from "./library.ts"
+import { ROOT_COMPONENT } from "./names.ts"
+import { SCHEMA } from "./schema.gen.ts"
+import { isComponent } from "./schema.ts"
 import { MAX_DEPTH, MAX_ELEMENTS, MAX_PROGRAM_CHARS } from "./limits.ts"
 
 /** Action steps a program may use; anything else (`@Run`, `@Set`, `@Reset`, …) is refused. */
@@ -110,7 +112,7 @@ export const walkProgram = (statements: ReadonlyMap<string, ASTNode>): WalkStats
   return { elements, depth: deepest, components, actions, expressions, truncated, cyclic }
 }
 
-const parser = createParser(library.toJSONSchema(), ROOT_COMPONENT)
+const parser = createParser(SCHEMA, ROOT_COMPONENT)
 
 export type ProgramProblem =
   | "too-large"
@@ -170,7 +172,7 @@ export const inspectProgram = (
   if (stats.truncated) problems.add("too-deep")
   if (stats.cyclic) problems.add("cycle")
   for (const name of stats.components) {
-    if (library.components[name] === undefined) problems.add("unknown-component")
+    if (!isComponent(name)) problems.add("unknown-component")
   }
   for (const name of stats.actions) {
     if (name !== "Action" && !ALLOWED_ACTIONS.includes(name)) problems.add("action")

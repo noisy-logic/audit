@@ -31,6 +31,8 @@ import PanelLeft from "lucide-solid/icons/panel-left"
 import Settings from "lucide-solid/icons/settings"
 import SunMoon from "lucide-solid/icons/sun-moon"
 import UserPlus from "lucide-solid/icons/user-plus"
+import { setOpenPath } from "@audit/web-core/extensions/open-context"
+import { featurePanels } from "@audit/web-core/extensions/panels"
 import {
   createEffect,
   createMemo,
@@ -38,10 +40,14 @@ import {
   on,
   onCleanup,
   onMount,
+  Show,
+  Suspense,
   type Accessor,
   type JSX,
 } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 import { ConfirmHost } from "../actions/entity-menu.tsx"
+import { useOpenItem } from "../lib/open-item.ts"
 import { fromStore, useNavigationEntries, useSystemDark } from "../lib/reactive.ts"
 import { ConnectionNotice } from "./connection-notice.tsx"
 import { hasScreen, navIcon } from "./nav.ts"
@@ -56,6 +62,15 @@ import { createTopBarSlot, TopBar, TopBarProvider } from "./top-bar.tsx"
 import { ZoneNotice } from "./zone-notice.tsx"
 import { UserMenu } from "./user-menu.tsx"
 
+// Panels of the whole app come with a component: their code loads only once one is there, in a
+// Suspense of its own, or the boundary above the shell would take the page away while it loads.
+const PanelToggles = lazy(() =>
+  import("../components/panels.tsx").then((module) => ({ default: module.PanelToggles })),
+)
+const PanelDock = lazy(() =>
+  import("../components/panels.tsx").then((module) => ({ default: module.PanelDock })),
+)
+
 /**
  * The signed-in frame: the sidebar (a drawer and a bottom bar on phones), the top bar, the page,
  * the command palette and the keyboard map. Every list of places comes from the navigation
@@ -68,6 +83,8 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   const pathname = () => location().pathname
   const projectSlug = () => projectSlugFromPath(pathname())
   const view = () => sidebarViewFor(pathname())
+  const panels = fromStore(featurePanels)
+  createEffect(on(pathname, setOpenPath))
   const theme = useTheme(props.me)
   const systemDark = useSystemDark()
   const chosenCollapsed = fromStore(sidebarCollapsed)
@@ -91,6 +108,10 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   const recents = useQuery(() => quickFindQuery(""))
   const projectList = () => (projects.data ?? []).filter((project) => !project.metadataOnly)
   const project = () => projectList().find((candidate) => candidate.slug === projectSlug())
+  useOpenItem(() => {
+    const open = project()
+    return open === undefined ? null : { kind: "project", id: open.id, title: open.name ?? "" }
+  }, "project")
   const recentList = createMemo(() =>
     (recents.data ?? []).filter((hit) => hasScreen(router, hit.url)),
   )
@@ -300,7 +321,19 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
           />
         </Sidebar>
         <div class="flex min-w-0 flex-1 flex-col">
-          <TopBar slot={slot} end={<UserMenu me={props.me()} theme={theme} />} />
+          <TopBar
+            slot={slot}
+            end={
+              <>
+                <Show when={panels().length > 0}>
+                  <Suspense>
+                    <PanelToggles />
+                  </Suspense>
+                </Show>
+                <UserMenu me={props.me()} theme={theme} />
+              </>
+            }
+          />
           <ZoneNotice zone={props.me().timezone} />
           <main
             id="main"
@@ -319,6 +352,11 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
             onMore={() => setDrawer(true)}
           />
         </div>
+        <Show when={panels().length > 0}>
+          <Suspense>
+            <PanelDock />
+          </Suspense>
+        </Show>
         <Palette commands={commands} places={places} projects={projectList} />
         <ShortcutsHelp
           places={() =>

@@ -55,6 +55,7 @@ import { DailyNotePanel } from "./daily-note-panel.tsx"
 import { DocPropertiesPanel } from "./doc-properties.tsx"
 import { DocText } from "./doc-text.tsx"
 import { PaneBar } from "./pane-bar.tsx"
+import { useOpenItem } from "../lib/open-item.ts"
 import { StatusBar, type DocView } from "./status/status-bar.tsx"
 
 const SourceView = lazy(() => import("./source/source-view.tsx"))
@@ -118,6 +119,10 @@ export const DocPane = (props: DocPaneProps) => {
   const doc = useQuery(() => docQuery(props.docId))
   const detail = (): DocDetail | undefined => (doc.isSuccess ? doc.data : undefined)
   createEffect(() => props.onDetail?.(detail()))
+  useOpenItem(() => {
+    const open = detail()
+    return open === undefined ? null : { kind: "doc", id: props.docId, title: open.title }
+  })
   // The doc last loaded stays while it is fetched again or taken out of the cache (deleted), so
   // the open editor never reads a doc that is gone; a refusal replaces it with its error.
   let last: DocDetail | undefined

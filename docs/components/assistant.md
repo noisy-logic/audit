@@ -11,7 +11,7 @@ owner manages is in the [admin guide](../admin/assistant.md).
 ```text
 components/assistant/
   audit-component.json    the manifest
-  migrations/0001_assistant.sql
+  migrations/             0001_assistant.sql, 0002_personal_switch.sql (each person's AI switch)
   src/
     server.ts             the package's server entry
     component.ts          register: routes, tools, index, jobs, export
@@ -24,7 +24,10 @@ components/assistant/
     toolbox.ts, tools.ts  its tools and those other components offer (assistant.tools)
     retrieval.ts          passages of core's items, search by meaning and by words
     digests.ts, upkeep.ts weekly digests and doc upkeep, through a delegation
-  test/                   tests on the test host and on a real server
+    web.tsx               the web entry: availability and the places, each loaded when it shows
+    web/                  the panel, answers, generated blocks, proposals, settings, words
+    style.css             its stylesheet, on the app's tokens
+  test/                   tests on the test host and on a real server; test/web for the blocks
 ```
 
 ## The manifest
@@ -42,6 +45,12 @@ components/assistant/
 - `contributes.jobs`: `embed`, `reembed`, `retention` (daily), `proposal_expire` (hourly), `digest`
   (Mondays 09:00 UTC) and `doc_upkeep`.
 - `contributes.cli`: `reembed`, run as `audit component assistant reembed`.
+- `contributes.panels`: `chat`, the assistant's panel, with a toggle in the top bar.
+- `contributes.commands` and `shortcuts`: `ask` (**Ask the assistant**, Mod+Shift+L) toggles it.
+- `contributes.pages`: `/proposals` and `/proposals/:id`, the changes waiting for the person.
+- `contributes.settings.panels`: `workspace` (providers, roles, features, budget, usage, reembed),
+  `user` (the person's own switch, generated answers, doc upkeep, changes without review) and
+  `project` (the weekly digest).
 - `contributes.personalData`: conversations (with their messages), proposals, preferences, doc
   upkeep and the digests a person turned on. They are exported with the person and deleted with
   them, also while the assistant is off.
@@ -50,22 +59,49 @@ components/assistant/
 
 All under `/api/components/assistant`; each answers 404 while the component is off.
 
-| Route                                                                                 | What                                                       |
-| ------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `GET /availability` (live topic `availability`)                                       | Whether there is AI for the person, and which features     |
-| `GET`, `PATCH /preferences`                                                           | Generated answers, tools allowed without asking            |
-| `GET`, `POST /conversations`, `GET`, `DELETE /conversations/:id`                      | The person's conversations                                 |
-| `POST /conversations/:id/messages`                                                    | One turn, streamed as server-sent events                   |
-| `POST /actions`                                                                       | One-shot actions of the editor, chat and board             |
-| `GET`, `PUT /upkeep`                                                                  | The person's doc upkeep, `{ enabled }`                     |
-| `GET`, `PUT /projects/:projectId/digest`                                              | A project's weekly digest, `{ enabled, channelId? }`       |
-| `GET /proposals`, `POST /proposals/:id/accept`, `/reject`                             | Changes waiting for the person                             |
-| `GET`, `PUT /admin/settings`                                                          | The workspace's switch, providers, roles, features, limits |
-| `GET`, `POST /admin/providers`, `PATCH`, `DELETE /admin/providers/:id`, `POST …/test` | Providers and their connection test                        |
-| `GET /admin/usage?month=YYYY-MM`                                                      | Calls and tokens by feature, person and provider           |
-| `GET`, `POST /admin/reembed`                                                          | Embedding everything again, and how many passages wait     |
+| Route                                                                                    | What                                                       |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET /availability` (live topic `availability`)                                          | Whether there is AI for the person, and which features     |
+| `GET`, `PATCH /preferences`                                                              | Use AI, generated answers, tools allowed without asking    |
+| `GET`, `POST /conversations`, `GET`, `DELETE /conversations/:id` (topic `conversations`) | The person's conversations                                 |
+| `POST /conversations/:id/messages`                                                       | One turn, streamed as server-sent events                   |
+| `POST /conversations/:id/messages/:messageId/retry`                                      | The last question answered again, in place of its answer   |
+| `POST /actions`                                                                          | One-shot actions of the editor, chat and board             |
+| `GET`, `PUT /upkeep`                                                                     | The person's doc upkeep, `{ enabled }`                     |
+| `GET`, `PUT /projects/:projectId/digest`                                                 | A project's weekly digest, `{ enabled, channelId? }`       |
+| `GET /proposals`, `POST /proposals/:id/accept`, `/reject` (topic `proposals`)            | Changes waiting for the person                             |
+| `GET`, `PUT /admin/settings`                                                             | The workspace's switch, providers, roles, features, limits |
+| `GET`, `POST /admin/providers`, `PATCH`, `DELETE /admin/providers/:id`, `POST …/test`    | Providers and their connection test                        |
+| `GET /admin/usage?month=YYYY-MM`                                                         | Calls and tokens by feature, person and provider           |
+| `GET`, `POST /admin/reembed`                                                             | Embedding everything again, and how many passages wait     |
 
 The `/admin` routes need `assistant:configure`.
+
+The live topics reach the person's own windows: `availability` when AI came or went for them,
+`conversations` (`{ conversationId, deleted? }`) when a conversation was made, answered or deleted,
+and `proposals` when one was decided.
+
+## The web half
+
+`available` answers from `GET /availability`, and again on each `availability` event: `true` while
+AI is there for the person, `"settings"` when they turned it off themselves (only their own
+settings stay, with the switch), `false` otherwise (only the workspace settings stay, for those who
+configure it). Nothing of the assistant shows on any other page, in the palette or by its
+shortcut, and nothing calls a provider until the person sends a question or an admin tests a
+provider. `e2e/ai-availability.e2e.ts` walks every page in each of the three states.
+
+The entry module is under 1 KB. Every place (`panels.chat`, the settings panels, the proposals
+page) downloads its code and the words of the reader's language when it first shows, never the
+other languages (`web/words.ts`). An answer with generated blocks loads the block renderer; its
+check reads programs against the library's JSON Schema, stored in `@audit/genui/schema.gen.ts`
+(`bun run --cwd packages/genui schema` writes it from `library.ts`; a test fails while they
+differ), so the web never loads the library's zod schemas. The same parser and rules as the
+server's decide what renders.
+
+The panel keeps the conversation for the whole visit (`web/store.ts`): it may close or move beside
+or over the page while an answer streams. Its log follows the end only while the reader is there;
+turns off screen are skipped by layout (`content-visibility`), so a conversation of hundreds of
+answers stays as fast as a short one (`e2e/ai-panel.e2e.ts` measures both in the same run).
 
 ## Reaching a provider
 

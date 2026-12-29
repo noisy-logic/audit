@@ -179,9 +179,15 @@ export interface RichTextEditProps {
   readonly autofocus?: boolean
 }
 
-export interface RichTextViewProps {
-  readonly value: RichTextValue
-}
+/**
+ * What the reader shows: stored rich text (`value`), or Markdown in the app's dialect
+ * (`markdown`): wikilinks, mentions, `#34` and task refs become the app's live links, with its
+ * previews and access checks, and a link to something the reader cannot see reads as restricted.
+ * Images other than the app's stored files are not shown.
+ */
+export type RichTextViewProps =
+  | { readonly value: RichTextValue; readonly markdown?: undefined }
+  | { readonly markdown: string; readonly value?: undefined }
 
 /**
  * The app's own editor and reader of rich text, for a component's fields: links, mentions, `#34`,
@@ -312,6 +318,10 @@ export interface WebContext {
   ) => Promise<A>
   /** What its server's `host.http.availability` answered for this person, kept current. */
   readonly availability: Readable<unknown>
+  /** Its own panels of the whole app. */
+  readonly panels: ComponentPanels
+  /** What the person has open now, followed live. */
+  readonly openContext: Readable<OpenContext>
   /** The app's rich text editor and reader, loaded when first drawn. */
   readonly richText: RichTextHost
   /** Its link providers' cards and search, as the person sees them. */
@@ -409,6 +419,136 @@ export interface MenuTarget {
 }
 
 /**
+ * Whether a component's places apply to the person: `true` all of them, `false` none (only the
+ * workspace's settings stay, for those who configure it, so it can be made to work), `"settings"`
+ * none but the person's own settings, for a person who turned it off for themselves and may turn
+ * it on again there.
+ */
+export type Availability = boolean | "settings"
+
+/** Something open on the page, as the app names it. Only what the person may see is ever here. */
+export interface OpenItem {
+  /** `project`, `task`, `doc`, `channel`, `column`, or a component's own type (`calendar:event`). */
+  readonly kind: string
+  readonly id: string
+  readonly title: string
+}
+
+/**
+ * A text field the app lets a component write into: a doc, a task's description, a comment or a
+ * message being written. Every change is one step of the field's own undo (Mod+Z), and the app
+ * offers Undo in a notice after it.
+ */
+export interface TextField {
+  readonly in: "doc" | "task" | "comment" | "message" | "text"
+  /** The item whose text it is (the doc, the task), when there is one. */
+  readonly item: OpenItem | null
+  /** What is selected, as Markdown; empty when nothing is. */
+  readonly selection: () => string
+  /** The whole text, as Markdown. */
+  readonly text: () => string
+  /**
+   * Puts Markdown at the cursor, after the selection. `false` when the field is gone, read-only or
+   * changed so much that the place no longer exists.
+   */
+  readonly insert: (markdown: string) => boolean
+  /** Replaces the selection (the whole text when nothing is selected) with Markdown. */
+  readonly replace: (markdown: string) => boolean
+}
+
+/**
+ * What the person has open, followed live: the project and the item of the page, what is selected
+ * on it (cards of a board, rows of a list), and the text field they last wrote in, while it is
+ * still on the screen.
+ */
+export interface OpenContext {
+  /** The app path of the page. */
+  readonly path: string
+  readonly project: OpenItem | null
+  /** The task, doc or channel the page (or the pane beside it) shows. */
+  readonly item: OpenItem | null
+  readonly selection: ReadonlyArray<OpenItem>
+  readonly field: TextField | null
+}
+
+/** What last asked a panel to open, with its own data (`context.panels.open(id, data)`). */
+export interface PanelRequest {
+  /** Grows with each request, so the same data asked twice is still a new request. */
+  readonly id: number
+  readonly data: unknown
+}
+
+/**
+ * A panel of the whole app (`contributes.panels`): one at a time, opened from the top bar, a
+ * command or a shortcut, beside the page on wide screens and over it on tablets and phones. It
+ * stays open from page to page; what is open comes in `open`, as an update.
+ */
+export interface PanelProps {
+  readonly open: OpenContext
+  readonly request: PanelRequest | null
+  /** `side`: beside the page; `over`: over it, a sheet on phones. */
+  readonly layout: "side" | "over"
+  /** Closes it; focus goes back to where it was before it opened. */
+  readonly close: () => void
+}
+
+/**
+ * Where an action is offered (`contributes.actions[].on`):
+ * - `selection`, `text`: selected text, or the whole text, of an editor (a doc, a task's
+ *   description, a comment);
+ * - `composer`: a message being written;
+ * - `column`: a column of a board; `channel`, `task`, `doc`: those items' menus;
+ * - `calendar`: a calendar of the calendar component, or another component's own place.
+ */
+export const ACTION_PLACES = [
+  "selection",
+  "text",
+  "composer",
+  "column",
+  "channel",
+  "task",
+  "doc",
+  "calendar",
+] as const
+export type ActionPlace = (typeof ACTION_PLACES)[number]
+
+/** What an action runs on. */
+export interface ActionTarget {
+  readonly place: ActionPlace
+  /** The item it is offered on (the doc of a selection, the column, the channel). */
+  readonly item: OpenItem | null
+  readonly project: OpenItem | null
+  /**
+   * For `selection`, `text` and `composer`: the field, to read its text and give text back with
+   * `insert` or `replace`, also after the action has waited for an answer.
+   */
+  readonly field: TextField | null
+}
+
+/**
+ * One action (`contributes.actions`). A function runs it; the object form also says, live,
+ * whether it is offered (`shown`, say a feature an admin turned off), still under `available`.
+ */
+export type ComponentAction =
+  | ((target: ActionTarget, context: WebContext) => void | Promise<void>)
+  | {
+      readonly run: (target: ActionTarget, context: WebContext) => void | Promise<void>
+      readonly shown?: (context: WebContext) => Readable<boolean>
+    }
+
+/** Opening and closing its own panels (`contributes.panels`). */
+export interface ComponentPanels {
+  /** Opens panel `id` (closing any other one), handing it `data` as a new `request`. */
+  readonly open: (id: string, data?: unknown) => void
+  /** Closes panel `id` if it is the open one. */
+  readonly close: (id: string) => void
+  /** Opens it when closed, closes it when open. */
+  readonly toggle: (id: string) => void
+  /** Whether panel `id` is open now. */
+  readonly isOpen: (id: string) => Readable<boolean>
+}
+
+/**
  * A component's web module. Every key implements a place its manifest declares, by the same id;
  * the host refuses a module that implements a place the manifest does not declare or leaves one
  * out.
@@ -416,9 +556,15 @@ export interface MenuTarget {
 export interface ComponentWeb {
   /**
    * Whether its places apply to this person now; a `Readable` changes it live. While `false`,
-   * nothing of it shows: no navigation, command, shortcut, menu entry, slot or slash command.
+   * nothing of it shows: no navigation, command, shortcut, menu entry, panel, action, slot or
+   * slash command; only its workspace settings, for those who configure it. `"settings"` keeps the
+   * person's own settings too.
    */
-  readonly available?: (context: WebContext) => boolean | Readable<boolean>
+  readonly available?: (context: WebContext) => Availability | Readable<Availability>
+  /** By panel id (`contributes.panels`). */
+  readonly panels?: Readonly<Record<string, SlotSource<PanelProps>>>
+  /** By action id (`contributes.actions`). */
+  readonly actions?: Readonly<Record<string, ComponentAction>>
   /** By page path (`contributes.pages`). */
   readonly pages?: Readonly<Record<string, SlotSource<PageProps>>>
   /**

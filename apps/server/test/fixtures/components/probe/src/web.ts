@@ -2,13 +2,16 @@
  * The probe's web module, for the host's tests: plain DOM, no framework, so it shows a slot needs
  * nothing of the app's. A page (with a part loaded on demand, so the package holds a chunk beside
  * `web.js`), its settings panels, a doc block, a slash command, a section on home, a view of every
- * project, a badge kept by realtime and a mark on every task card.
+ * project, a badge kept by realtime, a mark on every task card, a panel of the whole app (opened
+ * by its command, its shortcut and its actions on items) and actions that give text back to the
+ * field they were offered on. `/away` on its server turns all of it off for the person, live.
  */
 import {
   defineWeb,
   lazy,
   type DocBlockProps,
   type PageProps,
+  type PanelProps,
   type ProjectViewProps,
   type Slot,
   type TaskMark,
@@ -108,7 +111,60 @@ const block: Slot<DocBlockProps> = (root, props) => {
   return { update: show, unmount: () => box.remove() }
 }
 
+/** Says what is open, what asked it to open, and writes into the field last written in. */
+const side: Slot<PanelProps> = (root, props) => {
+  let current = props
+  const open = element("p")
+  const asked = element("p")
+  const write = element("button", { type: "button" }, "Write into the field")
+  write.addEventListener("click", () => current.open.field?.insert("from the probe panel"))
+  const close = element("button", { type: "button" }, "Done with the probe")
+  close.addEventListener("click", () => current.close())
+  const box = element(
+    "div",
+    { className: "x:flex x:flex-col x:gap-2 x:p-4" },
+    open,
+    asked,
+    write,
+    close,
+  )
+  box.dataset.testid = "probe-panel"
+  const show = (next: PanelProps) => {
+    current = next
+    const item = next.open.item
+    open.textContent = `Probe panel ${next.layout} on ${next.open.path}, project ${next.open.project?.title ?? "none"}, ${item === null ? "no item" : `${item.kind} ${item.title}`}`
+    asked.textContent = `Asked: ${next.request === null ? "nothing" : JSON.stringify(next.request.data)}`
+    write.disabled = next.open.field === null
+  }
+  show(props)
+  root.append(box)
+  return { update: show, unmount: () => box.remove() }
+}
+
 export default defineWeb({
+  available: (context) => {
+    const on = writable(true)
+    const ask = () =>
+      void context.api.json<{ on: boolean }>("GET", "/available").then(
+        (answer) => on.set(answer.on),
+        () => {},
+      )
+    context.onRealtime("available", ask)
+    ask()
+    return on
+  },
+  panels: { side },
+  actions: {
+    // Gives the field's text back in capitals, over what it was offered on.
+    shout: async (target) => {
+      const field = target.field
+      if (field === null) return
+      const selected = field.selection()
+      field.replace((selected === "" ? field.text() : selected).toUpperCase())
+    },
+    look: (target, context) => context.panels.open("side", { looked: target.item?.title ?? "" }),
+  },
+  commands: { panel: (context) => context.panels.toggle("side") },
   pages: { "/": home, "/notes/:id": lazy(() => import("./note-page.ts")) },
   settings: {
     workspace: panel(() => "Probe workspace settings work."),

@@ -7,7 +7,10 @@
  */
 import { t } from "@lingui/core/macro"
 import type { Me } from "@audit/domain/identity/schema"
+import { ACTION_PLACES } from "@audit/component-sdk/web"
 import { entityHref } from "../entity-links.ts"
+import { openContext } from "../extensions/open-context.ts"
+import { actionsFor, featureActions as componentActions } from "../extensions/text-actions.ts"
 import { channelActions, messageActions } from "./chat.ts"
 import { type DocActionData, docActions } from "./docs.ts"
 import { type FolderActionData, folderActions } from "./folders.ts"
@@ -127,18 +130,45 @@ const targetId = (target: EntityTarget): string | undefined => {
     : undefined
 }
 
-/** The features' entries for `target`, as one group after its own. */
+/** The name a target's menu shows it by, for a component's action. */
+const targetTitle = (target: EntityTarget): string => {
+  const value = target as unknown as Readonly<Record<string, unknown>>
+  const inner = value[target.kind]
+  for (const candidate of [value, inner]) {
+    if (typeof candidate !== "object" || candidate === null) continue
+    if ("title" in candidate && typeof candidate.title === "string") return candidate.title
+    if ("name" in candidate && typeof candidate.name === "string") return candidate.name
+  }
+  return ""
+}
+
+/** The features' entries for `target`, and the actions offered on its kind, as one group. */
 const featureEntriesFor = (target: EntityTarget): ReadonlyArray<ActionGroup> => {
   const id = targetId(target)
   if (id === undefined) return []
   const entries = menuEntries.filter((entry) => entry.on.includes(target.kind))
-  if (entries.length === 0) return []
+  const place = ACTION_PLACES.find((candidate) => candidate === target.kind)
+  const actions = place === undefined ? [] : actionsFor(componentActions.get(), place)
+  if (entries.length === 0 && actions.length === 0) return []
   return [
-    entries.map((entry) => ({
-      id: entry.id,
-      label: entry.label(),
-      run: () => entry.run({ kind: target.kind, id }),
-    })),
+    [
+      ...entries.map((entry) => ({
+        id: entry.id,
+        label: entry.label(),
+        run: () => entry.run({ kind: target.kind, id }),
+      })),
+      ...actions.map((action) => ({
+        id: action.id,
+        label: action.label(),
+        run: () =>
+          action.run({
+            place: place ?? "task",
+            item: { kind: target.kind, id, title: targetTitle(target) },
+            project: openContext.get().project,
+            field: null,
+          }),
+      })),
+    ],
   ]
 }
 
