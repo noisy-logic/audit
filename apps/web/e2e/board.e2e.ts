@@ -2092,6 +2092,8 @@ test("L on a card opens its labels, and the card menu has them too", async ({ pa
   ).toHaveAttribute("aria-checked", "false")
   await page.keyboard.press("Escape")
   await page.keyboard.press("Escape")
+  // Closed and gone, its submenu too, before the next one opens.
+  await expect(page.getByRole("menu")).toHaveCount(0)
 
   // Escape from the menu its "…" opened gives the focus back to the "…".
   const actions = page.getByRole("button", { name: /^Actions for / }).first()
