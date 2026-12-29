@@ -72,7 +72,7 @@ const reads = (table: PreloadTable, address: string, me: string | null = "ana") 
 }
 
 describe("route preloading", () => {
-  const table = preloadTable(bundle, undefined, {})
+  const table = preloadTable(bundle, undefined, {}, {})
 
   test("segments drop layouts and index routes", () => {
     expect(routeSegments("_app._chat.c.$channelId")).toEqual(["c", "$channelId"])
@@ -103,13 +103,40 @@ describe("route preloading", () => {
   })
 
   test("a page's on-demand modules come with it, with their imports", () => {
-    const withEditor = preloadTable(bundle, undefined, {
-      "_app.p.$slug.board": ["src/editor/collab.ts"],
-    })
+    const withEditor = preloadTable(
+      bundle,
+      undefined,
+      {
+        "_app.p.$slug.board": ["src/editor/collab.ts"],
+      },
+      {},
+    )
     expect(files(withEditor, "/p/engineering/board")).toContain("/assets/editor.js")
     expect(files(withEditor, "/p/engineering/board")).toContain("/assets/pm.js")
     expect(files(withEditor, "/")).not.toContain("/assets/editor.js")
-    expect(() => preloadTable(bundle, undefined, { _app: ["src/gone.ts"] })).toThrow()
+    expect(() => preloadTable(bundle, undefined, { _app: ["src/gone.ts"] }, {})).toThrow()
+  })
+
+  test("what a page needs only once it is drawn comes after the rest", () => {
+    const withLater = preloadTable(
+      bundle,
+      undefined,
+      {},
+      { "_app.p.$slug.board": ["src/editor/collab.ts"] },
+    )
+    const added: Array<readonly [string, boolean]> = []
+    preload(
+      withLater,
+      "/p/engineering/board",
+      "",
+      "en",
+      null,
+      (file, later) => added.push([file, later]),
+      () => {},
+    )
+    const late = added.filter(([, later]) => later).map(([file]) => file)
+    expect(late).toEqual(["/assets/editor.js", "/assets/pm.js"])
+    expect(added.map(([file]) => file)).toContain("/assets/project.js")
   })
 })
 
@@ -125,6 +152,7 @@ describe("API reads", () => {
       },
       "_app.index": { urls: ["/api/me/tasks/list?assigneeId=$me"] },
     },
+    {},
     {},
   )
 
