@@ -122,7 +122,7 @@ export const AdminAuditPage = () => {
         <section class="flex flex-wrap items-end gap-3" aria-label={t`Filters`}>
           <Combobox
             label={t`Who`}
-            class="w-full sm:w-56"
+            class="w-full sm:w-48"
             placeholder={t`Anyone`}
             value={actor()}
             options={(members.data ?? []).map((member) => ({
@@ -131,7 +131,7 @@ export const AdminAuditPage = () => {
             }))}
             onChange={(value) => narrow(() => setActor(value))}
           />
-          <label class="flex w-full flex-col gap-1.5 sm:w-48">
+          <label class="flex w-full flex-col gap-1.5 sm:w-40">
             <span class="text-base font-medium text-fg">{t`Action`}</span>
             <Input
               placeholder="project.created"
@@ -141,7 +141,7 @@ export const AdminAuditPage = () => {
           </label>
           <Select
             label={t`Project`}
-            class="w-full sm:w-48"
+            class="w-full sm:w-40"
             value={project()}
             options={[
               { value: "any", label: t`Any project` },
@@ -153,7 +153,7 @@ export const AdminAuditPage = () => {
           />
           <DateField
             label={t`From`}
-            class="w-full sm:w-44"
+            class="w-full sm:w-36"
             value={from()}
             onChange={(value) => narrow(() => setFrom(value))}
             placeholder={t`Any day`}
@@ -162,7 +162,7 @@ export const AdminAuditPage = () => {
           />
           <DateField
             label={t`To`}
-            class="w-full sm:w-44"
+            class="w-full sm:w-36"
             value={to()}
             onChange={(value) => narrow(() => setTo(value))}
             placeholder={t`Any day`}

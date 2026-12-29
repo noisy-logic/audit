@@ -16,7 +16,7 @@ export type SettingsSectionProps = {
 /** One topic of settings: title and its explanation above, a panel of rows below. */
 export const SettingsSection = (props: SettingsSectionProps) => (
   <section class={cx(layer.tray, "flex min-w-0 flex-col", props.class)}>
-    <header class="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-2.5">
+    <header class="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-2.5">
       <div class="min-w-0 flex-1 basis-60">
         <h2 class="text-base font-medium text-fg">{props.title}</h2>
         <Show when={props.description}>

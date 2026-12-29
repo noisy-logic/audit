@@ -40,7 +40,7 @@ const ZoneLine = (props: { readonly zone: string }) => {
         class="flex items-center gap-2 border-b border-hairline py-1 ps-4 pe-3 text-sm text-fg-subtle md:ps-8 lg:ps-10"
       >
         <p
-          class="min-w-0 flex-1 truncate"
+          class="min-w-0 truncate"
           title={t`Times are shown in ${zoneName(props.zone)} (${formatTime(now, props.zone)}), your profile's time zone. This device is in ${zoneName(device)} (${formatTime(now, device)}).`}
         >
           {t`Times in ${zoneName(props.zone)}. Use ${zoneName(device)}?`}
