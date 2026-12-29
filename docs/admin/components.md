@@ -78,7 +78,8 @@ Installing a newer version of an installed component updates it: the old version
 version's migrations run, and the new version starts. If a migration fails, nothing changes and
 the old version keeps running. If the new version fails to start after its migrations ran, it is
 left **disabled** with the error, because the old version may not work with the changed schema;
-install a fixed version. Going back to an older version is refused.
+install a fixed version. A component you turned off stays off through an update, and runs the new
+version once you turn it on. Going back to an older version is refused.
 
 A component that fails to start is marked **failed** with its error message, and is tried again at
 the next server start. The rest of the workspace keeps working.
