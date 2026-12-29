@@ -1,8 +1,18 @@
 diff --git a/dist/dev.cjs b/dist/dev.cjs
-index cb363a341433462164697c4cc2a6f8115012f0d7..f28e16c7617ee3f6a4a6c9e932c9e67b7bec2881 100644
+index cb363a341433462164697c4cc2a6f8115012f0d7..ade7aa7a937756c79409cbde5d4a288ed2617272 100644
 --- a/dist/dev.cjs
 +++ b/dist/dev.cjs
-@@ -1549,15 +1549,12 @@ function lazy(fn) {
+@@ -1050,6 +1050,9 @@ function cleanNode(node, recompute) {
+     node.cleanups = null;
+   }
+   if (Transition && Transition.running) node.tState = 0;else node.state = 0;
++  // A disposed node lets go of its parent: a closure that outlives it (a query's options, a
++  // timer) would otherwise reach every parent up to the root, and what each of them drew.
++  if (!recompute) node.owner = null;
+   delete node.sourceMap;
+ }
+ function reset(node, top) {
+@@ -1549,15 +1552,12 @@ function lazy(fn) {
          setHydrateContext();
        });
        comp = s;
@@ -22,11 +32,46 @@ index cb363a341433462164697c4cc2a6f8115012f0d7..f28e16c7617ee3f6a4a6c9e932c9e67b
        if (IS_DEV) Object.assign(Comp, {
          [$DEVCOMP]: true
        });
+@@ -1778,8 +1778,10 @@ function Suspense(props) {
+       inFallback,
+       effects: [],
+       resolved: false
+-    },
+-    owner = getOwner();
++    };
++  // Let go of the owner when the boundary goes: anything left holding a closure under it (a
++  // query's options) reaches its context, and through it what the owner last drew.
++  let owner = getOwner();
+   if (sharedConfig.context && sharedConfig.load) {
+     const key = sharedConfig.getContextId();
+     let ref = sharedConfig.load(key);
+@@ -1806,7 +1808,10 @@ function Suspense(props) {
+   const listContext = useContext(SuspenseListContext);
+   if (listContext) show = listContext.register(store.inFallback);
+   let dispose;
+-  onCleanup(() => dispose && dispose());
++  onCleanup(() => {
++    dispose && dispose();
++    owner = undefined;
++  });
+   return createComponent(SuspenseContext.Provider, {
+     value: store,
+     get children() {
 diff --git a/dist/dev.js b/dist/dev.js
-index 1c75cf3182d6c7a94b76091eb4daaae0eeb2056f..729f2a7ecddecced9013ea0288d4e1132530c4c6 100644
+index 1c75cf3182d6c7a94b76091eb4daaae0eeb2056f..f02cfb300c78c5d3c3daabb02e8b338b98ddbfc8 100644
 --- a/dist/dev.js
 +++ b/dist/dev.js
-@@ -1547,15 +1547,12 @@ function lazy(fn) {
+@@ -1048,6 +1048,9 @@ function cleanNode(node, recompute) {
+     node.cleanups = null;
+   }
+   if (Transition && Transition.running) node.tState = 0;else node.state = 0;
++  // A disposed node lets go of its parent: a closure that outlives it (a query's options, a
++  // timer) would otherwise reach every parent up to the root, and what each of them drew.
++  if (!recompute) node.owner = null;
+   delete node.sourceMap;
+ }
+ function reset(node, top) {
+@@ -1547,15 +1550,12 @@ function lazy(fn) {
          setHydrateContext();
        });
        comp = s;
@@ -46,11 +91,46 @@ index 1c75cf3182d6c7a94b76091eb4daaae0eeb2056f..729f2a7ecddecced9013ea0288d4e113
        if (IS_DEV) Object.assign(Comp, {
          [$DEVCOMP]: true
        });
+@@ -1776,8 +1776,10 @@ function Suspense(props) {
+       inFallback,
+       effects: [],
+       resolved: false
+-    },
+-    owner = getOwner();
++    };
++  // Let go of the owner when the boundary goes: anything left holding a closure under it (a
++  // query's options) reaches its context, and through it what the owner last drew.
++  let owner = getOwner();
+   if (sharedConfig.context && sharedConfig.load) {
+     const key = sharedConfig.getContextId();
+     let ref = sharedConfig.load(key);
+@@ -1804,7 +1806,10 @@ function Suspense(props) {
+   const listContext = useContext(SuspenseListContext);
+   if (listContext) show = listContext.register(store.inFallback);
+   let dispose;
+-  onCleanup(() => dispose && dispose());
++  onCleanup(() => {
++    dispose && dispose();
++    owner = undefined;
++  });
+   return createComponent(SuspenseContext.Provider, {
+     value: store,
+     get children() {
 diff --git a/dist/solid.cjs b/dist/solid.cjs
-index 385c30e9b9e9030cc7c62be6a050e3e1b373f6bf..38f8027414126bf8887a92a1115b4a8978113dc9 100644
+index 385c30e9b9e9030cc7c62be6a050e3e1b373f6bf..d49da1edeeaf5f90c14acdb5f017d31b90c34c4e 100644
 --- a/dist/solid.cjs
 +++ b/dist/solid.cjs
-@@ -1499,15 +1499,12 @@ function lazy(fn) {
+@@ -1005,6 +1005,9 @@ function cleanNode(node, recompute) {
+     node.cleanups = null;
+   }
+   if (Transition && Transition.running) node.tState = 0;else node.state = 0;
++  // A disposed node lets go of its parent: a closure that outlives it (a query's options, a
++  // timer) would otherwise reach every parent up to the root, and what each of them drew.
++  if (!recompute) node.owner = null;
+ }
+ function reset(node, top) {
+   if (!top) {
+@@ -1499,15 +1502,12 @@ function lazy(fn) {
          setHydrateContext();
        });
        comp = s;
@@ -70,11 +150,46 @@ index 385c30e9b9e9030cc7c62be6a050e3e1b373f6bf..38f8027414126bf8887a92a1115b4a89
        if (IS_DEV) ;
        if (!ctx || sharedConfig.done) return Comp(props);
        const c = sharedConfig.context;
+@@ -1707,8 +1707,10 @@ function Suspense(props) {
+       inFallback,
+       effects: [],
+       resolved: false
+-    },
+-    owner = getOwner();
++    };
++  // Let go of the owner when the boundary goes: anything left holding a closure under it (a
++  // query's options) reaches its context, and through it what the owner last drew.
++  let owner = getOwner();
+   if (sharedConfig.context && sharedConfig.load) {
+     const key = sharedConfig.getContextId();
+     let ref = sharedConfig.load(key);
+@@ -1735,7 +1737,10 @@ function Suspense(props) {
+   const listContext = useContext(SuspenseListContext);
+   if (listContext) show = listContext.register(store.inFallback);
+   let dispose;
+-  onCleanup(() => dispose && dispose());
++  onCleanup(() => {
++    dispose && dispose();
++    owner = undefined;
++  });
+   return createComponent(SuspenseContext.Provider, {
+     value: store,
+     get children() {
 diff --git a/dist/solid.js b/dist/solid.js
-index 0e5425135d7b6ebcbbc24ddd487c951b7cab72b6..1f7d6e8464f18e0f86eabd97c55d5a071f49002e 100644
+index 0e5425135d7b6ebcbbc24ddd487c951b7cab72b6..8cd275be87bd7189fd02961c131b9fa320913e3d 100644
 --- a/dist/solid.js
 +++ b/dist/solid.js
-@@ -1497,15 +1497,12 @@ function lazy(fn) {
+@@ -1003,6 +1003,9 @@ function cleanNode(node, recompute) {
+     node.cleanups = null;
+   }
+   if (Transition && Transition.running) node.tState = 0;else node.state = 0;
++  // A disposed node lets go of its parent: a closure that outlives it (a query's options, a
++  // timer) would otherwise reach every parent up to the root, and what each of them drew.
++  if (!recompute) node.owner = null;
+ }
+ function reset(node, top) {
+   if (!top) {
+@@ -1497,15 +1500,12 @@ function lazy(fn) {
          setHydrateContext();
        });
        comp = s;
@@ -94,3 +209,28 @@ index 0e5425135d7b6ebcbbc24ddd487c951b7cab72b6..1f7d6e8464f18e0f86eabd97c55d5a07
        if (IS_DEV) ;
        if (!ctx || sharedConfig.done) return Comp(props);
        const c = sharedConfig.context;
+@@ -1705,8 +1705,10 @@ function Suspense(props) {
+       inFallback,
+       effects: [],
+       resolved: false
+-    },
+-    owner = getOwner();
++    };
++  // Let go of the owner when the boundary goes: anything left holding a closure under it (a
++  // query's options) reaches its context, and through it what the owner last drew.
++  let owner = getOwner();
+   if (sharedConfig.context && sharedConfig.load) {
+     const key = sharedConfig.getContextId();
+     let ref = sharedConfig.load(key);
+@@ -1733,7 +1735,10 @@ function Suspense(props) {
+   const listContext = useContext(SuspenseListContext);
+   if (listContext) show = listContext.register(store.inFallback);
+   let dispose;
+-  onCleanup(() => dispose && dispose());
++  onCleanup(() => {
++    dispose && dispose();
++    owner = undefined;
++  });
+   return createComponent(SuspenseContext.Provider, {
+     value: store,
+     get children() {
