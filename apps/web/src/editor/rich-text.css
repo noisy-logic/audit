@@ -777,8 +777,12 @@
   [data-doc-scroll] .rich-text > :is(h1, h2, h3, h4, h5, h6, hr) {
     contain-intrinsic-size: auto 1lh;
   }
+  /* The block with the caret is always drawn, one made this moment too (`caret-block.ts`). */
+  [data-doc-scroll] .rich-text > [data-caret-block] {
+    content-visibility: visible;
+  }
   @media print {
-    [data-doc-scroll] .rich-text > * {
+    [data-doc-scroll] .rich-text > :not(.fold-gutter) {
       content-visibility: visible;
     }
   }
