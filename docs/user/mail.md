@@ -58,8 +58,9 @@ attachment marks. New mail appears as it arrives. The address keeps the account,
 conversation and the search, so Back, a reload or a link you share lands on the same place.
 
 Open a message to read it beside the list, or in its place (**View options → Reading pane → Off**).
-On a phone, Mail shows one pane at a time. In a conversation, older messages are folded; click one to
-open it. Quoted text is folded too, behind **Show quoted text**.
+On a phone, Mail shows one pane at a time, and **Select all** appears once you pick a message by its
+box. In a conversation, older messages are folded; click one to open it. Quoted text is folded too,
+behind **Show quoted text**.
 
 - **Pictures** from the internet are hidden until you choose **Load pictures**, because loading them
   can tell the sender you opened the message. They are fetched by the workspace's server, never by

@@ -48,15 +48,17 @@ and **Delete**. Deleting a calendar deletes its events with it.
 - **Offline**, a calendar you already looked at keeps showing its events. A calendar the browser
   has not stored yet says so, and opens by itself once you are back online.
 - **Busy days**: a day shows three rows of all-day events and tasks, then **+N more**; the tasks
-  due on one day share one chip ("12 due"), always in the top row. Both open that day's list, so
+  due on one day share one chip ("12 tasks due"), always in the top row. Both open that day's list, so
   the hours stay in view. Events at the same time overlap a little, each title where it starts.
   In the agenda, a day's events come first and its tasks are one row that opens. A task shows its
   title first, then its number: `#76` in its project's calendar, `engineering#76` where projects
   mix.
 - **Making events**: click or drag on empty time (a day in the month view), press **c**, or use
-  **New event**. A new event starts at the next full hour of your day. Close it with something
-  typed and **New event** brings it back, until you save it. In a task's panel or menu,
-  **Schedule an event** makes one linked to the task.
+  **New event**. A new event starts at the next full hour of your day. Closing it with something
+  typed (Escape, the X or a click outside) asks **Discard changes?** first. In a task's page,
+  panel or menu, **Schedule an event** opens the form over the task, with the task's title, its
+  project's calendar and the task named under **Scheduled for**; after **Save** you are where you
+  were.
 - **Moving events**: drag an event to another time or day, or drag its lower edge to change its
   end. From the keyboard, the calendar is one Tab stop: the arrows go from day to day and event to
   event, Alt+arrows move the event, Alt+Shift+Up or Down change its end, and the new time is read
