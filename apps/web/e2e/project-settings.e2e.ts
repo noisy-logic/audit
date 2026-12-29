@@ -247,7 +247,7 @@ test("moving a column keeps the focus on its button and says where it went", asy
   await expect(page.getByRole("button", { name: "Move Backlog right", exact: true })).toBeFocused()
   // A rename saved with Enter keeps the focus on the name, not the page.
   const name = page.getByLabel(/^Name of column 2 \(Backlog\)$/)
-  await name.focus()
+  await name.click()
   await page.keyboard.press("End")
   await page.keyboard.type(" R")
   await page.keyboard.press("Enter")
