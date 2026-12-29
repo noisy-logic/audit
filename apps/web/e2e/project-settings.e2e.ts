@@ -162,6 +162,12 @@ test("labels: each new one takes a free name and its own colour, and its name th
   )
   expect(labels.map((label) => label.name).toSorted()).toEqual(["New label", "New label 2"])
   expect(new Set(labels.map((label) => label.color)).size).toBe(2)
+  // Renamed with Enter, the new label's name keeps the focus while the rows are drawn again.
+  await page.keyboard.press("End")
+  await page.keyboard.type(" B")
+  await page.keyboard.press("Enter")
+  await expect(page.getByText("Label saved")).toBeVisible()
+  await expect(page.getByLabel("Name of the label New label 2 B")).toBeFocused()
 })
 
 test("a person given less than the workspace gives them is told their role adds nothing", async ({
@@ -234,6 +240,14 @@ test("moving a column keeps the focus on its button and says where it went", asy
   await page.keyboard.press("Enter")
   await expect(page.getByText(/^Backlog moved to position 2 of \d+$/)).toBeVisible()
   await expect(page.getByRole("button", { name: "Move Backlog right", exact: true })).toBeFocused()
+  // A rename saved with Enter keeps the focus on the name, not the page.
+  const name = page.getByLabel(/^Name of column 2 \(Backlog\)$/)
+  await name.focus()
+  await page.keyboard.press("End")
+  await page.keyboard.type(" R")
+  await page.keyboard.press("Enter")
+  await expect(page.getByText("Column saved")).toBeVisible()
+  await expect(page.getByLabel(/^Name of column 2 \(Backlog R\)$/)).toBeFocused()
 })
 
 test("a role a person also has through a team says the team's wider one wins", async ({
