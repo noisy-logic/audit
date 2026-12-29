@@ -177,12 +177,19 @@ export const Palette = (props: PaletteProps) => {
     const namedItem = projectItems.find((_, index) => props.projects()[index]?.slug === named)
     const keep = (item: CommandItem) =>
       item !== namedItem && matchesQuery([item.label, ...(item.keywords ?? [])], words)
+    // One command per id: a page part drawn twice (a top bar's wide and narrow copies) offers its
+    // commands once, so no two options share an id.
+    const seen = new Set<string>()
     return {
       /** What the page offers (inside a project: that project's actions). */
       page: pageSources
         .items()
         .flatMap((source) => source())
-        .filter(keep),
+        .filter((item) => {
+          if (seen.has(item.id)) return false
+          seen.add(item.id)
+          return keep(item)
+        }),
       commands: props.commands().filter(keep),
       places: [
         ...(namedItem === undefined ? [] : [namedItem]),

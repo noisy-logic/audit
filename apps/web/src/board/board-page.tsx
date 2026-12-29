@@ -199,6 +199,17 @@ const BoardScreen = (
     ...(data.filtered()
       ? [{ id: "clear-filters", label: t`Clear filters`, icon: X, onSelect: clear }]
       : []),
+    // The project's other boards, once it has several (and this one is among them).
+    ...(boardName() === undefined
+      ? []
+      : (boards.data ?? [])
+          .filter((board) => board.id !== props.boardId)
+          .map((board) => ({
+            id: `board:${board.id}`,
+            label: t`Open the board ${board.name}`,
+            icon: Columns3,
+            onSelect: () => switchTo(board.id),
+          }))),
   ])
   // One crumb for the board: "Board" with a single board, the board's own name and its switch
   // with several (never "Board / Board").
