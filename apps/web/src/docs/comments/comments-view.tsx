@@ -115,10 +115,13 @@ export const CommentsView = (props: CommentsViewProps) => {
         }),
       )
     },
-    onSuccess: (_created, input) => {
+    onSuccess: async (created, input) => {
+      // The field of a selection or a reply goes: the focus stays with what was just written.
+      const next = input.parent ?? (pending() === null ? null : created.id)
       if (input.parent === null) setPendingComment(null)
       else setReplyingTo(null)
-      void refresh()
+      await refresh()
+      if (next !== null) requestAnimationFrame(() => reveal(next))
     },
   }))
   const update = useMutation(() => ({

@@ -107,13 +107,15 @@ export const Composer = (props: ComposerProps) => {
     setSending(true)
     try {
       await props.onSend(doc)
-      saver.sent()
-      editor.commands.clearContent(true)
     } catch {
       toast({ tone: "error", title: t`Your message was not sent.` })
+      return
     } finally {
       setSending(false)
     }
+    saver.sent()
+    // Sent, a reply's or a selection's field may be gone already.
+    if (!editor.isDestroyed) editor.commands.clearContent(true)
   }
 
   return (
