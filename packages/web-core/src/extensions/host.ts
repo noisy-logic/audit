@@ -15,6 +15,7 @@ import type { ComponentContributions } from "@audit/domain/components/manifest"
 import type { EnabledComponent } from "@audit/domain/components/schema"
 import { t } from "@lingui/core/macro"
 import type { FeatureMenuEntry } from "../actions/entity.ts"
+import { isOnline, subscribeOnline } from "../connection.ts"
 import type { ItemRoute } from "../entity-links.ts"
 import type { NotificationRoute } from "../inbox.ts"
 import { type FeatureNavEntry, registerFeatureEntries } from "../navigation.ts"
@@ -344,6 +345,8 @@ interface Entry {
   dropped: boolean
   /** Takes away the rows held for its navigation while it loads. */
   reserved: (() => void) | undefined
+  /** Stops waiting for the network to load it again. */
+  waiting: (() => void) | undefined
 }
 
 export interface ComponentHost {
@@ -428,8 +431,22 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
     entry.reserved = undefined
   }
 
+  const stopWaiting = (entry: Entry) => {
+    entry.waiting?.()
+    entry.waiting = undefined
+  }
+
+  /** Loads it again once the server can be reached. */
+  const loadWhenOnline = (entry: Entry) => {
+    stopWaiting(entry)
+    entry.waiting = subscribeOnline(() => {
+      if (isOnline()) load(entry)
+    })
+  }
+
   const load = (entry: Entry) => {
     const { component } = entry
+    stopWaiting(entry)
     if (entry.reserved === undefined && (shownLastTime()?.has(component.id) ?? true))
       entry.reserved = registerFeatureEntries(navigationOf(component, deps.locale))
     setState(component.id, { status: "loading", component })
@@ -443,7 +460,9 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
       (error: unknown) => {
         if (entry.dropped || entry.attempts !== attempt + 1) return
         console.error(`Component ${component.id} did not load`, error)
-        releaseReserved(entry)
+        // Offline, its code is only out of reach: its rows stay, and its page says so.
+        if (isOnline()) releaseReserved(entry)
+        else loadWhenOnline(entry)
         setState(component.id, { status: "failed", component, error: messageOf(error) })
       },
     )
@@ -507,6 +526,7 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
 
   const drop = (entry: Entry) => {
     entry.dropped = true
+    stopWaiting(entry)
     entry.stop()
     releaseReserved(entry)
     deps.removeStyle(entry.component.id)
@@ -538,6 +558,7 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
           stop: () => {},
           dropped: false,
           reserved: undefined,
+          waiting: undefined,
         }
         entries.set(component.id, entry)
         if (styled.has(component.id)) void deps.addStyle(component)

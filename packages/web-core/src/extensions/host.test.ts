@@ -11,6 +11,7 @@ const { createComponentHost } = await import("./host.ts")
 const { createWebContext } = await import("./context.ts")
 const { mountSlot } = await import("./slots.ts")
 const { dispatchComponentRealtime } = await import("./realtime.ts")
+const { isOnline, reportServerReachable } = await import("../connection.ts")
 const { entryPath, navigationEntries } = await import("../navigation.ts")
 const { featureCommands } = await import("../palette/commands.ts")
 const { featureSlashCommands } = await import("./slash-commands.ts")
@@ -285,6 +286,35 @@ describe("component host", () => {
     expect(element.childNodes.length).toBe(0)
     expect(host.state("good").get().status).toBe("ready")
     host.dispose()
+  })
+
+  test("offline before its code arrived: its entries stay, and it loads once the network is back", async () => {
+    const enabled = component("far", {
+      navigation: [{ page: "/", label: "Far", icon: "sparkles" }],
+      pages: [{ path: "/", title: "Far" }],
+    })
+    const web: ComponentWeb = { pages: { "/": () => ({ unmount: () => {} }) } }
+    const { host } = hostWith({
+      [enabled.web!]: () => {
+        if (!isOnline()) throw new TypeError("Failed to fetch dynamically imported module")
+        return { default: web }
+      },
+    })
+    const far = () => navigationEntries.get().filter((entry) => entry.label() === "Far").length
+    // No memory of what this browser showed last: every entry is held a place.
+    localStorage.clear()
+    reportServerReachable(false)
+    host.sync([enabled])
+    await settled()
+    expect(host.state("far").get().status).toBe("failed")
+    expect(far()).toBe(1)
+
+    reportServerReachable(true)
+    await settled()
+    expect(host.state("far").get().status).toBe("ready")
+    expect(far()).toBe(1)
+    host.dispose()
+    expect(far()).toBe(0)
   })
 
   test("a module that implements a place its manifest does not declare is refused", async () => {
