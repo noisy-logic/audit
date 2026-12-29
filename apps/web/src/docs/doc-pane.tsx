@@ -356,9 +356,12 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
   const [surface, setSurface] = createSignal<HTMLElement>()
   const [stats, setStats] = createSignal<TextStats>({ words: 0, characters: 0 })
   let titleInput: HTMLTextAreaElement | undefined
-  // A long title wraps: the field grows to its lines, and again when the pane's width changes.
+  // A long title wraps: the field grows to its lines, and again when the pane's width changes. A
+  // browser that sizes it to its content does so without the page being laid out for it; others
+  // measure it (each measure laid out a long doc's whole text again).
+  const sizesItself = CSS.supports("field-sizing", "content")
   const fitTitle = () => {
-    if (titleInput === undefined) return
+    if (titleInput === undefined || sizesItself) return
     titleInput.style.height = "auto"
     titleInput.style.height = `${titleInput.scrollHeight}px`
   }
@@ -529,13 +532,13 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
             ref={(element) => {
               titleInput = element
               element.value = live.doc().title
-              titleResize.observe(element)
+              if (!sizesItself) titleResize.observe(element)
             }}
             aria-label={t`Doc title`}
             readOnly={!canWrite()}
             dir="auto"
             rows={1}
-            class="mb-2 w-full resize-none overflow-hidden bg-transparent text-3xl font-semibold text-balance break-words text-fg-strong outline-none placeholder:text-fg-placeholder focus-visible:outline-none"
+            class="mb-2 w-full resize-none overflow-hidden bg-transparent text-3xl font-semibold text-balance break-words text-fg-strong outline-none field-sizing-content placeholder:text-fg-placeholder focus-visible:outline-none"
             placeholder={t`Untitled`}
             // A title is one line: a pasted line break becomes a space.
             onInput={(event) => {

@@ -230,13 +230,27 @@ const ROUTE_COMPONENT = /[\\/]src[\\/]routes[\\/]([^\\/?]+)\.tsx\?tsr-split=comp
 const CATALOG = /[\\/]locales[\\/]([^\\/]+)[\\/]messages\.ts$/
 
 /**
+ * Modules a route's page imports on demand but always draws with (by source path under
+ * `apps/web/`): they download with the page instead of after its code has run. The docs workspace
+ * comes through `lazy-workspace.ts`; a doc's editor starts once the page is idle, and its code was
+ * the last thing a long doc waited for.
+ */
+export const ROUTE_MODULES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  "_app.docs": ["src/docs/workspace.tsx"],
+  "_app.p.$slug.docs": ["src/docs/workspace.tsx"],
+  "_app.docs.$docId": ["src/editor/collab.ts"],
+  "_app.p.$slug.docs.$docId": ["src/editor/collab.ts"],
+}
+
+/**
  * The table for a built bundle. A route's files are the chunk holding its component and that
- * chunk's static imports, with its layouts' files, less what the entry loads anyway. Layouts come
- * first in the table, so a page's own route wins a tie.
+ * chunk's static imports, and those of its `ROUTE_MODULES`, with its layouts' files, less what the
+ * entry loads anyway. Layouts come first in the table, so a page's own route wins a tie.
  */
 export const preloadTable = (
   bundle: Readonly<Record<string, { readonly type: string }>>,
   requests: typeof ROUTE_REQUESTS = ROUTE_REQUESTS,
+  modules: typeof ROUTE_MODULES = ROUTE_MODULES,
 ): PreloadTable => {
   const chunks = Object.values(bundle).filter((file): file is Chunk => file.type === "chunk")
   const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
@@ -261,6 +275,17 @@ export const preloadTable = (
     const locale =
       chunk.facadeModuleId === null ? undefined : CATALOG.exec(chunk.facadeModuleId)?.[1]
     if (locale !== undefined) catalogs[locale] = `/${chunk.fileName}`
+  }
+  for (const [route, sources] of Object.entries(modules)) {
+    const files = new Set(ownFiles.get(route))
+    for (const source of sources) {
+      const holder = chunks.find((chunk) =>
+        chunk.moduleIds.some((id) => id.endsWith(`/apps/web/${source}`)),
+      )
+      if (holder === undefined) throw new Error(`route-preload: no chunk holds ${source}`)
+      for (const file of closure(holder.fileName, new Set())) if (!entry.has(file)) files.add(file)
+    }
+    ownFiles.set(route, [...files])
   }
   const names = [...ownFiles.keys()].toSorted((a, b) => a.split(".").length - b.split(".").length)
   const fileIndex = new Map<string, number>()

@@ -12,9 +12,16 @@ export const RichTextEditor = lazy(() =>
   editors().then((module) => ({ default: module.RichTextEditor })),
 )
 
+const collab = () => import("./collab.ts")
+
 export const CollabEditor = lazy(() =>
-  import("./collab.ts").then((module) => ({ default: module.CollabEditor })),
+  collab().then((module) => ({ default: module.CollabEditor })),
 )
+
+/** Starts loading the live doc's editor without showing it. */
+export const preloadCollabEditor = (): void => {
+  void collab()
+}
 
 /** Starts loading the editor without showing it. */
 export const preloadEditor = (): void => {

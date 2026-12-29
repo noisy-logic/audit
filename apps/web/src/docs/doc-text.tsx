@@ -44,7 +44,12 @@ import {
   type Accessor,
 } from "solid-js"
 import type * as Y from "yjs"
-import { CollabEditor, RichTextView, type CollabEditorProps } from "../editor/index.ts"
+import {
+  CollabEditor,
+  preloadCollabEditor,
+  RichTextView,
+  type CollabEditorProps,
+} from "../editor/index.ts"
 import { createIdleStart } from "../lib/reactive.ts"
 
 export interface DocTextProps {
@@ -163,6 +168,8 @@ export const DocText = (props: DocTextProps) => {
           props.onSurface(undefined)
         })
         const [started, wake] = createIdleStart()
+        // Its code comes with the page's, to be there when the page is idle.
+        preloadCollabEditor()
         const [editor, setEditor] = createSignal<Editor>()
         const [tookOver, setTookOver] = createSignal(liveAtStart)
         // Folded sections and components' blocks would draw otherwise in the editor: the text would
