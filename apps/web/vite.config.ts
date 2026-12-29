@@ -189,7 +189,9 @@ export default defineConfig({
             {
               name: "sign-in-parts",
               test: (id) => signInNeeds.has(id) && sharedByApp.has(id),
-              maxModuleSize: SHARED_MODULE_MAX,
+              // Larger ones too (the brand colour): left out, one came with the pages' group it was
+              // imported by, and brought the editor's helpers to Projects.
+              maxModuleSize: 2 * SHARED_MODULE_MAX,
             },
             {
               name: "pages",
