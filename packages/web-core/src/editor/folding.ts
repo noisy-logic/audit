@@ -47,6 +47,8 @@ const isFolded = (folds: Folds, block: Foldable) =>
 interface FoldState {
   readonly folds: Folds
   readonly decorations: DecorationSet
+  /** Counts the times the toggles were drawn again: a heading or callout changed. */
+  readonly redrawn: number
 }
 
 const key = new PluginKey<FoldState>("folding")
@@ -274,22 +276,23 @@ export const Folding = Extension.create<FoldingOptions>({
         state: {
           init: (_config, state) => {
             const folds = readFolds(storageKey)
-            return { folds, decorations: decorate(state.doc, folds) }
+            return { folds, decorations: decorate(state.doc, folds), redrawn: 0 }
           },
           apply: (tr, previous) => {
             const change = tr.getMeta(key) as Folds | undefined
             if (change !== undefined) {
               const folds = { ...previous.folds, ...change }
               writeFolds(storageKey, folds)
-              return { folds, decorations: decorate(tr.doc, folds) }
+              return { folds, decorations: decorate(tr.doc, folds), redrawn: previous.redrawn + 1 }
             }
             if (!tr.docChanged) return previous
             // Redrawn only when a heading or callout changed; otherwise the toggles just move.
+            if (!changesFoldables(tr))
+              return { ...previous, decorations: previous.decorations.map(tr.mapping, tr.doc) }
             return {
               folds: previous.folds,
-              decorations: changesFoldables(tr)
-                ? decorate(tr.doc, previous.folds)
-                : previous.decorations.map(tr.mapping, tr.doc),
+              decorations: decorate(tr.doc, previous.folds),
+              redrawn: previous.redrawn + 1,
             }
           },
         },
@@ -300,9 +303,13 @@ export const Folding = Extension.create<FoldingOptions>({
         // or callout whose text changed keeps its toggle too: rename it.
         view: (initial) => {
           let editable = initial.editable
+          let labelled = key.getState(initial.state)?.redrawn
           return {
-            update: (view, previous) => {
-              if (view.state.doc !== previous.doc) {
+            update: (view) => {
+              // Typing elsewhere than in a heading or callout leaves every label as it was.
+              const redrawn = key.getState(view.state)?.redrawn
+              if (redrawn !== labelled) {
+                labelled = redrawn
                 const labels = new Map(
                   foldables(view.state.doc).map((block) => [block.key, labelOf(block.node)]),
                 )
