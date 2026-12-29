@@ -184,3 +184,47 @@ test.describe("without the service worker, which would answer from what it store
     await expect(editor.getByText("Here: Line 60 of it", { exact: true })).toBeInViewport()
   })
 })
+
+test("lines typed fast in a new doc keep every letter in its place", async ({ page }) => {
+  const project = await createProject(page)
+  const lines = ["alpha one", "bravo two", "charlie three", "delta four", "- echo five", "foxtrot"]
+  // Whether a letter went astray depended on the frame it came in: several docs, two speeds.
+  for (const delay of [0, 0, 0, 20, 20]) {
+    const doc = await createDoc(page, project.id, unique("Typed fast"))
+    await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+    const editor = page.locator(".ProseMirror").first()
+    await editor.click()
+    for (const [index, line] of lines.entries()) {
+      if (index > 0) await page.keyboard.press("Enter")
+      await page.keyboard.type(line, { delay })
+    }
+    // The list is followed by the empty line a doc always ends with.
+    await expect(editor.locator(":scope > p")).toHaveText([...lines.slice(0, 4), ""])
+    await expect(editor.locator(":scope > ul > li")).toHaveText(["echo five", "foxtrot"])
+  }
+})
+
+test("a comment on a selection and a reply are sent without a complaint, and keep the focus", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Commented"))
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await editor.click()
+  await page.keyboard.type("A line to talk about")
+  await page.keyboard.press("Shift+Home")
+  await page.keyboard.press("ControlOrMeta+Alt+m")
+  await expect(page.getByText("A line to talk about").nth(1)).toBeVisible()
+  await page.keyboard.type("Is it true?")
+  await page.keyboard.press("ControlOrMeta+Enter")
+  const thread = page.locator("li[data-comment-id]")
+  await expect(thread).toContainText("Is it true?")
+  await expect(thread).toBeFocused()
+  await thread.getByRole("button", { name: "Reply", exact: true }).click()
+  await page.keyboard.type("It is.")
+  await page.keyboard.press("ControlOrMeta+Enter")
+  await expect(thread).toContainText("It is.")
+  await expect(thread).toBeFocused()
+  await expect(page.getByText("Your message was not sent.")).toHaveCount(0)
+})
