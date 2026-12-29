@@ -404,10 +404,39 @@ export const Calendar = (props: CalendarProps) => {
     setActive(iso)
     queueMicrotask(() => cells.get(iso)?.focus())
   }
+  let root: HTMLDivElement | undefined
+  let previousButton: HTMLButtonElement | undefined
+  let nextButton: HTMLButtonElement | undefined
+  /** In a popover (a picker) it is the popover's content: focus starts on the day, Tab stays. */
+  const popover = () => root?.closest("[role=dialog]") ?? null
   return (
-    <div class="w-64 pointer-coarse:w-auto">
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Tab between its own buttons, which take the keys
+    <div
+      ref={(element) => (root = element)}
+      class="w-64 pointer-coarse:w-auto"
+      onFocusIn={(event) => {
+        // The popover opening focuses its first control (Previous month): the chosen day instead.
+        const from = event.relatedTarget
+        if (popover() === null || (from instanceof Node && root?.contains(from) === true)) return
+        const day = cells.get(active())
+        if (day !== undefined && event.target !== day) day.focus()
+      }}
+      // Its own listener, not the document's: the popover around it may stop keys on their way.
+      on:keydown={(event: KeyboardEvent) => {
+        if (event.key !== "Tab" || popover() === null) return
+        // The picker's three stops in a ring; Escape closes it and focus returns to its opener.
+        const stops = [previousButton, nextButton, cells.get(active())].filter(
+          (stop): stop is HTMLButtonElement => stop !== undefined,
+        )
+        const at = stops.indexOf(document.activeElement as HTMLButtonElement)
+        if (at === -1) return
+        event.preventDefault()
+        stops[(at + (event.shiftKey ? stops.length - 1 : 1)) % stops.length]?.focus()
+      }}
+    >
       <div class="mb-2 flex items-center justify-between">
         <button
+          ref={(element) => (previousButton = element)}
           type="button"
           class={iconButton("ghost", "sm")}
           aria-label={strings.previousMonth}
@@ -419,6 +448,7 @@ export const Calendar = (props: CalendarProps) => {
           {title()}
         </p>
         <button
+          ref={(element) => (nextButton = element)}
           type="button"
           class={iconButton("ghost", "sm")}
           aria-label={strings.nextMonth}

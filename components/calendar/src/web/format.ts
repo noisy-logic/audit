@@ -6,11 +6,16 @@ import { addDays, addMonths } from "./dates.ts"
 
 const formatters = new Map<string, Intl.DateTimeFormat>()
 
-const formatter = (locale: string, options: Intl.DateTimeFormatOptions) => {
-  const key = `${locale}|${JSON.stringify(options)}`
+/** The zone is its own argument: no caller can forget it and format in the device's zone. */
+const formatter = (
+  locale: string,
+  timeZone: string,
+  options: Omit<Intl.DateTimeFormatOptions, "timeZone">,
+) => {
+  const key = `${locale}|${timeZone}|${JSON.stringify(options)}`
   let found = formatters.get(key)
   if (found === undefined) {
-    found = new Intl.DateTimeFormat(locale, options)
+    found = new Intl.DateTimeFormat(locale, { ...options, timeZone })
     formatters.set(key, found)
   }
   return found
@@ -18,15 +23,15 @@ const formatter = (locale: string, options: Intl.DateTimeFormatOptions) => {
 
 /** An hour of the time grid's gutter: `9 AM` in English, `09` in Portuguese. */
 export const formatHour = (hour: number, locale: string): string =>
-  formatter(locale, { hour: "numeric", timeZone: "UTC" }).format(Date.UTC(2000, 0, 1, hour))
+  formatter(locale, "UTC", { hour: "numeric" }).format(Date.UTC(2000, 0, 1, hour))
 
 /** `9:00 AM` in English, `09:00` in Portuguese. */
 export const formatTime = (instant: Date, locale: string, timeZone: string): string =>
-  formatter(locale, { hour: "numeric", minute: "2-digit", timeZone }).format(instant)
+  formatter(locale, timeZone, { hour: "numeric", minute: "2-digit" }).format(instant)
 
 /** A wall-clock `HH:MM` as the reader writes times. */
 export const formatWallTime = (time: string, locale: string): string =>
-  formatter(locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(
+  formatter(locale, "UTC", { hour: "numeric", minute: "2-digit" }).format(
     new Date(`1970-01-01T${time}:00Z`),
   )
 
@@ -36,9 +41,9 @@ const dateOf = (date: string) => new Date(`${date}T12:00:00Z`)
 export const formatDay = (
   date: string,
   locale: string,
-  style: "full" | "medium" | "weekday" | "short" | "number" = "full",
+  style: "full" | "medium" | "weekday" | "short" | "number" | "monthYear" = "full",
 ): string => {
-  const options: Intl.DateTimeFormatOptions =
+  const options: Omit<Intl.DateTimeFormatOptions, "timeZone"> =
     style === "full"
       ? { weekday: "long", month: "long", day: "numeric", year: "numeric" }
       : style === "medium"
@@ -47,24 +52,33 @@ export const formatDay = (
           ? { weekday: "short" }
           : style === "short"
             ? { weekday: "short", month: "short", day: "numeric" }
-            : { day: "numeric" }
-  return formatter(locale, { ...options, timeZone: "UTC" }).format(dateOf(date))
+            : style === "monthYear"
+              ? { month: "long", year: "numeric" }
+              : { day: "numeric" }
+  return formatter(locale, "UTC", options).format(dateOf(date))
 }
 
 /** The title of what a view shows: a month, a week's range, a day. */
-export const formatRange = (first: string, last: string, locale: string): string => {
-  if (first === last) return formatDay(first, locale, "full")
+export const formatRange = (
+  first: string,
+  last: string,
+  locale: string,
+  /** For a phone's row: `Tue, Dec 29`, `Dec 28 – Jan 3`, `Dec 2026`. */
+  short = false,
+): string => {
+  if (first === last) return formatDay(first, locale, short ? "short" : "full")
   if (first.endsWith("-01") && last === addDays(addMonths(first, 1), -1)) {
-    return formatter(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    return formatter(locale, "UTC", { month: short ? "short" : "long", year: "numeric" }).format(
       dateOf(first),
     )
   }
-  return formatter(locale, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }).formatRange(dateOf(first), dateOf(last))
+  return formatter(
+    locale,
+    "UTC",
+    short
+      ? { month: "short", day: "numeric" }
+      : { month: "short", day: "numeric", year: "numeric" },
+  ).formatRange(dateOf(first), dateOf(last))
 }
 
 /** `30 min`, `2 h`, `1 d`: how long before an event a reminder rings. */

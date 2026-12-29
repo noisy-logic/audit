@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test"
-import type { EventOccurrence } from "../../src/types.ts"
+import type { DueTask, EventOccurrence } from "../../src/types.ts"
 import {
   eventEntry,
+  foldDue,
+  taskEntry,
   layoutDay,
   newEventStart,
   layoutSpans,
@@ -170,16 +172,103 @@ describe("views", () => {
 
 describe("newEventStart", () => {
   const now = Date.parse("2026-06-10T14:07:30Z")
-  test("today starts at the next half hour in the viewer's zone", () => {
-    expect(newEventStart("2026-06-10", now, "UTC").toISOString()).toBe("2026-06-10T14:30:00.000Z")
-    // 19:37 in Kathmandu (+05:45) rounds to 20:00 there, not to a UTC half hour.
+  test("today starts at the next full hour of the viewer's day", () => {
+    expect(newEventStart("2026-06-10", now, "UTC").toISOString()).toBe("2026-06-10T15:00:00.000Z")
+    // 19:52 in Kathmandu (+05:45) goes to 20:00 there, not to a full hour of UTC.
     expect(newEventStart("2026-06-10", now, "Asia/Kathmandu").toISOString()).toBe(
       "2026-06-10T14:15:00.000Z",
     )
+    // 11:07 in Bahia (-03:00), the profile's zone, starts at noon there.
+    expect(newEventStart("2026-06-10", now, "America/Bahia").toISOString()).toBe(
+      "2026-06-10T15:00:00.000Z",
+    )
+    // On the hour exactly, the next one: an event cannot start in the past minute.
+    expect(
+      newEventStart("2026-06-10", Date.parse("2026-06-10T14:00:00Z"), "UTC").toISOString(),
+    ).toBe("2026-06-10T15:00:00.000Z")
   })
   test("another day in view starts at 9:00 on that day", () => {
     expect(newEventStart("2026-06-12", now, "America/Sao_Paulo").toISOString()).toBe(
       "2026-06-12T12:00:00.000Z",
     )
+  })
+})
+
+describe("task due dates", () => {
+  const task = (number: number, due: string, ref: string | null = `engineering#${number}`) =>
+    taskEntry(
+      {
+        id: `t${number}`,
+        ref,
+        number,
+        title: `Task ${number}`,
+        projectId: "p1",
+        dueAt: new Date(`${due}T00:00:00Z`),
+        done: false,
+        assignees: [],
+      },
+      "engineering",
+    )
+
+  test("a task reads by its title, its ref after it: short inside its project, long outside", () => {
+    expect(task(76, "2026-06-10").title).toBe("Task 76")
+    expect(task(76, "2026-06-10").task?.ref).toBe("engineering#76")
+    const inside = taskEntry(
+      { ...(task(76, "2026-06-10").task?.item as DueTask) },
+      "engineering",
+      true,
+    )
+    expect(inside.task?.ref).toBe("#76")
+  })
+
+  test("two or more tasks of a day fold into one entry, events stay apart and first", () => {
+    const event = eventEntry(occurrence({}), "UTC", "#000")
+    const folded = foldDue([
+      task(3, "2026-06-10"),
+      event,
+      task(1, "2026-06-10"),
+      task(12, "2026-06-10"),
+      task(5, "2026-06-11"),
+    ])
+    expect(folded.map((entry) => entry.id)).toEqual([event.id, "due:2026-06-10", "task:t5"])
+    const day = folded[1]
+    expect(day?.kind).toBe("due")
+    expect(day?.startDate).toBe("2026-06-10")
+    // In the order of their numbers, not of their text: #3 before #12.
+    expect(day?.tasks?.map((entry) => entry.task?.number)).toEqual(["1", "3", "12"])
+  })
+
+  test("a folded day takes the top lane of its day, above longer bars and the day's events", () => {
+    const long = eventEntry(
+      occurrence({
+        eventId: "e3",
+        startsAt: new Date("2026-06-09T00:00:00Z"),
+        endsAt: new Date("2026-06-11T00:00:00Z"),
+        allDay: true,
+      }),
+      "UTC",
+      "#000",
+    )
+    const allDay = eventEntry(
+      occurrence({
+        eventId: "e2",
+        startsAt: new Date("2026-06-10T00:00:00Z"),
+        endsAt: new Date("2026-06-11T00:00:00Z"),
+        allDay: true,
+      }),
+      "UTC",
+      "#000",
+    )
+    const tasks = Array.from({ length: 30 }, (_, index) => task(index + 1, "2026-06-10"))
+    const placed = layoutSpans(foldDue([...tasks, allDay, long]), [
+      "2026-06-08",
+      "2026-06-09",
+      "2026-06-10",
+    ])
+    expect(placed.map((bar) => [bar.entry.id, bar.lane])).toEqual([
+      ["due:2026-06-10", 0],
+      [long.id, 1],
+      [allDay.id, 2],
+    ])
   })
 })

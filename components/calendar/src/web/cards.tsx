@@ -6,6 +6,7 @@
 import { Button } from "@audit/kit/button"
 import { EmptyState } from "@audit/kit/empty"
 import { Skeleton } from "@audit/kit/skeleton"
+import { CalendarPlus } from "lucide-solid"
 import { For, Show } from "solid-js"
 import type { EventOccurrence } from "../types.ts"
 import { keys } from "./api.ts"
@@ -97,10 +98,8 @@ export const LinkedEvents = (props: { readonly on: "task" | "doc"; readonly id: 
   return (
     <div class="cal-section">
       <Show when={!linked().isPending} fallback={<Skeleton class="h-9 w-full" />}>
-        <Show
-          when={(linked().data ?? []).length > 0}
-          fallback={<p class="cal-muted">{t("noLinkedEvents")}</p>}
-        >
+        {/* None yet: the row below says what to do, as "Add a subtask" does. */}
+        <Show when={(linked().data ?? []).length > 0}>
           <ul class="cal-section-list">
             <For each={linked().data}>
               {(event) => (
@@ -112,9 +111,11 @@ export const LinkedEvents = (props: { readonly on: "task" | "doc"; readonly id: 
           </ul>
         </Show>
       </Show>
+      {/* The panel's "+ Add …" row: 14 px, subtle, an icon, the width of the section. */}
       <Button
-        size="sm"
         variant="ghost"
+        icon={CalendarPlus}
+        class="cal-add-row"
         onClick={() => context.navigate(`/?new=1&link=${props.on}:${props.id}`)}
       >
         {t("scheduleEvent")}

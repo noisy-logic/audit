@@ -36,6 +36,9 @@ export const Popover = (props: PopoverProps) => {
             keepKeysPressedOutside(element)
           }}
           onEscapeKeyDown={closed.onEscapeKeyDown}
+          // A top layer for the screen reader too: inside a dialog, which hides what is outside
+          // it, a picker would be there for the eye only.
+          data-kb-top-layer=""
           aria-label={props.title ? undefined : props.label}
           class={cx(popup, "p-3 max-w-(--kb-popper-content-available-width)", props.class)}
         >

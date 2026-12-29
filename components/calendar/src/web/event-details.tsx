@@ -216,6 +216,8 @@ export const EventActions = (props: {
 export const EventSheet = (props: {
   readonly event: EventOccurrence | null
   readonly onClose: () => void
+  /** Deleted from here: the sheet closes, and its opener is gone with the event. */
+  readonly onDeleted?: () => void
   readonly onEdit: (event: EventOccurrence) => void
 }) => {
   const { t } = useCalendar()
@@ -235,7 +237,7 @@ export const EventSheet = (props: {
             <EventActions
               event={event()}
               onEdit={() => props.onEdit(event())}
-              onDeleted={() => props.onClose()}
+              onDeleted={() => (props.onDeleted ?? props.onClose)()}
             />
             <span class="cal-sr">{t("event")}</span>
           </Scoped>

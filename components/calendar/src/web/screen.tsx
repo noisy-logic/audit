@@ -9,10 +9,14 @@ import { Scoped } from "@audit/component-sdk/web/solid"
 import { Button, IconButton } from "@audit/kit/button"
 import { Switch as Toggle, SegmentedControl } from "@audit/kit/choice"
 import { Dialog } from "@audit/kit/dialog"
+import { Kbd } from "@audit/kit/kbd"
 import { Menu, type MenuEntry } from "@audit/kit/menu"
 import { PageHeader } from "@audit/kit/page"
+import { Popover } from "@audit/kit/popover"
 import { Select } from "@audit/kit/select"
+import { SidePanel } from "@audit/kit/sheet"
 import { Skeleton } from "@audit/kit/skeleton"
+import { announce } from "@audit/web-core/announce"
 import {
   CalendarCheck,
   ChevronLeft,
@@ -20,6 +24,7 @@ import {
   Copy,
   ExternalLink,
   FileUp,
+  Keyboard,
   Link2Off,
   MoreHorizontal,
   PanelLeftClose,
@@ -41,19 +46,21 @@ import {
 } from "./actions.ts"
 import { calendarApi, fetchDueTasks, fetchEvents, keys } from "./api.ts"
 import { createQuery, useCalendar } from "./app.tsx"
-import { addDays, allDayDate, allDayInstant, todayIn } from "./dates.ts"
+import { addDays, allDayDate, allDayInstant, todayIn, wallAt } from "./dates.ts"
 import { CalendarForm } from "./calendar-form.tsx"
 import { EventMissing, useEvent } from "./cards.tsx"
 import { EventSheet } from "./event-details.tsx"
 import { type EventDraft, EventDialog, ScopeDialog } from "./event-form.tsx"
-import { formatRange } from "./format.ts"
+import { formatDay, formatRange, formatTime } from "./format.ts"
 import { Board, type EntryShift } from "./grid.tsx"
+import type { TextKey } from "./i18n.ts"
 import {
   type CalendarEntry,
   daysFrom,
   dueRange,
   eventEntry,
   fetchRange,
+  foldDue,
   MINUTES_PER_DAY,
   newEventStart,
   stepAnchor,
@@ -94,6 +101,75 @@ const remember = (key: string, value: string) => {
 }
 
 const isPhone = () => matchMedia("(max-width: 639px)").matches
+
+/** Below this much room the list of calendars leaves the board its room: a sheet. */
+const LIST_BESIDE = 900
+/** Below this the header's row cannot hold today and the arrows beside the views and New event. */
+const CRAMPED = 720
+
+/**
+ * Focus back on the board after its event left it (deleted, moved out of view): its Tab stop,
+ * else New event. Tried again while a closing dialog still holds the page inert.
+ */
+const focusBoard = (gone?: string) => {
+  let left = 60
+  const attempt = () => {
+    const stop = document.querySelector<HTMLElement>(
+      "[data-calendar-board] [data-nav][tabindex='0']",
+    )
+    const target =
+      stop !== null && (gone === undefined || stop.dataset["event"] !== gone)
+        ? stop
+        : document.querySelector<HTMLElement>(".cal-screen [data-new-event]")
+    target?.focus({ preventScroll: true })
+    if ((target !== null && document.activeElement === target) || --left === 0) return
+    requestAnimationFrame(attempt)
+  }
+  requestAnimationFrame(attempt)
+}
+
+/** The calendar's keys, for its keyboard help. */
+const KEYS: ReadonlyArray<{ readonly keys: ReadonlyArray<string>; readonly label: TextKey }> = [
+  { keys: ["↑", "↓", "←", "→"], label: "keyArrows" },
+  { keys: ["Alt", "↑ ↓ ← →"], label: "keyMove" },
+  { keys: ["Alt", "Shift", "↑ ↓"], label: "keyResize" },
+  { keys: ["Shift", "F10"], label: "keyMenu" },
+  { keys: ["T"], label: "keyToday" },
+  { keys: ["J", "K"], label: "keyStep" },
+  { keys: ["M", "W", "D", "A"], label: "keyViews" },
+  { keys: ["C"], label: "newEvent" },
+]
+
+/** The calendar's keys in a popover: the app's shortcut list does not name a component's. */
+const KeyboardHelp = () => {
+  const { t } = useCalendar()
+  return (
+    <Popover
+      title={t("keyboard")}
+      placement="top"
+      trigger={(trigger) => (
+        <Button {...trigger} size="sm" variant="ghost" icon={Keyboard} class="cal-list-new">
+          {t("keyboard")}
+        </Button>
+      )}
+    >
+      <Scoped>
+        <dl class="cal-keys">
+          <For each={KEYS}>
+            {(line) => (
+              <div class="cal-keys-row">
+                <dt>
+                  <Kbd keys={line.keys} />
+                </dt>
+                <dd>{t(line.label)}</dd>
+              </div>
+            )}
+          </For>
+        </dl>
+      </Scoped>
+    </Popover>
+  )
+}
 
 /** The kit's menu entries for the calendar's own action groups; asks first where they say so. */
 export const menuOf = (
@@ -257,7 +333,12 @@ const CalendarList = (props: {
         )}
       </For>
       <div class="cal-list-group">
-        <Toggle label={t("showTasks")} checked={tasks()} onChange={setShowTasks} />
+        <Toggle
+          class="cal-list-switch"
+          label={t("showTasks")}
+          checked={tasks()}
+          onChange={setShowTasks}
+        />
       </div>
       <Show when={props.mayCreate}>
         <Button
@@ -270,6 +351,7 @@ const CalendarList = (props: {
           {t("newCalendar")}
         </Button>
       </Show>
+      <KeyboardHelp />
     </nav>
   )
 }
@@ -367,10 +449,10 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
     if (prefs().showTasks) {
       for (const task of tasks().data ?? []) {
         if (task.done) continue
-        out.push(taskEntry(task, task.ref?.split("#")[0] ?? ""))
+        out.push(taskEntry(task, task.ref?.split("#")[0] ?? "", projectId() !== null))
       }
     }
-    return out
+    return foldDue(out)
   })
 
   // Dialogs: an event's sheet, its form, a calendar's settings.
@@ -399,6 +481,7 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
       allDay,
       calendarId: defaultCalendar(),
       link,
+      picked: start !== undefined,
     })
   }
 
@@ -442,6 +525,11 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
     setSheet(null)
     if (search().event !== undefined) go({ event: undefined })
   }
+  /** Where an event moved to, in words: its day and, unless all day, its time. */
+  const describe = (startsAt: Date, allDay: boolean) =>
+    allDay
+      ? formatDay(allDayDate(startsAt), context.locale)
+      : `${formatDay(wallAt(startsAt.getTime(), context.timeZone).date, context.locale)}, ${formatTime(startsAt, context.locale, context.timeZone)}`
 
   const shift = (entry: CalendarEntry, change: EntryShift) => {
     const event = entry.occurrence
@@ -468,7 +556,26 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
           ...(event.rrule === null ? {} : { occurrenceStart: event.occurrenceStart }),
         })
         .then(
-          () => context.queryClient.invalidateQueries({ queryKey: keys.events }),
+          async () => {
+            await context.queryClient.invalidateQueries({ queryKey: keys.events })
+            if (change.keyboard !== true) return
+            announce(
+              t(change.resize ? "endsAt" : "movedTo", {
+                when: describe(change.resize ? endsAt : startsAt, event.allDay),
+              }),
+            )
+            // The event is drawn anew where it landed; focus follows it there.
+            requestAnimationFrame(() => {
+              const board = document.querySelector("[data-calendar-board]")
+              const landed =
+                board?.querySelector<HTMLElement>(
+                  `[data-event="${event.eventId}"][data-start="${startsAt.toISOString()}"]`,
+                ) ?? board?.querySelector<HTMLElement>(`[data-event="${event.eventId}"]`)
+              if (landed === null || landed === undefined) return focusBoard(event.eventId)
+              landed.tabIndex = 0
+              landed.focus()
+            })
+          },
           (error: unknown) => host.toast.error(refusal(t, error)),
         )
     if (event.rrule === null) run("all")
@@ -500,11 +607,67 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
       ? matchMedia("(min-width: 1280px)").matches
       : remembered(LIST_KEY) === "open",
   )
+  // Short of room the list is a sheet over the page, closed until asked for, so the events lead.
+  const [narrow, setNarrow] = createSignal(false)
+  // Shorter still beside the app's sidebar, today and the arrows take a row under the header, so
+  // nothing in it overlaps (phones give the header's toolbar a row of its own already).
+  const [cramped, setCramped] = createSignal(false)
+  const [sheetOpen, setSheetOpen] = createSignal(false)
+  let screen: HTMLDivElement | undefined
+  onMount(() => {
+    if (screen === undefined) return
+    const measure = () => {
+      if (screen === undefined) return
+      const style = getComputedStyle(screen)
+      const width =
+        screen.clientWidth -
+        parseFloat(style.paddingInlineStart) -
+        parseFloat(style.paddingInlineEnd)
+      setNarrow(width < LIST_BESIDE)
+      setCramped(width < CRAMPED && matchMedia("(min-width: 768px)").matches)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(screen)
+    onCleanup(() => observer.disconnect())
+  })
+  const listShown = () => (narrow() ? sheetOpen() : listOpen())
   const toggleList = () => {
+    if (narrow()) return setSheetOpen(!sheetOpen())
     const next = !listOpen()
     remember(LIST_KEY, next ? "open" : "closed")
     setListOpen(next)
   }
+  const nav = () => (
+    <div class="cal-nav">
+      <Button onClick={() => go({ date: undefined })}>{t("today")}</Button>
+      <IconButton
+        icon={ChevronLeft}
+        label={t("previous")}
+        onClick={() => go({ date: stepAnchor(view(), anchor(), -1) })}
+      />
+      <IconButton
+        icon={ChevronRight}
+        label={t("next")}
+        onClick={() => go({ date: stepAnchor(view(), anchor(), 1) })}
+      />
+      <h2 class="cal-range" aria-live="polite">
+        <span class="cal-range-long">{title(false)}</span>
+        <span class="cal-range-short">{title(true)}</span>
+      </h2>
+    </div>
+  )
+  const list = () => (
+    <Show when={app.calendars()} fallback={<Skeleton class="cal-list-skeleton" />}>
+      {(calendars) => (
+        <CalendarList
+          calendars={props.project === undefined ? calendars() : scoped()}
+          onSettings={setSettings}
+          mayCreate={mayCreateCalendar()}
+        />
+      )}
+    </Show>
+  )
 
   // Keys: t today, j and k next and previous, m w d a the views, c a new event.
   onMount(() => {
@@ -537,15 +700,16 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
     onCleanup(() => document.removeEventListener("keydown", keydown))
   })
 
-  const title = () => {
+  const title = (short: boolean) => {
     const first = range().first
     if (view() === "month")
       return formatRange(
         anchor().slice(0, 7) + "-01",
         addDays(addDays(anchor().slice(0, 7) + "-01", 32).slice(0, 7) + "-01", -1),
         context.locale,
+        short,
       )
-    return formatRange(first, addDays(first, range().count - 1), context.locale)
+    return formatRange(first, addDays(first, range().count - 1), context.locale, short)
   }
   const mayCreateCalendar = () => props.project === undefined
 
@@ -557,29 +721,16 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
   ]
 
   return (
-    <div class="cal-screen" data-list={listOpen() ? "open" : "closed"}>
+    <div
+      class="cal-screen"
+      ref={(element) => (screen = element)}
+      data-list={!narrow() && listOpen() ? "open" : "closed"}
+    >
       <PageHeader
         size="compact"
         phoneTitle={false}
         title={t("calendar")}
-        toolbar={
-          <div class="cal-nav">
-            <Button onClick={() => go({ date: undefined })}>{t("today")}</Button>
-            <IconButton
-              icon={ChevronLeft}
-              label={t("previous")}
-              onClick={() => go({ date: stepAnchor(view(), anchor(), -1) })}
-            />
-            <IconButton
-              icon={ChevronRight}
-              label={t("next")}
-              onClick={() => go({ date: stepAnchor(view(), anchor(), 1) })}
-            />
-            <h2 class="cal-range" aria-live="polite">
-              {title()}
-            </h2>
-          </div>
-        }
+        toolbar={cramped() ? undefined : nav()}
         actions={
           <>
             {/* Short of room, the four views fold into one picker. */}
@@ -601,34 +752,39 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
               />
             </span>
             <IconButton
-              icon={listOpen() ? PanelLeftClose : PanelLeftOpen}
-              label={listOpen() ? t("hideCalendars") : t("showCalendars")}
-              aria-expanded={listOpen()}
+              icon={listShown() ? PanelLeftClose : PanelLeftOpen}
+              label={listShown() ? t("hideCalendars") : t("showCalendars")}
+              aria-expanded={listShown()}
               onClick={toggleList}
             />
             <Show when={writable().length > 0}>
-              <Button variant="primary" icon={Plus} collapse onClick={() => startNew()}>
+              <Button
+                variant="primary"
+                icon={Plus}
+                collapse
+                data-new-event=""
+                onClick={() => startNew()}
+              >
                 {t("newEvent")}
               </Button>
             </Show>
           </>
         }
       />
+      <Show when={cramped()}>{nav()}</Show>
       <Show when={missing()}>
         <EventMissing />
       </Show>
       <div class="cal-body">
-        <Show when={listOpen()}>
-          <Show when={app.calendars()} fallback={<Skeleton class="cal-list-skeleton" />}>
-            {(calendars) => (
-              <CalendarList
-                calendars={props.project === undefined ? calendars() : scoped()}
-                onSettings={setSettings}
-                mayCreate={mayCreateCalendar()}
-              />
-            )}
-          </Show>
-        </Show>
+        <Show when={!narrow() && listOpen()}>{list()}</Show>
+        <SidePanel
+          open={narrow() && sheetOpen()}
+          onOpenChange={setSheetOpen}
+          title={t("calendars")}
+          width={320}
+        >
+          <Scoped>{list()}</Scoped>
+        </SidePanel>
         <div class="cal-main">
           {/* Built once the calendars are known: events need their colours and rights. */}
           <Board
@@ -653,6 +809,11 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
       <EventSheet
         event={sheet()}
         onClose={closeSheet}
+        onDeleted={() => {
+          const gone = sheet()?.eventId
+          closeSheet()
+          focusBoard(gone)
+        }}
         onEdit={(event) => {
           closeSheet()
           setDraft({ mode: "edit", event })

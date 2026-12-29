@@ -1,19 +1,28 @@
 /**
  * The calendar's board: a month of weeks, a time grid of one to seven days, or an agenda list.
- * One element (`data-calendar-board`) holds every view, so switching views or loading another
- * window never builds it again. A press on empty space creates, a press on an event moves it and
- * its lower edge resizes it (`drag.ts`); from the keyboard an event is a button: Enter opens it,
- * Alt+arrows move it, Alt+Shift+Up/Down change its end, Shift+F10 opens its menu.
+ * One element (`data-calendar-board`) holds every view; the day and the week each build their own
+ * time grid, so a grid never keeps the columns of the other. A press on empty space creates, a
+ * press on an event moves it and its lower edge resizes it (`drag.ts`). From the keyboard the board
+ * is one Tab stop: the arrows move between what it shows (`nav.ts`), Enter opens, Alt+arrows move
+ * an event, Alt+Shift+Up/Down change its end, Shift+F10 opens its menu.
+ *
+ * The all-day row and a month's day show three lanes, then "+N more"; the tasks due on one day
+ * fold into one chip ("12 due"). Both open that day's list, so the hours always stay in view.
  */
+import { Scoped } from "@audit/component-sdk/web/solid"
 import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import { EmptyState } from "@audit/kit/empty"
+import { Popover } from "@audit/kit/popover"
 import { Skeleton } from "@audit/kit/skeleton"
+import { ChevronDown } from "lucide-solid"
 import {
   createMemo,
   createSignal,
+  createUniqueId,
   For,
   type JSX,
   Match,
+  mergeProps,
   onCleanup,
   onMount,
   Show,
@@ -25,6 +34,7 @@ import { formatDay, formatHour, formatTime } from "./format.ts"
 import type { Translate } from "./i18n.ts"
 import {
   type CalendarEntry,
+  type PlacedSpan,
   layoutDay,
   layoutSpans,
   MINUTES_PER_DAY,
@@ -35,6 +45,7 @@ import {
   SNAP_MINUTES,
   snapMinute,
 } from "./model.ts"
+import { stepBox } from "./nav.ts"
 import type { CalendarView } from "./search.ts"
 
 /** Height of an hour in the time grid, in pixels. */
@@ -42,16 +53,16 @@ const HOUR = 48
 /** A line of an event's text (`--text-xs--line-height`), and a block's padding above and below. */
 const LINE = 16
 const BLOCK_PAD = 2
-/** Bars a month cell shows before "+N more". */
-const MONTH_LANES = 3
-const LANE = 22
-const MONTH_HEAD = 28
+/** Bars a month cell and a day of the all-day row show before "+N more". */
+const LANES = 3
 
 export interface EntryShift {
   readonly days: number
   readonly minutes: number
   /** The end moves, not the whole event. */
   readonly resize: boolean
+  /** Asked from the keyboard: focus comes back to the event where it lands. */
+  readonly keyboard?: boolean
 }
 
 export interface BoardProps {
@@ -70,17 +81,52 @@ export interface BoardProps {
   readonly onCreate: (range: { start: Date; end: Date; allDay: boolean }) => void
   readonly onOpen: (entry: CalendarEntry) => void
   readonly onShift: (entry: CalendarEntry, shift: EntryShift) => void
-  /** Opens one day (a day's number, "+N more"). */
+  /** Opens one day (a day's heading, a month's "+N more"). */
   readonly onDay: (date: string) => void
   readonly menu: (entry: CalendarEntry) => ReadonlyArray<MenuEntry>
 }
 
-/** The words a screen reader says for an entry: its title and when. */
-const entryLabel = (props: BoardProps, entry: CalendarEntry) => {
-  if (entry.kind === "task") return `${entry.title}, ${props.t("due")}`
-  if (entry.allDay) return `${entry.title}, ${props.t("allDay")}`
-  return `${entry.title}, ${formatTime(entry.start, props.locale, props.timeZone)} – ${formatTime(entry.end, props.locale, props.timeZone)}`
+/** The board's parts that hand out the hints its entries point to. */
+interface BoardContext extends BoardProps {
+  /** Id of the words that say how Alt+arrows move an event. */
+  readonly moveHint: string
 }
+
+/** An entry's time as a list row shows it: its hours, "All day" or "due". */
+const rowTime = (props: BoardProps, entry: CalendarEntry) =>
+  entry.spansDays
+    ? entry.kind === "event"
+      ? props.t("allDay")
+      : props.t("due")
+    : `${formatTime(entry.start, props.locale, props.timeZone)} – ${formatTime(entry.end, props.locale, props.timeZone)}`
+
+/**
+ * The words a screen reader says for an entry: first what is on screen, in its order (voice
+ * control users say those), then the rest: its times and its day, which nothing around it names.
+ * In a list (`row`) the time comes first, as the row shows it.
+ */
+const entryLabel = (props: BoardProps, entry: CalendarEntry, row: boolean) => {
+  const day =
+    entry.startDate === entry.endDate
+      ? formatDay(entry.startDate, props.locale)
+      : `${formatDay(entry.startDate, props.locale)} – ${formatDay(entry.endDate, props.locale)}`
+  const extra = entry.task?.ref ?? (entry.location === "" ? undefined : entry.location)
+  const parts = row
+    ? [rowTime(props, entry), entry.title, extra, day]
+    : entry.kind !== "event"
+      ? [entry.title, entry.task?.ref, props.t("dueOn", { day })]
+      : entry.allDay
+        ? [entry.title, props.t("allDay"), day]
+        : [entry.title, rowTime(props, entry), day]
+  return parts.filter((part) => part !== undefined && part !== "").join(", ")
+}
+
+const step = (days: number, minutes: number, resize = false): EntryShift => ({
+  days,
+  minutes,
+  resize,
+  keyboard: true,
+})
 
 /** Alt+arrows move a focused event; Alt+Shift+Up/Down change its end. */
 const shiftKey = (event: KeyboardEvent, view: CalendarView): EntryShift | undefined => {
@@ -88,52 +134,163 @@ const shiftKey = (event: KeyboardEvent, view: CalendarView): EntryShift | undefi
   const timed = view === "week" || view === "day"
   switch (event.key) {
     case "ArrowUp":
-      return timed ? { days: 0, minutes: -SNAP_MINUTES, resize: event.shiftKey } : undefined
+      return timed ? step(0, -SNAP_MINUTES, event.shiftKey) : undefined
     case "ArrowDown":
-      return timed ? { days: 0, minutes: SNAP_MINUTES, resize: event.shiftKey } : undefined
+      return timed ? step(0, SNAP_MINUTES, event.shiftKey) : undefined
     case "ArrowLeft":
-      return event.shiftKey ? undefined : { days: -1, minutes: 0, resize: false }
+      return event.shiftKey ? undefined : step(-1, 0)
     case "ArrowRight":
-      return event.shiftKey ? undefined : { days: 1, minutes: 0, resize: false }
+      return event.shiftKey ? undefined : step(1, 0)
     default:
       return undefined
   }
 }
 
+/** How far a timed block reaches over the busy columns to its right, in its own widths. */
+const CASCADE = 1.7
+
+const TIMED_KEYS =
+  "Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowUp Alt+Shift+ArrowDown"
+const DAY_KEYS = "Alt+ArrowLeft Alt+ArrowRight"
+
+/** A task's ref after its title, muted. */
+const TaskRef = (props: { readonly entry: CalendarEntry }) => (
+  <Show when={props.entry.task}>{(task) => <span class="cal-chip-ref">{task().ref}</span>}</Show>
+)
+
 const Chip = (props: {
-  readonly board: BoardProps
+  readonly board: BoardContext
   readonly entry: CalendarEntry
   readonly class: string
   readonly style?: JSX.CSSProperties
-  /** Clicks open it (the agenda); in grids the drag decides, and only Enter or Space click. */
+  /** Clicks open it (the agenda, a day's list); in grids the drag decides, and only keys click. */
   readonly openOnClick?: boolean
   readonly resizable?: boolean
   readonly dragged?: boolean
+  /** A place of the board's arrow keys; `false` in a day's list, where Tab goes from row to row. */
+  readonly nav?: boolean
+  /** A row of a list: its name starts with its time, as it shows. */
+  readonly row?: boolean
+  readonly children: JSX.Element
+}) => {
+  const movable = () => props.entry.kind === "event" && props.board.canMove(props.entry)
+  const nav = () => props.nav !== false
+  return (
+    <button
+      type="button"
+      data-entry={props.entry.id}
+      data-event={props.entry.occurrence?.eventId}
+      data-start={props.entry.start.toISOString()}
+      data-kind={props.entry.kind}
+      data-nav={nav() ? props.entry.id : undefined}
+      data-dragged={props.dragged === true ? "" : undefined}
+      tabIndex={nav() ? -1 : 0}
+      class={props.class}
+      style={{ "--cal-color": props.entry.color, ...props.style }}
+      aria-label={entryLabel(props.board, props.entry, props.row === true)}
+      aria-keyshortcuts={
+        movable()
+          ? props.board.view === "week" || props.board.view === "day"
+            ? TIMED_KEYS
+            : DAY_KEYS
+          : undefined
+      }
+      aria-describedby={movable() ? props.board.moveHint : undefined}
+      onClick={(event) => {
+        if (props.openOnClick === true || event.detail === 0) props.board.onOpen(props.entry)
+      }}
+      onKeyDown={(event) => {
+        const shift = shiftKey(event, props.board.view)
+        if (shift === undefined || !props.board.canMove(props.entry)) return
+        event.preventDefault()
+        props.board.onShift(props.entry, shift)
+      }}
+    >
+      {props.children}
+      <Show when={props.resizable === true && props.board.canMove(props.entry)}>
+        <span data-resize class="cal-resize" aria-hidden="true" />
+      </Show>
+    </button>
+  )
+}
+
+/** One row of a list of entries: the agenda's and a day's list. */
+const ListRow = (props: {
+  readonly board: BoardContext
+  readonly entry: CalendarEntry
+  readonly nav?: boolean
+}) => (
+  <Chip
+    board={props.board}
+    entry={props.entry}
+    openOnClick
+    row
+    nav={props.nav}
+    class="cal-agenda-row"
+  >
+    <span class="cal-dot" aria-hidden="true" />
+    <span class="cal-agenda-time">{rowTime(props.board, props.entry)}</span>
+    <span class="cal-agenda-title" dir="auto">
+      {props.entry.title}
+    </span>
+    <TaskRef entry={props.entry} />
+    <Show when={props.entry.location !== ""}>
+      <span class="cal-agenda-place">{props.entry.location}</span>
+    </Show>
+  </Chip>
+)
+
+/** The entries of one day, task by task, as a day's list shows them. */
+const unfolded = (entries: ReadonlyArray<CalendarEntry>) =>
+  entries.flatMap((entry) => (entry.kind === "due" ? (entry.tasks ?? []) : [entry]))
+
+/**
+ * A button that opens one day's list beside it: a "12 due" chip, a "+N more". The list's rows open
+ * their entries; Escape closes it and focus comes back here.
+ */
+const DayList = (props: {
+  readonly board: BoardContext
+  readonly day: string
+  /** A key of the board's arrow keys. */
+  readonly nav: string
+  readonly entries: () => ReadonlyArray<CalendarEntry>
+  readonly class: string
+  readonly kind?: string
+  readonly style?: JSX.CSSProperties
+  /** What the button shows, in words; the day follows it in its name. */
+  readonly text: string
   readonly children: JSX.Element
 }) => (
-  <button
-    type="button"
-    data-entry={props.entry.id}
-    data-kind={props.entry.kind}
-    data-dragged={props.dragged === true ? "" : undefined}
-    class={props.class}
-    style={{ "--cal-color": props.entry.color, ...props.style }}
-    aria-label={entryLabel(props.board, props.entry)}
-    onClick={(event) => {
-      if (props.openOnClick === true || event.detail === 0) props.board.onOpen(props.entry)
-    }}
-    onKeyDown={(event) => {
-      const shift = shiftKey(event, props.board.view)
-      if (shift === undefined || !props.board.canMove(props.entry)) return
-      event.preventDefault()
-      props.board.onShift(props.entry, shift)
-    }}
+  <Popover
+    title={formatDay(props.day, props.board.locale)}
+    placement="bottom-start"
+    trigger={(trigger) => (
+      <button
+        {...trigger}
+        type="button"
+        data-nav={props.nav}
+        data-kind={props.kind}
+        tabIndex={-1}
+        class={props.class}
+        style={{ "--cal-color": "var(--fg-subtle)", ...props.style }}
+        aria-label={`${props.text}, ${formatDay(props.day, props.board.locale)}`}
+      >
+        {props.children}
+      </button>
+    )}
   >
-    {props.children}
-    <Show when={props.resizable === true && props.board.canMove(props.entry)}>
-      <span data-resize class="cal-resize" aria-hidden="true" />
-    </Show>
-  </button>
+    <Scoped>
+      <ul class="cal-daylist">
+        <For each={unfolded(props.entries())}>
+          {(entry) => (
+            <li>
+              <ListRow board={props.board} entry={entry} nav={false} />
+            </li>
+          )}
+        </For>
+      </ul>
+    </Scoped>
+  </Popover>
 )
 
 /** Follows a drag's state as a signal. */
@@ -193,7 +350,90 @@ const EntryText = (props: {
   </span>
 )
 
-const TimeGrid = (props: BoardProps) => {
+/** A bar of a row of days: an event, a task, or a day's folded tasks ("12 due"). */
+const Bar = (props: {
+  readonly board: BoardContext
+  readonly entry: CalendarEntry
+  readonly style: JSX.CSSProperties
+  /** Opens on a click (the all-day row); a month's bars are dragged, so only keys open them. */
+  readonly openOnClick?: boolean
+  /** A timed event in a month: a dot and its time. */
+  readonly timed?: boolean
+}) => (
+  <Show
+    when={props.entry.kind !== "due"}
+    fallback={
+      <DayList
+        board={props.board}
+        day={props.entry.startDate}
+        nav={props.entry.id}
+        kind="due"
+        entries={() => [props.entry]}
+        class="cal-chip cal-bar"
+        style={props.style}
+        text={props.board.t("dueCount", { count: props.entry.tasks?.length ?? 0 })}
+      >
+        <span class="cal-chip-title">
+          {props.board.t("dueCount", { count: props.entry.tasks?.length ?? 0 })}
+        </span>
+      </DayList>
+    }
+  >
+    <Chip
+      board={props.board}
+      entry={props.entry}
+      openOnClick={props.openOnClick}
+      class="cal-chip cal-bar"
+      style={props.style}
+    >
+      <Show when={props.timed === true}>
+        <span class="cal-dot" aria-hidden="true" />
+      </Show>
+      <EntryText
+        title={props.entry.title}
+        time={
+          props.timed === true
+            ? formatTime(props.entry.start, props.board.locale, props.board.timeZone)
+            : undefined
+        }
+        lines={1}
+      />
+      <TaskRef entry={props.entry} />
+    </Chip>
+  </Show>
+)
+
+/** Bars beyond `LANES`, per column of a row of days. */
+const hiddenPerColumn = (bars: ReadonlyArray<PlacedSpan>) => {
+  const counts = new Map<number, number>()
+  for (const bar of bars) {
+    if (bar.lane < LANES) continue
+    for (let offset = 0; offset < bar.span; offset++) {
+      counts.set(bar.column + offset, (counts.get(bar.column + offset) ?? 0) + 1)
+    }
+  }
+  return counts
+}
+
+/** A day's heading: its short name and number, as shown; then the month and year, unseen. */
+const DayHeading = (props: { readonly board: BoardContext; readonly day: string }) => (
+  <button
+    type="button"
+    class="cal-dayhead"
+    data-nav={`day:${props.day}`}
+    tabIndex={-1}
+    data-today={props.day === props.board.today ? "" : undefined}
+    data-weekend={isWeekend(props.day) ? "" : undefined}
+    aria-current={props.day === props.board.today ? "date" : undefined}
+    aria-label={`${formatDay(props.day, props.board.locale, "weekday")} ${formatDay(props.day, props.board.locale, "number")}, ${formatDay(props.day, props.board.locale, "monthYear")}`}
+    onClick={() => props.board.onDay(props.day)}
+  >
+    <span class="cal-dayhead-name">{formatDay(props.day, props.board.locale, "weekday")}</span>
+    <span class="cal-dayhead-number">{formatDay(props.day, props.board.locale, "number")}</span>
+  </button>
+)
+
+const TimeGrid = (props: BoardContext) => {
   let scroller: HTMLDivElement | undefined
   let columns: HTMLDivElement | undefined
   const count = () => props.days.length
@@ -204,7 +444,16 @@ const TimeGrid = (props: BoardProps) => {
       props.days,
     ),
   )
-  const lanes = () => spanning().reduce((most, placed) => Math.max(most, placed.lane + 1), 0)
+  const hidden = createMemo(() => hiddenPerColumn(spanning()))
+  /** Lanes the row shows: up to three of bars, and one of "+N more" when a day has more. */
+  const rows = () =>
+    Math.max(
+      1,
+      Math.min(
+        LANES,
+        spanning().reduce((most, placed) => Math.max(most, placed.lane + 1), 0),
+      ) + (hidden().size > 0 ? 1 : 0),
+    )
   const perDay = createMemo(() =>
     props.days.map((day) => layoutDay(timed().filter((entry) => entry.startDate === day))),
   )
@@ -273,36 +522,19 @@ const TimeGrid = (props: BoardProps) => {
     if (scroller !== undefined) scroller.scrollTop = 7 * HOUR - LINE / 2
   })
   const hours = Array.from({ length: 24 }, (_, hour) => hour)
-  const columnsStyle = () => ({ "grid-template-columns": `repeat(${count()}, minmax(0, 1fr))` })
+  // The columns' template is the stylesheet's (`data-days`): set inline and changed later, WebKit
+  // kept the old track widths, so events reached to the week's edge.
   return (
     <div class="cal-time" data-days={count()}>
       <div class="cal-time-head">
         <div class="cal-gutter" />
-        <div class="cal-columns" style={columnsStyle()}>
-          <For each={props.days}>
-            {(day) => (
-              <button
-                type="button"
-                class="cal-dayhead"
-                data-today={day === props.today ? "" : undefined}
-                data-weekend={isWeekend(day) ? "" : undefined}
-                aria-current={day === props.today ? "date" : undefined}
-                aria-label={formatDay(day, props.locale)}
-                onClick={() => props.onDay(day)}
-              >
-                <span class="cal-dayhead-name">{formatDay(day, props.locale, "weekday")}</span>
-                <span class="cal-dayhead-number">{formatDay(day, props.locale, "number")}</span>
-              </button>
-            )}
-          </For>
+        <div class="cal-columns">
+          <For each={props.days}>{(day) => <DayHeading board={props} day={day} />}</For>
         </div>
       </div>
       <div class="cal-allday">
         <div class="cal-gutter cal-allday-label">{props.t("allDay")}</div>
-        <div
-          class="cal-allday-row"
-          style={{ ...columnsStyle(), height: `${Math.max(1, lanes()) * LANE + 4}px` }}
-        >
+        <div class="cal-columns cal-allday-row" style={{ "--cal-rows": rows() }}>
           <For each={props.days}>
             {(day) => (
               // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a pointer shortcut; New event and the c key do the same
@@ -317,21 +549,44 @@ const TimeGrid = (props: BoardProps) => {
               />
             )}
           </For>
-          <For each={spanning()}>
+          <For each={spanning().filter((placed) => placed.lane < LANES)}>
             {(placed) => (
-              <Chip
+              <Bar
                 board={props}
                 entry={placed.entry}
                 openOnClick
-                class="cal-chip cal-bar"
                 style={{
-                  top: `${placed.lane * LANE + 2}px`,
+                  top: `calc(${placed.lane} * var(--cal-lane) + 2px)`,
                   "inset-inline-start": `${(placed.column / count()) * 100}%`,
                   width: `${(placed.span / count()) * 100}%`,
                 }}
-              >
-                <EntryText title={placed.entry.title} lines={1} />
-              </Chip>
+              />
+            )}
+          </For>
+          <For each={[...hidden().entries()]}>
+            {([column, more]) => (
+              <Show when={props.days[column]}>
+                {(day) => (
+                  <DayList
+                    board={props}
+                    day={day()}
+                    nav={`more:${day()}`}
+                    entries={() =>
+                      props.entries.filter((entry) => entry.spansDays && onDay(entry, day()))
+                    }
+                    class="cal-more cal-allday-more"
+                    text={props.t("moreCount", { count: more })}
+                    style={{
+                      top: `calc(${LANES} * var(--cal-lane) + 2px)`,
+                      "inset-inline-start": `${(column / count()) * 100}%`,
+                      width: `${(1 / count()) * 100}%`,
+                    }}
+                  >
+                    <span class="cal-more-long">{props.t("moreCount", { count: more })}</span>
+                    <span class="cal-more-short">+{more}</span>
+                  </DayList>
+                )}
+              </Show>
             )}
           </For>
         </div>
@@ -348,12 +603,7 @@ const TimeGrid = (props: BoardProps) => {
             )}
           </For>
         </div>
-        <div
-          class="cal-columns cal-slots"
-          ref={(element) => (columns = element)}
-          style={{ ...columnsStyle(), height: `${24 * HOUR}px` }}
-          {...handlers}
-        >
+        <div class="cal-columns cal-slots" ref={(element) => (columns = element)} {...handlers}>
           <For each={props.days}>
             {(day, index) => (
               <div
@@ -379,8 +629,9 @@ const TimeGrid = (props: BoardProps) => {
                           top: `${(placed.entry.startMinute / 60) * HOUR}px`,
                           height: `${height()}px`,
                           "inset-inline-start": `${(placed.column / placed.columns) * 100}%`,
-                          width: `${(placed.span / placed.columns) * 100}%`,
-                          // Later columns lie over the earlier ones they overlap.
+                          // Wider than its columns, under the later ones it overlaps: a crowded
+                          // hour still shows each title where its event starts, before the next.
+                          width: `${(Math.min(placed.columns - placed.column, placed.span * CASCADE) / placed.columns) * 100}%`,
                           "z-index": placed.column + 1,
                         }}
                       >
@@ -416,7 +667,7 @@ const TimeGrid = (props: BoardProps) => {
   )
 }
 
-const MonthGrid = (props: BoardProps) => {
+const MonthGrid = (props: BoardContext) => {
   let grid: HTMLDivElement | undefined
   const weeks = createMemo(() =>
     Array.from({ length: Math.ceil(props.days.length / 7) }, (_, week) =>
@@ -429,12 +680,9 @@ const MonthGrid = (props: BoardProps) => {
   const hidden = createMemo(() => {
     const counts = new Map<string, number>()
     for (const [week, bars] of placed().entries()) {
-      for (const bar of bars) {
-        if (bar.lane < MONTH_LANES) continue
-        for (let offset = 0; offset < bar.span; offset++) {
-          const day = weeks()[week]?.[bar.column + offset]
-          if (day !== undefined) counts.set(day, (counts.get(day) ?? 0) + 1)
-        }
+      for (const [column, count] of hiddenPerColumn(bars)) {
+        const day = weeks()[week]?.[column]
+        if (day !== undefined) counts.set(day, count)
       }
     }
     return counts
@@ -499,8 +747,9 @@ const MonthGrid = (props: BoardProps) => {
                     <button
                       type="button"
                       class="cal-daynum"
+                      data-nav={`day:${day}`}
+                      tabIndex={-1}
                       aria-current={day === props.today ? "date" : undefined}
-                      aria-label={formatDay(day, props.locale)}
                       onClick={() => props.onDay(day)}
                     >
                       {formatDay(day, props.locale, "number")}
@@ -510,7 +759,9 @@ const MonthGrid = (props: BoardProps) => {
                         <button
                           type="button"
                           class="cal-more"
-                          aria-label={props.t("moreCount", { count: count() })}
+                          data-nav={`more:${day}`}
+                          tabIndex={-1}
+                          aria-label={`${props.t("moreCount", { count: count() })}, ${formatDay(day, props.locale)}`}
                           onClick={() => props.onDay(day)}
                         >
                           <span class="cal-more-long">
@@ -523,31 +774,18 @@ const MonthGrid = (props: BoardProps) => {
                   </div>
                 )}
               </For>
-              <For each={placed()[index()]?.filter((bar) => bar.lane < MONTH_LANES)}>
+              <For each={placed()[index()]?.filter((bar) => bar.lane < LANES)}>
                 {(bar) => (
-                  <Chip
+                  <Bar
                     board={props}
                     entry={bar.entry}
-                    class="cal-chip cal-bar"
+                    timed={!bar.entry.allDay && !bar.entry.spansDays}
                     style={{
-                      top: `${MONTH_HEAD + bar.lane * LANE}px`,
+                      top: `calc(var(--cal-month-head) + ${bar.lane} * var(--cal-lane))`,
                       "inset-inline-start": `${(bar.column / 7) * 100}%`,
                       width: `${(bar.span / 7) * 100}%`,
                     }}
-                  >
-                    <Show when={!bar.entry.allDay && !bar.entry.spansDays}>
-                      <span class="cal-dot" aria-hidden="true" />
-                    </Show>
-                    <EntryText
-                      title={bar.entry.title}
-                      time={
-                        bar.entry.allDay || bar.entry.spansDays
-                          ? undefined
-                          : formatTime(bar.entry.start, props.locale, props.timeZone)
-                      }
-                      lines={1}
-                    />
-                  </Chip>
+                  />
                 )}
               </For>
             </div>
@@ -558,16 +796,58 @@ const MonthGrid = (props: BoardProps) => {
   )
 }
 
-const Agenda = (props: BoardProps) => {
+/** A day's tasks in the agenda, folded into one row that opens to show them. */
+const AgendaDue = (props: { readonly board: BoardContext; readonly entry: CalendarEntry }) => {
+  const [open, setOpen] = createSignal(false)
+  const list = createUniqueId()
+  return (
+    <li>
+      <button
+        type="button"
+        class="cal-agenda-row"
+        data-kind="due"
+        data-nav={props.entry.id}
+        tabIndex={-1}
+        style={{ "--cal-color": props.entry.color }}
+        aria-expanded={open()}
+        aria-controls={list}
+        onClick={() => setOpen(!open())}
+      >
+        <span class="cal-dot" aria-hidden="true" />
+        <span class="cal-agenda-time">{props.board.t("due")}</span>
+        <span class="cal-agenda-title">
+          {props.board.t("dueCount", { count: props.entry.tasks?.length ?? 0 })}
+        </span>
+        <ChevronDown class="cal-agenda-chevron" aria-hidden="true" size={16} />
+      </button>
+      <Show when={open()}>
+        <ul id={list} class="cal-agenda-list cal-agenda-sub">
+          <For each={props.entry.tasks}>
+            {(task) => (
+              <li>
+                <ListRow board={props.board} entry={task} />
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    </li>
+  )
+}
+
+const Agenda = (props: BoardContext) => {
   const days = createMemo(() =>
     props.days
       .map((day) => ({
         day,
+        // Events first, all-day then by time; the day's tasks last, folded into one row.
         entries: props.entries
           .filter((entry) => onDay(entry, day))
           .toSorted(
             (a, b) =>
-              Number(!a.spansDays) - Number(!b.spansDays) || a.start.getTime() - b.start.getTime(),
+              Number(a.kind !== "event") - Number(b.kind !== "event") ||
+              Number(!a.spansDays) - Number(!b.spansDays) ||
+              a.start.getTime() - b.start.getTime(),
           ),
       }))
       .filter((group) => group.entries.length > 0),
@@ -596,22 +876,16 @@ const Agenda = (props: BoardProps) => {
               <ul class="cal-agenda-list">
                 <For each={group.entries}>
                   {(entry) => (
-                    <li>
-                      <Chip board={props} entry={entry} openOnClick class="cal-agenda-row">
-                        <span class="cal-dot" aria-hidden="true" />
-                        <span class="cal-agenda-time">
-                          {entry.spansDays
-                            ? entry.kind === "task"
-                              ? props.t("due")
-                              : props.t("allDay")
-                            : `${formatTime(entry.start, props.locale, props.timeZone)} – ${formatTime(entry.end, props.locale, props.timeZone)}`}
-                        </span>
-                        <span class="cal-agenda-title">{entry.title}</span>
-                        <Show when={entry.location !== ""}>
-                          <span class="cal-agenda-place">{entry.location}</span>
-                        </Show>
-                      </Chip>
-                    </li>
+                    <Show
+                      when={entry.kind === "due"}
+                      fallback={
+                        <li>
+                          <ListRow board={props} entry={entry} />
+                        </li>
+                      }
+                    >
+                      <AgendaDue board={props} entry={entry} />
+                    </Show>
                   )}
                 </For>
               </ul>
@@ -623,10 +897,63 @@ const Agenda = (props: BoardProps) => {
   )
 }
 
+const NAV = "[data-nav]"
+
+/**
+ * The board's one Tab stop: the place last focused while it is drawn, else today, else the first.
+ * Runs whenever the board's contents change, so a redraw never leaves it without a stop.
+ */
+const keepOneStop = (board: HTMLElement, last: string | undefined) => {
+  const places = [...board.querySelectorAll<HTMLElement>(NAV)]
+  if (places.length === 0) return
+  const chosen =
+    places.find((place) => place.dataset["nav"] === last) ??
+    places.find((place) => place.getAttribute("aria-current") === "date") ??
+    places[0]
+  for (const place of places) {
+    const tab = place === chosen ? 0 : -1
+    if (place.tabIndex !== tab) place.tabIndex = tab
+  }
+}
+
 /** The board of `view`, its entries' menu on right click, long press or Shift+F10. */
 export const Board = (props: BoardProps) => {
   const [menuFor, setMenuFor] = createSignal<CalendarEntry>()
   const byId = createMemo(() => new Map(props.entries.map((entry) => [entry.id, entry])))
+  const moveHint = createUniqueId()
+  const navHint = createUniqueId()
+  const board: BoardContext = mergeProps(props, { moveHint })
+  let element: HTMLDivElement | undefined
+  let last: string | undefined
+  let queued = false
+  const sync = () => {
+    queued = false
+    if (element !== undefined) keepOneStop(element, last)
+  }
+  const observer = new MutationObserver(() => {
+    if (queued) return
+    queued = true
+    queueMicrotask(sync)
+  })
+  onCleanup(() => observer.disconnect())
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
+      return
+    const from = (event.target as HTMLElement).closest<HTMLElement>(NAV)
+    if (from === null || element === undefined) return
+    const places = [...element.querySelectorAll<HTMLElement>(NAV)].filter(
+      (place) => place === from || place.getClientRects().length > 0,
+    )
+    const boxes = places.map((place) => place.getBoundingClientRect())
+    const at = places.indexOf(from)
+    const next = places[stepBox(event.key, boxes[at] as DOMRect, boxes) ?? -1]
+    if (next === undefined) return
+    event.preventDefault()
+    from.tabIndex = -1
+    next.tabIndex = 0
+    next.focus()
+  }
   return (
     <ContextMenu
       label={menuFor()?.title ?? ""}
@@ -643,16 +970,48 @@ export const Board = (props: BoardProps) => {
       class="cal-board-area"
     >
       <Show when={props.ready} fallback={<Skeleton class="cal-board-skeleton" />}>
-        <div data-calendar-board class="cal-board" data-view={props.view}>
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the arrows of the buttons inside it */}
+        <div
+          data-calendar-board
+          class="cal-board"
+          data-view={props.view}
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the board's days and entries, one Tab stop with arrows inside
+          role="group"
+          aria-label={props.t("board")}
+          aria-describedby={navHint}
+          ref={(div) => {
+            element = div
+            observer.observe(div, { childList: true, subtree: true })
+            queueMicrotask(sync)
+          }}
+          onKeyDown={onKeyDown}
+          onFocusIn={(event) => {
+            const place = (event.target as HTMLElement).closest<HTMLElement>(NAV)
+            if (place === null) return
+            last = place.dataset["nav"]
+            sync()
+          }}
+        >
+          <p id={navHint} class="cal-sr">
+            {props.t("navHint")}
+          </p>
+          <p id={moveHint} class="cal-sr">
+            {props.view === "week" || props.view === "day"
+              ? props.t("moveHintTimed")
+              : props.t("moveHintDays")}
+          </p>
           <Switch>
             <Match when={props.view === "month"}>
-              <MonthGrid {...props} />
+              <MonthGrid {...board} />
             </Match>
             <Match when={props.view === "agenda"}>
-              <Agenda {...props} />
+              <Agenda {...board} />
             </Match>
-            <Match when={true}>
-              <TimeGrid {...props} />
+            <Match when={props.view === "day"}>
+              <TimeGrid {...board} />
+            </Match>
+            <Match when={props.view === "week"}>
+              <TimeGrid {...board} />
             </Match>
           </Switch>
         </div>

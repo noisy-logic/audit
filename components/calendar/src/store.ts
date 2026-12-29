@@ -265,6 +265,12 @@ export const store = (db: ComponentQueries) => ({
     await db.query("update calendars set name = $2, color = $3 where id = $1", [id, name, color])
   },
 
+  /** The colours of the workspace's project calendars, for the next one to take another. */
+  projectCalendarColors: async (): Promise<ReadonlyArray<string>> =>
+    (
+      await db.query<{ color: string }>("select color from calendars where project_id is not null")
+    ).map((row) => row.color),
+
   /** Whether the project has a calendar, in the bin or not. */
   projectHasCalendar: async (projectId: string): Promise<boolean> =>
     (await db.query("select 1 from calendars where project_id = $1 limit 1", [projectId])).length >
