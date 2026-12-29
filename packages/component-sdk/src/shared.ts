@@ -28,7 +28,7 @@
 export const RUNTIME_KEY = "__auditComponentRuntime"
 
 /** Packages whose version a bundle records and the app must match by major and minor. */
-export const VERSIONED_PACKAGES = ["solid-js"] as const
+export const VERSIONED_PACKAGES = ["solid-js", "@tanstack/query-core"] as const
 export type VersionedPackage = (typeof VERSIONED_PACKAGES)[number]
 
 /** Every module of the kit, as imported: `@audit/kit/<name>` for `.tsx`, with `.ts` for `.ts`. */
@@ -84,6 +84,8 @@ export const SHARED_MODULES = [
   "solid-js",
   "solid-js/web",
   "solid-js/store",
+  // The query cache of `context.queryClient`: observers of its own build would weigh a card down.
+  "@tanstack/query-core",
   ...KIT_MODULES,
   "@audit/web-core/i18n",
   "@audit/web-core/toast",

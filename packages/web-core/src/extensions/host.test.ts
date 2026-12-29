@@ -1,3 +1,4 @@
+import { createTestContext } from "@audit/component-sdk/testing/web"
 import "../../test/dom.ts"
 import { describe, expect, test } from "bun:test"
 import type { ComponentWeb, Readable, WebContext } from "@audit/component-sdk/web"
@@ -10,7 +11,7 @@ const { createComponentHost } = await import("./host.ts")
 const { createWebContext } = await import("./context.ts")
 const { mountSlot } = await import("./slots.ts")
 const { dispatchComponentRealtime } = await import("./realtime.ts")
-const { navigationEntries } = await import("../navigation.ts")
+const { entryPath, navigationEntries } = await import("../navigation.ts")
 const { featureCommands } = await import("../palette/commands.ts")
 const { featureSlashCommands } = await import("./slash-commands.ts")
 
@@ -55,6 +56,7 @@ const hostWith = (modules: Readonly<Record<string, () => unknown>>) => {
         user: () => ({ id: "u1", name: "Mia", role: "member" }),
         navigate: () => {},
         confirm: async () => true,
+        richText: createTestContext().context.richText,
       }),
     timeoutMs: 1000,
   })
@@ -168,6 +170,73 @@ describe("component host", () => {
     expect(host.state("fake").get()).toEqual({ status: "off", name: "Fake" })
     expect(fakePlaces()).toEqual(before)
     expect(removed).toEqual(["fake"])
+  })
+
+  test("its entry goes where its manifest says: after an entry of a group, or at the group's end", async () => {
+    const placed = component("placed", {
+      pages: [
+        { path: "/", title: "Placed" },
+        { path: "/b", title: "Placed too" },
+      ],
+      navigation: [
+        { page: "/", label: "After docs", icon: "calendar", group: "workspace", after: "docs" },
+        // An anchor of another group does not pull it out of its own.
+        {
+          page: "/b",
+          label: "Knowledge end",
+          icon: "calendar",
+          group: "knowledge",
+          after: "inbox",
+        },
+      ],
+    })
+    const page = () => ({ unmount: () => {} })
+    const { host } = hostWith({
+      [placed.web!]: () => ({ default: { pages: { "/": page, "/b": page } } }),
+    })
+    host.sync([placed])
+    await settled()
+    const listed = navigationEntries.get()
+    const workspace = listed.filter((entry) => entry.group === "workspace").map((e) => e.label())
+    expect(workspace.slice(workspace.indexOf("Docs"), workspace.indexOf("Docs") + 2)).toEqual([
+      "Docs",
+      "After docs",
+    ])
+    expect(
+      listed
+        .filter((entry) => entry.group === "knowledge")
+        .at(-1)
+        ?.label(),
+    ).toBe("Knowledge end")
+    expect(listed.some((entry) => entry.group === "components")).toBe(false)
+    host.dispose()
+  })
+
+  test("its project views are listed with the project's, before Settings, and go when it is off", async () => {
+    const viewing = component("viewing", {
+      projectViews: [{ id: "timeline", title: "Timeline", icon: "calendar" }],
+    })
+    const view = () => ({ unmount: () => {} })
+    const { host } = hostWith({
+      [viewing.web!]: () => ({ default: { projectViews: { timeline: view } } }),
+    })
+    host.sync([viewing])
+    await settled()
+    const project = () => navigationEntries.get().filter((entry) => entry.group === "project")
+    expect(project().map((entry) => entry.label())).toEqual([
+      "Board",
+      "List",
+      "Docs",
+      "Timeline",
+      "Settings",
+    ])
+    const timeline = project().find((entry) => entry.label() === "Timeline")
+    expect(timeline?.icon).toBe("calendar")
+    expect(entryPath(timeline!, "ops")).toBe("/p/ops/x/viewing/timeline")
+    host.sync([])
+    await settled()
+    expect(project().some((entry) => entry.label() === "Timeline")).toBe(false)
+    host.dispose()
   })
 
   test("a component that throws fails alone, readably, and loads again on retry", async () => {

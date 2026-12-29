@@ -4,10 +4,13 @@
  * imports the component routes.
  */
 import type { QueryClient } from "@tanstack/query-core"
+import type { Owner } from "solid-js"
 
 export interface AppDeps {
   readonly queryClient: QueryClient
   readonly navigate: (path: string, options?: { readonly replace?: boolean }) => void
+  /** The signed-in frame's owner: what the app draws for a component outside its places. */
+  readonly owner: Owner | null
 }
 
 let deps: AppDeps | undefined

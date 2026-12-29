@@ -106,8 +106,10 @@ test("an installed component's section shows on home only while it is on", async
   await api(page.request, "POST", "/api/components/probe/notes", { text })
   await page.goto("/")
   const section = page.getByRole("region", { name: "Latest probe notes" })
-  await expect(section.getByRole("heading", { name: "Latest probe notes" })).toBeVisible()
+  await expect(section.getByRole("heading", { name: "Latest probe notes", level: 2 })).toBeVisible()
   await expect(section).toContainText(text)
+  // Like home's own sections, it leads to the page that has the rest: the component's.
+  await expect(section.getByRole("link", { name: "Probe" })).toHaveAttribute("href", "/x/probe")
 
   try {
     await turnOff(page.request, "probe")

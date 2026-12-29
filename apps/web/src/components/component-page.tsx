@@ -74,24 +74,40 @@ export const ComponentPage = (props: {
   })
   // Listed and still not one of its pages: an address it does not have.
   const unknown = () => current().listed && current().state.status === "ready" && match() === null
+  // A full page draws its own header; until it is there (loading, failed, off) the app's frame says
+  // what is going on.
+  const full = () => match()?.page.layout === "full" && current().state.status === "ready"
+  const slot = (cls: string) => (
+    <ComponentSlot
+      componentId={props.componentId}
+      size="lg"
+      pick={(state) => {
+        const found = match()
+        return found === null ? undefined : state.web.pages?.[found.page.path]
+      }}
+      props={slotProps() as PageProps}
+      offText={(component) => t`${component} was turned off`}
+      class={cls}
+    />
+  )
   return (
     <Show when={!unknown()} fallback={<NotFoundPage />}>
-      <div class={pageRecipe.frame}>
-        <Show when={current().state.status === "ready" || current().state.status === "loading"}>
-          <PageHeader title={pageTitle()} />
-        </Show>
-        <ComponentSlot
-          componentId={props.componentId}
-          size="lg"
-          pick={(state) => {
-            const found = match()
-            return found === null ? undefined : state.web.pages?.[found.page.path]
-          }}
-          props={slotProps() as PageProps}
-          offText={(component) => t`${component} was turned off`}
-          class="mt-6"
-        />
-      </div>
+      <Show
+        when={full()}
+        fallback={
+          <div class={pageRecipe.frame}>
+            <Show when={current().state.status === "ready" || current().state.status === "loading"}>
+              <PageHeader title={pageTitle()} />
+            </Show>
+            {slot("mt-6")}
+          </div>
+        }
+      >
+        {/* A short window: the page grows and `main` scrolls, as a board does. */}
+        <div class="flex min-h-0 flex-1 flex-col short:flex-none">
+          {slot("flex min-h-0 flex-1 flex-col")}
+        </div>
+      </Show>
     </Show>
   )
 }

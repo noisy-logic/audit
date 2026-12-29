@@ -565,6 +565,28 @@ describe("the host API", () => {
     })
   })
 
+  test("teams are listed as the viewer may see them", async () => {
+    const name = `Probe crew ${crypto.randomUUID().slice(0, 8)}`
+    await runAs(
+      db,
+      owner.actor,
+    )(identity.createTeam.execute({ name, slug: name.toLowerCase().replaceAll(" ", "-") }))
+    const teams = async (viewer: string) =>
+      json<ReadonlyArray<{ id: string; name: string; projectId: string | null }>>(
+        await api.get(
+          `/api/components/probe/teams?${new URLSearchParams({ viewer })}`,
+          memberCookie,
+        ),
+      )
+    // A workspace team is seen by every member.
+    expect((await teams(member.userId)).find((team) => team.name === name)).toMatchObject({
+      projectId: null,
+    })
+    // An unknown or malformed viewer sees none.
+    expect(await teams("00000000-0000-4000-8000-000000000000")).toEqual([])
+    expect(await teams("not-an-id")).toEqual([])
+  })
+
   test("members and permissions are looked up for the component", async () => {
     expect(
       await json(await api.get(`/api/components/probe/users/${owner.userId}`, memberCookie)),
@@ -583,6 +605,33 @@ describe("the host API", () => {
         ),
       ),
     ).toEqual({ can: false })
+  })
+
+  test("rights on many items are answered at once as they are one by one", async () => {
+    const create = async (name: string, visibility: string) =>
+      (
+        await json<{ id: string }>(
+          await api.post("/api/projects", ownerCookie, { name, visibility }),
+        )
+      ).id
+    const open = await create("Allowed open", "workspace")
+    const closed = await create("Allowed closed", "restricted")
+    const gone = await create("Allowed gone", "workspace")
+    expect(
+      (await api.post(`/api/projects/${gone}/delete`, ownerCookie, { confirm: "Allowed gone" }))
+        .status,
+    ).toBeLessThan(300)
+    const ids = [open, closed, gone, "00000000-0000-4000-8000-000000000000", "not-an-id"]
+    const ask = async (cookie: string, action: string) => {
+      const answer = await json<{ allowed: string[]; can: string[] }>(
+        await api.get(`/api/components/probe/allowed/${action}?ids=${ids.join(",")}`, cookie),
+      )
+      expect(answer.allowed.toSorted()).toEqual(answer.can.toSorted())
+      return answer.allowed.toSorted()
+    }
+    expect(await ask(ownerCookie, "project.settings")).toEqual([open, closed].toSorted())
+    expect(await ask(memberCookie, "project.read")).toEqual([open])
+    expect(await ask(memberCookie, "project.settings")).toEqual([])
   })
 
   test("the network check refuses private addresses", async () => {

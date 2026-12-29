@@ -9,6 +9,7 @@ import {
   componentJob,
   componentScheduleKey,
   findMember,
+  memberAllowed,
   memberCan,
   memberHolds,
   publishComponentRealtime,
@@ -16,6 +17,7 @@ import {
   recordComponentTrail,
   removeSecret,
   searchMembers,
+  teamsSeenBy,
   sendComponentNotification,
   writeSecret,
 } from "@audit/application/components/host"
@@ -958,6 +960,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     people: {
       get: (userId) => run(findMember(userId)),
       can: (userId, action, itemId) => run(memberCan(userId, action, itemId)),
+      allowed: (userId, action, itemIds) => run(memberAllowed(userId, action, itemIds)),
       holds: (userId, permission, projectId) =>
         (contributes.permissions ?? []).some((declared) => declared.name === permission)
           ? run(memberHolds(userId, `${id}:${permission}` as Permission, projectId ?? null))
@@ -969,6 +972,7 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
                 ),
               ),
       team: (teamId) => run(teamFor(teamId)),
+      teams: (viewerId) => run(teamsSeenBy(viewerId)),
       exports: (handler) => register("export", () => entry.exports.push(handler)),
       search: (viewerId, text, limit) => run(searchMembers(viewerId, text, limit)),
     },

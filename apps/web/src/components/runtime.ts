@@ -16,6 +16,7 @@ import { dependencies } from "../../package.json"
 import { appDeps } from "./app-deps.ts"
 import { enabledComponents } from "./watch.ts"
 import { confirmDialog } from "./confirm.tsx"
+import { richTextHost } from "./rich-text-host.tsx"
 import { sharedModules } from "./shared-modules.ts"
 
 const loaders: Readonly<Record<string, () => Promise<object>>> = sharedModules
@@ -29,7 +30,10 @@ const runtime: ComponentRuntime = {
     Object.hasOwn(loaders, spec)
       ? (loaders[spec]!() as Promise<Readonly<Record<string, unknown>>>)
       : undefined,
-  versions: { "solid-js": dependencies["solid-js"] },
+  versions: {
+    "solid-js": dependencies["solid-js"],
+    "@tanstack/query-core": dependencies["@tanstack/query-core"],
+  },
 }
 
 const publishRuntime = (): Promise<void> => {
@@ -91,6 +95,7 @@ export const componentHost = createComponentHost({
       },
       navigate: (path, options) => appDeps().navigate(path, options),
       confirm: confirmDialog,
+      richText: richTextHost(() => appDeps().owner),
     }),
 })
 

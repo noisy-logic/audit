@@ -34,6 +34,32 @@ export interface CalendarSummary {
   readonly version: number
 }
 
+/**
+ * What the person may do in a calendar, as the server would answer: `edit` adds, changes and
+ * deletes their own events (editor); `manage` also deletes anyone's and changes the calendar
+ * (manager). Nothing in an archived project's calendar.
+ */
+export interface CalendarAccess {
+  readonly edit: boolean
+  readonly manage: boolean
+}
+
+/** A calendar as the person's list has it. */
+export interface CalendarListing extends CalendarSummary {
+  readonly access: CalendarAccess
+  /** The address of a project calendar's project (`/p/<slug>`). */
+  readonly projectSlug: string | null
+}
+
+/** Someone an event may invite: a member or a team the person may see. */
+export interface Invitable {
+  readonly type: "user" | "team"
+  readonly id: string
+  readonly name: string
+  /** A team's project, `null` for a workspace team and for members. */
+  readonly projectId: string | null
+}
+
 export interface CreateCalendarInput {
   readonly name: string
   readonly color: string

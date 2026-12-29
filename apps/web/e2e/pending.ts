@@ -13,7 +13,6 @@ export const PENDING_SPECS: ReadonlyArray<string> = [
   "ai-generative.e2e.ts",
   "ai.e2e.ts",
   "blocks.e2e.ts",
-  "calendar.e2e.ts",
   "chat.e2e.ts",
   "components-places.e2e.ts",
   "cross-references.e2e.ts",

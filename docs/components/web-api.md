@@ -52,7 +52,21 @@ are a store, so `update` changes only what changed and the component keeps its s
 | `signIn`       | `signIn`                                 | `SignInProps`        | a sign-in provider's screen                                                                             |
 
 The app draws a page's frame: the title (the manifest's page title, or what the page sets with
-`setTitle`), the breadcrumb back to the component's first page and the browser tab's name.
+`setTitle`), the breadcrumb back to the component's first page and the browser tab's name. A page
+with `layout: "full"` in its manifest fills the content area, its height too, and draws its own
+header, as a board does: one row with the title, the page's controls and its actions.
+
+```tsx
+import { PageHeader } from "@audit/kit/page"
+
+;<PageHeader
+  size="compact"
+  phoneTitle={false}
+  title="Calendar"
+  toolbar={<Nav />}
+  actions={<New />}
+/>
+```
 
 ### A page
 
@@ -105,13 +119,19 @@ embeds: {
 }
 ```
 
-### A section of a task or a doc
+### A section of a task or a doc, or on home
 
 ```tsx
 sections: {
   attendees: solid((props: SectionProps) => <Attendees on={props.on} id={props.id} />)
 }
 ```
+
+The app draws the section's title. On home it is one of home's sections: its title is a level 2
+heading, beside it a link to the component's first page (its first `navigation` entry), and below
+it what the slot draws, which titles its own parts with level 3 headings and keeps to a few rows,
+as home's own sections do. A section cannot hide itself: when there is nothing to show, it says so
+in one quiet line.
 
 ### A link card
 
@@ -127,6 +147,20 @@ linkCards: {
 sideViews: { graph: lazy(() => import("./web/local-graph.tsx")) },
 projectViews: { calendar: lazy(() => import("./web/project-calendar.tsx")) },
 ```
+
+A project view is listed with the project's own views, in the sidebar and in the phone's drawer,
+after Docs and before Settings, with its manifest `title` and `icon`, marked as the current page
+while it is open. The app draws its frame as a board's: the breadcrumb to the project, the
+project switcher (which opens the same view of the other project) and its pin, the tab's name and
+the phone's way back. The view draws the rest, its own header included.
+
+A project view keeps what it shows in its address as a page does: it reads `props.search` and
+sets it with `props.setSearch(query, { replace: true })`, so a link or a reload shows the same
+view.
+
+Offline, a place whose code the browser never stored (opened for the first time, or without the
+service worker) says it opens once back online, and loads by itself when the connection returns.
+What the place read before stays in `context.queryClient` and shows offline.
 
 ### A sign-in screen
 
@@ -226,6 +260,40 @@ available: (context) => {
 | `itemHref`     | where an item opens; `undefined` when restricted or deleted                                                                                                                                                                             |
 | `withProof`    | runs a request and, when the server asks the person to confirm it is them, asks and runs it again with `Reauth-Proof`                                                                                                                   |
 | `availability` | what its server's `host.http.availability` said for this person                                                                                                                                                                         |
+| `richText`     | the app's rich text: `edit(element, props)` draws its editor, `view(element, { value })` its reader; loaded the first time one is drawn                                                                                                 |
+
+### Rich text
+
+A field of rich text (an event's description, a note) uses the app's own editor: links, mentions,
+`#34`, embeds and Markdown shortcuts work as everywhere in the app, and the value is the JSON the
+server's `host.richText` reads. Neither the editor nor the reader is in the component's bundle;
+they download the first time one is drawn, and a quiet placeholder shows until then. From Solid:
+
+```tsx
+import { RichText, RichTextEditor } from "@audit/component-sdk/web/solid"
+
+<RichTextEditor label="Description" value={saved()} onChange={(doc) => setDraft(doc)} />
+<RichText value={event().description} />
+```
+
+`value` is where the editor starts; a new `value` replaces the text, so pass the saved text, not
+the one `onChange` just reported. Without Solid, `context.richText.edit(element, props)` and
+`context.richText.view(element, { value })` return `{ update, unmount }` like a slot.
+
+### Dialogs and other portals
+
+The kit's dialogs, popovers and menus draw at the end of the page, outside the component's place,
+where its stylesheet does not reach. Wrap the component's own markup inside them in `Scoped`:
+
+```tsx
+import { Scoped } from "@audit/component-sdk/web/solid"
+
+;<Dialog open={open()} onOpenChange={setOpen} title="New event">
+  <Scoped>
+    <form class="x:flex x:flex-col x:gap-4">…</form>
+  </Scoped>
+</Dialog>
+```
 
 Answers are typed by the caller (`api.json<Note[]>(…)`): routes on the server return plain
 `Response`s, so there is no schema to carry the types across. Keep the shapes in one module both
@@ -241,13 +309,14 @@ scroll lock would fight), a context no provider fills. So each import is one of 
 **The app's own copy.** The builder turns each import into a read of the app's module; the app
 loads a module a component asks for once, and every component uses that one download:
 
-| Import                                                   | What it is                                                                       |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `solid-js`, `solid-js/web`, `solid-js/store`             | the app's Solid: a component lives in the app's reactive graph and owner tree    |
-| `@audit/kit/<module>`, every module of the [kit](kit.md) | the app's kit, with its Kobalte: one stack of dialogs and menus, the app's words |
-| `@audit/web-core/i18n`                                   | the app's language                                                               |
-| `@audit/web-core/toast`                                  | the app's toaster; the same as `context.toast`                                   |
-| `@audit/web-core/announce`                               | the app's one polite live region for screen readers                              |
+| Import                                                   | What it is                                                                                          |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `solid-js`, `solid-js/web`, `solid-js/store`             | the app's Solid: a component lives in the app's reactive graph and owner tree                       |
+| `@tanstack/query-core`                                   | the app's TanStack Query, the one `context.queryClient` is made of: observe it with `QueryObserver` |
+| `@audit/kit/<module>`, every module of the [kit](kit.md) | the app's kit, with its Kobalte: one stack of dialogs and menus, the app's words                    |
+| `@audit/web-core/i18n`                                   | the app's language                                                                                  |
+| `@audit/web-core/toast`                                  | the app's toaster; the same as `context.toast`                                                      |
+| `@audit/web-core/announce`                               | the app's one polite live region for screen readers                                                 |
 
 **Its own copy.** Helpers that keep nothing are bundled: `@audit/web-core/errors`,
 `@audit/web-core/format`, `@audit/web-core/links`, `@audit/web-core/list-navigation`,
@@ -280,8 +349,8 @@ own `web.js`; the kit it uses is the app's, about 37 KB the first time any scree
 needs those parts. With its own copy of the kit it would be 45 KB, downloaded again for each
 component.
 
-A bundle records the Solid version it was built against. When it loads, it compares it once with
-the app's: on another minor it refuses to run and says it needs a build for this version of
+A bundle records the versions of Solid and TanStack Query it was built against. When it loads, it
+compares them once with the app's: on another minor it refuses to run and says it needs a build for this version of
 Audit.
 
 ## Turning on, off and updating

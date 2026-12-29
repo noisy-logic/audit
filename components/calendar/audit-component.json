@@ -13,10 +13,72 @@
   "icon": "calendar",
   "engines": { "audit": ">=2.1.0 <4" },
   "server": "dist/server.js",
+  "web": "web.js",
+  "style": "style.css",
   "migrations": "migrations",
   "permissions": ["members.read", "content.read", "content.write", "notifications"],
   "implements": { "assistant.tools": "^1.0.0" },
   "contributes": {
+    "navigation": [
+      {
+        "page": "/",
+        "label": { "en": "Calendar", "es": "Calendario", "pt-BR": "Calendário" },
+        "icon": "calendar",
+        "group": "workspace",
+        "after": "docs"
+      }
+    ],
+    "pages": [
+      {
+        "path": "/",
+        "title": { "en": "Calendar", "es": "Calendario", "pt-BR": "Calendário" },
+        "layout": "full"
+      },
+      { "path": "/event/:id", "title": { "en": "Event", "es": "Evento", "pt-BR": "Evento" } }
+    ],
+    "settings": { "panels": ["user", "project"] },
+    "commands": [
+      {
+        "id": "new-event",
+        "title": { "en": "New event", "es": "Nuevo evento", "pt-BR": "Novo evento" },
+        "keywords": ["calendar", "meeting", "schedule"]
+      }
+    ],
+    "menus": [
+      {
+        "id": "schedule",
+        "on": ["task", "doc"],
+        "title": {
+          "en": "Schedule an event",
+          "es": "Programar un evento",
+          "pt-BR": "Agendar um evento"
+        }
+      }
+    ],
+    "sections": [
+      {
+        "id": "task_events",
+        "on": "task",
+        "title": { "en": "Events", "es": "Eventos", "pt-BR": "Eventos" }
+      },
+      {
+        "id": "doc_events",
+        "on": "doc",
+        "title": { "en": "Events", "es": "Eventos", "pt-BR": "Eventos" }
+      },
+      {
+        "id": "home_events",
+        "on": "home",
+        "title": { "en": "Your events", "es": "Tus eventos", "pt-BR": "Seus eventos" }
+      }
+    ],
+    "projectViews": [
+      {
+        "id": "calendar",
+        "title": { "en": "Calendar", "es": "Calendario", "pt-BR": "Calendário" },
+        "icon": "calendar"
+      }
+    ],
     "itemTypes": [
       {
         "name": "calendar",
@@ -31,6 +93,9 @@
         "title": { "en": "Event", "es": "Evento", "pt-BR": "Evento" },
         "icon": "calendar-clock",
         "searchable": true,
+        "linkable": true,
+        "page": "/event/:id",
+        "embed": true,
         "bare": true
       }
     ],

@@ -10,8 +10,7 @@ import {
   UserId,
 } from "../ids.ts"
 import { ResourceRole } from "../roles.ts"
-import { ColumnCategory, Label } from "../projects/schema.ts"
-import { ProjectSlug } from "../projects/slug.ts"
+import { ColumnCategory, Label, ProjectSlug } from "../projects/schema.ts"
 import { MAX_ENTITY_TAGS, TagPath } from "../tags/schema.ts"
 
 export const Priority = Schema.Literals(["none", "low", "medium", "high", "urgent"])

@@ -555,7 +555,10 @@ export const navEntriesFor = (
 
 /** A destination a feature adds (`registerWebFeature`), placed among the built-in ones. */
 export interface FeatureNavEntry extends NavEntry {
-  /** Listed right after the entry with this id; at the end of its group without one. */
+  /**
+   * Listed right after the entry with this id in its own group; at the end of its group without
+   * one, or when the group has no such entry.
+   */
   readonly after?: string
 }
 
@@ -570,7 +573,10 @@ const withFeatures = (): ReadonlyArray<NavEntry> => {
   const entries: Array<NavEntry> = [...BUILT_IN_ENTRIES]
   for (const entry of featureEntries) {
     const { after, ...navEntry } = entry
-    const anchor = after === undefined ? -1 : entries.findIndex((other) => other.id === after)
+    const anchor =
+      after === undefined
+        ? -1
+        : entries.findIndex((other) => other.id === after && other.group === entry.group)
     const lastOfGroup = entries.findLastIndex((other) => other.group === entry.group)
     const at = anchor === -1 ? lastOfGroup : anchor
     entries.splice(at === -1 ? entries.length : at + 1, 0, navEntry)

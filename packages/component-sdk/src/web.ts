@@ -116,6 +116,40 @@ export interface ItemReference {
   readonly deleted: boolean
 }
 
+/**
+ * Rich text as the app stores it: the editor's JSON (`{ type: "doc", content: [...] }`), the
+ * shape of `host.richText` on the server. `null` is no text.
+ */
+export type RichTextValue = unknown
+
+export interface RichTextEditProps {
+  /** The text it starts with; a later `update` with another value replaces what is shown. */
+  readonly value: RichTextValue
+  /** The accessible name of the text ("Description"). */
+  readonly label: string
+  readonly placeholder?: string
+  /** After every change, with the whole text as it is now. */
+  readonly onChange: (value: RichTextValue) => void
+  /** The project around the text: `#34` and `#` offer its tasks. */
+  readonly project?: { readonly id: string; readonly slug: string } | null
+  readonly autofocus?: boolean
+}
+
+export interface RichTextViewProps {
+  readonly value: RichTextValue
+}
+
+/**
+ * The app's own editor and reader of rich text, for a component's fields: links, mentions, `#34`,
+ * embeds and Markdown shortcuts as everywhere in the app. Each draws into `element` and returns
+ * `{ update, unmount }` like a slot. Their code downloads the first time one is drawn, never
+ * with the component's own bundle; until then the place shows a quiet placeholder.
+ */
+export interface RichTextHost {
+  readonly edit: (element: HTMLElement, props: RichTextEditProps) => Mounted<RichTextEditProps>
+  readonly view: (element: HTMLElement, props: RichTextViewProps) => Mounted<RichTextViewProps>
+}
+
 /** Everything the host offers a component's web code; one per component. */
 export interface WebContext {
   readonly componentId: string
@@ -163,6 +197,8 @@ export interface WebContext {
   ) => Promise<A>
   /** What its server's `host.http.availability` answered for this person, kept current. */
   readonly availability: Readable<unknown>
+  /** The app's rich text editor and reader, loaded when first drawn. */
+  readonly richText: RichTextHost
 }
 
 // The props of each place.
@@ -226,6 +262,10 @@ export interface SideViewProps {
 export interface ProjectViewProps {
   readonly projectId: string
   readonly projectSlug: string
+  /** The view's address query (`?view=month`), so a link or a reload shows what was shown. */
+  readonly search: URLSearchParams
+  /** Sets the view's address query; `replace` changes this entry of the history, not a new one. */
+  readonly setSearch: (search: URLSearchParams, options?: { readonly replace?: boolean }) => void
 }
 
 /** What a notification of one of its kinds carries, to say where it opens. */

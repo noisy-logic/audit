@@ -1,14 +1,15 @@
 /**
  * The probe's web module, for the host's tests: plain DOM, no framework, so it shows a slot needs
  * nothing of the app's. A page (with a part loaded on demand, so the package holds a chunk beside
- * `web.js`), its settings panels, a doc block, a slash command, a section on home and a badge kept
- * by realtime.
+ * `web.js`), its settings panels, a doc block, a slash command, a section on home, a view of every
+ * project and a badge kept by realtime.
  */
 import {
   defineWeb,
   lazy,
   type DocBlockProps,
   type PageProps,
+  type ProjectViewProps,
   type Slot,
   type WebContext,
   writable,
@@ -127,6 +128,27 @@ export default defineWeb({
       )
       return { unmount: () => line.remove() }
     },
+  },
+  projectViews: {
+    // Names its project, and keeps a count in the address, as a view keeps what it shows.
+    notes: ((root, props) => {
+      const line = element("p")
+      const more = element("button", { type: "button" }, "Count up")
+      let current = props
+      const show = (next: ProjectViewProps) => {
+        current = next
+        line.textContent = `Probe view of ${next.projectSlug}, count ${next.search.get("count") ?? "0"}`
+      }
+      more.addEventListener("click", () => {
+        const count = Number(current.search.get("count") ?? "0") + 1
+        current.setSearch(new URLSearchParams({ count: String(count) }), { replace: true })
+      })
+      const box = element("div", { className: "x:flex x:flex-col x:gap-3 x:p-4" }, line, more)
+      box.dataset.testid = "probe-view"
+      show(props)
+      root.append(box)
+      return { update: show, unmount: () => box.remove() }
+    }) satisfies Slot<ProjectViewProps>,
   },
   slashCommands: { "insert-note": () => "```probe.note\nhello from the probe\n```\n" },
   badges: {

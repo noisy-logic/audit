@@ -1,5 +1,49 @@
 import { describe, expect, test } from "bun:test"
-import { buildRrule, defaultRecurrence, retargetRecurrence } from "../../src/web/dates.ts"
+import {
+  buildRrule,
+  defaultRecurrence,
+  fromWall,
+  parseRecurrence,
+  retargetRecurrence,
+  toWall,
+} from "../../src/web/dates.ts"
+
+describe("wall clocks in a time zone", () => {
+  test("a wall time becomes the instant of that zone and reads back the same", () => {
+    const at = fromWall("2026-07-01", "09:30", "America/Sao_Paulo")
+    expect(at?.toISOString()).toBe("2026-07-01T12:30:00.000Z")
+    expect(toWall(at!, "America/Sao_Paulo")).toEqual({ date: "2026-07-01", time: "09:30" })
+    expect(toWall(at!, "Asia/Tokyo")).toEqual({ date: "2026-07-01", time: "21:30" })
+  })
+
+  test("a time the clocks skip moves on by the gap; one they pass twice is the earlier", () => {
+    // New York skips 02:00–03:00 on 2026-03-08 and passes 01:00–02:00 twice on 2026-11-01.
+    expect(fromWall("2026-03-08", "02:30", "America/New_York")?.toISOString()).toBe(
+      "2026-03-08T07:30:00.000Z",
+    )
+    expect(fromWall("2026-11-01", "01:30", "America/New_York")?.toISOString()).toBe(
+      "2026-11-01T05:30:00.000Z",
+    )
+  })
+
+  test("a date, a time or a zone that does not exist gives nothing", () => {
+    expect(fromWall("2026-02-30", "09:00", "UTC")).toBeUndefined()
+    expect(fromWall("2026-02-03", "24:10", "UTC")).toBeUndefined()
+    expect(fromWall("2026-02-03", "09:00", "Mars/Olympus")).toBeUndefined()
+  })
+
+  test("an UNTIL in UTC is read as the day it is in the event's zone, and written back", () => {
+    const rule = parseRecurrence(
+      "FREQ=DAILY;UNTIL=20260702T025959Z",
+      "America/Sao_Paulo",
+      "2026-06-01",
+    )
+    expect(rule.until).toBe("2026-07-01")
+    expect(buildRrule(rule, "America/Sao_Paulo", "2026-06-01")).toBe(
+      "FREQ=DAILY;UNTIL=20260702T025959Z",
+    )
+  })
+})
 
 describe("the repeat rule of a new event", () => {
   test("a weekly series starts on the event's own day after the start date changes", () => {

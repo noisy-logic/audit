@@ -3,8 +3,10 @@
  * shows. Loading draws a quiet placeholder; a component that failed to load, or whose slot threw,
  * says so with "Try again", inside the place only; one turned off says so where `offText` is
  * given (an open page) and leaves nothing otherwise; one not available for the person draws
- * nothing. The slot mounts under this place's owner, so a Solid component gets the app's query
- * client, router and kit words through its contexts.
+ * nothing. Code that could not be downloaded offline (never opened before, or no service worker)
+ * says it opens once back online, and does when the connection returns. The slot mounts under this
+ * place's owner, so a Solid component gets the app's query client, router and kit words through
+ * its contexts.
  */
 import type { SlotSource } from "@audit/component-sdk/web"
 import { ErrorState } from "@audit/kit/empty"
@@ -27,8 +29,39 @@ import {
   Suspense,
   Switch,
 } from "solid-js"
-import { fromStore } from "../lib/reactive.ts"
+import { fromStore, useOnline } from "../lib/reactive.ts"
 import { componentHost } from "./runtime.ts"
+
+/**
+ * What a place says when its code did not load: offline, that it opens once back online, and it
+ * loads again by itself then (`retry`); otherwise the error, with "Try again".
+ */
+const LoadFailed = (props: {
+  readonly name: string
+  readonly error: string | undefined
+  readonly size: "sm" | "lg" | undefined
+  readonly retry: () => void
+}) => {
+  const online = useOnline()
+  // Offline when it failed: the browser never had the file. Kept, so the message does not turn
+  // into an error for the moment the connection is back and the retry runs.
+  const offline = !online()
+  createEffect(on(online, (now) => now && offline && props.retry(), { defer: true }))
+  return (
+    <ErrorState
+      size={props.size === "sm" ? "sm" : "base"}
+      title={
+        offline
+          ? props.size === "sm"
+            ? t`Not available offline.`
+            : t`This page is not available offline.`
+          : t`${props.name} could not load`
+      }
+      description={offline ? t`It opens once you are back online.` : props.error}
+      onRetry={offline ? undefined : props.retry}
+    />
+  )
+}
 
 /** A component's state as a signal. */
 export const useComponentState = (componentId: () => string) => {
@@ -137,11 +170,11 @@ const Mount = <P,>(props: {
         </Match>
         <Match when={status().status === "failed" && status()} keyed>
           {(failed) => (
-            <ErrorState
-              size={props.size === "sm" ? "sm" : "base"}
-              title={t`${props.state.component.name} could not load`}
-              description={failed.status === "failed" ? failed.error : undefined}
-              onRetry={() => setAttempt((count) => count + 1)}
+            <LoadFailed
+              name={props.state.component.name}
+              error={failed.status === "failed" ? failed.error : undefined}
+              size={props.size}
+              retry={() => setAttempt((count) => count + 1)}
             />
           )}
         </Match>
@@ -168,11 +201,11 @@ export const ComponentSlot = <P,>(props: ComponentSlotProps<P>) => {
       </Match>
       <Match when={current().state.status === "failed" && current().state} keyed>
         {(failed) => (
-          <ErrorState
-            size={props.size === "sm" ? "sm" : "base"}
-            title={t`${nameOf(failed, props.componentId)} could not load`}
-            description={failed.status === "failed" ? failed.error : undefined}
-            onRetry={() => componentHost.retry(props.componentId)}
+          <LoadFailed
+            name={nameOf(failed, props.componentId)}
+            error={failed.status === "failed" ? failed.error : undefined}
+            size={props.size}
+            retry={() => componentHost.retry(props.componentId)}
           />
         )}
       </Match>

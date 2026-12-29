@@ -5,16 +5,16 @@
  * and doc blocks for the editor and the read-only text (`createComponentBlockHost`). Each draws nothing while no component
  * fills it, so a screen never names a component.
  */
-import type { EmbedProps, LinkCardProps } from "@audit/component-sdk/web"
+import type { EmbedProps, LinkCardProps, ProjectViewProps } from "@audit/component-sdk/web"
 import {
   parseBlockLanguage,
   type ComponentBlockHost,
   type DocBlockMount,
 } from "@audit/web-core/editor/component-host"
-import { localized } from "@audit/web-core/extensions/text"
+import { componentHref, localized } from "@audit/web-core/extensions/text"
 import { mountSlot, type SlotHandle } from "@audit/web-core/extensions/slots"
 import { i18n } from "@audit/web-core/i18n"
-import { createMemo, For, getOwner } from "solid-js"
+import { createMemo, For, getOwner, type JSX } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
 import { ComponentSlot, createSlotOwner } from "./component-slot.tsx"
 import { componentHost } from "./runtime.ts"
@@ -28,37 +28,71 @@ const useReady = () => {
   )
 }
 
-/** The sections components add beside a task or a doc, or on home, each under its title. */
+/** How a screen frames one section: its title, the component's page, and the slot. */
+export type SectionFrame = (section: {
+  readonly title: string
+  /** The component's first page, which has the rest. */
+  readonly more: { readonly href: string; readonly label: string } | undefined
+  readonly children: JSX.Element
+}) => JSX.Element
+
+/**
+ * The sections components add beside a task or a doc, or on home, each under its title; `frame`
+ * draws them as the screen's own sections.
+ */
 export const ComponentSections = (props: {
   readonly on: "task" | "doc" | "home"
   readonly id: string
   readonly projectId: string | null
+  readonly frame?: SectionFrame
 }) => {
   const ready = useReady()
   const sections = () =>
     ready().flatMap((state) =>
       (state.component.contributes.sections ?? [])
         .filter((section) => section.on === props.on)
-        .map((section) => ({ componentId: state.component.id, section })),
+        .map((section) => ({
+          componentId: state.component.id,
+          navigation: state.component.contributes.navigation ?? [],
+          section,
+        })),
     )
   return (
     <For each={sections()}>
-      {(entry) => (
-        <section
-          aria-label={localized(entry.section.title, i18n.locale)}
-          class="flex flex-col gap-2"
-        >
-          <h2 class="text-sm font-medium text-fg-subtle">
-            {localized(entry.section.title, i18n.locale)}
-          </h2>
+      {(entry) => {
+        const title = () => localized(entry.section.title, i18n.locale)
+        const slot = (
           <ComponentSlot
             componentId={entry.componentId}
             size="sm"
             pick={(state) => state.web.sections?.[entry.section.id]}
             props={{ on: props.on, id: props.id, projectId: props.projectId }}
           />
-        </section>
-      )}
+        )
+        const frame = props.frame
+        if (frame === undefined)
+          return (
+            <section aria-label={title()} class="flex flex-col gap-2">
+              <h2 class="text-sm font-medium text-fg-subtle">{title()}</h2>
+              {slot}
+            </section>
+          )
+        const page = entry.navigation[0]
+        return frame({
+          get title() {
+            return title()
+          },
+          get more() {
+            return page === undefined
+              ? undefined
+              : {
+                  href: componentHref(entry.componentId, page.page),
+                  label: localized(page.label, i18n.locale),
+                }
+          },
+          children: slot,
+        })
+      }}
     </For>
   )
 }
@@ -118,13 +152,24 @@ export const ComponentProjectView = (props: {
   readonly view: string
   readonly projectId: string
   readonly projectSlug: string
+  readonly search: string
+  readonly setSearch: ProjectViewProps["setSearch"]
 }) => (
-  <ComponentSlot
-    componentId={props.componentId}
-    size="lg"
-    pick={(state) => state.web.projectViews?.[props.view]}
-    props={{ projectId: props.projectId, projectSlug: props.projectSlug }}
-  />
+  // The view fills the content area, as a board does; on a short window the page scrolls instead.
+  <div class="flex min-h-0 flex-1 flex-col short:flex-none">
+    <ComponentSlot
+      componentId={props.componentId}
+      size="lg"
+      pick={(state) => state.web.projectViews?.[props.view]}
+      props={{
+        projectId: props.projectId,
+        projectSlug: props.projectSlug,
+        search: new URLSearchParams(props.search),
+        setSearch: props.setSearch,
+      }}
+      class="flex min-h-0 flex-1 flex-col"
+    />
+  </div>
 )
 
 /**

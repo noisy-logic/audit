@@ -56,6 +56,19 @@ const lookup = <K extends string>(
   locale: string,
 ) => catalogs[locale] ?? catalogs[locale.split("-")[0] ?? locale] ?? catalogs.en
 
+/** The text of every `text` node in a rich text value, in order. */
+const plainText = (value: unknown): string => {
+  if (typeof value !== "object" || value === null) return ""
+  const node = value as { readonly text?: unknown; readonly content?: ReadonlyArray<unknown> }
+  if (typeof node.text === "string") return node.text
+  return (node.content ?? []).map(plainText).join("")
+}
+
+const richDocOf = (text: string) =>
+  text === ""
+    ? null
+    : { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] }
+
 /** A context like the app's, held in memory. */
 export const createTestContext = (options: TestContextOptions = {}): TestContext => {
   const componentId = options.componentId ?? "test"
@@ -139,6 +152,35 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
     itemHref,
     withProof: (_action, request) => request({ "reauth-proof": "test-proof" }),
     availability,
+    richText: {
+      // A plain text area and a paragraph stand in for the app's editor: the text's first
+      // paragraph, as `{ type: "doc" }` JSON in and out.
+      edit: (element, props) => {
+        const area = document.createElement("textarea")
+        area.setAttribute("aria-label", props.label)
+        let onChange = props.onChange
+        const show = (value: unknown) => (area.value = plainText(value))
+        show(props.value)
+        area.addEventListener("input", () => onChange(richDocOf(area.value)))
+        element.append(area)
+        return {
+          update: (next) => {
+            onChange = next.onChange
+            show(next.value)
+          },
+          unmount: () => area.remove(),
+        }
+      },
+      view: (element, props) => {
+        const text = document.createElement("p")
+        text.textContent = plainText(props.value)
+        element.append(text)
+        return {
+          update: (next) => (text.textContent = plainText(next.value)),
+          unmount: () => text.remove(),
+        }
+      },
+    },
   }
   return {
     context,

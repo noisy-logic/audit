@@ -5,6 +5,8 @@
  * Escape closes only the top one and focus goes back where it was; its writes are covered by
  * "Leave site?"; and the kit's dialog inside it reads the words the app provides.
  */
+import { dependencies } from "../package.json"
+import { richTextHost } from "../src/components/rich-text-host.tsx"
 import "../../../packages/web-core/test/dom.ts"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { RUNTIME_KEY, type ComponentRuntime } from "@audit/component-sdk/shared"
@@ -64,7 +66,10 @@ beforeAll(async () => {
   const loaders: Readonly<Record<string, () => Promise<object>>> = sharedModules
   const runtime: ComponentRuntime = {
     load: (spec) => loaders[spec]?.() as Promise<Readonly<Record<string, unknown>>> | undefined,
-    versions: { "solid-js": "1.9.21" },
+    versions: {
+      "solid-js": dependencies["solid-js"],
+      "@tanstack/query-core": dependencies["@tanstack/query-core"],
+    },
   }
   Object.defineProperty(globalThis, RUNTIME_KEY, { value: runtime, configurable: true })
   dir = await mkdtemp(join(tmpdir(), "audit-component-sharing-"))
@@ -115,6 +120,7 @@ const context = (): WebContext =>
     user: () => ({ id: "u1", name: "Olivia", role: "owner" }),
     navigate: () => {},
     confirm: () => Promise.resolve(true),
+    richText: richTextHost(() => null),
   })
 
 /** The component's page, mounted as a place of the app mounts it: under the place's owner. */

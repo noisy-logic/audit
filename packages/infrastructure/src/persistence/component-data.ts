@@ -11,12 +11,13 @@ import {
 import { componentDelegations } from "@audit/db/schema"
 import { type ComponentId, componentSchemaName } from "@audit/domain/components/manifest"
 import type { EntityId, ProjectId, UserId } from "@audit/domain/ids"
+import type { ResourceRole } from "@audit/domain/roles"
 import { desc, eq, type SQL, sql } from "drizzle-orm"
 import { PgDialect } from "drizzle-orm/pg-core"
 import { Effect, Layer } from "effect"
 import { SqlClient } from "effect/sql"
 import { Db } from "../database.ts"
-import { visibleTo } from "./access.ts"
+import { rolesOnEntities, visibleTo } from "./access.ts"
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** A column a component names: an identifier, optionally qualified. */
@@ -276,6 +277,19 @@ export const ComponentDataLive = Layer.effect(
               select r.id from unnest(${sql.param([...ids])}::uuid[]) as r(id)
               where ${visibleTo(userId, sql`r.id`)}`).pipe(
               Effect.map((found) => found.map((row) => row.id as EntityId)),
+            ),
+      rolesOn: (userId, ids) =>
+        ids.length === 0
+          ? Effect.succeed([])
+          : planned<{ id: string; role: ResourceRole }>(
+              sql`
+              select r.entity_id as id, r.role from (${rolesOnEntities([userId], ids)}) r
+              join entities e on e.id = r.entity_id and e.deleted_at is null`,
+              ids.length,
+            ).pipe(
+              Effect.map((found) =>
+                found.map((row) => ({ id: row.id as EntityId, role: row.role })),
+              ),
             ),
       readers: (itemId) =>
         rows<{ id: string }>(sql`

@@ -153,6 +153,36 @@ export const calendarRoutes = (host: ServerHost, calendar: CalendarService, feed
     return json(await calendar.occurrences(user.id, from, to))
   })
 
+  route("GET", "/events/:eventId", async ({ params, user }) =>
+    json(await calendar.eventOccurrence(user.id, idParam(params, "eventId"))),
+  )
+
+  // The events scheduled for a task or a doc, for its section.
+  route("GET", "/linked/:itemId", async ({ params, user }) =>
+    json(await calendar.linkedEvents(user.id, idParam(params, "itemId"))),
+  )
+
+  // Members and teams an event may invite, as the person may see them.
+  route("GET", "/invitable", async ({ query, user }) => {
+    const q = (query.get("q") ?? "").trim().slice(0, 100)
+    const [members, teams] = await Promise.all([
+      host.people.search(user.id, q, 50),
+      host.people.teams(user.id),
+    ])
+    const text = q.toLowerCase()
+    return json([
+      ...members.map((member) => ({
+        type: "user",
+        id: member.id,
+        name: member.name,
+        projectId: null,
+      })),
+      ...teams
+        .filter((team) => team.name.toLowerCase().includes(text))
+        .map((team) => ({ type: "team", id: team.id, name: team.name, projectId: team.projectId })),
+    ])
+  })
+
   route("PATCH", "/events/:eventId", async ({ request, params, person }) => {
     const input = await readJson(request, EVENT_PATCH)
     await calendar.updateEvent(person, idParam(params, "eventId"), input)

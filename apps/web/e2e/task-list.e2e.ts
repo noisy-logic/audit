@@ -213,8 +213,11 @@ test("hundreds of tasks: only the rows in view are drawn, and the rest load on s
   await expect(row(page, where, "Row 000")).toBeVisible()
   expect(await page.locator("[data-task-id]").count()).toBeLessThan(80)
   const scroller = table(page, where).getByRole("rowgroup").nth(1)
-  for (let step = 0; step < 20; step += 1) await scroller.evaluate((node) => node.scrollBy(0, 4000))
-  await expect(row(page, where, "Row 299")).toBeVisible()
+  // To the end again and again: each page makes the list longer when it arrives.
+  await expect(async () => {
+    await scroller.evaluate((node) => node.scrollBy(0, 4000))
+    await expect(row(page, where, "Row 299")).toBeVisible({ timeout: 250 })
+  }).toPass({ timeout: 15_000 })
 })
 
 test("at phone width the list fits; the project switcher keeps the list", async ({ page }) => {

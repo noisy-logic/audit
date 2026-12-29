@@ -73,6 +73,13 @@ export interface ComponentUser {
   readonly locale: string
 }
 
+/** A team as `host.people.teams` lists it: workspace-wide (`projectId` null) or a project's. */
+export interface ComponentTeam {
+  readonly id: string
+  readonly name: string
+  readonly projectId: string | null
+}
+
 /** A member found by `people.search`, as the viewer may see them. */
 export interface ComponentUserMatch extends Omit<ComponentUser, "email"> {
   /** `null` unless the viewer may see it in the app: admins and the owner, or their own. */
@@ -111,6 +118,15 @@ export interface ComponentPeople {
   /** Whether the person may do `action` (such as `doc.read`) on an item. */
   readonly can: (userId: string, action: string, itemId: string) => Promise<boolean>
   /**
+   * The ids among `itemIds` (at most 1,000) the person may do `action` on: `can` for a list, in one
+   * query instead of one for each item.
+   */
+  readonly allowed: (
+    userId: string,
+    action: string,
+    itemIds: ReadonlyArray<string>,
+  ) => Promise<ReadonlyArray<string>>
+  /**
    * Whether an active member holds one of the component's own permissions, by its declared name
    * (`book` for `rooms:book`), or one of core's workspace permissions by its name (`teams.manage`):
    * from their built-in role's defaults or a role assigned to them or their team. With
@@ -124,6 +140,11 @@ export interface ComponentPeople {
   readonly team: (
     teamId: string,
   ) => Promise<{ readonly id: string; readonly projectId: string | null } | null>
+  /**
+   * The teams `viewerId` may see, as the app lists them to that person: every workspace team, and
+   * the own teams of projects they may see. By name; none for an unknown or deactivated viewer.
+   */
+  readonly teams: (viewerId: string) => Promise<ReadonlyArray<ComponentTeam>>
   /**
    * Adds sections of its own (`{ events: [...] }`) to a person's export of their data, while it
    * runs; what it returns must be JSON and only what that person may see. Its declared

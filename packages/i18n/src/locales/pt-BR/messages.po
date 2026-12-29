@@ -305,8 +305,7 @@ msgstr "{0} não consegue listar suas pessoas, então só se sabe se as outras c
 #~ msgid "{0} comments"
 #~ msgstr "{0} comentários"
 
-#. placeholder {0}: nameOf(failed, props.componentId)
-#. placeholder {0}: props.state.component.name
+#. placeholder {0}: props.name
 #: ../../apps/web/src/components/component-slot.tsx
 msgid "{0} could not load"
 msgstr "{0} não pôde carregar"
@@ -2422,6 +2421,7 @@ msgstr "Identidade visual salva"
 
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/components/component-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
@@ -6258,6 +6258,7 @@ msgstr "Ela vai para a lixeira com tudo o que contém. Desfazer traz tudo de vol
 msgid "It no longer signs you in. Sign-ins with your password still work."
 msgstr "Não serve mais para você entrar. O login com sua senha continua funcionando."
 
+#: ../../apps/web/src/components/component-slot.tsx
 #: ../web-core/src/app-update.ts
 msgid "It opens once you are back online."
 msgstr "Ela abre quando você voltar a ficar online."
@@ -8452,6 +8453,10 @@ msgstr "Não é uma data, então continua {saved}. Digite uma data como {example
 msgid "Not assigned: that person cannot see this task. Share its project or board with them first."
 msgstr "N�o atribu�do: essa pessoa n�o pode ver esta tarefa. Compartilhe antes o projeto ou o quadro com ela."
 
+#: ../../apps/web/src/components/component-slot.tsx
+msgid "Not available offline."
+msgstr "Indisponível offline."
+
 #: ../../apps/web/src/admin/email-page.tsx
 #: ../../apps/web/src/admin/overview-page.tsx
 msgid "Not configured"
@@ -9503,6 +9508,7 @@ msgstr "Fixar"
 #~ msgstr "Fixar na barra lateral"
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Pin to the sidebar"
@@ -9724,6 +9730,7 @@ msgstr "Visualizações do projeto"
 
 #: ../../apps/web/src/admin/projects-page.tsx
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/home/home-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/search/search-labels.ts
@@ -12054,6 +12061,7 @@ msgstr "Trocar {label}"
 #~ msgstr "Trocar idioma"
 
 #: ../../apps/web/src/board/board-page.tsx
+#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Switch project"
 msgstr "Trocar de projeto"
@@ -13118,6 +13126,8 @@ msgstr "Não foi possível carregar esta página"
 msgid "This page has not been opened on this device yet. It opens once you are back online."
 msgstr "Esta página ainda não foi aberta neste dispositivo. Ela abre quando você voltar a ficar online."
 
+#: ../../apps/web/src/components/component-slot.tsx
+#: ../../apps/web/src/shell/route-states.tsx
 #: ../web-core/src/app-update.ts
 msgid "This page is not available offline."
 msgstr "Esta página não está disponível offline."

@@ -10,6 +10,7 @@ import * as solidJsWeb from "solid-js/web"
 import { RUNTIME_KEY, type ComponentRuntime } from "../../src/shared.ts"
 import { createTestContext } from "../../src/testing-web.ts"
 import type { Slot } from "../../src/web.ts"
+import { dependencies } from "../../package.json"
 
 // The app's copies, as `apps/web` publishes them; web-core's language is not used here.
 const modules: Readonly<Record<string, object>> = {
@@ -41,7 +42,11 @@ const loaded: Array<Slot<{ shared: () => number; label: string }>> = []
 beforeAll(async () => {
   const runtime: ComponentRuntime = {
     load: (spec) => (spec in modules ? Promise.resolve(modules[spec] as never) : undefined),
-    versions: { "solid-js": "1.9.21" },
+    // The versions a bundle checks, as the app gives them.
+    versions: {
+      "solid-js": dependencies["solid-js"],
+      "@tanstack/query-core": dependencies["@tanstack/query-core"],
+    },
   }
   Object.defineProperty(globalThis, RUNTIME_KEY, { value: runtime, configurable: true })
   dir = await mkdtemp(join(tmpdir(), "audit-shared-solid-"))
@@ -85,14 +90,14 @@ test("two components built apart share the app's Solid and follow its signals an
 test("a bundle built for another minor of Solid refuses to load, saying why", async () => {
   const runtime = (globalThis as unknown as Record<string, ComponentRuntime>)[RUNTIME_KEY]!
   Object.defineProperty(globalThis, RUNTIME_KEY, {
-    value: { ...runtime, versions: { "solid-js": "1.8.0" } },
+    value: { ...runtime, versions: { ...runtime.versions, "solid-js": "1.8.0" } },
     configurable: true,
   })
   try {
     // Another URL: a module is evaluated once per URL.
     await writeFile(join(dir, "three.js"), await Bun.file(join(dir, "one.js")).bytes())
     await expect(import(join(dir, "three.js"))).rejects.toThrow(
-      /built for solid-js 1\.9\.21 and this app runs 1\.8\.0/,
+      new RegExp(`built for solid-js ${dependencies["solid-js"]} and this app runs 1\\.8\\.0`),
     )
   } finally {
     Object.defineProperty(globalThis, RUNTIME_KEY, { value: runtime, configurable: true })

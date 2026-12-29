@@ -205,7 +205,10 @@ const webPlugin = (versions: Readonly<Record<string, string>>): BunPlugin => ({
       return spec.startsWith("@audit/web-core/") ? { path: appModuleSource(spec) } : undefined
     }
     build.onResolve(
-      { filter: /^(?:solid-js|@audit\/(?:kit|web-core)|@kobalte|@tanstack\/solid-router)(?:\/|$)/ },
+      {
+        filter:
+          /^(?:solid-js|@audit\/(?:kit|web-core)|@kobalte|@tanstack\/(?:solid-router|query-core))(?:\/|$)/,
+      },
       (args) => decide(args.path, args.importer),
     )
     // A bundled web-core helper's own imports (`./i18n.ts`) are judged as the same import by name.

@@ -169,12 +169,13 @@ export const featureOf = (
     ...(command.keywords === undefined ? {} : { keywords: command.keywords }),
     run: run(() => web.commands?.[command.id]?.(context)),
   }))
-  const navigation: ReadonlyArray<FeatureNavEntry> = (contributes.navigation ?? []).map((entry) => {
+  const pages: ReadonlyArray<FeatureNavEntry> = (contributes.navigation ?? []).map((entry) => {
     const badge =
       entry.badge === true ? guarded(id, () => web.badges?.[entry.page]?.(context)) : undefined
     return {
       id: `component:${id}:${entry.page}`,
-      group: "components",
+      group: entry.group ?? "components",
+      ...(entry.after === undefined ? {} : { after: entry.after }),
       label: text(entry.label),
       icon: entry.icon,
       path: componentHref(id, entry.page),
@@ -190,6 +191,17 @@ export const featureOf = (
           }),
     }
   })
+  // Its views of a project are listed with the project's own, before Settings.
+  const views: ReadonlyArray<FeatureNavEntry> = (contributes.projectViews ?? []).map((view) => ({
+    id: `component:${id}:view:${view.id}`,
+    group: "project",
+    after: "project-docs",
+    label: text(view.title),
+    icon: view.icon,
+    path: `/p/$slug/x/${id}/${view.id}`,
+    places: ["sidebar", "palette"],
+  }))
+  const navigation = [...pages, ...views]
   const items: Record<string, ItemRoute> = {}
   for (const type of contributes.itemTypes ?? []) {
     const page = type.page

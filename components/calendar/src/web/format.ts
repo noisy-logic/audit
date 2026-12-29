@@ -1,0 +1,83 @@
+/**
+ * Dates and times as the reader reads them: in their language and their time zone. Formatters are
+ * kept per locale and zone, so a crowded week formats hundreds of times without making new ones.
+ */
+import { addDays, addMonths } from "./dates.ts"
+
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+const formatter = (locale: string, options: Intl.DateTimeFormatOptions) => {
+  const key = `${locale}|${JSON.stringify(options)}`
+  let found = formatters.get(key)
+  if (found === undefined) {
+    found = new Intl.DateTimeFormat(locale, options)
+    formatters.set(key, found)
+  }
+  return found
+}
+
+/** An hour of the time grid's gutter: `9 AM` in English, `09` in Portuguese. */
+export const formatHour = (hour: number, locale: string): string =>
+  formatter(locale, { hour: "numeric", timeZone: "UTC" }).format(Date.UTC(2000, 0, 1, hour))
+
+/** `9:00 AM` in English, `09:00` in Portuguese. */
+export const formatTime = (instant: Date, locale: string, timeZone: string): string =>
+  formatter(locale, { hour: "numeric", minute: "2-digit", timeZone }).format(instant)
+
+/** A wall-clock `HH:MM` as the reader writes times. */
+export const formatWallTime = (time: string, locale: string): string =>
+  formatter(locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(
+    new Date(`1970-01-01T${time}:00Z`),
+  )
+
+const dateOf = (date: string) => new Date(`${date}T12:00:00Z`)
+
+/** A local date (`YYYY-MM-DD`) in words, such as `Tuesday, December 15, 2026`. */
+export const formatDay = (
+  date: string,
+  locale: string,
+  style: "full" | "medium" | "weekday" | "short" | "number" = "full",
+): string => {
+  const options: Intl.DateTimeFormatOptions =
+    style === "full"
+      ? { weekday: "long", month: "long", day: "numeric", year: "numeric" }
+      : style === "medium"
+        ? { month: "short", day: "numeric", year: "numeric" }
+        : style === "weekday"
+          ? { weekday: "short" }
+          : style === "short"
+            ? { weekday: "short", month: "short", day: "numeric" }
+            : { day: "numeric" }
+  return formatter(locale, { ...options, timeZone: "UTC" }).format(dateOf(date))
+}
+
+/** The title of what a view shows: a month, a week's range, a day. */
+export const formatRange = (first: string, last: string, locale: string): string => {
+  if (first === last) return formatDay(first, locale, "full")
+  if (first.endsWith("-01") && last === addDays(addMonths(first, 1), -1)) {
+    return formatter(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(
+      dateOf(first),
+    )
+  }
+  return formatter(locale, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).formatRange(dateOf(first), dateOf(last))
+}
+
+/** `30 min`, `2 h`, `1 d`: how long before an event a reminder rings. */
+export const formatLead = (minutes: number, locale: string): string => {
+  const unit =
+    minutes % 1440 === 0 && minutes > 0
+      ? { value: minutes / 1440, unit: "day" as const }
+      : minutes % 60 === 0 && minutes > 0
+        ? { value: minutes / 60, unit: "hour" as const }
+        : { value: minutes, unit: "minute" as const }
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: unit.unit,
+    unitDisplay: "long",
+  }).format(unit.value)
+}

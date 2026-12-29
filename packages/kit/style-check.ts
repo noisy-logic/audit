@@ -288,6 +288,13 @@ export const checkRepository = async () => {
       // End-to-end specs hold mail fixtures and read computed colours back: data, not interface.
       // The web manifest names the installed app's window colour, which browsers take as a literal.
       if (file.startsWith("apps/web/e2e/") || file === "apps/web/vite.config.ts") continue
+      // A component's server and tests keep colours as data (a calendar's own colour): only its
+      // browser half is interface.
+      if (
+        directory.startsWith("components/") &&
+        !/^src\/(?:web\/|web\.tsx?$|style\.css$)/.test(path)
+      )
+        continue
       const text = await Bun.file(join(ROOT, file)).text()
       problems.push(...(file.endsWith(".css") ? checkCss(file, text) : checkScript(file, text)))
     }

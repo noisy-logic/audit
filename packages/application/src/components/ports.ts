@@ -497,6 +497,11 @@ export interface ComponentDataShape {
     userId: UserId,
     ids: ReadonlyArray<EntityId>,
   ) => Effect.Effect<ReadonlyArray<EntityId>>
+  /** The person's role on each of `ids`; live items only, none where they have no role. */
+  readonly rolesOn: (
+    userId: UserId,
+    ids: ReadonlyArray<EntityId>,
+  ) => Effect.Effect<ReadonlyArray<{ readonly id: EntityId; readonly role: ResourceRole }>>
   /** Every active person who may read the item. */
   readonly readers: (itemId: EntityId) => Effect.Effect<ReadonlyArray<UserId>>
   /** A project's first public live channel, whoever may read it. */

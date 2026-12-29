@@ -88,7 +88,9 @@ answers as core asks it.
 - In a route, `person` acts for the signed-in person, until the route's `signal` fires. Keeping it
   for later does not work: a later call through it is refused.
 - `host.people.get(userId)`, `host.people.search(viewerId, text, limit)` and
-  `host.people.can(userId, action, itemId)` read members and their rights on an item.
+  `host.people.can(userId, action, itemId)` read members and their rights on an item. For a list ask
+  once, `host.people.allowed(userId, action, itemIds)` gives the ids (of at most 1,000) the person
+  may do it on, and load projects with `host.projects.list(userId)`.
   `host.people.holds(userId, permission, projectId?)` checks one of the component's own
   permissions (`book` for `rooms:book`).
 - Away from a request (a job), the person must have agreed first. `host.delegations.grant(person,
@@ -195,7 +197,8 @@ that existed before it was installed, so the handler must be idempotent.
 - `host.tasks.due(userId, { from, to, projectId? })` lists the tasks a person sees that are due
   in the window (at most a year), for a calendar.
 - `host.people.team(teamId)` answers a live team's scope (`projectId`, `null` for a workspace
-  team). `host.people.holds` also takes core's workspace permissions by name (`teams.manage`).
+  team). `host.people.teams(viewerId)` lists the teams that person may see, as the app lists
+  them (`{ id, name, projectId }`, by name): what an invitation picker offers. `host.people.holds` also takes core's workspace permissions by name (`teams.manage`).
 - `host.people.exports(fn)` adds sections of its own to a person's export of their data while it
   runs; `fn(userId)` answers JSON, only what that person may see.
 - A bundled component that takes over a built-in feature keeps its bare names:

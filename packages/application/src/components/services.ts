@@ -30,6 +30,7 @@ import {
 } from "@audit/domain/ids"
 import { policyRequiresTwoFactor } from "@audit/domain/identity/schema"
 import { parseTaskRef } from "@audit/domain/projects/refs"
+import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { isPrivileged } from "@audit/domain/permissions"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
@@ -50,6 +51,7 @@ import { linkUnlinkedMention, unlinkedMentions } from "../docs/unlinked.ts"
 import { IdentityReads } from "../identity/ports.ts"
 import { ProjectStore } from "../projects/ports.ts"
 import { boardFor, sidebarProjects } from "../projects/queries.ts"
+import { projectSummaries } from "../projects/read.ts"
 import { projectAt } from "../projects/slugs.ts"
 import { maskRichText, maskRichTexts } from "../references.ts"
 import { markdownDoc, storedRichDoc } from "../rich-text.ts"
@@ -747,9 +749,8 @@ export const recentMessagesFor = (userId: string, channelId: string, limit: numb
 
 // --- Projects, files, references, tags -------------------------------------------------------
 
-export const listProjectsFor = Effect.gen(function* () {
-  const projects = yield* sidebarProjects()
-  return projects
+const toComponentProjects = (projects: ReadonlyArray<ProjectSummary>) =>
+  projects
     .filter((project) => !project.metadataOnly)
     .map((project) => ({
       id: project.id as string,
@@ -758,10 +759,17 @@ export const listProjectsFor = Effect.gen(function* () {
       archived: project.status === "archived",
       defaultBoardId: project.defaultBoardId as string | null,
     }))
-})
 
+export const listProjectsFor = Effect.map(sidebarProjects(), toComponentProjects)
+
+/** One project as `listProjectsFor` gives it; `null` where the person may not see it. */
 export const getProjectFor = (projectId: string) =>
-  Effect.map(listProjectsFor, (projects) => projects.find((p) => p.id === projectId) ?? null)
+  Effect.gen(function* () {
+    if (!Schema.is(ProjectId)(projectId)) return null
+    const authz = yield* Authz
+    if (!(yield* authz.can("project.read", projectId as string as EntityId))) return null
+    return toComponentProjects(yield* projectSummaries([projectId]))[0] ?? null
+  })
 
 /**
  * A project's channel: its first public channel, while the person may read the project and that

@@ -26,6 +26,9 @@
     "../../docs/components/example/src/web",
     "../../docs/components/example/src/web.tsx",
     "../../docs/components/example/test/web",
+    "../../components/calendar/src/web",
+    "../../components/calendar/src/web.tsx",
+    "../../components/calendar/test/web",
     "../../components/mail/test/support/hoodiecrow.d.ts"
   ],
   // Server code without the DOM: checked with the root tsconfig.

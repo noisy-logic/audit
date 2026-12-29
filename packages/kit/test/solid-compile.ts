@@ -23,12 +23,13 @@ const MACRO_STAND_IN = join(import.meta.dir, "../../web-core/test/lingui-macro.t
 const WEB = join(import.meta.dir, "../../../apps/web")
 const SDK_TESTS = join(import.meta.dir, "../../component-sdk/test")
 const EXAMPLE = join(import.meta.dir, "../../../docs/components/example")
+const COMPONENTS = join(import.meta.dir, "../../../components")
 /**
- * Sources compiled by Solid: the kit and its gallery, the web app, the SDK's browser tests and the
- * example component, tests included.
+ * Sources compiled by Solid: the kit and its gallery, the web app, the SDK's browser tests, the
+ * example component and the components of this repository, tests included.
  */
 export const isSolidSource = (path: string) =>
-  [KIT, WEB, SDK_TESTS, EXAMPLE].some((root) => path.startsWith(root + "/")) &&
+  [KIT, WEB, SDK_TESTS, EXAMPLE, COMPONENTS].some((root) => path.startsWith(root + "/")) &&
   path.endsWith(".tsx")
 
 export const compileSolid = async (source: string, path: string) => {
@@ -59,7 +60,7 @@ plugin({
     build.onLoad(
       {
         filter:
-          /\/(packages\/kit|apps\/web|packages\/component-sdk\/test|docs\/components\/example)\/.*(?<!\.test)\.tsx$/,
+          /\/(packages\/kit|apps\/web|packages\/component-sdk\/test|docs\/components\/example|components\/[\w-]+\/(?:src|test))\/.*(?<!\.test)\.tsx$/,
       },
       async ({ path }) => ({
         contents: await compileSolid(await Bun.file(path).text(), path),

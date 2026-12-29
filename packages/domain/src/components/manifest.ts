@@ -241,6 +241,12 @@ export const ComponentContributions = Schema.Struct({
         icon: Text(64),
         /** Its web module counts something beside it (`badges`). */
         badge: Schema.optionalKey(Schema.Boolean),
+        /** The workspace's group it is listed in; `components` without one. */
+        group: Schema.optionalKey(
+          Schema.Literals(["primary", "workspace", "knowledge", "components"]),
+        ),
+        /** Listed right after this entry of its group (`docs`); at the group's end without one. */
+        after: Schema.optionalKey(Text(64)),
       }),
     ).check(Schema.isMaxLength(20)),
   ),
@@ -249,6 +255,7 @@ export const ComponentContributions = Schema.Struct({
       Schema.Struct({
         path: PagePath,
         title: LocalizedText,
+        /** `full`: the page fills the content area and draws its own header. */
         layout: Schema.optionalKey(Schema.Literals(["page", "full"])),
       }),
     ).check(Schema.isMaxLength(100)),

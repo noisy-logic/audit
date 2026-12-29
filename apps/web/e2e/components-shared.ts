@@ -9,6 +9,8 @@ export const sidebarEntry = (page: Page) =>
   page
     .getByRole("navigation", { name: "Primary", exact: true })
     .getByRole("link", { name: /^Probe/ })
+    // Projects named after the probe are in the sidebar too.
+    .and(page.locator('[href="/x/probe"]'))
 
 const proof = async (request: APIRequestContext) =>
   (

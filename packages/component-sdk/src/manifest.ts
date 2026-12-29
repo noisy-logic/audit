@@ -44,12 +44,23 @@ export interface ComponentNavigation {
   readonly icon: string
   /** Its web module counts something beside it (`badges` in `@audit/component-sdk/web`). */
   readonly badge?: boolean
+  /** The workspace's group it is listed in; `components` without one. */
+  readonly group?: "primary" | "workspace" | "knowledge" | "components"
+  /**
+   * Listed right after this entry of its group: `home`, `inbox`, `my-tasks`, `chat`, `docs`,
+   * `projects`, `tags`; at the group's end without one, or when that entry is not there.
+   */
+  readonly after?: string
 }
 
 export interface ComponentPage {
   /** Path below `/x/<id>`, such as `/` or `/message/:messageId`. */
   readonly path: string
   readonly title: LocalizedText
+  /**
+   * `page` (the default): the app draws the title above the page. `full`: the page fills the
+   * content area, its height too, and draws its own header (the kit's `PageHeader`).
+   */
   readonly layout?: "page" | "full"
 }
 
