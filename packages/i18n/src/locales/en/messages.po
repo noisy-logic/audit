@@ -2400,6 +2400,10 @@ msgstr "and open the link it prints within 15 minutes."
 #~ msgid "Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider."
 #~ msgstr "Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider."
 
+#: ../../apps/web/src/admin/audit-page.tsx
+msgid "Any action"
+msgstr "Any action"
+
 #: ../../apps/web/src/components/board/filters-bar.tsx
 #~ msgid "Any assignee"
 #~ msgstr "Any assignee"
@@ -2407,10 +2411,6 @@ msgstr "and open the link it prints within 15 minutes."
 #: ../../apps/web/src/components/board/filters-bar.tsx
 #~ msgid "Any column type"
 #~ msgstr "Any column type"
-
-#: ../../apps/web/src/admin/audit-page.tsx
-msgid "Any action"
-msgstr "Any action"
 
 #: ../../apps/web/src/admin/audit-page.tsx
 msgid "Any day"

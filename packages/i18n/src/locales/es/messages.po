@@ -2400,6 +2400,10 @@ msgstr "y abre el enlace que muestra en menos de 15 minutos."
 #~ msgid "Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider."
 #~ msgstr "Las respuestas pueden incluir tablas, gráficos, cifras clave y botones que hacen una pregunta de seguimiento. Cada persona puede desactivarlas para sí misma. Desactivado: todas las respuestas son texto, para todos, y sus instrucciones no se envían al proveedor."
 
+#: ../../apps/web/src/admin/audit-page.tsx
+msgid "Any action"
+msgstr "Cualquier acción"
+
 #: ../../apps/web/src/components/board/filters-bar.tsx
 #~ msgid "Any assignee"
 #~ msgstr "Cualquier responsable"
@@ -2407,10 +2411,6 @@ msgstr "y abre el enlace que muestra en menos de 15 minutos."
 #: ../../apps/web/src/components/board/filters-bar.tsx
 #~ msgid "Any column type"
 #~ msgstr "Cualquier tipo de columna"
-
-#: ../../apps/web/src/admin/audit-page.tsx
-msgid "Any action"
-msgstr "Cualquier acción"
 
 #: ../../apps/web/src/admin/audit-page.tsx
 msgid "Any day"
