@@ -1,16 +1,8 @@
 import type { QueryClient, QueryKey } from "@tanstack/query-core"
 import { queryOptions } from "../query.ts"
-import type { ProjectId, TaskId } from "@audit/domain/ids"
-import { parseTaskRef } from "@audit/domain/projects/refs"
-import type { TaskDetail } from "@audit/domain/tasks/schema"
+import type { TaskId } from "@audit/domain/ids"
 import { callApi } from "../api.ts"
-import { keys, LOADED_STALE_TIME, projectAtQuery } from "../queries.ts"
-
-export const taskByNumberQuery = (projectId: ProjectId, number: number) =>
-  queryOptions({
-    queryKey: ["task", "by-number", projectId, number] as const,
-    queryFn: () => callApi((api) => api.tasks.byNumber({ params: { projectId, number } })),
-  })
+import { keys, LOADED_STALE_TIME } from "../queries.ts"
 
 /**
  * A task's page by its project's address and its number: the task, its own entry (`keys.task`)
@@ -27,24 +19,6 @@ export const taskPageQuery = (address: string, number: number) =>
       return page.task
     },
   })
-
-/**
- * The task a ref typed into a field names (embedding a task): `engineering#34` anywhere, `#34`
- * inside `within`, the slug of the project the text belongs to; an old slug of a renamed project
- * leads to it too. `null` when the text is no ref, or no project or task the person may see
- * answers to it.
- */
-export const findTaskByRef = async (
-  queryClient: QueryClient,
-  typed: string,
-  within: string | null,
-): Promise<TaskDetail | null> => {
-  const ref = parseTaskRef(typed.trim(), within)
-  if (ref === null) return null
-  const project = await queryClient.fetchQuery(projectAtQuery(ref.slug)).catch(() => null)
-  if (project === null) return null
-  return queryClient.fetchQuery(taskByNumberQuery(project.projectId, ref.number)).catch(() => null)
-}
 
 export const subtasksQuery = (taskId: TaskId) =>
   queryOptions({

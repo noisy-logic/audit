@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { api, paragraph, unique } from "./helpers.ts"
+import { anotherMember, api, OWNER, paragraph, unique } from "./helpers.ts"
 
 test("an owner opens a member's private channel from the members list, never their DMs", async ({
   page,
@@ -54,4 +54,41 @@ test("an owner opens a member's private channel from the members list, never the
     }),
   ).toBeVisible()
   await expect(page.getByText("only for members", { exact: true })).toBeVisible()
+})
+
+test("a member's access and sign-ins open from their row; a sign-in is linked by hand and removed", async ({
+  page,
+  browser,
+}) => {
+  const someone = await anotherMember(page, browser)
+  await someone.context.close()
+  await page.goto("/admin/members")
+  await page.getByRole("button", { name: `More actions: ${someone.name}`, exact: true }).click()
+  await page.getByRole("menuitem", { name: "Access and sign-in", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: `Access and sign-in of ${someone.name}` })
+  await expect(dialog.getByRole("list", { name: "Permissions" })).toBeVisible()
+  await expect(dialog.getByText("No component acts for them.")).toBeVisible()
+
+  const subject = unique("subject").replaceAll(" ", "-")
+  await dialog.getByRole("button", { name: "Link a sign-in", exact: true }).click()
+  await dialog.getByLabel("Provider", { exact: true }).fill("oidc")
+  await dialog.getByLabel("Issuer", { exact: true }).fill("https://id.example.test")
+  await dialog.getByLabel("Subject", { exact: true }).fill(subject)
+  await dialog.getByRole("button", { name: "Link", exact: true }).click()
+  const reauth = page.getByRole("dialog", { name: "Confirm it is you" })
+  // Linking needs a fresh proof when the person holds more than a member does: answered when asked.
+  const confirmIfAsked = () =>
+    reauth
+      .waitFor({ timeout: 3000 })
+      .then(async () => {
+        await reauth.getByRole("textbox", { name: "Password", exact: true }).fill(OWNER.password)
+        await reauth.getByRole("button", { name: "Confirm", exact: true }).click()
+      })
+      .catch(() => undefined)
+  await confirmIfAsked()
+  const link = dialog.getByRole("listitem").filter({ hasText: subject })
+  await expect(link).toContainText("By an admin")
+  await link.getByRole("button", { name: "Remove", exact: true }).click()
+  await confirmIfAsked()
+  await expect(link).toHaveCount(0)
 })

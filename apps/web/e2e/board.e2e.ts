@@ -2010,3 +2010,81 @@ test("a task's reference keeps a right-to-left address whole, its number after i
   expect(placed!.number).toBe(`#${task.number}`)
   expect(placed!.numberStart).toBeGreaterThanOrEqual(placed!.addressEnd - 0.5)
 })
+
+test("someone else on the board shows in the top bar, and in the panel of the task they have open", async ({
+  page,
+  browser,
+}) => {
+  const board = await projectWithBoard(page.request, "Together")
+  const title = unique("Shared look")
+  const task = await api<{ number: number }>(
+    page.request,
+    "POST",
+    `/api/boards/${board.boardId}/tasks`,
+    { title },
+  )
+  const someone = await anotherMember(page, browser)
+  try {
+    await someone.page.goto(`/p/${board.slug}/board?task=${task.number}`)
+    await expect(someone.page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(
+      title,
+    )
+
+    await page.goto(`/p/${board.slug}/board`)
+    await expect(page.getByRole("img", { name: `${someone.name} is here too` })).toBeVisible()
+    await page.goto(`/p/${board.slug}/board?task=${task.number}`)
+    await expect(
+      page.getByRole("img", { name: `${someone.name} is also viewing this task` }),
+    ).toBeVisible()
+  } finally {
+    await someone.context.close()
+  }
+})
+
+test("a task's activity is folded under its comments and opens on request", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Activity")
+  const task = await api<{ number: number }>(
+    page.request,
+    "POST",
+    `/api/boards/${board.boardId}/tasks`,
+    { title: unique("Has a past") },
+  )
+  await page.goto(`/p/${board.slug}/board?task=${task.number}`)
+  const toggle = page.getByRole("button", { name: "Activity", exact: true })
+  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await expect(page.getByText("Created the task")).toHaveCount(0)
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await expect(page.getByText("Created the task")).toBeVisible()
+})
+
+test("L on a card opens its labels, and the card menu has them too", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Labelled by key")
+  const label = await api<{ id: string; name: string }>(
+    page.request,
+    "POST",
+    `/api/projects/${board.projectId}/labels`,
+    { name: unique("Bug"), color: "#dc2626" },
+  )
+  const title = unique("Needs a label")
+  await api(page.request, "POST", `/api/boards/${board.boardId}/tasks`, { title })
+  await page.goto(`/p/${board.slug}/board`)
+  const card = page.getByRole("button", { name: title, exact: true })
+
+  await card.focus()
+  await page.keyboard.press("l")
+  await page.getByRole("menuitemcheckbox", { name: label.name, exact: true }).click()
+  await expect(
+    page.getByRole("menuitemcheckbox", { name: label.name, exact: true }),
+  ).toHaveAttribute("aria-checked", "true")
+  await page.keyboard.press("Escape")
+  await expect(card).toBeFocused()
+
+  await card.focus()
+  await page.keyboard.press("Shift+F10")
+  await page.getByRole("menuitem", { name: /^Labels/ }).press("ArrowRight")
+  await page.getByRole("menuitemcheckbox", { name: label.name, exact: true }).click()
+  await expect(
+    page.getByRole("menuitemcheckbox", { name: label.name, exact: true }),
+  ).toHaveAttribute("aria-checked", "false")
+})

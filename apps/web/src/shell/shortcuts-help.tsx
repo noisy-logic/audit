@@ -38,6 +38,7 @@ export const ShortcutsHelp = (props: { places: Accessor<ReadonlyArray<ShortcutLi
         { keys: ["Home", "End"], label: t`First or last card of the column` },
         { keys: ["C"], label: t`Add a task to the column` },
         { keys: ["X"], label: t`Select the card` },
+        { keys: ["L"], label: t`Labels of the card` },
         { keys: [mod, "Click"], label: t`Add a card to the selection` },
         { keys: ["Shift", "Click"], label: t`Select the cards in between` },
         { keys: ["Space"], label: t`Pick up or drop the card (on its grip)` },

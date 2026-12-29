@@ -4,7 +4,7 @@ import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { page } from "@audit/kit/recipes.ts"
 import { errorKind } from "@audit/web-core/errors"
 import { t } from "@lingui/core/macro"
-import type { ColumnId } from "@audit/domain/ids"
+import type { BoardId, ColumnId } from "@audit/domain/ids"
 import { deleteTasksLater } from "@audit/web-core/board/delete-later"
 import { useQueryClient } from "@tanstack/solid-query"
 import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
@@ -12,11 +12,13 @@ import Columns3 from "lucide-solid/icons/columns-3"
 import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
 import { createSignal, Show, Suspense, type Accessor } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 import { useOnline } from "../lib/reactive.ts"
 import { projectRights, ProjectSkeleton, useProject } from "../projects/project-context.tsx"
 import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { usePaletteCommands } from "../shell/palette.tsx"
+import { StayShown } from "../lib/stay-shown.tsx"
 import { useBoardData, type BoardScope } from "./board-data.ts"
 import { createBoardDialogs } from "./board-dialogs.tsx"
 import { BoardGrid } from "./board-grid.tsx"
@@ -28,6 +30,14 @@ import { patched, type BoardSearch, type SearchPatch } from "./board-search.ts"
 import { createBoardSelection, scrollMotion } from "./board-selection.ts"
 import { BulkBar } from "./bulk-bar.tsx"
 import { ColumnStrip } from "./column-strip.tsx"
+
+const BoardSwitch = lazy(() => import("./board-switch.tsx"))
+const PhoneBoardSwitch = lazy(() =>
+  import("./board-switch.tsx").then((module) => ({ default: module.PhoneBoardSwitch })),
+)
+const PageViewers = lazy(() =>
+  import("./presence.tsx").then((module) => ({ default: module.PageViewers })),
+)
 
 export interface BoardPageProps {
   readonly search: Accessor<BoardSearch>
@@ -43,7 +53,7 @@ export const BoardPage = (props: BoardPageProps) => {
   usePageTitle(() => openTitle() ?? t`${project().name!} board`)
   return (
     <Show
-      when={project().defaultBoardId}
+      when={props.search().board ?? project().defaultBoardId}
       keyed
       fallback={
         <div class={page.frame}>
@@ -59,7 +69,14 @@ export const BoardPage = (props: BoardPageProps) => {
       {(boardId) => (
         // Solid Query suspends while the board first loads: its outline shows meanwhile.
         <Suspense fallback={<ProjectSkeleton />}>
-          <BoardScreen {...props} project={project()} boardId={boardId} onTitle={setOpenTitle} />
+          <StayShown>
+            <BoardScreen
+              {...props}
+              project={project()}
+              boardId={boardId as BoardId}
+              onTitle={setOpenTitle}
+            />
+          </StayShown>
         </Suspense>
       )}
     </Show>
@@ -84,7 +101,11 @@ const BoardScreen = (
   const manageable = () => rights().manage && props.project.status === "active" && online()
   const update = (patch: SearchPatch, replace = false) =>
     props.setSearch(patched(props.search(), patch), { replace })
-  const clear = () => props.setSearch({})
+  // Clearing the filters stays on the same board.
+  const clear = () => {
+    const board = props.search().board
+    props.setSearch(board === undefined ? {} : { board })
+  }
   const newTask = () => update({ new: "task" })
 
   const data = useBoardData(props)
@@ -135,17 +156,49 @@ const BoardScreen = (
     project: () => props.project,
     page: () => t`Board`,
     path: () => "board",
-    actions: () => (
-      <Show when={editable()}>
-        <IconButton
-          class="md:hidden"
-          variant="primary"
-          label={t`New task`}
-          icon={Plus}
-          tooltip={false}
-          onClick={newTask}
+    after: () => (
+      <Suspense>
+        <BoardSwitch
+          projectId={props.project.id}
+          current={props.boardId}
+          onChange={(board) =>
+            props.setSearch(board === props.project.defaultBoardId ? {} : { board })
+          }
         />
-      </Show>
+      </Suspense>
+    ),
+    phoneTitle: () => (
+      <Suspense
+        fallback={
+          <p class="min-w-0 truncate text-base font-medium text-fg-strong">{props.project.name}</p>
+        }
+      >
+        <PhoneBoardSwitch
+          projectId={props.project.id}
+          current={props.boardId}
+          title={props.project.name!}
+          onChange={(board) =>
+            props.setSearch(board === props.project.defaultBoardId ? {} : { board })
+          }
+        />
+      </Suspense>
+    ),
+    actions: () => (
+      <>
+        <Suspense>
+          <PageViewers projectId={props.project.id} />
+        </Suspense>
+        <Show when={editable()}>
+          <IconButton
+            class="md:hidden"
+            variant="primary"
+            label={t`New task`}
+            icon={Plus}
+            tooltip={false}
+            onClick={newTask}
+          />
+        </Show>
+      </>
     ),
   })
 
@@ -265,9 +318,10 @@ const BoardScreen = (
             <BoardGrid
               data={data}
               boardId={props.boardId}
+              labels={data.labels.data}
               openKey={props.search().task}
               keyOf={(task) => task.number}
-              onOpen={(task) => update({ task: task.number, comment: undefined })}
+              onOpen={panel.open}
               dim={data.view.isPlaceholderData}
               selection={selection}
               reorder={reorder}
@@ -291,6 +345,7 @@ const BoardScreen = (
         onMove={reorder.moveSelected}
         onDelete={(ids, label) => deleteTasksLater(queryClient, ids, label)}
         editable={editable()}
+        labels={data.labels.data}
       />
       {panel.element}
       {dialogs.element}

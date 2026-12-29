@@ -4,7 +4,8 @@ import { SegmentedControl } from "@audit/kit/choice"
 import { Input } from "@audit/kit/field"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { Skeleton } from "@audit/kit/skeleton"
-import { holds, postFile } from "@audit/web-core/admin"
+import { holds } from "@audit/web-core/admin"
+import { uploadBrandingLogo } from "@audit/web-core/upload"
 import { callApi } from "@audit/web-core/api"
 import { sessionQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
@@ -104,11 +105,7 @@ export const AdminBrandingPage = () => {
                         void upload(() =>
                           applyChange(
                             async () => {
-                              const ref = await postFile<{ id: string }>(
-                                "/api/admin/branding/logo",
-                                file,
-                              )
-                              setLogo(ref.id)
+                              setLogo((await uploadBrandingLogo(file)).id)
                             },
                             t`Logo uploaded. Save to use it.`,
                           ),

@@ -48,8 +48,8 @@ const install = () => {
     if (!(node instanceof Element) || !node.isConnected) return
     const active = document.activeElement
     const focused = active !== null && active !== document.body && node.contains(active)
-    // An empty box (a frame whose content already left) shows nothing going and coming.
-    if (!focused && node.childElementCount === 0 && (node.textContent ?? "").trim() === "") return
+    // Without a word in it, it is an empty box or a page's outline giving way to the same outline.
+    if (!focused && (node.textContent ?? "").trim() === "") return
     const { width, height } = node.getBoundingClientRect()
     if (!focused && (width <= 40 || height <= 40)) return
     gone.set(node, {

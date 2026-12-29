@@ -3,7 +3,9 @@ import type { TaskCard } from "@audit/domain/tasks/schema"
 import { Avatar } from "@audit/kit/avatar"
 import { PriorityMark, type Priority as MarkPriority } from "@audit/kit/board"
 import { createAttachedRef } from "@audit/kit/attached.ts"
-import { cx } from "@audit/kit/recipes.ts"
+import { iconCopies } from "@audit/kit/icon-copy.ts"
+import { ContextMenu } from "@audit/kit/menu"
+import { cx, iconButton } from "@audit/kit/recipes.ts"
 import { Skeleton } from "@audit/kit/skeleton"
 import { createVirtualRows } from "@audit/kit/virtualizer.ts"
 import type { ListSort } from "@audit/web-core/tasks/mine"
@@ -13,16 +15,24 @@ import ArrowDown from "lucide-solid/icons/arrow-down"
 import ArrowUp from "lucide-solid/icons/arrow-up"
 import Check from "lucide-solid/icons/check"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
+import Ellipsis from "lucide-solid/icons/ellipsis"
 import { createEffect, createMemo, createSelector, For, Index, Show, type JSX } from "solid-js"
 import type { BoardKeyboard } from "../board/board-keyboard.ts"
 import type { TaskKey } from "../board/board-panel.tsx"
 import type { BoardSelection } from "../board/board-selection.ts"
 import { dueLabel } from "../board/dates.ts"
+import type { TaskMenu } from "../board/task-menu.tsx"
 import { TaskMarks } from "../board/task-marks.tsx"
-import { ROWS, type TaskRows } from "./list-data.ts"
+import { ROWS, type RowGroup, type TaskRows } from "./list-data.ts"
 
 /** Each row's height: one line, and a 44 px target on touch screens. */
 const ROW = 44
+/** A group's heading row. */
+const HEADING = 36
+const menuIcon = iconCopies(Ellipsis, 14)
+
+/** What the table draws, in order: a group's heading, or a task's row. */
+type Item = { readonly heading: RowGroup; readonly count: number } | { readonly task: TaskCard }
 
 /** The columns the list sorts by, and the server's sort for each. */
 type SortColumn = "ref" | "priority" | "due"
@@ -55,31 +65,61 @@ export const TaskTable = (props: {
   selection: BoardSelection
   keyboard: BoardKeyboard
   editable: boolean
+  /** The task's menu, as a card's: right click, Shift+F10, "…" and `L` on a row. */
+  menu: TaskMenu
   /** Shown in place of the rows when there are none. */
   empty: JSX.Element
+  /** The group of each row, when the list is grouped (its rows come ordered by group). */
+  groupOf?: (task: TaskCard) => RowGroup
 }) => {
   const [scroller, scrollerRef] = createAttachedRef<HTMLDivElement>()
   const rows = () => props.rows.rows()
+  const items = createMemo((): ReadonlyArray<Item> => {
+    const group = props.groupOf
+    if (group === undefined) return rows().map((task) => ({ task }))
+    const groups = rows().map(group)
+    const counts = new Map<string, number>()
+    for (const { key } of groups) counts.set(key, (counts.get(key) ?? 0) + 1)
+    const all: Array<Item> = []
+    rows().forEach((task, at) => {
+      const heading = groups[at]!
+      if (heading.key !== groups[at - 1]?.key)
+        all.push({ heading, count: counts.get(heading.key) ?? 0 })
+      all.push({ task })
+    })
+    return all
+  })
   const virtual = createVirtualRows<HTMLDivElement>({
     get count() {
-      return rows().length
+      return items().length
     },
     getScrollElement: () => scroller() ?? null,
-    estimateSize: () => ROW,
+    get estimateSize() {
+      const all = items()
+      return (index: number) =>
+        all[index] !== undefined && "heading" in all[index] ? HEADING : ROW
+    },
     get getItemKey() {
-      const ids = rows()
-      return (index: number) => ids[index]?.id ?? index
+      const all = items()
+      return (index: number) => {
+        const item = all[index]
+        return item === undefined
+          ? index
+          : "heading" in item
+            ? `group:${item.heading.key}`
+            : item.task.id
+      }
     },
     overscan: 10,
   })
   // The next page comes in before the end is reached.
   createEffect(() => {
     const last = virtual.rows().at(-1)?.index ?? 0
-    if (last >= rows().length - 20) props.rows.loadMore()
+    if (last >= items().length - 20) props.rows.loadMore()
   })
   // The board's keys move along the rows; a row out of view scrolls in first.
   props.selection.reveals.set(ROWS, (id) => {
-    const index = rows().findIndex((task) => task.id === id)
+    const index = items().findIndex((item) => "task" in item && item.task.id === id)
     if (index >= 0) virtual.instance.scrollToIndex(index, { align: "auto" })
   })
 
@@ -135,203 +175,264 @@ export const TaskTable = (props: {
   )
 
   return (
-    <div
-      role="table"
-      aria-label={props.label}
-      aria-rowcount={props.rows.total() + 1}
-      class={cx(
-        "@container flex min-h-0 flex-1 flex-col px-4 pb-4 md:px-8 lg:px-10 short:flex-none",
-        !props.rows.ready() && props.rows.rows().length > 0 && "opacity-60",
-      )}
-    >
-      <div role="rowgroup">
-        <div
-          role="row"
-          aria-rowindex={1}
-          class={cx(grid, "h-10 border-b border-line text-sm text-fg-subtle")}
-        >
-          <div role="columnheader" class="px-2">
-            <span class="sr-only">{t`Selected`}</span>
-          </div>
-          <div role="columnheader" class={cx(cell, "font-semibold text-fg-strong")}>
-            {t`Title`}
-          </div>
-          <SortHeader column="ref" label={t`Ref`} class={mid} />
-          <div role="columnheader" class={cx(cell, full, "font-semibold text-fg-strong")}>
-            {t`Status`}
-          </div>
-          <SortHeader column="priority" label={t`Priority`} class={mid} />
-          <div role="columnheader" class={cx(cell, mid, "font-semibold text-fg-strong")}>
-            {t`Assignees`}
-          </div>
-          <SortHeader column="due" label={t`Due`} />
-          <div role="columnheader" class={cx(cell, full, "font-semibold text-fg-strong")}>
-            {t`Tags`}
+    <ContextMenu class="flex min-h-0 flex-1 flex-col short:flex-none" {...props.menu.menu}>
+      <div
+        role="table"
+        aria-label={props.label}
+        aria-rowcount={props.rows.total() + 1 + (items().length - rows().length)}
+        class={cx(
+          "@container flex min-h-0 flex-1 flex-col px-4 pb-4 md:px-8 lg:px-10 short:flex-none",
+          !props.rows.ready() && props.rows.rows().length > 0 && "opacity-60",
+        )}
+      >
+        <div role="rowgroup">
+          <div
+            role="row"
+            aria-rowindex={1}
+            class={cx(grid, "h-10 border-b border-line text-sm text-fg-subtle")}
+          >
+            <div role="columnheader" class="px-2">
+              <span class="sr-only">{t`Selected`}</span>
+            </div>
+            <div role="columnheader" class={cx(cell, "font-semibold text-fg-strong")}>
+              {t`Title`}
+            </div>
+            <SortHeader column="ref" label={t`Ref`} class={mid} />
+            <div role="columnheader" class={cx(cell, full, "font-semibold text-fg-strong")}>
+              {t`Status`}
+            </div>
+            <SortHeader column="priority" label={t`Priority`} class={mid} />
+            <div role="columnheader" class={cx(cell, mid, "font-semibold text-fg-strong")}>
+              {t`Assignees`}
+            </div>
+            <SortHeader column="due" label={t`Due`} />
+            <div role="columnheader" class={cx(cell, full, "font-semibold text-fg-strong")}>
+              {t`Tags`}
+            </div>
           </div>
         </div>
-      </div>
-      <Show
-        when={props.rows.ready() || rows().length > 0}
-        fallback={
-          <div aria-busy="true" class="flex flex-col gap-2 py-2">
-            <p class="sr-only">{t`Loading tasks…`}</p>
-            <Index each={[0, 1, 2, 3, 4, 5]}>{() => <Skeleton class="h-8" />}</Index>
-          </div>
-        }
-      >
-        <Show when={rows().length > 0} fallback={props.empty}>
-          <div
-            ref={scrollerRef}
-            role="rowgroup"
-            // The one lane of rows, where the board's keys and panel look for a row.
-            data-column-id={ROWS}
-            class="min-h-0 flex-1 overflow-y-auto short:max-h-(--board-short)"
-          >
-            <div class="relative w-full" style={{ height: `${virtual.total()}px` }}>
-              <For each={virtual.rows().map((row) => row.index)}>
-                {(index) => {
-                  const task = () => rows()[index]
-                  return (
-                    <Show when={task()}>
-                      {(shown) => {
-                        const id = () => shown().id
-                        const due = () => dueLabel(shown())
-                        const tags = () => [
-                          ...shown().labels.flatMap((label) => props.labelName(label) ?? []),
-                          ...shown().tags.map((tag) => `#${tag}`),
-                        ]
-                        return (
-                          <div
-                            role="row"
-                            aria-rowindex={index + 2}
-                            aria-selected={props.editable ? isSelected(id()) : undefined}
-                            data-task-id={id()}
-                            class={cx(
-                              grid,
-                              "group/row absolute inset-x-0 top-0 h-11 border-b border-hairline text-sm hover:bg-tint",
-                              (isSelected(id()) || isOpen(props.keyOf(shown()))) && "bg-tint",
-                            )}
-                            style={{
-                              transform: `translateY(${virtual.rows().find((row) => row.index === index)?.start ?? 0}px)`,
-                            }}
-                          >
-                            <div role="cell" class="flex justify-center">
-                              <Show when={props.editable}>
-                                <button
-                                  type="button"
-                                  role="checkbox"
-                                  tabIndex={isTabStop(id()) ? 0 : -1}
-                                  aria-checked={isSelected(id())}
-                                  aria-label={t`Select ${nameOf(shown())}`}
-                                  class={cx(
-                                    "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:size-5 touch-hit",
-                                    isSelected(id())
-                                      ? "bg-checked ring-checked"
-                                      : "bg-surface ring-control",
-                                    !selecting() &&
-                                      !isSelected(id()) &&
-                                      // A touch screen has no hover to bring the box up: it shows there always.
-                                      "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
-                                  )}
-                                  onClick={() => props.selection.toggle(id(), !isSelected(id()))}
-                                >
-                                  <Show when={isSelected(id())}>
-                                    <Check size={12} stroke-width={3} aria-hidden="true" />
-                                  </Show>
-                                </button>
-                              </Show>
-                            </div>
-                            <div role="cell" class={cx(cell, "flex flex-col")}>
-                              <div class="flex min-w-0 items-center gap-2">
-                                <button
-                                  type="button"
-                                  id={`board-card-${id()}`}
-                                  tabIndex={isTabStop(id()) ? 0 : -1}
-                                  aria-current={isOpen(props.keyOf(shown())) ? "true" : undefined}
-                                  dir="auto"
-                                  class="min-w-0 truncate rounded-sm text-start font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus"
-                                  onFocus={() => props.selection.setActive(id())}
-                                  onKeyDown={(event) => props.keyboard.titleKey(event, id())}
-                                  onClick={(event) => {
-                                    if (props.editable && (event.ctrlKey || event.metaKey))
-                                      props.selection.toggle(id(), !isSelected(id()))
-                                    else if (props.editable && event.shiftKey)
-                                      props.selection.selectRun(id())
-                                    else props.onOpen(shown())
-                                  }}
-                                >
-                                  {shown().title}
-                                </button>
-                                <TaskMarks taskId={id()} class="shrink-0" />
-                              </div>
-                              <Show when={props.projectName?.(shown())}>
-                                {(project) => (
-                                  <span class="truncate text-xs text-fg-subtle">{project()}</span>
-                                )}
-                              </Show>
-                            </div>
-                            <div
-                              role="cell"
-                              class={cx(cell, mid, "font-mono text-fg-subtle tabular-nums")}
-                            >
-                              {/* Short: where projects are mixed, the project is under the title. */}
-                              {shortTaskRef(shown().number)}
-                            </div>
-                            <div role="cell" class={cx(cell, full)}>
-                              {props.status(shown())}
-                            </div>
-                            <div role="cell" class={cx(cell, mid, "flex items-center gap-1.5")}>
-                              <Show
-                                when={shown().priority === "none" ? undefined : shown().priority}
-                              >
-                                {(priority) => (
-                                  <>
-                                    <PriorityMark
-                                      priority={priority() as MarkPriority}
-                                      decorative
-                                    />
-                                    {priorityNames()[priority()]}
-                                  </>
-                                )}
-                              </Show>
-                            </div>
-                            <div role="cell" class={cx(cell, mid, "flex items-center -space-x-1")}>
-                              <For each={shown().assignees.slice(0, 3)}>
-                                {(user) => <Avatar size="xs" name={props.memberName(user)} />}
-                              </For>
-                              <span class="sr-only">
-                                {shown().assignees.map(props.memberName).join(", ")}
-                              </span>
-                            </div>
-                            <div
-                              role="cell"
-                              class={cx(
-                                cell,
-                                "tabular-nums",
-                                due()?.overdue && "font-medium text-danger",
-                              )}
-                            >
-                              {due()?.text ?? ""}
-                            </div>
-                            <div role="cell" class={cx(cell, full, "text-fg-subtle")}>
-                              {tags().join(" ")}
-                            </div>
-                          </div>
-                        )
-                      }}
-                    </Show>
-                  )
-                }}
-              </For>
+        <Show
+          when={props.rows.ready() || rows().length > 0}
+          fallback={
+            <div aria-busy="true" class="flex flex-col gap-2 py-2">
+              <p class="sr-only">{t`Loading tasks…`}</p>
+              <Index each={[0, 1, 2, 3, 4, 5]}>{() => <Skeleton class="h-8" />}</Index>
             </div>
-            <Show when={props.rows.loadingMore()}>
-              <p role="status" class="py-3 text-center text-sm text-fg-subtle">
-                {t`Loading more tasks…`}
-              </p>
-            </Show>
-          </div>
+          }
+        >
+          <Show when={rows().length > 0} fallback={props.empty}>
+            <div
+              ref={scrollerRef}
+              role="rowgroup"
+              // The one lane of rows, where the board's keys and panel look for a row.
+              data-column-id={ROWS}
+              class="min-h-0 flex-1 overflow-y-auto short:max-h-(--board-short)"
+            >
+              <div class="relative w-full" style={{ height: `${virtual.total()}px` }}>
+                <For each={virtual.rows().map((row) => row.index)}>
+                  {(index) => {
+                    const item = () => items()[index]
+                    const task = () => {
+                      const shown = item()
+                      return shown !== undefined && "task" in shown ? shown.task : undefined
+                    }
+                    const top = () =>
+                      `translateY(${virtual.rows().find((row) => row.index === index)?.start ?? 0}px)`
+                    return (
+                      <Show
+                        when={task()}
+                        fallback={
+                          <Show
+                            when={(() => {
+                              const shown = item()
+                              return shown !== undefined && "heading" in shown ? shown : undefined
+                            })()}
+                          >
+                            {(group) => (
+                              <div
+                                role="row"
+                                aria-rowindex={index + 2}
+                                class="absolute inset-x-0 top-0 flex h-9 items-end border-b border-line px-2 pb-1.5"
+                                style={{ transform: top() }}
+                              >
+                                <div
+                                  role="columnheader"
+                                  aria-colspan={8}
+                                  class="flex min-w-0 items-baseline gap-2 text-sm font-medium text-fg-subtle"
+                                >
+                                  <span class="truncate" dir="auto">
+                                    {group().heading.label}
+                                  </span>
+                                  <span class="tabular-nums">{group().count}</span>
+                                </div>
+                              </div>
+                            )}
+                          </Show>
+                        }
+                      >
+                        {(shown) => {
+                          const id = () => shown().id
+                          const due = () => dueLabel(shown())
+                          const tags = () => [
+                            ...shown().labels.flatMap((label) => props.labelName(label) ?? []),
+                            ...shown().tags.map((tag) => `#${tag}`),
+                          ]
+                          return (
+                            <div
+                              role="row"
+                              aria-rowindex={index + 2}
+                              aria-selected={props.editable ? isSelected(id()) : undefined}
+                              data-task-id={id()}
+                              class={cx(
+                                grid,
+                                "group/row absolute inset-x-0 top-0 h-11 border-b border-hairline text-sm hover:bg-tint",
+                                (isSelected(id()) || isOpen(props.keyOf(shown()))) && "bg-tint",
+                              )}
+                              style={{ transform: top() }}
+                              onContextMenu={() => props.menu.prefetch(id())}
+                            >
+                              <div role="cell" class="flex justify-center">
+                                <Show when={props.editable}>
+                                  <button
+                                    type="button"
+                                    role="checkbox"
+                                    tabIndex={isTabStop(id()) ? 0 : -1}
+                                    aria-checked={isSelected(id())}
+                                    aria-label={t`Select ${nameOf(shown())}`}
+                                    class={cx(
+                                      "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:size-5 touch-hit",
+                                      isSelected(id())
+                                        ? "bg-checked ring-checked"
+                                        : "bg-surface ring-control",
+                                      !selecting() &&
+                                        !isSelected(id()) &&
+                                        // A touch screen has no hover to bring the box up: it shows there always.
+                                        "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
+                                    )}
+                                    onClick={() => props.selection.toggle(id(), !isSelected(id()))}
+                                  >
+                                    <Show when={isSelected(id())}>
+                                      <Check size={12} stroke-width={3} aria-hidden="true" />
+                                    </Show>
+                                  </button>
+                                </Show>
+                              </div>
+                              <div role="cell" class={cx(cell, "flex flex-col")}>
+                                <div class="flex min-w-0 items-center gap-2">
+                                  <button
+                                    type="button"
+                                    id={`board-card-${id()}`}
+                                    tabIndex={isTabStop(id()) ? 0 : -1}
+                                    aria-current={isOpen(props.keyOf(shown())) ? "true" : undefined}
+                                    dir="auto"
+                                    class="min-w-0 truncate rounded-sm text-start font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                                    onFocus={() => props.selection.setActive(id())}
+                                    onKeyDown={(event) => props.menu.titleKey(event, id())}
+                                    onClick={(event) => {
+                                      if (props.editable && (event.ctrlKey || event.metaKey))
+                                        props.selection.toggle(id(), !isSelected(id()))
+                                      else if (props.editable && event.shiftKey)
+                                        props.selection.selectRun(id())
+                                      else props.onOpen(shown())
+                                    }}
+                                  >
+                                    {shown().title}
+                                  </button>
+                                  <TaskMarks taskId={id()} class="shrink-0" />
+                                  <button
+                                    type="button"
+                                    tabIndex={isTabStop(id()) ? 0 : -1}
+                                    aria-label={t`Actions for ${nameOf(shown())}`}
+                                    aria-haspopup="menu"
+                                    aria-expanded={props.menu.hasMenu(id())}
+                                    class={cx(
+                                      iconButton("ghost", "xs"),
+                                      "ms-auto shrink-0 pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
+                                      // As the select box: up on hover and focus, always on touch screens.
+                                      !props.menu.hasMenu(id()) &&
+                                        "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
+                                    )}
+                                    onClick={(event) => {
+                                      props.menu.prefetch(id())
+                                      // A click from Enter or Space has no pointer behind it.
+                                      props.menu.openAt(event.currentTarget, event.detail === 0)
+                                    }}
+                                  >
+                                    {menuIcon()}
+                                  </button>
+                                </div>
+                                <Show when={props.projectName?.(shown())}>
+                                  {(project) => (
+                                    <span class="truncate text-xs text-fg-subtle">{project()}</span>
+                                  )}
+                                </Show>
+                              </div>
+                              <div
+                                role="cell"
+                                class={cx(cell, mid, "font-mono text-fg-subtle tabular-nums")}
+                              >
+                                {/* Short: where projects are mixed, the project is under the title. */}
+                                {shortTaskRef(shown().number)}
+                              </div>
+                              <div role="cell" class={cx(cell, full)}>
+                                {props.status(shown())}
+                              </div>
+                              <div role="cell" class={cx(cell, mid, "flex items-center gap-1.5")}>
+                                <Show
+                                  when={shown().priority === "none" ? undefined : shown().priority}
+                                >
+                                  {(priority) => (
+                                    <>
+                                      <PriorityMark
+                                        priority={priority() as MarkPriority}
+                                        decorative
+                                      />
+                                      {priorityNames()[priority()]}
+                                    </>
+                                  )}
+                                </Show>
+                              </div>
+                              <div
+                                role="cell"
+                                class={cx(cell, mid, "flex items-center -space-x-1")}
+                              >
+                                <For each={shown().assignees.slice(0, 3)}>
+                                  {(user) => <Avatar size="xs" name={props.memberName(user)} />}
+                                </For>
+                                <span class="sr-only">
+                                  {shown().assignees.map(props.memberName).join(", ")}
+                                </span>
+                              </div>
+                              <div
+                                role="cell"
+                                class={cx(
+                                  cell,
+                                  "tabular-nums",
+                                  due()?.overdue && "font-medium text-danger",
+                                )}
+                              >
+                                {due()?.text ?? ""}
+                              </div>
+                              <div role="cell" class={cx(cell, full, "text-fg-subtle")}>
+                                {tags().join(" ")}
+                              </div>
+                            </div>
+                          )
+                        }}
+                      </Show>
+                    )
+                  }}
+                </For>
+              </div>
+              <Show when={props.rows.loadingMore()}>
+                <p role="status" class="py-3 text-center text-sm text-fg-subtle">
+                  {t`Loading more tasks…`}
+                </p>
+              </Show>
+            </div>
+          </Show>
         </Show>
-      </Show>
-    </div>
+      </div>
+    </ContextMenu>
   )
 }

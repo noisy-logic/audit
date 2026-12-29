@@ -16,6 +16,18 @@ project", never its name or address.
 Each new project starts with one board named **Board** with the columns Backlog, To do, In
 progress and Done.
 
+**Project settings** also hold:
+
+- **Lead**: the person who answers for the project, shown on the projects list. Whoever creates a
+  project leads it at first; **No lead** is allowed.
+- **Role of everyone else in the workspace** (under Visibility, for a project everyone can see):
+  what members not added to the project may do in it, from Viewer to Manager.
+- **Boards**: add more boards, rename them, restrict one to its project's managers and the people
+  and teams you add under **Who may see it**, or delete one with its columns and tasks. The first
+  board opens with the project; the board's name in the top bar switches to the others (on a
+  phone, the project's name at the top), and the address keeps the one shown (`?board=`).
+  **Columns** has a picker for the board whose columns you edit.
+
 ## Columns
 
 Each column has a category: `backlog`, `todo`, `in_progress`, `done`, or `canceled`. Moving a task
@@ -38,8 +50,12 @@ A column may have a **WIP limit** (1–999). Going over it shows a warning. It n
   "Blocked by".
 - **Comments**: threaded, edited in place, and deleted. The author of a comment can resolve and
   reopen it.
-- **Activity**: the change history of the task.
+- **Activity**: the change history of the task, folded under the comments; open it with
+  **Activity**.
 - **Watching**: you watch the tasks you create. Assignees are notified when assigned.
+
+Who else has the board or list open shows as faces in the top bar; in a task's panel, the faces of
+those who have the same task open.
 
 If someone else saved the description (or a comment) while you were editing it, saving shows both
 versions side by side: keep yours, take theirs, or keep both, theirs first. Closing the dialog goes
@@ -57,17 +73,24 @@ then use the arrow keys. Screen readers announce each step.
 ## Filters, views and bulk actions
 
 - Filter by text, assignee, priority, due date (overdue, today, the next 7 days, or no due date),
-  tag, or label. The filters are in the address, so a filtered page can be shared.
+  tag, or label; on a project's board and list also by **Column type**, **Open or done**, and
+  **Mentions or assigned to me**. The filters are in the address, so a filtered page can be shared.
 - Save a filter as a **saved view** (name up to 80 characters), rename it or delete it later. The
   board and the list share their saved views.
 - Select several tasks (`Ctrl/⌘`+click, `Shift`+click for a run, or `X` on a focused task) to move
-  them, assign them, or delete them; a deletion can be undone for a few seconds.
+  them, assign them, add a label to them, or delete them; a deletion can be undone for a few
+  seconds.
+- A card's menu (`Shift`+`F10`) has **Labels** to put a label on the card or take it off; `L` on a
+  focused card opens its labels at once.
 
 ## List
 
 The **List** page shows a project's tasks as a table: title, number, status, priority, assignees,
 due date and tags. Sort it by number, priority or due date from the column headers. It has the
-board's filters, saved views, selection and side panel; the arrow keys move between rows.
+board's filters, saved views, selection and side panel; the arrow keys move between rows. **Group
+by** in the view menu groups the rows by status, assignee, priority or label, each under a heading
+with its count; a task with several assignees or labels is under the first of them by name. A
+row has the card's menu: right click, `Shift`+`F10` or its **…** button, and `L` for its labels.
 
 ## My tasks
 

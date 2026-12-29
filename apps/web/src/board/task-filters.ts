@@ -3,9 +3,10 @@ import type { Label } from "@audit/domain/projects/schema"
 import type { TagCount } from "@audit/domain/tags/schema"
 import type { LabelId } from "@audit/domain/ids"
 import type { TagPath } from "@audit/domain/tags/schema"
+import type { ColumnCategory } from "@audit/domain/projects/schema"
 import type { DuePreset, ListTasksQuery, Priority } from "@audit/domain/tasks/schema"
 import type { ActiveFilters, FilterDefinition } from "@audit/kit/filter-bar"
-import { priorityNames } from "@audit/web-core/tasks/labels"
+import { categoryNames, priorityNames } from "@audit/web-core/tasks/labels"
 import { PRIORITY_ORDER } from "@audit/web-core/tasks/search"
 import { t } from "@lingui/core/macro"
 import { createEffect, createSignal, on, onCleanup, type Accessor } from "solid-js"
@@ -41,11 +42,14 @@ export const assigneeOptions = (members: ReadonlyArray<Member>, me: string | und
 
 /**
  * The task filters of the board, the list and My tasks: priority, due, tag (when tasks carry
- * any), label (when there are labels: one project's). The assignee filter is each screen's own.
+ * any), label (when there are labels: one project's), and on a project's pages its kind of column,
+ * open or done, and mentions. The assignee filter is each screen's own.
  */
 export const taskFilters = (options: {
   readonly tags: ReadonlyArray<TagCount>
   readonly labels: ReadonlyArray<Label>
+  /** A project's board or list: My tasks is laid out by these already. */
+  readonly project?: boolean
 }): ReadonlyArray<FilterDefinition> => {
   // Tags carried by tasks, nested ones included (`area/sub` filters `area/sub/…` too).
   const tags = options.tags.filter((tag) => tag.tasks > 0).map((tag) => tag.path)
@@ -88,6 +92,31 @@ export const taskFilters = (options: {
             options: options.labels.map((label) => ({ value: label.id, label: label.name })),
           },
         ]),
+    ...(options.project !== true
+      ? []
+      : [
+          {
+            id: "category",
+            label: t`Column type`,
+            single: true,
+            options: Object.entries(categoryNames()).map(([value, label]) => ({ value, label })),
+          },
+          {
+            id: "completed",
+            label: t`Open or done`,
+            single: true,
+            options: [
+              { value: "false", label: t`Open` },
+              { value: "true", label: t`Done` },
+            ],
+          },
+          {
+            id: "mentions",
+            label: t`Mentions`,
+            single: true,
+            options: [{ value: "me", label: t`Mentions or assigned to me` }],
+          },
+        ]),
   ]
 }
 
@@ -99,6 +128,9 @@ export const activeTaskFilters = (query: Omit<ListTasksQuery, "assigneeId">): Ac
     due: due === undefined ? [] : [due],
     tag: query.tag === undefined ? [] : [query.tag],
     label: query.labelId === undefined ? [] : [query.labelId],
+    category: query.category === undefined ? [] : [query.category],
+    completed: query.completed === undefined ? [] : [String(query.completed)],
+    mentions: query.mentionsMe === true ? ["me"] : [],
   }
 }
 
@@ -107,6 +139,9 @@ export const taskFiltersPatch = (next: ActiveFilters) => ({
   priority: next["priority"]?.[0] as Priority | undefined,
   tag: next["tag"]?.[0] as TagPath | undefined,
   labelId: next["label"]?.[0] as LabelId | undefined,
+  category: next["category"]?.[0] as ColumnCategory | undefined,
+  completed: next["completed"]?.[0] === undefined ? undefined : next["completed"][0] === "true",
+  mentionsMe: next["mentions"]?.[0] === "me" ? true : undefined,
   // The preset itself, read on the day the page or a saved view opens; never fixed dates.
   due: next["due"]?.[0] as DuePreset | undefined,
   dueAfter: undefined,

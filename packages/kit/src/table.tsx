@@ -2,7 +2,16 @@ import ArrowDown from "lucide-solid/icons/arrow-down"
 import ArrowUp from "lucide-solid/icons/arrow-up"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Ellipsis from "lucide-solid/icons/ellipsis"
-import { createMemo, createSignal, For, Index, onCleanup, Show, type JSX } from "solid-js"
+import {
+  createMemo,
+  createSignal,
+  For,
+  Index,
+  onCleanup,
+  Show,
+  type Accessor,
+  type JSX,
+} from "solid-js"
 import { Checkbox } from "./choice.tsx"
 import { createMedia, PHONE } from "./media.ts"
 import { Menu, type MenuEntry } from "./menu.tsx"
@@ -98,6 +107,10 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
     onCleanup(() => observer.disconnect())
   }
   const ids = createMemo(() => (props.rows ?? []).map(props.rowId))
+  const byId = createMemo(() => new Map((props.rows ?? []).map((row) => [props.rowId(row), row])))
+  // A row stays the same row while its data changes: its open menu and its focus outlive an answer
+  // that brings it anew. One that is leaving keeps its last data until it is gone.
+  const rowOf = (id: string) => createMemo<Row>((last) => byId().get(id) ?? last!)
   const allSelected = () => ids().length > 0 && ids().every((id) => props.selected?.has(id))
   const someSelected = () => !allSelected() && ids().some((id) => props.selected?.has(id))
   const toggle = (id: string, on: boolean) => {
@@ -185,18 +198,18 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
     )
   }
 
-  const rowMenu = (row: Row) => (
+  const rowMenu = (row: Accessor<Row>) => (
     <Show when={props.rowMenu}>
       {(menu) => (
         <Menu
-          entries={menu()(row)}
+          entries={menu()(row())}
           placement="bottom-end"
           trigger={(trigger) => (
             <button
               {...trigger}
               type="button"
               class={iconButton("ghost", "sm")}
-              aria-label={`${strings.moreActions}: ${props.rowLabel(row)}`}
+              aria-label={`${strings.moreActions}: ${props.rowLabel(row())}`}
             >
               <Ellipsis size={16} aria-hidden="true" />
             </button>
@@ -206,12 +219,12 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
     </Show>
   )
 
-  const selectBox = (row: Row) => (
+  const selectBox = (id: string, row: Accessor<Row>) => (
     <Checkbox
-      label={strings.selectRow(props.rowLabel(row))}
+      label={strings.selectRow(props.rowLabel(row()))}
       hideLabel
-      checked={props.selected?.has(props.rowId(row)) === true}
-      onChange={(on) => toggle(props.rowId(row), on)}
+      checked={props.selected?.has(id) === true}
+      onChange={(on) => toggle(id, on)}
     />
   )
 
@@ -300,20 +313,21 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
                   </Index>
                 }
               >
-                {(rows) => (
-                  <For
-                    each={rows()}
-                    fallback={
-                      <tr>
-                        <td colSpan={span()} class="p-0">
-                          {emptyRow()}
-                        </td>
-                      </tr>
-                    }
-                  >
-                    {(row) => (
+                <For
+                  each={ids()}
+                  fallback={
+                    <tr>
+                      <td colSpan={span()} class="p-0">
+                        {emptyRow()}
+                      </td>
+                    </tr>
+                  }
+                >
+                  {(id) => {
+                    const row = rowOf(id)
+                    return (
                       <tr
-                        data-selected={props.selected?.has(props.rowId(row)) || undefined}
+                        data-selected={props.selected?.has(id) || undefined}
                         class="group/row hover:bg-tint data-selected:bg-tint"
                       >
                         <Show when={selectable()}>
@@ -324,7 +338,7 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
                               pinnedFill,
                             )}
                           >
-                            {selectBox(row)}
+                            {selectBox(id, row)}
                           </td>
                         </Show>
                         <For each={props.columns}>
@@ -345,7 +359,7 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
                                 pinOf(column) && cx(pinOf(column), pinnedFill),
                               )}
                             >
-                              {column.cell(row)}
+                              {column.cell(row())}
                             </td>
                           )}
                         </For>
@@ -355,9 +369,9 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
                           </td>
                         </Show>
                       </tr>
-                    )}
-                  </For>
-                )}
+                    )
+                  }}
+                </For>
               </Show>
             </tbody>
           </table>
@@ -382,29 +396,34 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
               </Index>
             }
           >
-            {(rows) => (
-              <For each={rows()} fallback={<li>{emptyRow()}</li>}>
-                {(row) => (
+            <For each={ids()} fallback={<li>{emptyRow()}</li>}>
+              {(id) => {
+                const row = rowOf(id)
+                return (
                   <li
-                    data-selected={props.selected?.has(props.rowId(row)) || undefined}
+                    data-selected={props.selected?.has(id) || undefined}
                     class={cx(
                       "flex items-start gap-2 py-2.5 pe-1.5 hover:bg-tint data-selected:bg-tint",
                       selectable() ? "ps-1" : "ps-3",
                     )}
                   >
                     <Show when={selectable()}>
-                      <div class="flex w-8 shrink-0 justify-center pt-0.5">{selectBox(row)}</div>
+                      <div class="flex w-8 shrink-0 justify-center pt-0.5">
+                        {selectBox(id, row)}
+                      </div>
                     </Show>
                     <div class="min-w-0 flex-1">
                       {/* One line: the key, then the title, cut with an ellipsis at the edge. */}
                       <p class="flex min-w-0 items-baseline gap-2 text-base">
                         <Show when={keyColumn()}>
-                          {(key) => <span class={cx(keyText, "shrink-0")}>{key().cell(row)}</span>}
+                          {(key) => (
+                            <span class={cx(keyText, "shrink-0")}>{key().cell(row())}</span>
+                          )}
                         </Show>
                         <Show when={titleColumn()}>
                           {(title) => (
                             <span class="flex min-w-0 flex-1 font-medium text-fg-strong [&>*]:max-w-full">
-                              {title().cell(row)}
+                              {title().cell(row())}
                             </span>
                           )}
                         </Show>
@@ -416,7 +435,7 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
                               <Show when={column.phone === "labelled"}>
                                 <span>{column.header}</span>
                               </Show>
-                              <span class="text-fg">{column.cell(row)}</span>
+                              <span class="text-fg">{column.cell(row())}</span>
                             </span>
                           )}
                         </For>
@@ -426,9 +445,9 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
                       <div class="-me-1.5 shrink-0">{rowMenu(row)}</div>
                     </Show>
                   </li>
-                )}
-              </For>
-            )}
+                )
+              }}
+            </For>
           </Show>
         </ul>
       </Show>

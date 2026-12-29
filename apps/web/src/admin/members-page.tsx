@@ -21,12 +21,15 @@ import { Link, useNavigate, useRouter } from "@tanstack/solid-router"
 import FileText from "lucide-solid/icons/file-text"
 import Hash from "lucide-solid/icons/hash"
 import UserPlus from "lucide-solid/icons/user-plus"
-import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js"
+import { createMemo, createSignal, For, lazy, Match, Show, Suspense, Switch } from "solid-js"
 import { actionEntries } from "../actions/entity-menu.tsx"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { Allowed, applyChange, SettingsScreen } from "../settings/frame.tsx"
 import { hasScreen } from "../shell/nav.ts"
 import { roleName, LinkField } from "./people-shared.tsx"
+
+// Opened from a row's menu, rarely: loaded then.
+const MemberAccess = lazy(() => import("./member-access.tsx"))
 
 /** Members and guests, with each one's actions; sign-ups waiting for approval above them. */
 export const AdminMembersPage = () => {
@@ -43,6 +46,7 @@ export const AdminMembersPage = () => {
   const [link, setLink] = createSignal<string>()
   const [channelsOf, setChannelsOf] = createSignal<Member>()
   const [notesOf, setNotesOf] = createSignal<Member>()
+  const [accessOf, setAccessOf] = createSignal<Member>()
 
   const rows = createMemo(() => {
     const words = search().trim().toLowerCase()
@@ -54,8 +58,10 @@ export const AdminMembersPage = () => {
     )
   })
 
-  const menu = (member: Member) =>
-    actionEntries(
+  const menu = (member: Member) => [
+    { label: t`Access and sign-in`, onSelect: () => setAccessOf(member) },
+    { type: "separator" as const },
+    ...actionEntries(
       entityActions(
         { queryClient, navigate: (href) => void navigate({ href }) },
         {
@@ -68,7 +74,8 @@ export const AdminMembersPage = () => {
         { me: session.data ?? undefined },
       ),
       (action) => action.run !== undefined || action.href !== undefined,
-    )
+    ),
+  ]
 
   const decide = (id: string, approve: boolean) =>
     void applyChange(
@@ -203,6 +210,13 @@ export const AdminMembersPage = () => {
         </Show>
         <Show when={notesOf()}>
           {(member) => <MemberNotes member={member()} onClose={() => setNotesOf(undefined)} />}
+        </Show>
+        <Show when={accessOf()}>
+          {(member) => (
+            <Suspense>
+              <MemberAccess member={member()} onClose={() => setAccessOf(undefined)} />
+            </Suspense>
+          )}
         </Show>
       </SettingsScreen>
     </Allowed>

@@ -24,6 +24,8 @@ export const useProjectTopBar = (options: {
   /** The page's own address when `after` goes deeper, and those deeper steps (`<li>` items). */
   readonly pageHref?: Accessor<string | undefined>
   readonly after?: () => JSX.Element
+  /** On phones, in place of the project's name (which it should show): the board's switch. */
+  readonly phoneTitle?: () => JSX.Element
   readonly actions?: () => JSX.Element
 }) => {
   const projects = useQuery(() => projectsQuery)
@@ -55,6 +57,7 @@ export const useProjectTopBar = (options: {
         return options.project().name!
       },
       back: { label: t`Projects`, href: "/projects" },
+      ...(options.phoneTitle === undefined ? {} : { titleSlot: options.phoneTitle }),
     },
   })
 }

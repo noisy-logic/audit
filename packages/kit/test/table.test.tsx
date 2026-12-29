@@ -83,6 +83,32 @@ describe("DataTable", () => {
     expect(ran).toEqual(["2"])
   })
 
+  test("a row whose data changes keeps its open menu, and its menu acts on the new data", async () => {
+    const [current, setCurrent] = createSignal(rows)
+    const chosen: Array<Row> = []
+    const { screen, user } = render(() => (
+      <DataTable
+        label="Tasks"
+        columns={columns}
+        rows={current()}
+        rowId={(row) => row.id}
+        rowLabel={(row) => row.title}
+        rowMenu={(row) => [{ label: "Archive", onSelect: () => chosen.push(row) }]}
+      />
+    ))
+    await user.click(screen.getByRole("button", { name: "More actions: Redirects" }))
+    await settle()
+    // Someone else changes the task, and another one comes in above it.
+    setCurrent([
+      { id: "3", title: "New one", points: 2 },
+      { id: "2", title: "Redirects", points: 8 },
+    ])
+    await settle()
+    expect(screen.getByRole("cell", { name: "8", hidden: true })).toBeTruthy()
+    await user.click(screen.getByRole("menuitem", { name: "Archive" }))
+    expect(chosen).toEqual([{ id: "2", title: "Redirects", points: 8 }])
+  })
+
   test("loading is busy with skeleton rows; no rows shows the empty state", () => {
     const { screen } = render(() => (
       <>

@@ -54,6 +54,8 @@ export const BoardHeader = (props: {
   phone: boolean
   /** The width the panel covers at the row's end. */
   cover: number | undefined
+  /** The page's own entries in the view menu, after the views (the list's grouping). */
+  viewEntries?: ReadonlyArray<MenuEntry>
 }) => {
   const data = () => props.data
   const search = createSearchText(
@@ -161,7 +163,11 @@ export const BoardHeader = (props: {
                 single: true,
                 options: assigneeOptions(data().members.data ?? [], data().me()),
               },
-              ...taskFilters({ tags: data().tags.data ?? [], labels: data().labels.data ?? [] }),
+              ...taskFilters({
+                tags: data().tags.data ?? [],
+                labels: data().labels.data ?? [],
+                project: true,
+              }),
             ]}
             active={activeFilters()}
             onActiveChange={setFilters}
@@ -175,6 +181,7 @@ export const BoardHeader = (props: {
                 filtered={data().filtered()}
                 online={props.online}
                 dialogs={props.dialogs}
+                extra={props.viewEntries ?? []}
                 onPick={(id) => {
                   const saved = savedViews().find((candidate) => candidate.id === id)
                   props.setSearch(saved === undefined ? {} : { ...saved.filter, view: saved.id })
@@ -203,6 +210,7 @@ const ViewsMenu = (props: {
   filtered: boolean
   online: boolean
   dialogs: Pick<BoardDialogs, "saveView" | "editView">
+  extra: ReadonlyArray<MenuEntry>
   onPick: (id: string | undefined) => void
 }) => {
   const name = () =>
@@ -248,6 +256,7 @@ const ViewsMenu = (props: {
           onChange: (value) => props.onPick(value === ALL ? undefined : value),
           closeOnSelect: true,
         },
+        ...(props.extra.length > 0 ? [{ type: "separator" as const }, ...props.extra] : []),
         ...(props.online && actions().length > 0
           ? [{ type: "separator" as const }, ...actions()]
           : []),

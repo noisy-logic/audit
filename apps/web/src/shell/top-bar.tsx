@@ -16,6 +16,8 @@ export interface TopBarContent {
   readonly phone?: {
     readonly title: string
     readonly back?: { readonly label: string; readonly href: string }
+    /** Drawn in place of `title` when it does more than name (a menu of the object's siblings). */
+    readonly titleSlot?: () => JSX.Element
   }
 }
 
@@ -81,9 +83,16 @@ export const TopBar = (props: { slot: Slot; end: JSX.Element }) => {
             </a>
           )}
         </Show>
-        <p class="min-w-0 truncate text-base font-medium text-fg-strong">
-          {content()?.phone?.title}
-        </p>
+        <Show
+          when={content()?.phone?.titleSlot}
+          fallback={
+            <p class="min-w-0 truncate text-base font-medium text-fg-strong">
+              {content()?.phone?.title}
+            </p>
+          }
+        >
+          {(slot) => slot()()}
+        </Show>
       </div>
       <div class="flex shrink-0 items-center gap-2">
         {content()?.actions?.()}

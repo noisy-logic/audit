@@ -9,6 +9,7 @@ import X from "lucide-solid/icons/x"
 import { Suspense } from "solid-js"
 import { TaskById } from "../board/board-panel.tsx"
 import { TaskSkeleton } from "../tasks/task-loader.tsx"
+import { StayShown } from "../lib/stay-shown.tsx"
 
 /** The task an item is about, beside the list on a wide screen, with a way to its own page. */
 export const InboxPane = (props: {
@@ -33,12 +34,14 @@ export const InboxPane = (props: {
     </div>
     <div class="px-6 py-4">
       <Suspense fallback={<TaskSkeleton />}>
-        <TaskById
-          taskId={props.task.id}
-          comment={props.comment}
-          members={props.members}
-          onTitle={() => {}}
-        />
+        <StayShown>
+          <TaskById
+            taskId={props.task.id}
+            comment={props.comment}
+            members={props.members}
+            onTitle={() => {}}
+          />
+        </StayShown>
       </Suspense>
     </div>
   </section>

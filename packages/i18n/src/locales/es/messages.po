@@ -179,6 +179,16 @@ msgstr "{0, plural, one {# abierta} other {# abiertas}}"
 msgid "{0, plural, one {# other doc waiting to sync} other {# other docs waiting to sync}}"
 msgstr "{0, plural, one {# documento más pendiente de sincronizar} other {# documentos más pendientes de sincronizar}}"
 
+#. placeholder {0}: people.length
+#: ../../apps/web/src/board/presence.tsx
+msgid "{0, plural, one {# other person is here} other {# other people are here}}"
+msgstr "{0, plural, one {Hay # persona más aquí} other {Hay # personas más aquí}}"
+
+#. placeholder {0}: people().length
+#: ../../apps/web/src/board/presence.tsx
+msgid "{0, plural, one {# other person is viewing this task} other {# other people are viewing this task}}"
+msgstr "{0, plural, one {# persona más está viendo esta tarea} other {# personas más están viendo esta tarea}}"
+
 #. placeholder {0}: change.gain
 #: ../web-core/src/docs/explorer-mutations.ts
 msgid "{0, plural, one {# person will start seeing it} other {# people will start seeing it}}"
@@ -407,6 +417,16 @@ msgstr "{0} eventos registrados. Cada uno enlaza con el anterior, así que se no
 #: ../../apps/web/src/components/extensions/component-page.tsx
 #~ msgid "{0} has no page at this address."
 #~ msgstr "{0} no tiene ninguna página en esta dirección."
+
+#. placeholder {0}: people()[0]?.name ?? ""
+#: ../../apps/web/src/board/presence.tsx
+msgid "{0} is also viewing this task"
+msgstr "{0} también está viendo esta tarea"
+
+#. placeholder {0}: people[0]?.name ?? ""
+#: ../../apps/web/src/board/presence.tsx
+msgid "{0} is here too"
+msgstr "{0} también está aquí"
 
 #. placeholder {0}: keyOf(active)
 #: ../../apps/web/src/components/board/board-view.tsx
@@ -1377,6 +1397,23 @@ msgstr "Acepta tu invitación: {url}"
 msgid "Access"
 msgstr "Acceso"
 
+#: ../../apps/web/src/admin/members-page.tsx
+msgid "Access and sign-in"
+msgstr "Acceso e inicio de sesión"
+
+#. placeholder {0}: props.member.displayName
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Access and sign-in of {0}"
+msgstr "Acceso e inicio de sesión de {0}"
+
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Access given"
+msgstr "Acceso concedido"
+
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Access removed"
+msgstr "Acceso retirado"
+
 #: ../../apps/web/src/admin/access-page.tsx
 #: ../web-core/src/navigation.ts
 msgid "Access review"
@@ -1405,6 +1442,10 @@ msgstr "Actuar como el asistente"
 msgid "Acting for you"
 msgstr "Actúa en tu nombre"
 
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Acting on their behalf"
+msgstr "Actúan en su nombre"
+
 #: ../../apps/web/src/admin/audit-page.tsx
 msgid "Action"
 msgstr "Acción"
@@ -1419,12 +1460,13 @@ msgid "Actions"
 msgstr "Acciones"
 
 #. placeholder {0}: current().title
-#. placeholder {0}: data().taskName(menuFor() ?? "")
 #. placeholder {0}: name()
-#: ../../apps/web/src/board/board-grid.tsx
+#. placeholder {0}: nameOf(shown())
 #: ../../apps/web/src/board/task-card.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 #: ../../apps/web/src/docs/explorer-row.tsx
 #: ../../apps/web/src/docs/pane-bar.tsx
+#: ../../apps/web/src/task-list/task-table.tsx
 msgid "Actions for {0}"
 msgstr "Acciones para {0}"
 
@@ -1473,9 +1515,9 @@ msgstr "Activo"
 #~ msgid "Active sessions"
 #~ msgstr "Sesiones activas"
 
-#: ../../apps/web/src/components/task-panel/task-panel.tsx
-#~ msgid "Activity"
-#~ msgstr "Actividad"
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "Activity"
+msgstr "Actividad"
 
 #: ../../apps/web/src/routes/_app.admin.audit.tsx
 #~ msgid "Actor"
@@ -1484,6 +1526,7 @@ msgstr "Activo"
 #: ../../apps/web/src/admin/teams-page.tsx
 #: ../../apps/web/src/chat/details-pane.tsx
 #: ../../apps/web/src/docs/doc-properties.tsx
+#: ../../apps/web/src/settings/project-boards.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Add"
@@ -1513,6 +1556,7 @@ msgstr "Añadir una descripción…"
 msgid "Add a person"
 msgstr "Añadir una persona"
 
+#: ../../apps/web/src/settings/project-boards.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Add a person or team"
 msgstr "Añadir una persona o un equipo"
@@ -2147,6 +2191,10 @@ msgstr "Las flechas la mueven, Espacio la suelta, Escape cancela."
 msgid "As members or guests; only admins invite admins."
 msgstr "Como miembros o invitados; solo los admins invitan a admins."
 
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "As the sign-in settings name it, like oidc."
+msgstr "Como lo nombran los ajustes de inicio de sesión, por ejemplo oidc."
+
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #~ msgid "Ascending"
 #~ msgstr "Ascendente"
@@ -2255,6 +2303,7 @@ msgstr "Asignado a ti"
 #: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Assignee"
 msgstr "Responsable"
 
@@ -2536,6 +2585,7 @@ msgstr "Bloquea"
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/search/search-labels.ts
+#: ../../apps/web/src/settings/project-boards.tsx
 #: ../../apps/web/src/shell/shortcuts-help.tsx
 #: ../../apps/web/src/tasks/task-page.tsx
 #: ../web-core/src/actions/projects.ts
@@ -2547,15 +2597,36 @@ msgstr "Tablero"
 #~ msgid "Board columns"
 #~ msgstr "Columnas del tablero"
 
-#: ../../apps/web/src/components/project-settings/boards-section.tsx
-#~ msgid "Board name"
-#~ msgstr "Nombre del tablero"
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Board created"
+msgstr "Tablero creado"
+
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Board deleted"
+msgstr "Tablero eliminado"
+
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Board name"
+msgstr "Nombre del tablero"
+
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Board open to the project"
+msgstr "Tablero abierto a todo el proyecto"
 
 #: ../../apps/web/src/admin/maintenance-page.tsx
 msgid "Board positions"
 msgstr "Posiciones de tableros"
 
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Board renamed"
+msgstr "Tablero renombrado"
+
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Board restricted"
+msgstr "Tablero restringido"
+
 #: ../../apps/web/src/search/search-labels.ts
+#: ../../apps/web/src/settings/project-boards.tsx
 msgid "Boards"
 msgstr "Tableros"
 
@@ -2665,6 +2736,7 @@ msgstr "Lista con viñetas"
 #~ msgid "Bundled"
 #~ msgstr "Incluido"
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "By an admin"
 msgstr "Por un admin"
@@ -2688,6 +2760,10 @@ msgstr "Por proyecto"
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "By provider"
 #~ msgstr "Por proveedor"
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "By verified email"
+msgstr "Por correo verificado"
 
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "By your verified email"
@@ -2730,6 +2806,7 @@ msgstr "Puede editar"
 msgid "Can view"
 msgstr "Puede ver"
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/admin/roles-page.tsx
 #: ../../apps/web/src/admin/teams-page.tsx
 #: ../../apps/web/src/board/board-dialogs.tsx
@@ -2742,6 +2819,7 @@ msgstr "Puede ver"
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/projects/new-project-dialog.tsx
+#: ../../apps/web/src/settings/project-boards.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 #: ../../apps/web/src/shell/reauth-dialog.tsx
 #: ../../apps/web/src/store/store-page.tsx
@@ -3403,9 +3481,9 @@ msgstr "Nombre de la columna"
 msgid "Column saved"
 msgstr "Columna guardada"
 
-#: ../../apps/web/src/components/board/filters-bar.tsx
-#~ msgid "Column type"
-#~ msgstr "Tipo de columna"
+#: ../../apps/web/src/board/task-filters.ts
+msgid "Column type"
+msgstr "Tipo de columna"
 
 #: ../../apps/web/src/board/column-strip.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
@@ -3469,15 +3547,15 @@ msgstr "Comentar este documento"
 msgid "Comment on this doc…"
 msgstr "Comentar este documento…"
 
-#: ../../apps/web/src/components/task-panel/activity.tsx
-#~ msgid "Commented"
-#~ msgstr "Comentó"
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "Commented"
+msgstr "Comentó"
 
 #: ../../apps/web/src/components/inbox/kind.tsx
 #~ msgid "commented on"
 #~ msgstr "comentó en"
 
-#: ../../apps/web/src/settings/project-settings-page.tsx
+#: ../../apps/web/src/settings/project-boards.tsx
 msgid "Commenter"
 msgstr "Comentarista"
 
@@ -3557,6 +3635,10 @@ msgstr "Componentes que actúan por ti"
 msgid "Components that come with the server"
 msgstr "Componentes incluidos con el servidor"
 
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Components this person let work for them, such as syncing their calendar."
+msgstr "Componentes a los que esta persona dejó trabajar por ella, como sincronizar su calendario."
+
 #: ../../apps/web/src/settings/privacy-page.tsx
 msgid "Components you allowed to act in your name. Revoking stops them at once."
 msgstr "Componentes a los que permitiste actuar en tu nombre. Al revocarlos se detienen de inmediato."
@@ -3574,6 +3656,7 @@ msgstr "Configurar la IA"
 msgid "Configured on the server through environment settings."
 msgstr "Configurado en el servidor mediante variables de entorno."
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/shell/reauth-dialog.tsx
 msgid "Confirm"
@@ -4030,9 +4113,9 @@ msgstr "Crear una cuenta"
 msgid "permission.teams.manage.description"
 msgstr "Crear y renombrar equipos y cambiar los miembros de cualquier equipo."
 
-#: ../../apps/web/src/components/project-settings/boards-section.tsx
-#~ msgid "Create board"
-#~ msgstr "Crear tablero"
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Create board"
+msgstr "Crear tablero"
 
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #~ msgid "Create calendar"
@@ -4145,9 +4228,9 @@ msgstr "Crea tu espacio de trabajo"
 #~ msgid "Created by"
 #~ msgstr "Creado por"
 
-#: ../../apps/web/src/components/task-panel/activity.tsx
-#~ msgid "Created the task"
-#~ msgstr "Creó la tarea"
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "Created the task"
+msgstr "Creó la tarea"
 
 #: ../../apps/web/src/docs/explorer-rows.ts
 msgid "Created time (new to old)"
@@ -4367,9 +4450,9 @@ msgstr "¿Eliminar {0}?"
 #~ msgid "Delete all occurrences"
 #~ msgstr "Eliminar todas las ocurrencias"
 
-#: ../../apps/web/src/components/project-settings/boards-section.tsx
-#~ msgid "Delete board"
-#~ msgstr "Eliminar tablero"
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Delete board"
+msgstr "Eliminar tablero"
 
 #: ../../apps/web/src/components/calendar/calendar-dialogs.tsx
 #~ msgid "Delete calendar"
@@ -4421,6 +4504,11 @@ msgstr "Eliminar rol"
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 #~ msgid "Delete selected tasks?"
 #~ msgstr "¿Eliminar las tareas seleccionadas?"
+
+#. placeholder {0}: removing()?.name ?? ""
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Delete the board {0}?"
+msgstr "¿Eliminar el tablero {0}?"
 
 #. placeholder {0}: removing()?.name ?? ""
 #: ../../apps/web/src/settings/project-settings-page.tsx
@@ -4499,9 +4587,9 @@ msgstr "Eliminar vista…"
 msgid "Deleted {label}"
 msgstr "Se eliminó {label}"
 
-#: ../../apps/web/src/components/task-panel/activity.tsx
-#~ msgid "Deleted a comment"
-#~ msgstr "Eliminó un comentario"
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "Deleted a comment"
+msgstr "Eliminó un comentario"
 
 #: ../../apps/web/src/routes/_app.admin.retention.tsx
 #~ msgid "Deleted file retention (days)"
@@ -4523,9 +4611,9 @@ msgstr "Elementos eliminados, en días"
 msgid "Deleted projects, docs and files can be restored until then."
 msgstr "Los proyectos, documentos y archivos eliminados se pueden restaurar hasta entonces."
 
-#: ../../apps/web/src/components/task-panel/activity.tsx
-#~ msgid "Deleted the task"
-#~ msgstr "Eliminó la tarea"
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "Deleted the task"
+msgstr "Eliminó la tarea"
 
 #. placeholder {0}: old.name
 #: ../../apps/web/src/board/board-dialogs.tsx
@@ -4558,7 +4646,7 @@ msgstr "Entrega"
 msgid "Description"
 msgstr "Descripción"
 
-#: ../../apps/web/src/board/board-grid.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 msgid "Deselect"
 msgstr "Quitar selección"
 
@@ -4796,6 +4884,7 @@ msgstr "Markdown del documento"
 
 #: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/admin/teams-page.tsx
+#: ../../apps/web/src/board/task-filters.ts
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 #: ../../apps/web/src/store/component-events.tsx
@@ -4808,7 +4897,7 @@ msgstr "Completada"
 #~ msgid "Down"
 #~ msgstr "Abajo"
 
-#: ../../apps/web/src/routes/_app.admin.maintenance.tsx
+#: ../../apps/web/src/admin/maintenance-page.tsx
 #~ msgid "Download every workspace record as JSON Lines."
 #~ msgstr "Descarga todos los registros del espacio de trabajo en JSON Lines."
 
@@ -4941,6 +5030,7 @@ msgstr "Duplicada por"
 msgid "Duplicates"
 msgstr "Duplica"
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "During an upgrade"
 msgstr "Durante una actualización"
@@ -5016,9 +5106,9 @@ msgstr "Editar la dirección del enlace"
 msgid "Edit the link source"
 msgstr "Editar el origen del enlace"
 
-#: ../../apps/web/src/components/task-panel/activity.tsx
-#~ msgid "Edited a comment"
-#~ msgstr "Editó un comentario"
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "Edited a comment"
+msgstr "Editó un comentario"
 
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "Editing"
@@ -5034,7 +5124,7 @@ msgstr "Funciones de edición que las personas del espacio de trabajo pueden act
 
 #: ../../apps/web/src/admin/workspace-page.tsx
 #: ../../apps/web/src/settings/editor-page.tsx
-#: ../../apps/web/src/settings/project-settings-page.tsx
+#: ../../apps/web/src/settings/project-boards.tsx
 #: ../web-core/src/navigation.ts
 msgid "Editor"
 msgstr "Editor"
@@ -5917,6 +6007,10 @@ msgstr "Desde {0}"
 msgid "From a template"
 msgstr "A partir de una plantilla"
 
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "From an invite"
+msgstr "Desde una invitación"
+
 #: ../../apps/web/src/settings/notifications-page.tsx
 msgid "From components"
 msgstr "De componentes"
@@ -6105,10 +6199,9 @@ msgstr "Permisos de esta persona"
 #~ msgid "Graph settings"
 #~ msgstr "Ajustes del grafo"
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-#: ../../apps/web/src/routes/_app.my-tasks.tsx
-#~ msgid "Group by"
-#~ msgstr "Agrupar por"
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "Group by"
+msgstr "Agrupar por"
 
 #: ../../apps/web/src/components/chat/channel-details.tsx
 #~ msgid "Group message: only the people in it can see it."
@@ -6717,6 +6810,10 @@ msgstr "Invitaciones aceptadas"
 #~ msgid "IP address"
 #~ msgstr "Dirección IP"
 
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Issuer"
+msgstr "Emisor"
+
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "It can read and change every project, doc, chat and account, read the server's secrets and contact any host. It is only as trustworthy as its author: install only what you would trust as much as the server itself. The permissions it lists are what its author says it does; they inform you and do not restrict it."
 #~ msgstr "Puede leer y modificar todos los proyectos, documentos, chats y cuentas, leer los secretos del servidor y comunicarse con cualquier host. Solo es tan confiable como su autor: instala únicamente lo que confiarías tanto como al propio servidor. Los permisos que enumera son lo que su autor dice que hace; te informan, no lo restringen."
@@ -6878,6 +6975,10 @@ msgstr "Su código no se cargó en {seconds} segundos."
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "Its code is removed and its waiting background jobs are dropped. Its data (the database schema <0>{schema}</0> and its secrets) stays, in case you install it again; purge it afterwards to delete it."
 #~ msgstr "Se elimina su código y se descartan sus tareas en segundo plano pendientes. Sus datos (el esquema de base de datos <0>{schema}</0> y sus secretos) se conservan por si lo vuelves a instalar; púrgalos después para borrarlos."
+
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Its columns and tasks are deleted with it. An admin can restore them until the retention period ends."
+msgstr "Sus columnas y tareas se eliminan con él. Un administrador puede restaurarlas hasta que termine el periodo de retención."
 
 #: ../web-core/src/calendar/actions.ts
 #~ msgid "Its events are deleted with it."
@@ -7095,7 +7196,9 @@ msgstr "Tipo de trabajo"
 msgid "Knowledge"
 msgstr "Conocimiento"
 
+#: ../../apps/web/src/board/bulk-bar.tsx
 #: ../../apps/web/src/board/task-filters.ts
+#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Label"
 msgstr "Etiqueta"
 
@@ -7120,6 +7223,19 @@ msgstr "Nombre de la etiqueta"
 msgid "Label saved"
 msgstr "Etiqueta guardada"
 
+#. placeholder {0}: taskName(ids[0] ?? "")
+#. placeholder {1}: target.name
+#: ../../apps/web/src/board/bulk-bar.tsx
+msgid "Labelled {0} {1}."
+msgstr "{0} etiquetada como {1}."
+
+#. placeholder {0}: ids.length
+#. placeholder {1}: target.name
+#: ../../apps/web/src/board/bulk-bar.tsx
+msgid "Labelled {0} tasks {1}."
+msgstr "{0} tareas etiquetadas como {1}."
+
+#: ../../apps/web/src/board/task-menu.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Labels"
@@ -7133,6 +7249,15 @@ msgstr "Etiquetas"
 #: ../../apps/web/src/components/board/task-quick-edit.tsx
 #~ msgid "Labels for {0}"
 #~ msgstr "Etiquetas para {0}"
+
+#. placeholder {0}: options.data().taskName(menuFor() ?? "")
+#: ../../apps/web/src/board/task-menu.tsx
+msgid "Labels of {0}"
+msgstr "Etiquetas de {0}"
+
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "Labels of the card"
+msgstr "Etiquetas de la tarjeta"
 
 #: ../../apps/web/src/settings/profile-page.tsx
 #: ../../apps/web/src/shell/user-menu.tsx
@@ -7197,8 +7322,13 @@ msgstr "Disposición"
 
 #: ../../apps/web/src/admin/teams-page.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
+#: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Lead"
 msgstr "Responsable"
+
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "Lead changed"
+msgstr "Responsable cambiado"
 
 #: ../../apps/web/src/chat/details-pane.tsx
 #: ../web-core/src/actions/chat.ts
@@ -7281,6 +7411,7 @@ msgstr "Límite de {column}"
 #~ msgid "Limits"
 #~ msgstr "Límites"
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/docs/doc-properties.tsx
 #: ../../apps/web/src/docs/side-pane.tsx
@@ -7309,6 +7440,10 @@ msgstr "El enlace “{subject}” apunta a un encabezado o bloque que no existe.
 #: ../web-core/src/chat/composer.ts
 msgid "Link a doc, task or person"
 msgstr "Enlazar un documento, tarea o persona"
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Link a sign-in"
+msgstr "Vincular un inicio de sesión"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Link a task"
@@ -7539,6 +7674,7 @@ msgstr "Cargando el editor…"
 #: ../../apps/web/src/docs/tab-bar.tsx
 #: ../../apps/web/src/editor/blocks.tsx
 #: ../../apps/web/src/editor/link-preview.tsx
+#: ../../apps/web/src/settings/project-boards.tsx
 #: ../../apps/web/src/store/channel-picker.tsx
 msgid "Loading…"
 msgstr "Cargando…"
@@ -7689,7 +7825,7 @@ msgstr "Gestionar equipos"
 #~ msgstr "Gestiona quién pertenece a este equipo."
 
 #: ../../apps/web/src/chat/details-pane.tsx
-#: ../../apps/web/src/settings/project-settings-page.tsx
+#: ../../apps/web/src/settings/project-boards.tsx
 msgid "Manager"
 msgstr "Gestor"
 
@@ -7856,6 +7992,7 @@ msgstr "Tipo de mención"
 #~ msgid "mentions"
 #~ msgstr "menciones"
 
+#: ../../apps/web/src/board/task-filters.ts
 #: ../../apps/web/src/inbox/inbox-page.tsx
 #: ../../apps/web/src/search/search-filters.tsx
 #: ../../apps/web/src/settings/notifications-page.tsx
@@ -7875,9 +8012,9 @@ msgstr "Me menciona"
 msgid "Mentions only"
 msgstr "Solo menciones"
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-#~ msgid "Mentions or assigned to me"
-#~ msgstr "Me menciona o asignada a mí"
+#: ../../apps/web/src/board/task-filters.ts
+msgid "Mentions or assigned to me"
+msgstr "Me menciona o asignada a mí"
 
 #: ../../apps/web/src/routes/_app.inbox.tsx
 #~ msgid "Mentions, assignments, due dates, and replies that concern you."
@@ -8130,8 +8267,8 @@ msgstr "Mover a la derecha"
 #~ msgid "Move the line or list item up or down"
 #~ msgstr "Mover la línea o el elemento de lista hacia arriba o abajo"
 
-#: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/bulk-bar.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 #: ../web-core/src/actions/tasks.ts
 msgid "Move to"
 msgstr "Mover a"
@@ -8207,9 +8344,9 @@ msgstr "Se movió {label} a {target}"
 msgid "Moved the {name} column"
 msgstr "Se movió la columna {name}"
 
-#: ../../apps/web/src/components/task-panel/activity.tsx
-#~ msgid "Moved the task"
-#~ msgstr "Movió la tarea"
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "Moved the task"
+msgstr "Movió la tarea"
 
 #: ../web-core/src/actions/docs.ts
 #~ msgid "Moved up."
@@ -8256,6 +8393,7 @@ msgstr "Mis tareas"
 #: ../../apps/web/src/chat/details-pane.tsx
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
+#: ../../apps/web/src/settings/project-boards.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Name"
@@ -8361,6 +8499,10 @@ msgstr "Nuevos códigos de respaldo"
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 #~ msgid "New backup codes replace the old ones."
 #~ msgstr "Los nuevos códigos de respaldo reemplazan a los anteriores."
+
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "New board"
+msgstr "Nuevo tablero"
 
 #: ../../apps/web/src/components/project-settings/boards-section.tsx
 #~ msgid "New board name"
@@ -8673,6 +8815,10 @@ msgstr "No hay canales a los que unirse"
 msgid "No comments yet."
 msgstr "Sin comentarios todavía."
 
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "No component acts for them."
+msgstr "Ningún componente actúa en su nombre."
+
 #: ../../apps/web/src/settings/privacy-page.tsx
 msgid "No component acts for you."
 msgstr "Ningún componente actúa por ti."
@@ -8827,10 +8973,9 @@ msgstr "Sin permisos más allá del rol en el espacio de trabajo."
 #~ msgid "No grants on this item or its containers."
 #~ msgstr "No hay permisos en este elemento ni en sus contenedores."
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-#: ../../apps/web/src/routes/_app.my-tasks.tsx
-#~ msgid "No grouping"
-#~ msgstr "Sin agrupación"
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "No grouping"
+msgstr "Sin agrupación"
 
 #: ../../apps/web/src/components/docs/outline-pane.tsx
 #~ msgid "No headings yet"
@@ -8860,6 +9005,10 @@ msgstr "Sin problemas."
 #~ msgid "No key"
 #~ msgstr "Sin clave"
 
+#: ../../apps/web/src/task-list/task-list-page.tsx
+msgid "No label"
+msgstr "Sin etiqueta"
+
 #: ../../apps/web/src/components/task-panel/task-fields.tsx
 #~ msgid "No labels"
 #~ msgstr "Sin etiquetas"
@@ -8868,9 +9017,9 @@ msgstr "Sin problemas."
 msgid "No labels yet."
 msgstr "Todavía no hay etiquetas."
 
-#: ../../apps/web/src/components/project-settings/general-section.tsx
-#~ msgid "No lead"
-#~ msgstr "Sin responsable"
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "No lead"
+msgstr "Sin responsable"
 
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "No limit"
@@ -9108,6 +9257,10 @@ msgstr "Aún no hay roles asignados."
 #~ msgid "No saved views yet"
 #~ msgstr "Aún no hay vistas guardadas"
 
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "No sign-in is linked."
+msgstr "No hay ningún inicio de sesión vinculado."
+
 #: ../../apps/web/src/components/task-panel/break-down.tsx
 #~ msgid "No subtasks suggested."
 #~ msgstr "No se sugirieron subtareas."
@@ -9239,6 +9392,10 @@ msgstr "Aún no hay nadie en este equipo."
 #~ msgid "Nobody is in this team yet. Add someone below."
 #~ msgstr "Aún no hay nadie en este equipo. Añade a alguien abajo."
 
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Nobody was given access yet."
+msgstr "Todavía no se ha dado acceso a nadie."
+
 #: ../../apps/web/src/store/schema-form.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/actions/tasks.ts
@@ -9270,6 +9427,7 @@ msgstr "No disponible sin conexión."
 msgid "Not configured"
 msgstr "No configurado"
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Not confirmed"
 msgstr "Sin confirmar"
@@ -9604,6 +9762,7 @@ msgstr "Activado en este dispositivo"
 #~ msgid "On the drag handle, pick the card up; arrows move it, Space drops it"
 #~ msgstr "En el asa de arrastre, tomar la tarjeta; las flechas la mueven y Espacio la suelta"
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "On the server"
 msgstr "En el servidor"
@@ -9623,6 +9782,10 @@ msgstr "En el servidor, ejecuta"
 #: ../../apps/web/src/admin/security-page.tsx
 msgid "One domain per line or comma separated."
 msgstr "Un dominio por línea o separados por comas."
+
+#: ../../apps/web/src/admin/maintenance-page.tsx
+#~ msgid "One file with every record. Keep it somewhere safe: it holds everyone's data."
+#~ msgstr "Un archivo con todos los registros. Guárdalo en un lugar seguro: contiene los datos de todos."
 
 #: ../../apps/web/src/chat/details-pane.tsx
 msgid "One line under the name, for what the conversation is about."
@@ -9740,6 +9903,7 @@ msgid "open"
 msgstr "abrir"
 
 #: ../../apps/web/src/board/board-dialogs.tsx
+#: ../../apps/web/src/board/task-filters.ts
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/docs/doc-access.tsx
 #: ../../apps/web/src/editor/link-menu.tsx
@@ -9902,6 +10066,10 @@ msgstr "Abrir en una pestaña nueva"
 msgid "Open or close the split"
 msgstr "Abrir o cerrar la división"
 
+#: ../../apps/web/src/board/task-filters.ts
+msgid "Open or done"
+msgstr "Abiertas o hechas"
+
 #: ../web-core/src/actions/members.ts
 msgid "Open personal notes"
 msgstr "Abrir notas personales"
@@ -9946,6 +10114,11 @@ msgstr "Tareas abiertas"
 #: ../../apps/web/src/routes/_app.my-tasks.tsx
 #~ msgid "Open tasks assigned to you, from every project you can see, show up here."
 #~ msgstr "Aquí aparecen las tareas abiertas asignadas a ti de todos los proyectos que puedes ver."
+
+#. placeholder {0}: board.name
+#: ../../apps/web/src/board/board-switch.tsx
+msgid "Open the board {0}"
+msgstr "Abrir el tablero {0}"
 
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #~ msgid "Open the command palette"
@@ -10019,6 +10192,10 @@ msgstr "Elemento abierto"
 #: ../../apps/web/src/routes/_app._chat.dm.$userId.tsx
 #~ msgid "Opening conversation…"
 #~ msgstr "Abriendo conversación…"
+
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Opens first"
+msgstr "Se abre primero"
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 msgid "optional"
@@ -10329,6 +10506,10 @@ msgstr "Personas añadidas"
 msgid "People and teams"
 msgstr "Personas y equipos"
 
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "People and teams with access"
+msgstr "Personas y equipos con acceso"
+
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #~ msgid "People in this workspace and their access."
 #~ msgstr "Personas de este espacio de trabajo y sus accesos."
@@ -10357,6 +10538,7 @@ msgstr "Personas que pueden abrir este doc"
 msgid "People who can reach this project"
 msgstr "Personas que pueden acceder a este proyecto"
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/admin/roles-page.tsx
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Permissions"
@@ -10560,6 +10742,7 @@ msgstr "Principal"
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/board/task-filters.ts
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 #: ../web-core/src/actions/tasks.ts
@@ -10605,6 +10788,7 @@ msgstr "Canales privados de los que {0} es miembro. Abrir uno es de solo lectura
 #~ msgid "Private channels that {0} belongs to. Opening one is read-only and recorded in the audit log. Direct messages stay private."
 #~ msgstr "Canales privados a los que pertenece {0}. Abrir uno es solo de lectura y queda anotado en el registro de auditoría. Los mensajes directos siguen siendo privados."
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
 msgid "Private project"
@@ -10659,6 +10843,10 @@ msgstr "Proyecto eliminado"
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #~ msgid "Project key"
 #~ msgstr "Clave del proyecto"
+
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "Project lead"
+msgstr "Responsable del proyecto"
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Project name"
@@ -10753,6 +10941,7 @@ msgstr "Tipo de propiedad"
 msgid "Protect your account and manage sign-ins."
 msgstr "Protege tu cuenta y gestiona los inicios de sesión."
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Provider"
@@ -11191,9 +11380,11 @@ msgstr "Recarga la página para seguir trabajando."
 #~ msgid "Reminders"
 #~ msgstr "Recordatorios"
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/admin/roles-page.tsx
 #: ../../apps/web/src/admin/teams-page.tsx
 #: ../../apps/web/src/chat/details-pane.tsx
+#: ../../apps/web/src/settings/project-boards.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Remove"
 msgstr "Quitar"
@@ -11339,16 +11530,17 @@ msgstr "Eliminado:"
 #: ../../apps/web/src/admin/teams-page.tsx
 #: ../../apps/web/src/board/board-dialogs.tsx
 #: ../../apps/web/src/docs/explorer-menu.ts
+#: ../../apps/web/src/settings/project-boards.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/folders.ts
 msgid "Rename"
 msgstr "Renombrar"
 
-#. placeholder {0}: team.name
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
-#~ msgid "Rename {0}"
-#~ msgstr "Renombrar {0}"
+#. placeholder {0}: board().name
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Rename {0}"
+msgstr "Renombrar {0}"
 
 #: ../../apps/web/src/board/column-dialog.tsx
 msgid "Rename {column}"
@@ -11627,14 +11819,20 @@ msgstr "Restaurada"
 msgid "Restored {label}"
 msgstr "{label} restaurada"
 
-#: ../../apps/web/src/components/task-panel/activity.tsx
-#~ msgid "Restored the task"
-#~ msgstr "Restauró la tarea"
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "Restored the task"
+msgstr "Restauró la tarea"
+
+#. placeholder {0}: board.name
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Restrict {0}"
+msgstr "Restringir {0}"
 
 #: ../../apps/web/src/admin/access-page.tsx
 #: ../../apps/web/src/docs/doc-access.tsx
 #: ../../apps/web/src/docs/doc-properties.tsx
 #: ../../apps/web/src/docs/explorer-row.tsx
+#: ../../apps/web/src/settings/project-boards.tsx
 msgid "Restricted"
 msgstr "Restringido"
 
@@ -11732,6 +11930,7 @@ msgstr "Mostrar el doc abierto"
 #~ msgstr "Revisar almacenamiento"
 
 #: ../../apps/web/src/admin/invites-page.tsx
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/settings/privacy-page.tsx
 msgid "Revoke"
 msgstr "Revocar"
@@ -11785,6 +11984,7 @@ msgstr "RFC"
 #: ../../apps/web/src/admin/invites-page.tsx
 #: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/admin/roles-page.tsx
+#: ../../apps/web/src/settings/project-boards.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Role"
 msgstr "Rol"
@@ -11832,6 +12032,10 @@ msgstr "Rol de {0}"
 #: ../web-core/src/actions/members.ts
 msgid "Role of {0} changed to {1}"
 msgstr "El rol de {0} cambió a {1}"
+
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "Role of everyone else in the workspace"
+msgstr "Rol del resto del espacio de trabajo"
 
 #: ../../apps/web/src/admin/roles-page.tsx
 msgid "Role saved"
@@ -12273,7 +12477,7 @@ msgstr "Solo ve lo que se comparte con él; nunca tiene roles en todo el espacio
 #~ msgid "select"
 #~ msgstr "seleccionar"
 
-#: ../../apps/web/src/board/board-grid.tsx
+#: ../../apps/web/src/board/task-menu.tsx
 msgid "Select"
 msgstr "Seleccionar"
 
@@ -12838,6 +13042,7 @@ msgstr "Inicio de sesión"
 #~ msgid "Sign-in and sessions"
 #~ msgstr "Inicio de sesión y sesiones"
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Sign-in confirmed"
 msgstr "Inicio de sesión confirmado"
@@ -12858,6 +13063,11 @@ msgstr "El inicio de sesión no está disponible"
 msgid "Sign-in linked"
 msgstr "Inicio de sesión vinculado"
 
+#. placeholder {0}: props.member.displayName
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Sign-in linked. It works once {0} or the owner confirms it."
+msgstr "Inicio de sesión vinculado. Funcionará cuando {0} o el propietario lo confirme."
+
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Sign-in provider"
 msgstr "Proveedor de inicio de sesión"
@@ -12866,9 +13076,14 @@ msgstr "Proveedor de inicio de sesión"
 msgid "Sign-in provider switched"
 msgstr "Proveedor de inicio de sesión cambiado"
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Sign-in removed"
 msgstr "Inicio de sesión eliminado"
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Sign-ins"
+msgstr "Inicios de sesión"
 
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Sign-ins linked to your account. One you do not recognise can be removed."
@@ -13127,6 +13342,7 @@ msgstr "Empieza a escribir o escribe / para ver los comandos"
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/store/store-page.tsx
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/task-list/task-table.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Status"
@@ -13143,6 +13359,10 @@ msgstr "Barra de estado"
 #: ../../apps/web/src/chat/thread-panel.tsx
 msgid "Stop following this thread"
 msgstr "Dejar de seguir este hilo"
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Stopped acting on their behalf"
+msgstr "Ya no actúa en su nombre"
 
 #: ../web-core/src/actions/tasks.ts
 msgid "Stopped watching"
@@ -13178,6 +13398,10 @@ msgstr "Guardando adjuntos"
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Strikethrough"
 msgstr "Tachado"
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Subject"
+msgstr "Sujeto"
 
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #~ msgid "Subscribe in another app"
@@ -13237,6 +13461,10 @@ msgstr "Cambiar entre edición y lectura"
 #: ../../apps/web/src/components/docs/docs-shortcuts.tsx
 #~ msgid "Switch between reading and editing"
 #~ msgstr "Alternar entre lectura y edición"
+
+#: ../../apps/web/src/board/board-switch.tsx
+msgid "Switch board"
+msgstr "Cambiar de tablero"
 
 #: ../../apps/web/src/components/shell/breadcrumbs.tsx
 #~ msgid "Switch channel"
@@ -13500,6 +13728,10 @@ msgstr "Tareas por columna"
 msgid "Tasks in a Done or Canceled column count as finished."
 msgstr "Las tareas en una columna Hecho o Cancelado cuentan como terminadas."
 
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Tasks live on boards. The first one opens with the project; the board's name switches to the others."
+msgstr "Las tareas viven en tableros. El primero se abre con el proyecto; el nombre del tablero cambia a los demás."
+
 #. placeholder {0}: props.project.name
 #: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Tasks of {0}"
@@ -13516,6 +13748,7 @@ msgstr "Tareas de {0}"
 #: ../../apps/web/src/admin/roles-page.tsx
 #: ../../apps/web/src/editor/pickers.tsx
 #: ../../apps/web/src/search/search-labels.ts
+#: ../../apps/web/src/settings/project-boards.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Team"
 msgstr "Equipo"
@@ -13696,6 +13929,10 @@ msgstr "Ese valor no se aceptó."
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
 msgid "The .zip is larger than 1 GiB."
 msgstr "El .zip supera 1 GiB."
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "The accounts at sign-in providers that open this account. A link made by an admin works once the person or the owner confirms it."
+msgstr "Las cuentas en proveedores de inicio de sesión que abren esta cuenta. Un vínculo hecho por un administrador funciona cuando la persona o el propietario lo confirma."
 
 #: ../../apps/web/src/board/board-page.tsx
 msgid "The address holds a filter the board cannot use."
@@ -14005,6 +14242,14 @@ msgstr "La página se vuelve a cargar en cuanto vuelva la conexión."
 #~ msgid "The passwords do not match."
 #~ msgstr "Las contraseñas no coinciden."
 
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "The person who answers for the project. Shown on the projects list."
+msgstr "La persona que responde por el proyecto. Se muestra en la lista de proyectos."
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "The person's id at the provider, as its refusal names it."
+msgstr "El identificador de la persona en el proveedor, tal como lo indica su rechazo."
+
 #: ../../apps/web/src/routes/_app.admin.maintenance.tsx
 #~ msgid "The previous state is kept as a version. Docs open right now are skipped."
 #~ msgstr "El estado anterior se guarda como versión. Se omiten los documentos abiertos en este momento."
@@ -14032,6 +14277,10 @@ msgstr "No se pudo cargar el proyecto"
 #: ../../apps/web/src/routes/_app.admin.projects.tsx
 #~ msgid "The project disappears from every list except this page. Type the project key to confirm."
 #~ msgstr "El proyecto desaparece de todas las listas excepto de esta página. Escribe la clave del proyecto para confirmar."
+
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "The project's managers always see a restricted board. Add the people and teams who may see it too."
+msgstr "Los gestores del proyecto siempre ven un tablero restringido. Añade a las personas y equipos que también pueden verlo."
 
 #: ../../apps/web/src/projects/projects-page.tsx
 msgid "The projects could not load"
@@ -14064,6 +14313,10 @@ msgstr "El proveedor rechazó este correo y esta contraseña."
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "The provider that answers, and the one that indexes for semantic search."
 #~ msgstr "El proveedor que responde y el que indexa para la búsqueda semántica."
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "The provider's issuer address."
+msgstr "La dirección del emisor del proveedor."
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "The provider's settings changed during the test. Try again."
@@ -14246,6 +14499,10 @@ msgstr "El almacenamiento del espacio de trabajo está lleno."
 #: ../web-core/src/actions/members.ts
 msgid "Their account and access are removed."
 msgstr "Se eliminan su cuenta y su acceso."
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Their role's defaults and every role given to them or their teams."
+msgstr "Lo que su rol da por defecto y cada rol dado a la persona o a sus equipos."
 
 #: ../../apps/web/src/lib/text-conflict-body.tsx
 msgid "Their version"
@@ -15038,6 +15295,7 @@ msgstr "Desarchivar canal"
 #~ msgid "Unarchive project {0}?"
 #~ msgstr "¿Desarchivar el proyecto {0}?"
 
+#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../web-core/src/actions/tasks.ts
 msgid "Unassigned"
 msgstr "Sin asignar"
@@ -15259,9 +15517,9 @@ msgstr "Actualizado entre"
 #~ msgid "Updated from"
 #~ msgstr "Actualizado desde"
 
-#: ../../apps/web/src/components/task-panel/activity.tsx
-#~ msgid "Updated the task"
-#~ msgstr "Actualizó la tarea"
+#: ../../apps/web/src/tasks/task-activity.tsx
+msgid "Updated the task"
+msgstr "Actualizó la tarea"
 
 #: ../../apps/web/src/components/graph/global-graph.tsx
 #~ msgid "Updated to"
@@ -15508,7 +15766,7 @@ msgstr "Versiones"
 msgid "View: {0}"
 msgstr "Vista: {0}"
 
-#: ../../apps/web/src/settings/project-settings-page.tsx
+#: ../../apps/web/src/settings/project-boards.tsx
 msgid "Viewer"
 msgstr "Lector"
 
@@ -15598,6 +15856,10 @@ msgstr "Lo que puede hacer"
 #~ msgid "What its author says it does"
 #~ msgstr "Lo que su autor dice que hace"
 
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "What members not added below may do in the project."
+msgstr "Lo que pueden hacer en el proyecto los miembros no añadidos abajo."
+
 #: ../../apps/web/src/routes/_app.settings.privacy.tsx
 #~ msgid "What owners and admins can see of your conversations."
 #~ msgstr "Lo que los propietarios y administradores pueden ver de tus conversaciones."
@@ -15609,6 +15871,10 @@ msgstr "Lo que ven las personas hasta que elijan por sí mismas."
 #: ../../apps/web/src/settings/notifications-page.tsx
 msgid "What reaches you"
 msgstr "Lo que te llega"
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "What they may do"
+msgstr "Lo que puede hacer"
 
 #: ../../apps/web/src/editor/rich-text-editor.tsx
 msgid "What you typed here will be lost."
@@ -15634,10 +15900,12 @@ msgstr "Cuándo"
 #~ msgid "When someone @mentions you in a message, task or doc, it shows up here."
 #~ msgstr "Cuando alguien te @menciona en un mensaje, tarea o documento, aparece aquí."
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "When the sign-in provider changed"
 msgstr "Cuándo cambió el proveedor de inicio de sesión"
 
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "When the workspace was set up"
 msgstr "Cuándo se configuró el espacio de trabajo"
@@ -15720,6 +15988,15 @@ msgstr "Quién puede invitar a otros y qué deben usar para iniciar sesión."
 #~ msgid "Who may invite people. How long audit records are kept is under <0>retention</0>."
 #~ msgstr "Quién puede invitar a personas. Cuánto se conservan los registros de auditoría está en <0>retención</0>."
 
+#. placeholder {0}: props.board.name
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Who may see {0}"
+msgstr "Quién puede ver {0}"
+
+#: ../../apps/web/src/settings/project-boards.tsx
+msgid "Who may see it"
+msgstr "Quién puede verlo"
+
 #: ../../apps/web/src/routes/_app.admin.ai.tsx
 #~ msgid "Who may use AI in this workspace."
 #~ msgstr "Quién puede usar la IA en este espacio de trabajo."
@@ -15732,9 +16009,9 @@ msgstr "Quién coincidiría"
 msgid "Whole version"
 msgstr "Versión completa"
 
-#: ../../apps/web/src/components/project-create-dialog.tsx
-#~ msgid "Whole workspace"
-#~ msgstr "Espacio de trabajo completo"
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Whole workspace"
+msgstr "Espacio de trabajo completo"
 
 #: ../../apps/web/src/components/project-settings/board-columns.tsx
 #~ msgid "WIP limit"
@@ -15795,6 +16072,10 @@ msgstr "Predeterminado del espacio de trabajo"
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
 #~ msgid "Workspace default ({0})"
 #~ msgstr "Predeterminado del espacio de trabajo ({0})"
+
+#: ../../apps/web/src/admin/maintenance-page.tsx
+#~ msgid "Workspace export"
+#~ msgstr "Exportación del espacio de trabajo"
 
 #: ../../apps/web/src/routes/_app.graph.tsx
 #~ msgid "Workspace graph"

@@ -75,6 +75,7 @@ import {
 import { ComponentSections } from "../components/lazy-places.tsx"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { useOnline } from "../lib/reactive.ts"
+import TaskActivity from "./task-activity.tsx"
 import { Comments, Description } from "./task-text.tsx"
 import { TaskGoneContext, unsavedTitleNotice } from "./task-loader.tsx"
 import { TaskRef } from "./task-ref.tsx"
@@ -296,6 +297,8 @@ export const TaskDetailView = (props: TaskDetailProps) => {
           canComment={props.projectWritable && roleAtLeast(props.task.myRole, "commenter")}
           highlight={props.comment}
         />
+        {/* With the fields, not after them: a chunk of its own held the whole panel back. */}
+        <TaskActivity entries={props.task.activity} members={props.members} />
       </div>
     </div>
   )

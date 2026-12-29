@@ -1,5 +1,5 @@
 /**
- * Theme state: the person's theme and density on this device, the system's colour scheme, and
+ * Theme state: the person's theme on this device, the system's colour scheme, and
  * what they set on `<html>`. A device choice wins once made; until then the workspace default
  * applies. `public/theme-init.js` applies the stored theme before the first paint.
  */
@@ -7,13 +7,10 @@ import type { Readable } from "./store.ts"
 
 export type ThemeMode = "light" | "dark" | "system"
 export type ResolvedTheme = "light" | "dark"
-export type Density = "comfortable" | "compact"
 
 export const THEME_MODES: ReadonlyArray<ThemeMode> = ["light", "dark", "system"]
-export const DENSITIES: ReadonlyArray<Density> = ["comfortable", "compact"]
 
 export const THEME_STORAGE_KEY = "audit.theme"
-export const DENSITY_STORAGE_KEY = "audit.density"
 
 const readStorage = <T extends string>(key: string, allowed: ReadonlyArray<T>): T | undefined => {
   try {
@@ -35,12 +32,7 @@ const writeStorage = (key: string, value: string) => {
 /** The theme chosen on this device, if any. */
 export const storedTheme = (): ThemeMode | undefined => readStorage(THEME_STORAGE_KEY, THEME_MODES)
 
-/** The density chosen on this device, if any. */
-export const storedDensity = (): Density | undefined => readStorage(DENSITY_STORAGE_KEY, DENSITIES)
-
 export const saveTheme = (theme: ThemeMode): void => writeStorage(THEME_STORAGE_KEY, theme)
-
-export const saveDensity = (density: Density): void => writeStorage(DENSITY_STORAGE_KEY, density)
 
 const DARK_SCHEME = "(prefers-color-scheme: dark)"
 
@@ -62,10 +54,6 @@ export const applyTheme = (theme: ResolvedTheme): void => {
   const root = document.documentElement
   root.classList.toggle("dark", theme === "dark")
   root.style.colorScheme = theme
-}
-
-export const applyDensity = (density: Density): void => {
-  document.documentElement.dataset["density"] = density
 }
 
 /** Relative luminance of a `#rrggbb` colour; used to pick a readable foreground. */

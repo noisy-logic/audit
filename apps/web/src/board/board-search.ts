@@ -7,9 +7,11 @@ import { parseCommentId, parseOpenTask } from "@audit/web-core/tasks/search"
 /**
  * The board's address: its filters (`ListTasksQuery`, shareable as pills), `task`, the number of
  * the task open in the side panel, `comment`, a comment of it to bring into view, `new=task`, a
- * request to open "New task", and `view`, the saved view the filters came from.
+ * request to open "New task", `view`, the saved view the filters came from, and `board`, one of
+ * the project's other boards.
  */
 export type BoardSearch = ListTasksQuery & {
+  readonly board?: string
   readonly task?: number
   readonly comment?: string
   readonly new?: "task"
@@ -20,8 +22,10 @@ export const validateSearch = (search: Record<string, unknown>): BoardSearch => 
   const task = parseOpenTask(search["task"])
   const comment = parseCommentId(search["comment"])
   const view = search["view"]
+  const board = search["board"]
   return {
     ...validateBoardSearch(search),
+    ...(typeof board === "string" && board !== "" ? { board } : {}),
     ...(task === undefined ? {} : { task }),
     ...(task === undefined || comment === undefined ? {} : { comment }),
     ...(search["new"] === "task" ? { new: "task" as const } : {}),
@@ -47,6 +51,7 @@ export const patched = (search: BoardSearch, patch: SearchPatch) => {
 
 /** The filters alone: what the board asks the server for. */
 export const filtersOf = ({
+  board: _board,
   task: _task,
   comment: _comment,
   new: _new,

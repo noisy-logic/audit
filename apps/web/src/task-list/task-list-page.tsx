@@ -11,14 +11,18 @@ import { bulkActionMutation } from "@audit/web-core/board/mutations"
 import { labelsQuery, membersQuery, savedFiltersQuery, sessionQuery } from "@audit/web-core/queries"
 import { tagTreeQuery } from "@audit/web-core/tags/queries"
 import { projectTaskListQuery, syncProjectListRow } from "@audit/web-core/tasks/mine"
-import { countActiveFilters } from "@audit/web-core/tasks/search"
+import { priorityNames } from "@audit/web-core/tasks/labels"
+import { countActiveFilters, PRIORITY_ORDER } from "@audit/web-core/tasks/search"
 import { toast } from "@audit/web-core/toast"
+import type { TaskCard } from "@audit/domain/tasks/schema"
+import type { MenuEntry } from "@audit/kit/menu"
 import { t } from "@lingui/core/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
+import Group from "lucide-solid/icons/group"
 import List from "lucide-solid/icons/list"
 import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
-import { createMemo, createSignal, Show, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, Show, type Accessor } from "solid-js"
 import { BoardHeader, type HeaderData } from "../board/board-header.tsx"
 import { createViewDialogs } from "../board/board-dialogs.tsx"
 import { createBoardKeyboard } from "../board/board-keyboard.ts"
@@ -34,12 +38,13 @@ import { createBoardSelection } from "../board/board-selection.ts"
 import { BulkBar } from "../board/bulk-bar.tsx"
 import { boardColumnsQuery } from "../board/columns-query.ts"
 import { NewTaskDialog } from "../board/new-task-dialog.tsx"
+import { createTaskMenu } from "../board/task-menu.tsx"
 import { useOnline } from "../lib/reactive.ts"
 import { projectRights, useProject } from "../projects/project-context.tsx"
 import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { usePaletteCommands } from "../shell/palette.tsx"
-import { useTaskRows } from "./list-data.ts"
+import { type RowGroup, useTaskRows } from "./list-data.ts"
 import { TaskTable } from "./task-table.tsx"
 
 export interface TaskListPageProps {
@@ -87,10 +92,12 @@ const ListScreen = (
   const editable = () => rights().write && online()
   const update = (patch: SearchPatch, replace = false) =>
     props.setSearch(patched(props.search(), patch), { replace })
+  // The order and the grouping are how the list is laid out, not filters: they stay.
   const clear = () =>
     props.setSearch({
       ...(props.search().sort === undefined ? {} : { sort: props.search().sort }),
       ...(props.search().sortDir === undefined ? {} : { sortDir: props.search().sortDir }),
+      ...(props.search().groupBy === undefined ? {} : { groupBy: props.search().groupBy }),
     })
   const newTask = () => update({ new: "task" })
 
@@ -101,16 +108,95 @@ const ListScreen = (
     equals: (a, b) => a.sort === b.sort && a.dir === b.dir,
   })
   const filtered = () => countActiveFilters(filters()) > 0
-  const rows = useTaskRows(
-    () => projectTaskListQuery(props.project.id, filters(), order()),
-    (task) => shortTaskRef(task.number),
-  )
   const session = useQuery(() => ({ ...sessionQuery, enabled: false }))
   const members = useQuery(() => membersQuery)
   const labels = useQuery(() => labelsQuery(props.project.id))
   const savedViews = useQuery(() => savedFiltersQuery(props.project.id))
   const tags = useQuery(() => tagTreeQuery)
   const columns = useQuery(() => boardColumnsQuery(props.boardId))
+  const groupBy = () => {
+    const by = props.search().groupBy
+    return by === "none" ? undefined : by
+  }
+  /**
+   * Each row's group. A task with several assignees or labels is under the first of them by name,
+   * so it is one row; tasks with none come last.
+   */
+  const groupOf = createMemo((): ((task: TaskCard) => RowGroup) | undefined => {
+    const by = groupBy()
+    if (by === undefined) return undefined
+    if (by === "column") {
+      const list = columns.data?.columns ?? []
+      const at = new Map(list.map((column, index) => [column.id as string, index]))
+      return (task) => ({
+        key: task.columnId,
+        label: list[at.get(task.columnId) ?? -1]?.name ?? "",
+        rank: at.get(task.columnId) ?? list.length,
+      })
+    }
+    if (by === "priority") {
+      const names = priorityNames()
+      return (task) => ({
+        key: task.priority,
+        label: names[task.priority],
+        rank: PRIORITY_ORDER.indexOf(task.priority),
+      })
+    }
+    const named =
+      by === "assignee"
+        ? (members.data ?? []).map((member) => ({ id: member.userId, name: member.displayName }))
+        : (labels.data ?? []).map((label) => ({ id: label.id, name: label.name }))
+    const sorted = named.toSorted((a, b) => a.name.localeCompare(b.name))
+    const rank = new Map(sorted.map((entry, index) => [entry.id as string, index]))
+    const none = by === "assignee" ? t`Unassigned` : t`No label`
+    return (task) => {
+      const ids: ReadonlyArray<string> = by === "assignee" ? task.assignees : task.labels
+      let first: number | undefined
+      for (const id of ids) {
+        const at = rank.get(id)
+        if (at !== undefined && (first === undefined || at < first)) first = at
+      }
+      const entry = first === undefined ? undefined : sorted[first]
+      return entry === undefined
+        ? { key: "none", label: none, rank: sorted.length }
+        : { key: entry.id, label: entry.name, rank: first! }
+    }
+  })
+  const rows = useTaskRows(
+    () => projectTaskListQuery(props.project.id, filters(), order()),
+    (task) => shortTaskRef(task.number),
+    groupOf,
+  )
+  // Grouped, every row is in: a page still to come could add to any group.
+  createEffect(() => {
+    if (groupBy() !== undefined && rows.hasMore() && !rows.loadingMore()) rows.loadMore()
+  })
+  const groupEntries = (): ReadonlyArray<MenuEntry> => [
+    {
+      type: "submenu",
+      label: t`Group by`,
+      icon: Group,
+      entries: [
+        {
+          type: "radio",
+          value: groupBy() ?? "none",
+          options: [
+            { value: "none", label: t`No grouping` },
+            { value: "column", label: t`Status` },
+            { value: "assignee", label: t`Assignee` },
+            { value: "priority", label: t`Priority` },
+            { value: "label", label: t`Label` },
+          ],
+          onChange: (value) =>
+            update(
+              { groupBy: value === "none" ? undefined : (value as BoardSearch["groupBy"]) },
+              true,
+            ),
+          closeOnSelect: true,
+        },
+      ],
+    },
+  ]
   const columnNames = createMemo(
     () =>
       new Map((columns.data?.columns ?? []).map((column) => [column.id as string, column.name])),
@@ -170,17 +256,34 @@ const ListScreen = (
   })
 
   const bulk = useMutation(() => bulkActionMutation(queryClient, props.boardId))
-  const moveSelected = (columnId: string) => {
-    const ids = [...selection.selected()] as Array<TaskId>
+  const move = (ids: ReadonlyArray<string>, columnId: string) => {
     const name = columnNames().get(columnId) ?? ""
-    selection.clear()
-    bulk.mutate({ _tag: "move", taskIds: ids, columnId: columnId as ColumnId })
+    bulk.mutate({ _tag: "move", taskIds: ids as Array<TaskId>, columnId: columnId as ColumnId })
     announce(
       ids.length === 1
         ? t`Moved ${rows.taskName(ids[0] ?? "")} to ${name}.`
         : t`Moved ${ids.length} tasks to ${name}.`,
     )
   }
+  const moveSelected = (columnId: string) => {
+    const ids = [...selection.selected()]
+    selection.clear()
+    move(ids, columnId)
+  }
+  const menu = createTaskMenu({
+    data: () => ({ session, members, tasks: rows.tasks, taskName: rows.taskName }),
+    editable,
+    labels: () => labels.data,
+    mixed: () => false,
+    selection: () => selection,
+    keyboard: () => keyboard,
+    onOpen: panel.open,
+    move: {
+      targets: () => columns.data?.columns ?? [],
+      current: (task) => task.columnId,
+      to: move,
+    },
+  })
 
   usePaletteCommands(() => [
     ...(editable()
@@ -239,6 +342,7 @@ const ListScreen = (
         online={online()}
         phone={panel.phone()}
         cover={panel.cover()}
+        viewEntries={groupEntries()}
       />
       <Show when={props.project.status === "archived"}>
         <div class="px-4 pt-3 md:px-8 lg:px-10">
@@ -269,10 +373,12 @@ const ListScreen = (
           labelName={(id) => labelNames().get(id)}
           openKey={props.search().task}
           keyOf={(task) => task.number}
-          onOpen={(task) => update({ task: task.number, comment: undefined })}
+          onOpen={panel.open}
           selection={selection}
           keyboard={keyboard}
           editable={editable()}
+          menu={menu}
+          groupOf={groupOf()}
           empty={
             <Show
               when={filtered()}
@@ -306,6 +412,7 @@ const ListScreen = (
         onMove={moveSelected}
         onDelete={(ids, label) => deleteTasksLater(queryClient, ids, label)}
         editable={editable()}
+        labels={labels.data}
       />
       {panel.element}
       {views.element}
