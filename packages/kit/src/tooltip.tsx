@@ -25,9 +25,17 @@ export const Tooltip = (props: TooltipProps) => {
   const [instant, setInstant] = createSignal(false)
   const [open, setOpen] = createSignal(false)
   // Once the control is used (it opened a dialog, a menu), its label would only cover what came:
-  // it stays closed until the pointer leaves the control or focus moves away and back.
+  // it stays closed until the pointer leaves the control or focus moves away and back. While the
+  // control holds a menu or a popover open (`aria-expanded`), it stays closed too.
   let used = false
+  let trigger: HTMLElement | undefined
+  const expanded = () => trigger?.getAttribute("aria-expanded") === "true"
   const watch = (element: HTMLElement) => {
+    trigger = element
+    const expansion = new MutationObserver(() => {
+      if (expanded()) setOpen(false)
+    })
+    expansion.observe(element, { attributes: true, attributeFilter: ["aria-expanded"] })
     const use = () => {
       used = true
       setOpen(false)
@@ -39,6 +47,7 @@ export const Tooltip = (props: TooltipProps) => {
     element.addEventListener("pointerleave", reset)
     element.addEventListener("blur", reset)
     onCleanup(() => {
+      expansion.disconnect()
       element.removeEventListener("click", use)
       element.removeEventListener("pointerleave", reset)
       element.removeEventListener("blur", reset)
@@ -53,7 +62,7 @@ export const Tooltip = (props: TooltipProps) => {
       placement={props.placement ?? "top"}
       gutter={6}
       onOpenChange={(next) => {
-        if (next && used) return
+        if (next && (used || expanded())) return
         if (next) setInstant(performance.now() - lastClosed < SKIP_DELAY_MS)
         else lastClosed = performance.now()
         setOpen(next)
