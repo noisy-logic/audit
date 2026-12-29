@@ -119,6 +119,9 @@ export const backlinksQuery = (entityId: EntityId) =>
   queryOptions({
     queryKey: docKeys.backlinks(entityId),
     queryFn: () => callApi((api) => api.entities.backlinks({ params: { entityId } })),
+    // `BacklinksChanged` keeps them current; a list read ahead (the doc's side pane asks for it as
+    // it opens) is not read again when its part draws.
+    staleTime: 30_000,
   })
 
 /** Refreshes everything a doc edit or version change touches. */
