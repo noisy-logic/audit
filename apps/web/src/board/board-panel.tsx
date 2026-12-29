@@ -18,7 +18,6 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  lazy,
   on,
   onCleanup,
   onMount,
@@ -27,6 +26,7 @@ import {
   type Accessor,
   type JSX,
 } from "solid-js"
+import { lazy } from "../lib/lazy.ts"
 import { useSidebarRail } from "../shell/sidebar-rail.ts"
 import type * as DetailModule from "../tasks/task-detail.tsx"
 import type { TaskDetailProps } from "../tasks/task-detail.tsx"
