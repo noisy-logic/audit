@@ -1,6 +1,13 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test"
 import { OWNER_STATE, api, unique } from "./helpers.ts"
 
+declare global {
+  interface Window {
+    /** Parts of pages that left, followed without being kept (the doc spec below). */
+    followed?: Array<WeakRef<Element>>
+  }
+}
+
 // Playwright's trace copies the page after every change, and keeps what it copied.
 test.use({ storageState: OWNER_STATE, trace: "off", viewport: { width: 1440, height: 900 } })
 
@@ -132,4 +139,112 @@ test("going round the everyday screens leaves nothing behind", async ({ page }) 
   const last = counted.at(-1)!
   expect(last.nodes - settled.nodes, "DOM nodes kept").toBeLessThanOrEqual(MARGIN.nodes)
   expect(last.listeners - settled.listeners, "listeners kept").toBeLessThanOrEqual(MARGIN.listeners)
+})
+
+/**
+ * A doc opened from a page of its project (the board, a task), then left by the app's links. The
+ * project's frame stays while the doc replaces the board or the task, so what that page left
+ * behind (a query's options, for minutes) reached the frame, and through it the doc: its editor and
+ * saved text stayed, a long doc's thousands of nodes per visit. Each editor and saved text is
+ * followed by a weak reference: once home and the garbage collected, none may be left.
+ */
+const DOC_PASSES = 3
+/** What home may count above its first count: a few hundred nodes come and go with a late read. */
+const DOC_MARGIN = { nodes: 2000, listeners: 200 }
+
+test("a doc opened from its project's board or task, then left, leaves nothing behind", async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Doc leak"),
+  })
+  const board = await api<{ view: { boardId: string } }>(
+    page.request,
+    "GET",
+    `/api/projects/at/${project.slug}/board`,
+  )
+  for (let index = 1; index <= 4; index++) {
+    await api(page.request, "POST", `/api/boards/${board.view.boardId}/tasks`, {
+      title: `Doc leak task ${index}`,
+    })
+  }
+  // Long enough that one doc kept is thousands of nodes.
+  const doc = await api<{ id: string }>(page.request, "POST", "/api/docs/import", {
+    parentId: project.id,
+    title: unique("Long doc"),
+    markdown: Array.from(
+      { length: 120 },
+      (_, index) =>
+        `## Part ${index + 1}\n\nText of part ${index + 1}, a [link](https://example.com/${index}) and **bold** words.\n\n- one\n- two\n`,
+    ).join("\n"),
+  })
+  const home: Screen = { name: "home", path: "/", shown: 'main a[href^="/p/"]' }
+  const docScreen: Screen = {
+    name: "doc",
+    path: `/p/${project.slug}/docs/${doc.id}`,
+    shown: '[contenteditable="true"] >> text=Text of part 3',
+  }
+  const from: ReadonlyArray<Screen> = [
+    { name: "board", path: `/p/${project.slug}/board`, shown: "[data-card-title]" },
+    { name: "task", path: `/p/${project.slug}/t/1`, shown: "main >> text=Comments" },
+  ]
+  /** Out of the project and home by the sidebar's links, as a person goes. */
+  const leave = async () => {
+    await page
+      .getByRole("navigation", { name: "Project views", exact: true })
+      .getByRole("link", { name: "Back to Projects", exact: true })
+      .click()
+    await page
+      .getByRole("navigation", { name: "Workspace", exact: true })
+      .getByRole("link", { name: "Home", exact: true })
+      .click()
+    await expect(page.locator(home.shown).first(), "home").toBeVisible({ timeout: 15_000 })
+  }
+  /** Follows the doc's editor and saved text, without keeping them. */
+  const follow = () =>
+    page.evaluate(() => {
+      const followed = (window.followed ??= [])
+      for (const part of document.querySelectorAll('[aria-label="Doc text"], [data-doc-saved]')) {
+        followed.push(new WeakRef(part))
+      }
+      return followed.length
+    })
+  const left = () =>
+    page.evaluate(() => (window.followed ?? []).filter((part) => part.deref() !== undefined).length)
+  const pass = async () => {
+    for (const screen of from) {
+      await go(page, screen)
+      await go(page, docScreen)
+      await follow()
+      await leave()
+    }
+    await page.waitForTimeout(1000)
+  }
+
+  await page.goto("/")
+  await expect(page.locator(home.shown).first()).toBeVisible()
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Performance.enable")
+  const counted: Counts[] = []
+  for (let index = 1; index <= DOC_PASSES; index++) {
+    await pass()
+    counted.push(await count(cdp))
+  }
+  const kept = await left()
+  console.log(
+    `[doc-leak] ${kept} of ${await follow()} editors and saved texts kept | ${counted
+      .map(
+        (at, index) =>
+          `${index + 1}: ${at.nodes} nodes, ${at.listeners} listeners, ${at.heapMb} MB`,
+      )
+      .join(" | ")}`,
+  )
+  expect(kept, "editors and saved texts kept").toBe(0)
+  const first = counted[0]!
+  const last = counted.at(-1)!
+  expect(last.nodes - first.nodes, "DOM nodes kept").toBeLessThanOrEqual(DOC_MARGIN.nodes)
+  expect(last.listeners - first.listeners, "listeners kept").toBeLessThanOrEqual(
+    DOC_MARGIN.listeners,
+  )
 })
