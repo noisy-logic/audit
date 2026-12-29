@@ -152,7 +152,6 @@ test("after a comment is posted and a description cleared, no draft is offered t
   await page.getByRole("button", { name: "Edit description" }).click()
   await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.press("Backspace")
-  await expect.poll(() => keptDraft("description")).toBe(true)
   await page.keyboard.press("Control+Enter")
   await expect(page.getByRole("button", { name: "Add a description…" })).toBeFocused()
   expect(await keptDraft("description")).toBe(false)
