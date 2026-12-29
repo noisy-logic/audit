@@ -194,6 +194,8 @@ const connectOnce = (
         }),
       ),
     )
+    // Who else is there is a side matter: refused (the item was deleted, or its access is gone), it
+    // shows nobody, and the events go on. They are what tells the page about the item.
     const joins = presence.map((scope) => {
       // What this viewer has open is told once the server has them in the scope: an update sent
       // before the join answers is dropped.
@@ -208,9 +210,12 @@ const connectOnce = (
             if (focusEntityId !== null) handle.updatePresence(scope, focusEntityId)
           }),
         ),
+        Effect.exit,
+        Effect.flatMap(() => Effect.sync(() => setViewers(scope, []))),
       )
     })
-    yield* Effect.all([subscribed, ...joins], { concurrency: "unbounded" }).pipe(
+    for (const join of joins) yield* Effect.forkScoped(join)
+    yield* subscribed.pipe(
       Effect.ensuring(
         Effect.sync(() => {
           if (live === handle) live = null
