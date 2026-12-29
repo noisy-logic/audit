@@ -2090,6 +2090,17 @@ test("L on a card opens its labels, and the card menu has them too", async ({ pa
   await expect(
     page.getByRole("menuitemcheckbox", { name: label.name, exact: true }),
   ).toHaveAttribute("aria-checked", "false")
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+
+  // Escape from the menu its "…" opened gives the focus back to the "…".
+  const actions = page.getByRole("button", { name: /^Actions for / }).first()
+  await actions.focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(actions).toBeFocused()
 })
 
 test("switching board names it in the heading, the tab and the trail, and says so", async ({
@@ -2112,6 +2123,12 @@ test("switching board names it in the heading, the tab and the trail, and says s
   await expect(page.getByRole("heading", { level: 1 })).toContainText(": Roadmap")
   await expect(page).toHaveTitle(/: Roadmap/)
   await expect(page.locator("[data-announcer]")).toContainText("Roadmap board")
+  // The focus stays on the switch, drawn again for the board picked; with the mouse too.
+  await expect(page.getByRole("button", { name: /^Roadmap Switch board/ })).toBeFocused()
+  await page.getByRole("button", { name: /Switch board$/ }).click()
+  await page.getByRole("menuitemradio", { name: "Board", exact: true }).click()
+  await expect(page).not.toHaveURL(/board=/)
+  await expect(page.getByRole("button", { name: /^Board Switch board/ })).toBeFocused()
 })
 
 test("a link to a board the reader cannot see says so and offers the project's board", async ({
@@ -2139,4 +2156,50 @@ test("a link to a board the reader cannot see says so and offers the project's b
   } finally {
     await someone.context.close()
   }
+})
+
+test("Escape in the task panel's labels list closes the list, and the panel stays", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Escape labels")
+  await api(page.request, "POST", `/api/projects/${board.projectId}/labels`, {
+    name: unique("Bug"),
+    color: "#dc2626",
+  })
+  const title = unique("Labelled in the panel")
+  const created = await api<{ number: number }>(
+    page.request,
+    "POST",
+    `/api/boards/${board.boardId}/tasks`,
+    { title },
+  )
+  await page.goto(`/p/${board.slug}/board?task=${created.number}`)
+  const panel = page.getByRole("dialog", { name: new RegExp(title) })
+  await expect(panel).toBeVisible()
+  const labels = panel.getByRole("combobox", { name: "Labels" })
+  await labels.click()
+  await expect(page.getByRole("listbox")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("listbox")).toHaveCount(0)
+  await expect(panel).toBeVisible()
+  await expect(labels).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+})
+
+test("Escape in a dialog's select closes the list, and the dialog stays", async ({ page }) => {
+  const board = await projectWithBoard(page.request, "Escape select")
+  await page.goto(`/p/${board.slug}/board`)
+  await page.getByRole("button", { name: "New task", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "New task", exact: true })
+  const priority = dialog.getByRole("button", { name: /^Priority/ })
+  await priority.click()
+  await expect(page.getByRole("listbox")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("listbox")).toHaveCount(0)
+  await expect(dialog).toBeVisible()
+  await expect(priority).toBeFocused()
+  // Nothing was changed: the next Escape closes the dialog without asking.
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
 })

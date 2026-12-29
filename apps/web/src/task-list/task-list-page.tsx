@@ -432,7 +432,10 @@ const ListScreen = (
         selection={selection}
         targets={columns.data?.columns ?? []}
         onMove={moveSelected}
-        onDelete={(ids, label) => deleteTasksLater(queryClient, ids, label)}
+        onDelete={(ids, label) => {
+          keyboard.leave(ids)
+          deleteTasksLater(queryClient, ids, label)
+        }}
         editable={editable()}
         labels={labels.data}
         unit="row"

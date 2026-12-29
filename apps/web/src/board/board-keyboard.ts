@@ -22,6 +22,11 @@ export interface BoardKeyboard {
    * else to the card now at its place in the column.
    */
   readonly keep: (id: string) => void
+  /**
+   * These cards are going (deleted from the bulk bar): once they are gone and the focus with
+   * them, it goes to the card now at the place of the first of them.
+   */
+  readonly leave: (ids: ReadonlyArray<string>) => void
 }
 
 export const createBoardKeyboard = (options: {
@@ -117,22 +122,49 @@ export const createBoardKeyboard = (options: {
         if (column === was.column || options.reorder.moving.has(was.id)) return notePlace(was.id)
         const active = document.activeElement
         if (active !== null && active !== document.body) return
-        const lane = now[was.column] ?? []
-        const next = lane[Math.min(was.index, lane.length - 1)] ?? selection.tabStop()
         const key = data.taskName(was.id) || was.name
         const name = data.column(column)?.name
         announce(name === undefined ? t`${key} left the board.` : t`${key} moved to ${name}.`)
         focused = undefined
-        if (next !== undefined) selection.focusCard(next)
+        focusAt(was)
       },
       { defer: true },
     ),
   )
-  const keep = (id: string) => {
-    const place = last?.id === id ? last : undefined
+  /**
+   * Focus to the card now at `place` in its column, else the tab stop; with no card left, to the
+   * page's search, which stays.
+   */
+  const focusAt = (place: { column: string; index: number }) => {
+    const lane = data.lanes()[place.column] ?? []
+    const next = lane[Math.min(place.index, lane.length - 1)] ?? selection.tabStop()
+    if (next !== undefined) selection.focusCard(next)
+    else document.querySelector<HTMLElement>("main [role=search] input")?.focus()
+  }
+  const keep = (id: string) => settleThen(id, last?.id === id ? last : undefined)
+  const leave = (ids: ReadonlyArray<string>) => {
+    const lanes = data.lanes()
+    const places = ids.flatMap((id) => {
+      const column = locate(lanes, id)
+      return column === undefined ? [] : [{ column, index: (lanes[column] ?? []).indexOf(id) }]
+    })
+    // The first of them on the page: the earliest column, the highest card in it.
+    const order: ReadonlyArray<string> = data.columns().map((column) => column.id)
+    const first = places.toSorted(
+      (a, b) => order.indexOf(a.column) - order.indexOf(b.column) || a.index - b.index,
+    )[0]
+    if (first !== undefined) settleThen(undefined, first)
+  }
+  /**
+   * After the redraw, and after a menu or notice that is closing handed focus back to what is
+   * gone (while focus is still in one of those, it is not settled yet): when focus is nowhere,
+   * to `id` if it is still on the board, else to what is now at `place`.
+   */
+  const settleThen = (
+    id: string | undefined,
+    place: { column: string; index: number } | undefined,
+  ) => {
     let frames = 0
-    // After the redraw, and after a menu or notice that is closing handed focus back to what is
-    // gone: while focus is still in one of those, it is not settled yet.
     const settle = () => {
       // The page that moved the card is placing focus itself (a keyboard drop on its grip).
       if (selection.focusing()) return
@@ -142,15 +174,14 @@ export const createBoardKeyboard = (options: {
           requestAnimationFrame(settle)
         return
       }
-      const column = locate(data.lanes(), id)
-      // Moved to another column by someone else: focus stays in its column (the effect above).
-      if (column !== undefined && place !== undefined && column !== place.column) {
-        if (!options.reorder.moving.has(id)) return
+      const column = id === undefined ? undefined : locate(data.lanes(), id)
+      if (id !== undefined && column !== undefined) {
+        // Moved to another column by someone else: focus stays in its column (the effect above).
+        if (place !== undefined && column !== place.column && !options.reorder.moving.has(id))
+          return
+        return selection.focusCard(id)
       }
-      if (column !== undefined) return selection.focusCard(id)
-      if (place === undefined) return
-      const lane = data.lanes()[place.column] ?? []
-      selection.focusCard(lane[Math.min(place.index, lane.length - 1)] ?? selection.tabStop())
+      if (place !== undefined) focusAt(place)
     }
     requestAnimationFrame(settle)
   }
@@ -174,5 +205,6 @@ export const createBoardKeyboard = (options: {
     onFocusIn,
     onFocusOut,
     keep,
+    leave,
   }
 }

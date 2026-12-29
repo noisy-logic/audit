@@ -407,7 +407,10 @@ const BoardScreen = (
         selection={selection}
         targets={data.columns()}
         onMove={reorder.moveSelected}
-        onDelete={(ids, label) => deleteTasksLater(queryClient, ids, label)}
+        onDelete={(ids, label) => {
+          keyboard.leave(ids)
+          deleteTasksLater(queryClient, ids, label)
+        }}
         editable={editable()}
         labels={data.labels.data}
       />

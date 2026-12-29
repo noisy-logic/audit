@@ -565,7 +565,10 @@ const MyTasksBoard = (props: LayoutProps) => {
           selection.clear()
           reorder.moveTo(ids, category)
         }}
-        onDelete={(ids, label) => deleteTasksLater(queryClient, ids, label)}
+        onDelete={(ids, label) => {
+          keyboard.leave(ids)
+          deleteTasksLater(queryClient, ids, label)
+        }}
         editable={props.editable()}
       />
       {panel.element}
@@ -687,7 +690,10 @@ const MyTasksList = (props: LayoutProps) => {
           selection.clear()
           move(ids, category)
         }}
-        onDelete={(ids, label) => deleteTasksLater(queryClient, ids as TaskId[], label)}
+        onDelete={(ids, label) => {
+          keyboard.leave(ids)
+          deleteTasksLater(queryClient, ids as TaskId[], label)
+        }}
         editable={props.editable()}
       />
       {panel.element}

@@ -333,20 +333,58 @@ test('a row has the card\'s menu: right click moves it, "…" and L change its l
   await expect(shown).not.toContainText(label.name)
   await page.keyboard.press("Escape")
   await expect(title).toBeFocused()
-})
 
-test("a row's menu ends with Delete, in a group of its own", async ({ page }) => {
-  const where = await project(page.request, "List delete")
-  await task(page.request, where, "Delete first")
-  await task(page.request, where, "Delete second")
-  await page.goto(`/p/${where.slug}/list?sort=number`)
-  const actions = row(page, where, "Delete first").getByRole("button", { name: /^Actions for / })
+  // Escape from the menu "…" opened gives the focus back to the "…".
+  const actions = shown.getByRole("button", { name: /^Actions for / })
   await actions.focus()
   await page.keyboard.press("Enter")
-  const menu = page.getByRole("menu")
-  // Delete is last, in a group of its own.
-  await expect(menu.getByRole("menuitem").last()).toHaveText("Delete")
-  await menu.getByRole("menuitem", { name: "Delete", exact: true }).focus()
-  await page.keyboard.press("Enter")
-  await expect(row(page, where, "Delete first")).toHaveCount(0)
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(actions).toBeFocused()
+})
+
+test("a row's menu ends with Delete; after a delete the focus is on the row now in its place", async ({
+  page,
+}) => {
+  const where = await project(page.request, "List delete")
+  for (const title of ["Delete first", "Delete second", "Delete third"])
+    await task(page.request, where, title)
+  await page.goto(`/p/${where.slug}/list?sort=number`)
+  const remove = async (title: string) => {
+    await row(page, where, title)
+      .getByRole("button", { name: /^Actions for / })
+      .focus()
+    await page.keyboard.press("Enter")
+    const menu = page.getByRole("menu")
+    // Delete is last, in a group of its own.
+    await expect(menu.getByRole("menuitem").last()).toHaveText("Delete")
+    await menu.getByRole("menuitem", { name: "Delete", exact: true }).focus()
+    await page.keyboard.press("Enter")
+    await expect(row(page, where, title)).toHaveCount(0)
+  }
+  // The next row; the previous one when it was the last; the search when none is left.
+  await remove("Delete first")
+  await expect(row(page, where, "Delete second").locator(":focus")).toHaveCount(1)
+  await remove("Delete third")
+  await expect(row(page, where, "Delete second").locator(":focus")).toHaveCount(1)
+  await remove("Delete second")
+  await expect(page.getByRole("searchbox", { name: "Search this list" })).toBeFocused()
+})
+
+test("after a delete from the bulk bar the focus is on the row now in their place", async ({
+  page,
+}) => {
+  const where = await project(page.request, "List bulk delete")
+  for (const title of ["Bulk first", "Bulk second", "Bulk third"])
+    await task(page.request, where, title)
+  await page.goto(`/p/${where.slug}/list?sort=number`)
+  await page.getByRole("link", { name: "Bulk second", exact: true }).focus()
+  await page.keyboard.press("x")
+  await page
+    .getByRole("toolbar", { name: "Selected tasks" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click()
+  await expect(row(page, where, "Bulk second")).toHaveCount(0)
+  await expect(page.getByRole("link", { name: "Bulk third", exact: true })).toBeFocused()
 })
