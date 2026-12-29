@@ -8,14 +8,15 @@ import { chatKeys } from "../chat/queries.ts"
 import { chatRealtime } from "../chat/realtime.ts"
 import { registerRealtimeFeature } from "./cache.ts"
 import { notePosition } from "./position.ts"
+import { subscribeScopes } from "./scopes.ts"
 // Loaded after dom.ts: the realtime module reads `window` when it is evaluated.
 const { joinPresence, startRealtime } = await import("./connection.ts")
-const { subscribeScopes } = await import("./scopes.ts")
 
 // The chat part keeps the channel list live: a connection that cannot resume refetches it.
 const removeChat = registerRealtimeFeature(chatRealtime)
 
 interface Subscribe {
+  readonly scopes?: ReadonlyArray<string>
   readonly resume?: { readonly connectionId: string; readonly lastSeq: number }
 }
 
@@ -31,6 +32,13 @@ let subscribed = Promise.withResolvers<void>()
 let dropNext = false
 const sockets = new Set<Bun.ServerWebSocket<unknown>>()
 let refusedJoins = 0
+/** Sockets opened, subscription requests by id, and the ids the client stopped. */
+let opened = 0
+const requestIds: Array<string> = []
+const interrupted: Array<string> = []
+/** Set to keep the next subscription's `Hello` until `releaseHello` is called. */
+let holdNext = false
+let releaseHello: () => void = () => {}
 
 const server = Bun.serve({
   port: 0,
@@ -38,6 +46,7 @@ const server = Bun.serve({
     bun.upgrade(request) ? undefined : new Response("not a socket", { status: 400 }),
   websocket: {
     open: (ws) => {
+      opened += 1
       sockets.add(ws)
     },
     close: (ws) => {
@@ -48,6 +57,7 @@ const server = Bun.serve({
         readonly _tag: string
         readonly id?: string
         readonly tag?: string
+        readonly requestId?: string
         readonly payload?: Subscribe
       }
       if (message._tag === "Ping") ws.send(JSON.stringify({ _tag: "Pong" }))
@@ -66,21 +76,25 @@ const server = Bun.serve({
         )
         return
       }
+      if (message._tag === "Interrupt") interrupted.push(String(message.requestId))
       if (message._tag !== "Request" || message.tag !== "realtime.subscribe") return
       subscriptions.push(message.payload ?? {})
+      requestIds.push(String(message.id))
       if (dropNext) {
         dropNext = false
         ws.close(1011, "gone")
         subscribed.resolve()
         return
       }
-      ws.send(
-        JSON.stringify({
-          _tag: "Chunk",
-          requestId: message.id,
-          values: [{ _tag: "Hello", connectionId: boot, seq }],
-        }),
-      )
+      const hello = JSON.stringify({
+        _tag: "Chunk",
+        requestId: message.id,
+        values: [{ _tag: "Hello", connectionId: boot, seq }],
+      })
+      if (holdNext) {
+        holdNext = false
+        releaseHello = () => ws.send(hello)
+      } else ws.send(hello)
       subscribed.resolve()
     },
   },
@@ -174,8 +188,47 @@ test("after a server restart, an attempt that ends before its Hello still leaves
   await refetched
 }, 20_000)
 
+// A real socket, as above: what is under test is that a navigation keeps it.
+test("a change of scopes is made on the open socket, and the old subscription stops after the new one's Hello", async () => {
+  stop()
+  // The previous test's socket says its last words first.
+  await Bun.sleep(100)
+  const queryClient = new QueryClient()
+  queryClient.setQueryData(chatKeys.channels, [])
+  boot = "boot-5"
+  seq = 20
+  subscriptions.length = 0
+  requestIds.length = 0
+  interrupted.length = 0
+  subscribed = Promise.withResolvers<void>()
+  const socketsBefore = opened
+  stop = startRealtime(queryClient, protocol)
+  await subscribed.promise
+  await invalidated(queryClient)
+
+  // A page that follows a project mounts: the new set is subscribed beside the old one, on the
+  // same socket, from where the old one stands.
+  subscribed = Promise.withResolvers<void>()
+  holdNext = true
+  const release = subscribeScopes(["project:01a2bed4-66e1-7676-b9a5-e05cc251b9df"])
+  await subscribed.promise
+  expect(opened - socketsBefore).toBe(1)
+  expect(subscriptions.at(-1)?.scopes).toContain("project:01a2bed4-66e1-7676-b9a5-e05cc251b9df")
+  expect(subscriptions.at(-1)?.resume).toEqual({ connectionId: "boot-5", lastSeq: 20 })
+  // Until the new one answers, the old one keeps delivering: nothing falls between the two.
+  await Bun.sleep(200)
+  expect(interrupted).toEqual([])
+
+  releaseHello()
+  for (let wait = 0; wait < 50 && interrupted.length === 0; wait += 1) await Bun.sleep(20)
+  expect(interrupted).toEqual([requestIds[0]!])
+  expect(opened - socketsBefore).toBe(1)
+  release()
+}, 15_000)
+
 test("a page that read its data before it followed its scope is told what happened in between", async () => {
   stop()
+  await Bun.sleep(100)
   const queryClient = new QueryClient()
   queryClient.setQueryData(chatKeys.channels, [])
   boot = "boot-9"
