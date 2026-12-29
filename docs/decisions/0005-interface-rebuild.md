@@ -64,3 +64,24 @@ there is a home screen. Their specs (board, shell, the board parts of the contex
 setup, sign-up and invite) are off the pending list; what they said about screens still to come
 (chat, calendar, docs) moved into those screens' specs, and the administrator's side of sign-up
 uses the API until the admin console is back.
+
+## Update: every screen is in
+
+The interface is complete: home, inbox, search, My tasks, projects, docs, chat, settings, admin, the
+component store and the screens of the bundled components. `apps/web/e2e/pending.ts` and the test
+around it are gone, and `lingui extract --clean` has run once, as said above.
+
+What the app decided for itself on the way, where Solid or its libraries leave it open:
+
+- **A page once drawn stays.** Solid 1.9's `Suspense` shows its fallback again whenever something in
+  it waits for a first answer. The boundary around a page waits for its first draw only
+  (`apps/web/src/lib/stay-shown.tsx`), as in Solid 2.
+- **A part whose code cannot be fetched offline waits** instead of failing the page around it. The
+  app imports `lazy` from `apps/web/src/lib/lazy.ts`; the linter refuses Solid's own.
+- **Query data in a component's store is a copy** (`apps/web/src/lib/query-store.ts`): Solid hangs
+  what follows a store on its objects, and the cache's own would have held every page that read them.
+- **Two patches** (`patches/`): `@tanstack/solid-query` does not suspend for a refetch of data it has
+  (TanStack/query#11230), and each mount of a `solid-js` lazy component loads for itself. Both go
+  when the libraries do the same.
+- **Messages only the server says** (emails, notifications, permissions) have a catalog of their own
+  (`packages/i18n/src/locales/<locale>/server.po`), so no browser downloads them.
