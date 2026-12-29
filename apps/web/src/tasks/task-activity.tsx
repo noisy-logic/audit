@@ -37,10 +37,32 @@ const day = (value: string) =>
 
 const list = (names: ReadonlyArray<string>) => names.join(", ")
 
-/** One change in words, after the person who made it: "moved it from To do to Done". */
+/** Fields read as one value before and one after; a date as the day it shows. */
+const SCALAR: Partial<Record<ActivityChange["field"], (value: string) => string>> = {
+  status: String,
+  title: String,
+  priority: String,
+  parent: String,
+  estimate: String,
+  dueAt: day,
+  startAt: day,
+}
+
+/**
+ * One change in words, after the person who made it: "moved it from To do to Done". One that
+ * reads the same before and after (a card moved inside its column, a date saved again) says
+ * nothing: none.
+ */
 const changeText = (change: ActivityChange): ReadonlyArray<string> => {
   const from = change.from ?? null
   const to = change.to ?? null
+  const read = SCALAR[change.field]
+  if (
+    read !== undefined &&
+    change.hidden !== true &&
+    (from === null ? null : read(from)) === (to === null ? null : read(to))
+  )
+    return []
   switch (change.field) {
     case "status":
       return from !== null && to !== null
@@ -111,10 +133,14 @@ const changeText = (change: ActivityChange): ReadonlyArray<string> => {
   }
 }
 
-/** What an entry did: its changes in words, else what kind of entry it is. */
-const entryText = (entry: ActivityEntry) => {
+/**
+ * What an entry did: its changes in words, else what kind of entry it is. `undefined` when it had
+ * changes and none of them changed anything a reader sees: it is left out.
+ */
+export const entryText = (entry: ActivityEntry): string | undefined => {
   const parts = (entry.changes ?? []).flatMap(changeText)
-  return parts.length > 0 ? parts.join("; ") : actionLabel(entry.action)
+  if (parts.length > 0) return parts.join("; ")
+  return (entry.changes?.length ?? 0) > 0 ? undefined : actionLabel(entry.action)
 }
 
 /**
@@ -129,13 +155,18 @@ const TaskActivity = (props: {
   const [open, setOpen] = createSignal(false)
   const listId = createUniqueId()
   const newestFirst = () =>
-    [...props.entries].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    props.entries
+      .flatMap((entry) => {
+        const text = entryText(entry)
+        return text === undefined ? [] : [{ entry, text }]
+      })
+      .sort((a, b) => b.entry.createdAt.getTime() - a.entry.createdAt.getTime())
   const actor = (entry: ActivityEntry) =>
     entry.actorId === null
       ? undefined
       : props.members.find((member) => member.userId === entry.actorId)?.displayName
   return (
-    <Show when={props.entries.length > 0}>
+    <Show when={newestFirst().length > 0}>
       <section class="flex flex-col gap-2">
         <Button
           variant="ghost"
@@ -151,7 +182,7 @@ const TaskActivity = (props: {
         <Show when={open()}>
           <ol id={listId} class="flex flex-col gap-1.5 text-sm">
             <For each={newestFirst()}>
-              {(entry) => (
+              {({ entry, text }) => (
                 <li class="flex flex-wrap gap-x-2">
                   <Show when={actor(entry)}>
                     {(name) => (
@@ -160,7 +191,7 @@ const TaskActivity = (props: {
                       </span>
                     )}
                   </Show>
-                  <span dir="auto">{entryText(entry)}</span>
+                  <span dir="auto">{text}</span>
                   <Show when={entry.reason}>
                     {(reason) => (
                       <span class="text-fg-subtle" dir="auto">
