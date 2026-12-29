@@ -9,7 +9,15 @@ import { boardId, boardView, projectId } from "../test/board-fixtures.ts"
 import { discardPreloaded, ROUTE_REQUESTS } from "./preload.ts"
 import { boardViewQuery, labelsQuery, projectsQuery, sessionQuery } from "./queries.ts"
 import { createQueryClient } from "./query-client.ts"
-import { loadBoard, loadHome, loadProjectsPage, loadShell } from "./route-data.ts"
+import {
+  loadBoard,
+  loadHome,
+  loadMyTasks,
+  loadProjectsPage,
+  loadShell,
+  loadTaskList,
+} from "./route-data.ts"
+import { projectTaskListQuery } from "./tasks/mine.ts"
 import { sendRequest } from "./writes.ts"
 
 const me: Me = {
@@ -71,6 +79,14 @@ const answers: Record<string, unknown> = {
     total: 0,
   },
   "/api/notifications?archived=false": [],
+  [`/api/me/tasks?assigneeId=${me.userId}`]: { categories: [], targets: [] },
+  "/api/projects/at/engineering/list?sort=position&sortDir=asc&limit=100": {
+    projectId,
+    slug: "engineering",
+    page: { groups: [], nextCursor: null, total: 0 },
+    labels: [],
+    savedFilters: [],
+  },
 }
 
 /** Leaves a response for every read the boot script starts on a route, as it would. */
@@ -136,6 +152,35 @@ describe("a first load's reads", () => {
     const queryClient = createQueryClient()
     const shell = loadShell(queryClient)
     await Promise.all([shell.session, shell.sidebar, loadHome(queryClient)])
+    expect(apiRequests).toEqual([])
+    expect(Object.keys(waiting)).toEqual(["/api/components"])
+  })
+
+  test("My tasks' loader uses what the boot script started, its tasks among them", async () => {
+    serveAnswers()
+    const waiting = preloadRoute("_app", "_app.my-tasks")
+    const queryClient = createQueryClient()
+    const shell = loadShell(queryClient)
+    await Promise.all([shell.session, shell.sidebar])
+    await loadMyTasks(queryClient, {}, { sort: "due", dir: "asc" })
+    expect(apiRequests).toEqual([])
+    expect(Object.keys(waiting)).toEqual(["/api/components"])
+  })
+
+  test("the task list's loader uses what the boot script started, by the address", async () => {
+    serveAnswers()
+    const waiting = preloadRoute("_app", "_app.p.$slug.list")
+    const queryClient = createQueryClient()
+    const shell = loadShell(queryClient)
+    await Promise.all([shell.session, shell.sidebar])
+    const order = { sort: "position", dir: "asc" } as const
+    await loadTaskList(queryClient, "engineering", {}, order)
+    const observer = new QueryObserver(
+      queryClient,
+      projectTaskListQuery(projectId, {}, order) as never,
+    ).subscribe(() => undefined)
+    expect(queryClient.isFetching()).toBe(0)
+    observer()
     expect(apiRequests).toEqual([])
     expect(Object.keys(waiting)).toEqual(["/api/components"])
   })

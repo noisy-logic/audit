@@ -107,8 +107,30 @@ describe("API reads", () => {
     "_app.p.$slug.board": {
       urls: ["/api/projects/at/$slug/board", "/api/members"],
       search: ["task"],
+      unless: { "/api/projects/at/$slug/board": ["layout.$me", "table"] },
     },
     "_app.index": { urls: ["/api/me/tasks/list?assigneeId=$me"] },
+  })
+
+  test("a read is left to the page when the person's stored choice makes the page ask another", () => {
+    const stored = new Map<string, string>()
+    const storage = { getItem: (key: string) => stored.get(key) ?? null }
+    const saved = Object.getOwnPropertyDescriptor(globalThis, "localStorage")
+    Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true })
+    try {
+      expect(reads(table, "/p/engineering/board", "ana")).toContain(
+        "/api/projects/at/engineering/board",
+      )
+      stored.set("layout.bea", "table")
+      expect(reads(table, "/p/engineering/board", "ana")).toContain(
+        "/api/projects/at/engineering/board",
+      )
+      stored.set("layout.ana", "table")
+      expect(reads(table, "/p/engineering/board", "ana")).toEqual(["/api/me", "/api/members"])
+    } finally {
+      if (saved === undefined) Reflect.deleteProperty(globalThis, "localStorage")
+      else Object.defineProperty(globalThis, "localStorage", saved)
+    }
   })
 
   test("$me is the person remembered signed in", () => {

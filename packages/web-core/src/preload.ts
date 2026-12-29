@@ -29,6 +29,11 @@ export interface RouteRequests {
   readonly search?: ReadonlyArray<string>
   /** Started only for someone this browser does not remember signed in: the sign-in page's. */
   readonly signedOut?: true
+  /**
+   * By URL: a choice this browser keeps (its `localStorage` key, `$me` standing for the person's
+   * id, and the value) under which the page asks for something else, so the read is not started.
+   */
+  readonly unless?: Readonly<Record<string, readonly [key: string, value: string]>>
 }
 
 export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
@@ -53,9 +58,18 @@ export const ROUTE_REQUESTS: Readonly<Record<string, RouteRequests>> = {
     urls: ["/api/projects/at/$slug/board", "/api/members"],
     search: ["task", "comment", "new"],
   },
-  // My tasks and the task list ask for their tasks by ids the boot script does not know.
-  "_app.my-tasks": { urls: ["/api/members"] },
-  "_app.p.$slug.list": { urls: ["/api/members"] },
+  // My tasks in its board layout (`myTasksViewQuery`), unless this person last chose the list.
+  "_app.my-tasks": {
+    urls: ["/api/me/tasks?assigneeId=$me", "/api/members"],
+    search: ["task", "comment", "new"],
+    unless: { "/api/me/tasks?assigneeId=$me": ["audit.myTasks.layout.$me", "list"] },
+  },
+  // The task list by address, as the board (`loadTaskList`), in its first order.
+  "_app.p.$slug.list": {
+    urls: ["/api/projects/at/$slug/list?sort=position&sortDir=asc&limit=100", "/api/members"],
+    search: ["task", "comment", "new"],
+  },
+  "_app.admin.members": { urls: ["/api/members", "/api/admin/signups"] },
   // A task's page: the task with its subtasks (`taskPageQuery`), and the people it names.
   "_app.p.$slug.t.$number": {
     urls: ["/api/projects/at/$slug/tasks/$number", "/api/members"],

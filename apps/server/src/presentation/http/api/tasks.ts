@@ -11,6 +11,7 @@ export const tasksHandlers: GroupHandlers<"tasks", ServerServices> = {
     taskQueries.boardColumnTasks(params.boardId, params.columnId, query),
   boardCard: ({ params, query }) => taskQueries.boardCard(params.boardId, params.taskId, query),
   list: ({ params, query }) => taskQueries.listTasks(params.projectId, query),
+  listPage: ({ params, query }) => taskQueries.listPage(params.address, query),
   mine: ({ query }) => taskQueries.myTasksView(query),
   mineCategory: ({ params, query }) => taskQueries.myTasksCategory(params.category, query),
   mineList: ({ query }) => taskQueries.myTasksList(query),
