@@ -65,6 +65,9 @@ export const EntityStoreLive = Layer.effect(
           })
           .where(eq(entities.id, id))
           .pipe(Effect.asVoid, Effect.orDie),
+      // Each level asks the `parent_id` index for the children of the rows found so far. A plain join
+      // lets the planner, which expects thousands of rows from the recursion, hash the whole table
+      // instead; `offset 0` keeps the lateral subquery a per-row index probe.
       softDeleteTree: (id, at) =>
         db
           .execute(
@@ -72,8 +75,9 @@ export const EntityStoreLive = Layer.effect(
               with recursive tree(id) as (
                 select id from entities where id = ${id} and deleted_at is null
                 union all
-                select e.id from entities e join tree t on e.parent_id = t.id
-                where e.deleted_at is null
+                select c.id from tree t cross join lateral (
+                  select e.id from entities e where e.parent_id = t.id and e.deleted_at is null offset 0
+                ) c
               ) cycle id set is_cycle using visited
               update entities
               set deleted_at = ${at}, updated_at = ${at}, version = entities.version + 1
@@ -87,8 +91,9 @@ export const EntityStoreLive = Layer.effect(
               with recursive tree(id) as (
                 select id from entities where id = ${id} and deleted_at = ${at}
                 union all
-                select e.id from entities e join tree t on e.parent_id = t.id
-                where e.deleted_at = ${at}
+                select c.id from tree t cross join lateral (
+                  select e.id from entities e where e.parent_id = t.id and e.deleted_at = ${at} offset 0
+                ) c
               ) cycle id set is_cycle using visited,
               restored as (
                 update entities

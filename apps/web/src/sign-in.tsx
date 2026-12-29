@@ -821,6 +821,7 @@ const PasswordField = (props: { error?: string; label?: string }) => {
 }
 
 export const SetupPage = (props: { token?: string }) => {
+  const queryClient = useQueryClient()
   const [pending, setPending] = createSignal(false)
   const [failure, setFailure] = createSignal<{ field: string; message: string }>()
   const [components, setComponents] = createSignal<ReadonlySet<string>>(new Set())
@@ -858,6 +859,8 @@ export const SetupPage = (props: { token?: string }) => {
       })
       return
     }
+    // Set up now: the status read before is no longer true.
+    queryClient.removeQueries({ queryKey: setupStatusQuery.queryKey })
     await signInAfter(input.email, input.password)
   }
 

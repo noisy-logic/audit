@@ -490,6 +490,9 @@ const TitleField = (props: {
       setTheirs(undefined)
     } else setTheirs(value === draft() ? undefined : value)
   })
+  // The field grows with its title. A browser that sizes it to its content does so without the
+  // page being laid out on each change; others measure it.
+  const sizesItself = CSS.supports("field-sizing", "content")
   const fit = () => {
     if (textarea === undefined) return
     textarea.style.height = "auto"
@@ -497,11 +500,11 @@ const TitleField = (props: {
   }
   createEffect(() => {
     draft()
-    queueMicrotask(fit)
+    if (!sizesItself) queueMicrotask(fit)
   })
   // The width changes too (a resized panel, a turned phone): the height follows it.
   onMount(() => {
-    if (textarea === undefined) return
+    if (textarea === undefined || sizesItself) return
     let width = textarea.offsetWidth
     const resized = new ResizeObserver(([entry]) => {
       const next = entry?.contentBoxSize[0]?.inlineSize
@@ -586,7 +589,7 @@ const TitleField = (props: {
         maxLength={300}
         class={cx(
           quietField,
-          "-mx-2 resize-none overflow-hidden bg-transparent px-2 py-1 text-xl font-semibold text-fg-strong outline-none wrap-anywhere read-only:hover:bg-transparent",
+          "-mx-2 resize-none overflow-hidden bg-transparent px-2 py-1 text-xl font-semibold text-fg-strong outline-none field-sizing-content wrap-anywhere read-only:hover:bg-transparent",
         )}
         onInput={(event) => setDraft(event.currentTarget.value)}
         onBlur={() => commit()}

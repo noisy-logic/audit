@@ -6847,6 +6847,10 @@ msgstr "Its web module has a sign-in screen, but its manifest is not a sign-in p
 #~ msgstr "Its web module has no workspace settings panel."
 
 #: ../web-core/src/extensions/host.ts
+msgid "Its web module names first reads of page \"{unknownPage}\", which its manifest does not declare."
+msgstr "Its web module names first reads of page \"{unknownPage}\", which its manifest does not declare."
+
+#: ../web-core/src/extensions/host.ts
 msgid "Its web module opens notifications of kind \"{foreign}\", which its manifest does not declare."
 msgstr "Its web module opens notifications of kind \"{foreign}\", which its manifest does not declare."
 

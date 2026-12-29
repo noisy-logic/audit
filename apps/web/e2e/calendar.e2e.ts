@@ -219,13 +219,16 @@ const longPress = async (page: Page, target: Locator) => {
   const box = await target.boundingBox()
   if (box === null) throw new Error("nothing to press")
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-  // A raw touch skips the checks of `tap`: a closing dialog's backdrop may still cover the target.
+  // A raw touch skips the checks of `tap`: a closing dialog's backdrop may still cover the target,
+  // or the toast of the action before (Link copied, 5 s) when the event is in the bottom row.
   await expect
-    .poll(() =>
-      target.evaluate(
-        (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
-        point,
-      ),
+    .poll(
+      () =>
+        target.evaluate(
+          (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+          point,
+        ),
+      { timeout: 10_000 },
     )
     .toBe(true)
   const cdp = await page.context().newCDPSession(page)

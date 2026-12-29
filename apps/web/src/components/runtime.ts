@@ -10,6 +10,7 @@ import type { EnabledComponent } from "@audit/domain/components/schema"
 import { createComponentHost } from "@audit/web-core/extensions/host"
 import { createWebContext } from "@audit/web-core/extensions/context"
 import { setKnownComponents } from "@audit/web-core/extensions/known"
+import { setComponentStyles } from "@audit/web-core/extensions/styles"
 import { i18n } from "@audit/web-core/i18n"
 import { sessionQuery } from "@audit/web-core/queries"
 import { dependencies } from "../../package.json"
@@ -48,6 +49,9 @@ const stylesOf = (componentId: string) =>
     (link) => link.getAttribute(STYLE_ATTRIBUTE) === componentId,
   )
 
+/** Each stylesheet added, by URL, settled once it loaded (or failed). */
+const loaded = new Map<string, Promise<void>>()
+
 /**
  * Adds the component's stylesheet, replacing an older version's, and waits for it so nothing
  * shows unstyled. One that fails leaves the component usable.
@@ -56,8 +60,9 @@ const addStyle = (component: EnabledComponent): Promise<void> => {
   const href = component.style
   const current = stylesOf(component.id)
   for (const link of current) if (link.dataset.href !== href) link.remove()
-  if (href === null || current.some((link) => link.isConnected && link.dataset.href === href))
-    return Promise.resolve()
+  if (href === null) return Promise.resolve()
+  if (current.some((link) => link.isConnected && link.dataset.href === href))
+    return loaded.get(href) ?? Promise.resolve()
   const link = document.createElement("link")
   link.rel = "stylesheet"
   link.href = href
@@ -67,6 +72,7 @@ const addStyle = (component: EnabledComponent): Promise<void> => {
   link.addEventListener("load", () => resolve(), { once: true })
   link.addEventListener("error", () => resolve(), { once: true })
   document.head.append(link)
+  loaded.set(href, promise)
   return promise
 }
 
@@ -98,6 +104,8 @@ export const componentHost = createComponentHost({
       richText: richTextHost(() => appDeps().owner),
     }),
 })
+
+setComponentStyles(componentHost.style)
 
 // The editor draws the blocks of the components that are ready and available, and of no other.
 componentHost.states.subscribe(() =>

@@ -15,6 +15,7 @@ import type { ComponentContributions } from "@audit/domain/components/manifest"
 import type { EnabledComponent } from "@audit/domain/components/schema"
 import { t } from "@lingui/core/macro"
 import type { FeatureMenuEntry } from "../actions/entity.ts"
+import { isOnline, subscribeOnline } from "../connection.ts"
 import type { ItemRoute } from "../entity-links.ts"
 import type { NotificationRoute } from "../inbox.ts"
 import { type FeatureNavEntry, registerFeatureEntries } from "../navigation.ts"
@@ -46,7 +47,10 @@ export interface HostDeps {
   readonly publishRuntime: () => Promise<void>
   /** Imports the entry module at `url`; `attempt` > 0 asks for a fresh copy after a failure. */
   readonly importModule: (url: string, attempt: number) => Promise<unknown>
-  /** Adds the component's stylesheet (replacing an older version's) and waits for it. */
+  /**
+   * Adds the component's stylesheet (replacing an older version's) and waits for it. Asked for
+   * when a place of the component is first drawn (`style`), not when its entry loads.
+   */
   readonly addStyle: (component: EnabledComponent) => Promise<void>
   readonly removeStyle: (componentId: string) => void
   readonly context: (component: EnabledComponent, availability: Readable<unknown>) => WebContext
@@ -150,6 +154,10 @@ export const webMismatch = (
   const foreign = Object.keys(web.notifications ?? {}).find((kind) => !kinds.includes(kind))
   if (foreign !== undefined)
     return t`Its web module opens notifications of kind "${foreign}", which its manifest does not declare.`
+  const paths = contributes.pages?.map((page) => page.path) ?? []
+  const unknownPage = Object.keys(web.reads ?? {}).find((path) => !paths.includes(path))
+  if (unknownPage !== undefined)
+    return t`Its web module names first reads of page "${unknownPage}", which its manifest does not declare.`
   if (web.signIn !== undefined && contributes.signIn !== true)
     return t`Its web module has a sign-in screen, but its manifest is not a sign-in provider.`
   return null
@@ -337,6 +345,8 @@ interface Entry {
   dropped: boolean
   /** Takes away the rows held for its navigation while it loads. */
   reserved: (() => void) | undefined
+  /** Stops waiting for the network to load it again. */
+  waiting: (() => void) | undefined
 }
 
 export interface ComponentHost {
@@ -350,6 +360,11 @@ export interface ComponentHost {
   readonly listed: Readable<boolean>
   /** Loads a failed component again. */
   readonly retry: (componentId: string) => void
+  /**
+   * Adds an enabled component's stylesheet, before a place of it is drawn; it then follows the
+   * component's updates. Settles at once for one not enabled.
+   */
+  readonly style: (componentId: string) => Promise<void>
   /** Drops everything (tests, signing out). */
   readonly dispose: () => void
 }
@@ -358,6 +373,8 @@ const keyOf = (component: EnabledComponent) => component.web ?? `${component.id}
 
 export const createComponentHost = (deps: HostDeps): ComponentHost => {
   const entries = new Map<string, Entry>()
+  /** Components a place has drawn: their stylesheet is in the page and follows an update. */
+  const styled = new Set<string>()
   const stores = new Map<string, Store<ComponentState>>()
   const all = createStore<ReadonlyMap<string, ComponentState>>(new Map())
   const listed = createStore(false)
@@ -388,7 +405,7 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
     return promise
   }
 
-  const importWeb = async (entry: Entry): Promise<ComponentWeb> => {
+  const importWeb = async (entry: Entry, attempt: number): Promise<ComponentWeb> => {
     const url = entry.component.web
     if (url === null) return {}
     const seconds = timeoutMs / 1000
@@ -396,9 +413,8 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
       deps.publishRuntime(),
       t`The app's shared modules did not load within ${seconds} seconds.`,
     )
-    await deps.addStyle(entry.component)
     const module: unknown = await withTimeout(
-      deps.importModule(url, entry.attempts),
+      deps.importModule(url, attempt),
       t`Its code did not load within ${seconds} seconds.`,
     )
     const web =
@@ -415,14 +431,28 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
     entry.reserved = undefined
   }
 
+  const stopWaiting = (entry: Entry) => {
+    entry.waiting?.()
+    entry.waiting = undefined
+  }
+
+  /** Loads it again once the server can be reached. */
+  const loadWhenOnline = (entry: Entry) => {
+    stopWaiting(entry)
+    entry.waiting = subscribeOnline(() => {
+      if (isOnline()) load(entry)
+    })
+  }
+
   const load = (entry: Entry) => {
     const { component } = entry
+    stopWaiting(entry)
     if (entry.reserved === undefined && (shownLastTime()?.has(component.id) ?? true))
       entry.reserved = registerFeatureEntries(navigationOf(component, deps.locale))
     setState(component.id, { status: "loading", component })
     const attempt = entry.attempts
     entry.attempts += 1
-    importWeb(entry).then(
+    importWeb(entry, attempt).then(
       (web) => {
         if (entry.dropped || entry.attempts !== attempt + 1) return
         start(entry, web)
@@ -430,7 +460,9 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
       (error: unknown) => {
         if (entry.dropped || entry.attempts !== attempt + 1) return
         console.error(`Component ${component.id} did not load`, error)
-        releaseReserved(entry)
+        // Offline, its code is only out of reach: its rows stay, and its page says so.
+        if (isOnline()) releaseReserved(entry)
+        else loadWhenOnline(entry)
         setState(component.id, { status: "failed", component, error: messageOf(error) })
       },
     )
@@ -494,6 +526,7 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
 
   const drop = (entry: Entry) => {
     entry.dropped = true
+    stopWaiting(entry)
     entry.stop()
     releaseReserved(entry)
     deps.removeStyle(entry.component.id)
@@ -506,6 +539,7 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
       for (const entry of entries.values()) {
         if (enabled.has(entry.component.id)) continue
         drop(entry)
+        styled.delete(entry.component.id)
         setState(entry.component.id, { status: "off", name: entry.component.name })
       }
       for (const component of components) {
@@ -524,8 +558,10 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
           stop: () => {},
           dropped: false,
           reserved: undefined,
+          waiting: undefined,
         }
         entries.set(component.id, entry)
+        if (styled.has(component.id)) void deps.addStyle(component)
         load(entry)
       }
       listed.set(true)
@@ -539,7 +575,14 @@ export const createComponentHost = (deps: HostDeps): ComponentHost => {
       entry.stop()
       load(entry)
     },
+    style: (componentId) => {
+      const entry = entries.get(componentId)
+      if (entry === undefined) return Promise.resolve()
+      styled.add(componentId)
+      return deps.addStyle(entry.component)
+    },
     dispose: () => {
+      styled.clear()
       for (const entry of entries.values()) {
         drop(entry)
         setState(entry.component.id, { status: "off", name: entry.component.name })

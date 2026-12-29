@@ -91,6 +91,37 @@ export default solid(Notes)
 export default defineWeb({ pages: { "/": lazy(() => import("./web/notes.tsx")) } })
 ```
 
+#### Its first reads
+
+The first time someone opens one of its pages, the app has to load the web module, then the page's
+code, and only then does the page ask for its data: three waits in a row. A page can name the reads
+it makes first, and the app starts them with its code instead of after it:
+
+- In the manifest, the page's `reads`: GETs below the component's API (`/notes`, `/notes/:id`, `:id`
+  being the page's parameter). They start as soon as the page is opened, alongside the web module.
+- In the web module, `reads` by page path: a function of the page's address (`params`, `search`) and
+  the context, for reads the manifest cannot name (a range of dates in the reader's time zone). They
+  start as soon as the module is loaded, alongside the page's code.
+
+```ts
+// audit-component.json
+{ "path": "/", "title": { "en": "Notes" }, "reads": ["/notes"] }
+
+// src/web.tsx
+export default defineWeb({
+  pages: { "/": lazy(() => import("./web/notes.tsx")) },
+  reads: { "/": (page) => [`/notes?tag=${encodeURIComponent(page.search.get("tag") ?? "")}`] },
+})
+```
+
+Each read must be exactly the request the page then makes, path and query: the page's own `api.json`
+or `api.fetch` of that URL gets the answer already on its way, once. A read nobody takes within 10
+seconds is dropped, and every read waiting is dropped when the page writes or a realtime event
+arrives, so a page never gets an answer older than a change it knows of. When the page's code is
+already loaded (a page opened again), the page asks at once and nothing is read ahead. A function
+that throws names nothing: the page reads for itself. The module may name reads only of pages its
+manifest declares.
+
 ### A settings panel
 
 ```tsx

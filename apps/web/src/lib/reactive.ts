@@ -11,6 +11,7 @@ import { reducedMotion as reducedMotionStore } from "@audit/web-core/reduced-mot
 import { shortcutsHelpOpen } from "@audit/web-core/shortcuts/help-store"
 import type { Readable } from "@audit/web-core/store"
 import { systemDark as systemDarkStore } from "@audit/web-core/theme"
+import { whenIdle } from "@audit/web-core/idle"
 import { createSignal, onCleanup, type Accessor } from "solid-js"
 
 /** `store` as a signal, following it until the calling owner (component, root) is disposed. */
@@ -31,3 +32,21 @@ export const useShortcutsHelpOpen = () => fromStore(shortcutsHelpOpen)
 export const useAnnouncement = () => fromStore(announcementStore)
 export const useSystemDark = () => fromStore(systemDarkStore)
 export const useReducedMotion = () => fromStore(reducedMotionStore)
+
+/**
+ * False until the browser is idle after the caller mounted (`whenIdle`), or until the returned
+ * `wake` is called first: what a page draws after its content (an editor, a picker) starts then,
+ * or on its first use.
+ */
+export const createIdleStart = (): [started: Accessor<boolean>, wake: () => void] => {
+  const [started, setStarted] = createSignal(false)
+  const cancel = whenIdle(() => setStarted(true))
+  onCleanup(cancel)
+  return [
+    started,
+    () => {
+      cancel()
+      setStarted(true)
+    },
+  ]
+}

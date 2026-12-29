@@ -83,6 +83,23 @@ const stopTyping = () => {
 /** Whether `event` is typing that lost its field, not a shortcut (see `followTyping`). */
 export const isStrayTyping = (event: KeyboardEvent): boolean => strayed.has(event)
 
+/** Holds on pages waiting for the field the next keys are typed for (`holdTyping`). */
+let holds = 0
+
+/**
+ * Typed characters run no shortcut until the returned release is called: the page shows where
+ * the person pressed to type, and the field that takes the keys is not there yet (a doc's text
+ * before its editor). Releasing twice releases once.
+ */
+export const holdTyping = (): (() => void) => {
+  holds++
+  let held = true
+  return () => {
+    if (held) holds--
+    held = false
+  }
+}
+
 /** A modal dialog that is open, not one playing its closing animation. */
 const OPEN_MODAL = "[role='dialog'][aria-modal='true']:not([data-ending-style]):not([data-closed])"
 
@@ -95,6 +112,7 @@ export function isShortcutBlocked(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing || event.repeat) return true
   if (strayed.has(event)) return true
   if (event.ctrlKey || event.metaKey || event.altKey) return true
+  if (holds > 0 && event.key.length === 1) return true
   const target = event.target
   if (target instanceof HTMLElement && target.isContentEditable) return true
   if (target instanceof Element && target.closest(TYPING_OR_POPUP) !== null) return true

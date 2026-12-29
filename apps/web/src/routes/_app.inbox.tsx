@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_app/inbox")({
     return (
       <InboxPage
         search={search}
-        setSearch={(next, replace) => void navigate({ search: next, replace })}
+        setSearch={(next, replace) => void navigate({ search: next, replace, resetScroll: false })}
       />
     )
   },

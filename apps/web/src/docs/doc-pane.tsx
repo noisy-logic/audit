@@ -470,10 +470,19 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
     const heading = props.heading?.()
     const drawn = surface()
     if (heading === undefined || drawn === undefined || !synced()) return
-    requestAnimationFrame(() => {
-      findHeading(drawn, heading)?.scrollIntoView({ block: "start" })
-      props.onHeadingShown?.()
-    })
+    let frame = 0
+    const show = () => {
+      frame = requestAnimationFrame(() => {
+        const target = findHeading(drawn, heading)
+        // Not on the screen in this frame: the editor just took the saved text's place, or the
+        // page is still loading. Scrolled now, it would count as shown and stay out of view.
+        if (target !== undefined && target.getClientRects().length === 0) return show()
+        target?.scrollIntoView({ block: "start" })
+        props.onHeadingShown?.()
+      })
+    }
+    show()
+    onCleanup(() => cancelAnimationFrame(frame))
   })
 
   // A press below the text writes at its end, on a new line when it ends in a block (an embed).

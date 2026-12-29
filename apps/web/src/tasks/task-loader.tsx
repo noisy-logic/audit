@@ -6,8 +6,8 @@ import { SkeletonText, Skeleton } from "@audit/kit/skeleton"
 import { copyText } from "@audit/web-core/actions/run"
 import { errorKind } from "@audit/web-core/errors"
 import { type Notice, toast } from "@audit/web-core/toast"
-import { keys, taskDetailQuery } from "@audit/web-core/queries"
-import { taskByNumberQuery } from "@audit/web-core/tasks/queries"
+import { keys, LOADED_STALE_TIME, taskDetailQuery } from "@audit/web-core/queries"
+import { taskPageQuery } from "@audit/web-core/tasks/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import { Link } from "@tanstack/solid-router"
@@ -76,9 +76,10 @@ const Failed = () => (
 
 /**
  * Loads the task numbered `number` in the project and keeps it current: the number finds it
- * once, then the task's own entry follows realtime changes. A task that does not exist, or is
- * hidden from the person, says so at once instead of asking again. A task that goes away while it
- * is open says so in place of its fields, with a title typed and not saved still there to copy.
+ * once, with its own entry and its subtasks, then the entry follows realtime changes. A task that
+ * does not exist, or is hidden from the person, says so at once instead of asking again. A task
+ * that goes away while it is open says so in place of its fields, with a title typed and not saved
+ * still there to copy.
  */
 export const TaskLoader = (props: {
   project: ProjectSummary
@@ -87,19 +88,14 @@ export const TaskLoader = (props: {
 }) => {
   const queryClient = useQueryClient()
   const found = useQuery(() => ({
-    ...taskByNumberQuery(props.project.id, props.number),
+    ...taskPageQuery(props.project.slug!, props.number),
     retry: false,
     retryOnMount: false,
   }))
-  createEffect(() => {
-    const task = found.data
-    if (task !== undefined && queryClient.getQueryData(keys.task(task.id)) === undefined) {
-      queryClient.setQueryData(keys.task(task.id), task)
-    }
-  })
   const live = useQuery(() => ({
     ...taskDetailQuery(found.data?.id ?? ("" as TaskDetail["id"])),
     enabled: found.data !== undefined,
+    staleTime: LOADED_STALE_TIME,
   }))
   const task = () => live.data ?? found.data
   /** The task was open and is gone now: deleted, or no longer visible to this person. */

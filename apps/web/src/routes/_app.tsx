@@ -73,8 +73,17 @@ function AppLayout() {
       queryClient,
       // Apart from an effect that calls it: navigating reads where the router is, and followed, the
       // effect would run again for its own move.
+      // A move within the same page (its search: an event, a filter) keeps where it was scrolled.
       navigate: (path, options) =>
-        untrack(() => void router.navigate({ href: path, replace: options?.replace === true })),
+        untrack(
+          () =>
+            void router.navigate({
+              href: path,
+              replace: options?.replace === true,
+              resetScroll:
+                new URL(path, window.location.href).pathname !== router.state.location.pathname,
+            }),
+        ),
       owner,
     })
     onCleanup(() => {

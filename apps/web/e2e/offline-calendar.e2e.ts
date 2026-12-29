@@ -114,3 +114,44 @@ test("offline, a calendar the browser never stored says so and opens once back",
     await context.close()
   }
 })
+
+test("the network drops while the calendar's code is on its way: its entry stays, and it opens once back", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: BASE_URL,
+    storageState: OWNER_STATE,
+    serviceWorkers: "block",
+  })
+  try {
+    const page = await context.newPage()
+    const { project, title } = await projectWithEvent(page, "On its way")
+    const dropped = Promise.withResolvers<void>()
+    await page.route("**/components/calendar/**/web.js*", async (route) => {
+      await dropped.promise
+      await route.abort("internetdisconnected").catch(() => {})
+    })
+    await page.goto(`/p/${project.slug}/board`)
+    const calendar = page
+      .getByRole("navigation", { name: "Project views" })
+      .getByRole("link", { name: "Calendar", exact: true })
+    await expect(calendar).toBeVisible()
+    await context.setOffline(true)
+    const failed = page.waitForEvent("console", (message) =>
+      message.text().startsWith("Component calendar did not load"),
+    )
+    dropped.resolve()
+    await failed
+    await calendar.click()
+    await expect(
+      page.getByRole("main").getByText("This page is not available offline."),
+    ).toBeVisible()
+    await page.unrouteAll({ behavior: "ignoreErrors" })
+    await context.setOffline(false)
+    const board = page.locator("[data-calendar-board]")
+    await expect(board).toBeVisible({ timeout: 20_000 })
+    await expect(board.getByText(title).first()).toBeVisible()
+  } finally {
+    await context.close()
+  }
+})

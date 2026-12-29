@@ -32,9 +32,14 @@
       {
         "path": "/",
         "title": { "en": "Calendar", "es": "Calendario", "pt-BR": "Calendário" },
-        "layout": "full"
+        "layout": "full",
+        "reads": ["/calendars"]
       },
-      { "path": "/event/:id", "title": { "en": "Event", "es": "Evento", "pt-BR": "Evento" } }
+      {
+        "path": "/event/:id",
+        "title": { "en": "Event", "es": "Evento", "pt-BR": "Evento" },
+        "reads": ["/calendars", "/events/:id"]
+      }
     ],
     "settings": { "panels": ["user", "project"] },
     "commands": [

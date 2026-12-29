@@ -6762,6 +6762,10 @@ msgstr ""
 #~ msgstr ""
 
 #: ../web-core/src/extensions/host.ts
+msgid "Its web module names first reads of page \"{unknownPage}\", which its manifest does not declare."
+msgstr ""
+
+#: ../web-core/src/extensions/host.ts
 msgid "Its web module opens notifications of kind \"{foreign}\", which its manifest does not declare."
 msgstr ""
 

@@ -47,7 +47,11 @@ export const Route = createFileRoute("/_app/_chat/c/$channelId")({
               highlight={search().m}
               pane={search().pane}
               setPane={(pane) =>
-                void navigate({ search: (previous) => ({ ...previous, pane }), replace: true })
+                void navigate({
+                  search: (previous) => ({ ...previous, pane }),
+                  replace: true,
+                  resetScroll: false,
+                })
               }
             />
           )}

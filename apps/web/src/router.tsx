@@ -1,5 +1,5 @@
 import { createQueryClient } from "@audit/web-core/query-client"
-import { discardPreloaded } from "@audit/web-core/preload"
+import { discardPreloaded, HELD_MS } from "@audit/web-core/preload"
 import { createRouter } from "@tanstack/solid-router"
 import { NotFoundPage, RouteError } from "./shell/route-states.tsx"
 import { routeTree } from "./routeTree.gen.ts"
@@ -23,15 +23,19 @@ export const router = createRouter({
   scrollToTopSelectors: ["#main"],
 })
 
-// What the boot script started serves the first page load only: the answers it did not use go
-// with it, and its outline of the frame (`index.html`) once the page has drawn over it.
+// What the boot script started serves the first page load only: the answers it did not use go a
+// moment after the route resolved (its parts ask for their own reads as they mount, the frame's
+// once their code has loaded), or at once when the page writes or hears of a change
+// (`preload.ts`); its outline of the frame (`index.html`) goes once the page has drawn over it.
 const stopFirstLoad = router.subscribe("onResolved", () => {
   stopFirstLoad()
-  discardPreloaded()
+  setTimeout(discardPreloaded, HELD_MS)
   requestAnimationFrame(() => {
     document.getElementById("boot-shell")?.remove()
+    document.getElementById("boot-auth")?.remove()
     document.documentElement.removeAttribute("data-boot-shell")
     document.documentElement.removeAttribute("data-boot-rail")
+    document.documentElement.removeAttribute("data-boot-auth")
   })
 })
 

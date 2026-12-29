@@ -57,3 +57,46 @@ export const onPosition = (listener: (position: Position) => void): (() => void)
     listeners.delete(listener)
   }
 }
+
+/** API requests sent and not answered yet: their answers will bring positions. */
+let inFlight = 0
+const waiting = new Set<() => void>()
+const wake = () => {
+  for (const resolve of waiting) resolve()
+  waiting.clear()
+}
+listeners.add(wake)
+
+/** Counts `answer` as out until it settles. */
+export const trackAnswer = (answer: Promise<unknown>): void => {
+  inFlight += 1
+  const settle = () => {
+    inFlight -= 1
+    if (inFlight === 0) wake()
+  }
+  answer.then(settle, settle)
+}
+
+/**
+ * Settles once a position is known to resume from: at once when one is, or when no answer is out
+ * that could bring one; else at the next position, or at the end of `maxMs`. A first connection
+ * opened before the page's first answers arrive would have nothing to resume from, and would fetch
+ * every live list again that those very answers just brought.
+ */
+export const positionOrIdle = (maxMs: number): Promise<void> => {
+  if (oldest !== undefined || inFlight === 0) return Promise.resolve()
+  const { promise, resolve } = Promise.withResolvers<void>()
+  const timer = setTimeout(resolve, maxMs)
+  waiting.add(resolve)
+  return promise.finally(() => {
+    clearTimeout(timer)
+    waiting.delete(resolve)
+  })
+}
+
+// The page's boot script starts the first reads before this module loads (`preload.ts`): their
+// positions count from the moment they arrive, whether or not the app has taken them yet.
+for (const answer of Object.values(globalThis.auditPreloaded ?? {})) {
+  const noted = answer.then((response) => notePosition(response.headers.get("x-realtime-position")))
+  trackAnswer(noted)
+}

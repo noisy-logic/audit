@@ -4,12 +4,28 @@ import type { ProjectId, TaskId } from "@audit/domain/ids"
 import { parseTaskRef } from "@audit/domain/projects/refs"
 import type { TaskDetail } from "@audit/domain/tasks/schema"
 import { callApi } from "../api.ts"
-import { projectAtQuery } from "../queries.ts"
+import { keys, LOADED_STALE_TIME, projectAtQuery } from "../queries.ts"
 
 export const taskByNumberQuery = (projectId: ProjectId, number: number) =>
   queryOptions({
     queryKey: ["task", "by-number", projectId, number] as const,
     queryFn: () => callApi((api) => api.tasks.byNumber({ params: { projectId, number } })),
+  })
+
+/**
+ * A task's page by its project's address and its number: the task, its own entry (`keys.task`)
+ * and its subtasks come in one answer, which the page's boot script may have asked for already
+ * (`preload.ts`).
+ */
+export const taskPageQuery = (address: string, number: number) =>
+  queryOptions({
+    queryKey: ["task", "page", address, number] as const,
+    queryFn: async ({ client }) => {
+      const page = await callApi((api) => api.tasks.page({ params: { address, number } }))
+      client.setQueryData(keys.task(page.task.id), page.task)
+      client.setQueryData(subtasksQuery(page.task.id).queryKey, page.subtasks)
+      return page.task
+    },
   })
 
 /**
@@ -34,6 +50,7 @@ export const subtasksQuery = (taskId: TaskId) =>
   queryOptions({
     queryKey: ["task", taskId, "subtasks"] as const,
     queryFn: () => callApi((api) => api.tasks.subtasks({ params: { taskId } })),
+    staleTime: LOADED_STALE_TIME,
   })
 
 let featureTaskViews: ReadonlyArray<QueryKey> = []

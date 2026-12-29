@@ -7,9 +7,10 @@ import type { BoardPage } from "@audit/domain/tasks/schema"
 import { apiRequests, serveApi } from "../test/api.ts"
 import { boardId, boardView, projectId } from "../test/board-fixtures.ts"
 import { discardPreloaded, ROUTE_REQUESTS } from "./preload.ts"
-import { boardViewQuery, labelsQuery, sessionQuery } from "./queries.ts"
+import { boardViewQuery, labelsQuery, projectsQuery, sessionQuery } from "./queries.ts"
 import { createQueryClient } from "./query-client.ts"
 import { loadBoard, loadHome, loadProjectsPage, loadShell } from "./route-data.ts"
+import { sendRequest } from "./writes.ts"
 
 const me: Me = {
   userId: "0190a3c4-0000-7000-8000-0000000000aa" as Me["userId"],
@@ -61,6 +62,7 @@ const answers: Record<string, unknown> = {
   "/api/me": me,
   "/api/search/quick?q=": [],
   "/api/projects": [project],
+  "/api/components": [],
   "/api/members": [],
   "/api/projects/at/engineering/board": page,
   "/api/tags": [],
@@ -114,7 +116,8 @@ describe("a first load's reads", () => {
     expect(queryClient.isFetching()).toBe(0)
     for (const stop of observers) stop()
     expect(apiRequests).toEqual([])
-    expect(Object.keys(waiting)).toEqual([])
+    // The installed components are the frame's read (`components/watch.ts`), not a loader's.
+    expect(Object.keys(waiting)).toEqual(["/api/components"])
     expect(queryClient.getQueryData(boardViewQuery(boardId, {}).queryKey)?.boardId).toBe(boardId)
   })
 
@@ -125,7 +128,7 @@ describe("a first load's reads", () => {
     const shell = loadShell(queryClient)
     await Promise.all([shell.session, shell.sidebar, loadProjectsPage(queryClient)])
     expect(apiRequests).toEqual([])
-    expect(Object.keys(waiting)).toEqual([])
+    expect(Object.keys(waiting)).toEqual(["/api/components"])
   })
 
   test("home's loader uses what the boot script started, the person's tasks among them", async () => {
@@ -135,7 +138,7 @@ describe("a first load's reads", () => {
     const shell = loadShell(queryClient)
     await Promise.all([shell.session, shell.sidebar, loadHome(queryClient)])
     expect(apiRequests).toEqual([])
-    expect(Object.keys(waiting)).toEqual([])
+    expect(Object.keys(waiting)).toEqual(["/api/components"])
   })
 
   test("a board seen before is read by its ids, not by key", async () => {
@@ -165,6 +168,26 @@ describe("what the boot script started", () => {
     await queryClient.fetchQuery(sessionQuery)
     await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 })
     expect(apiRequests.map((request) => request.url.pathname)).toEqual(["/api/me"])
+  })
+
+  test("never answers a read with something older than a write the page just made", async () => {
+    preloadRoute("_app")
+    const renamed = { ...project, name: "Platform", version: 2 }
+    serveApi((request) =>
+      request.url.pathname === "/api/projects"
+        ? Response.json(request.method === "GET" ? [renamed] : renamed)
+        : undefined,
+    )
+    await sendRequest(globalThis.fetch, `/api/projects/${projectId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name: "Platform" }),
+    })
+    const queryClient = createQueryClient()
+    expect((await queryClient.fetchQuery(projectsQuery))[0]?.name).toBe("Platform")
+    expect(apiRequests.map((request) => `${request.method} ${request.url.pathname}`)).toEqual([
+      `PATCH /api/projects/${projectId}`,
+      "GET /api/projects",
+    ])
   })
 
   test("is not kept past the page load it was made for: after a sign-out the server answers", async () => {

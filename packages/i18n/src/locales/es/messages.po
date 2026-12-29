@@ -6843,6 +6843,10 @@ msgstr "Su módulo web tiene una pantalla de inicio de sesión, pero su manifies
 #~ msgstr "Su módulo web no tiene un panel de ajustes del espacio de trabajo."
 
 #: ../web-core/src/extensions/host.ts
+msgid "Its web module names first reads of page \"{unknownPage}\", which its manifest does not declare."
+msgstr "Su módulo web nombra las primeras lecturas de la página \"{unknownPage}\", que su manifiesto no declara."
+
+#: ../web-core/src/extensions/host.ts
 msgid "Its web module opens notifications of kind \"{foreign}\", which its manifest does not declare."
 msgstr "Su módulo web abre notificaciones de tipo \"{foreign}\", que su manifiesto no declara."
 

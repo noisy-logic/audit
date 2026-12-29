@@ -4,18 +4,27 @@ import type { Editor } from "@tiptap/core"
  * Moves the keyboard and the caret to the editor at once (`null` leaves the caret where it was).
  * TipTap's own `focus` waits for the next frame: letters typed until then go where the focus was,
  * and a field opened in between loses it again. Only an editor that is not on the page yet (its
- * place is still loading) waits for that frame: nothing off the page can take the keyboard.
+ * place is still loading, for as many frames as that takes) waits for it: nothing off the page can
+ * take the keyboard. It no longer does once the focus moved elsewhere meanwhile.
  */
 export const focusNow = (editor: Editor, position: "end" | number | null): void => {
   const take = () => {
-    if (editor.isDestroyed) return
     editor.view.focus()
     if (position === null) return
     const at = position === "end" ? editor.state.doc.content.size : position
     editor.chain().setTextSelection(at).scrollIntoView().run()
   }
-  if (editor.view.dom.isConnected) take()
-  else requestAnimationFrame(take)
+  if (editor.view.dom.isConnected) {
+    take()
+    return
+  }
+  const from = document.activeElement
+  const attempt = () => {
+    if (editor.isDestroyed || document.activeElement !== from) return
+    if (editor.view.dom.isConnected) take()
+    else requestAnimationFrame(attempt)
+  }
+  requestAnimationFrame(attempt)
 }
 
 /**

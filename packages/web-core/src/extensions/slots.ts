@@ -12,6 +12,7 @@ import {
   type WebContext,
 } from "@audit/component-sdk/web"
 import { COMPONENT_SCOPE_ATTRIBUTE } from "@audit/component-sdk/shared"
+import { componentStyle } from "./styles.ts"
 
 export type SlotStatus =
   | { readonly status: "loading" }
@@ -60,8 +61,9 @@ export const mountSlot = <P>(
     onStatus({ status: "failed", error: messageOf(error) })
   }
   onStatus({ status: "loading" })
-  resolveSlot(source).then(
-    (slot) => {
+  // Its stylesheet first, so nothing of it shows unstyled.
+  Promise.all([resolveSlot(source), componentStyle(context.componentId)]).then(
+    ([slot]) => {
       if (gone) return
       try {
         mounted = wrap(() => slot(element, current, context), fail)

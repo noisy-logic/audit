@@ -9,7 +9,11 @@ import { defineWeb, lazy, type WebContext, writable } from "@audit/component-sdk
 
 const mail = lazy(() => import("./web/mail-page.tsx"))
 
-/** Unread mail in every inbox, followed while the sidebar shows it. */
+/**
+ * Unread mail in every inbox, followed while something shows it. The places showing the badge (the
+ * sidebar, the phone's bar, the palette) share one count: it is read when the first subscribes and
+ * followed until the last leaves, not once for each.
+ */
 const unread = (context: WebContext) => {
   const count = writable(0)
   const refresh = () =>
@@ -18,17 +22,24 @@ const unread = (context: WebContext) => {
       // No account, or the server is away: the badge keeps its last count.
       () => {},
     )
+  let watchers = 0
+  let stopFollowing: ReadonlyArray<() => void> = []
   return {
     get: count.get,
     subscribe: (listener: () => void) => {
-      const stops = [
-        count.subscribe(listener),
-        context.onRealtime("mail.folders", refresh),
-        context.onRealtime("mail.accounts", refresh),
-      ]
-      refresh()
+      const stop = count.subscribe(listener)
+      watchers += 1
+      if (watchers === 1) {
+        stopFollowing = [
+          context.onRealtime("mail.folders", refresh),
+          context.onRealtime("mail.accounts", refresh),
+        ]
+        refresh()
+      }
       return () => {
-        for (const stop of stops) stop()
+        stop()
+        watchers -= 1
+        if (watchers === 0) for (const following of stopFollowing) following()
       }
     },
   }

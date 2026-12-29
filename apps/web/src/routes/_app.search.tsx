@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_app/search")({
     return (
       <SearchPage
         address={address}
-        setAddress={(next, replace) => void navigate({ search: next, replace })}
+        setAddress={(next, replace) => void navigate({ search: next, replace, resetScroll: false })}
       />
     )
   },

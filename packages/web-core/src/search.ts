@@ -40,14 +40,14 @@ export const docSwitchQuery = (q: string) =>
 
 /**
  * Records an item as recently opened once its view has stayed open for a short debounce; call the
- * returned function when the view closes. Once recorded, the recent list (home, the sidebar, the
- * empty palette) is read again, so the item is there on the next page. Failures are ignored:
- * recents are a convenience, never a reason to block the view.
+ * returned function when the view closes. The answer is the new recent list (home, the sidebar,
+ * the empty palette), so the item is there on the next page without reading it again. Failures
+ * are ignored: recents are a convenience, never a reason to block the view.
  */
 export const recordRecentLater = (queryClient: QueryClient, entityId: EntityId): (() => void) => {
   const timer = window.setTimeout(() => {
     void callApi((api) => api.search.recordRecent({ payload: { entityId } }))
-      .then(() => queryClient.invalidateQueries({ queryKey: searchKeys.quick("") }))
+      .then((recent) => queryClient.setQueryData(searchKeys.quick(""), recent))
       .catch(() => {})
   }, RECENT_DEBOUNCE_MS)
   return () => window.clearTimeout(timer)

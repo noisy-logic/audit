@@ -6843,6 +6843,10 @@ msgstr "O módulo web tem uma tela de entrada, mas o manifesto não é um proved
 #~ msgstr "O módulo web dele não tem um painel de configurações do espaço de trabalho."
 
 #: ../web-core/src/extensions/host.ts
+msgid "Its web module names first reads of page \"{unknownPage}\", which its manifest does not declare."
+msgstr "O módulo web nomeia as primeiras leituras da página \"{unknownPage}\", que o manifesto não declara."
+
+#: ../web-core/src/extensions/host.ts
 msgid "Its web module opens notifications of kind \"{foreign}\", which its manifest does not declare."
 msgstr "O módulo web abre notificações do tipo \"{foreign}\", que o manifesto não declara."
 

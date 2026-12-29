@@ -466,6 +466,7 @@
   ],
   "patchedDependencies": {
     "@tanstack/solid-query@5.108.10": "patches/@tanstack%2Fsolid-query@5.108.10.patch",
+    "solid-js@1.9.21": "patches/solid-js@1.9.21.patch",
   },
   "overrides": {
     "glob": "14.0.6",

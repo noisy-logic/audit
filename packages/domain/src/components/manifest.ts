@@ -119,6 +119,18 @@ const PagePath = Schema.String.check(
   ),
 )
 
+/**
+ * A GET below the component's own API (`/calendars`, `/events/:id?full=1`): letters, digits and
+ * the characters of a path and query; `:name` stands for the page's parameter of that name.
+ */
+const ReadPath = Schema.String.check(
+  Schema.makeFilter<string>((path) =>
+    /^\/[A-Za-z0-9:/._~%?=&-]*$/.test(path) && path.length <= 300
+      ? undefined
+      : "must start with / and use letters, digits and the characters of a path and query",
+  ),
+)
+
 /** A name a component gives a thing of its own: lowercase letters, digits and `_`. */
 const OwnName = Schema.String.check(
   Schema.makeFilter<string>((name) =>
@@ -258,6 +270,8 @@ export const ComponentContributions = Schema.Struct({
         title: LocalizedText,
         /** `full`: the page fills the content area and draws its own header. */
         layout: Schema.optionalKey(Schema.Literals(["page", "full"])),
+        /** What the page reads first, started with its code instead of after it. */
+        reads: Schema.optionalKey(Schema.Array(ReadPath).check(Schema.isMaxLength(8))),
       }),
     ).check(Schema.isMaxLength(100)),
   ),

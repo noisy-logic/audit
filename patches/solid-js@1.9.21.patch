@@ -1,0 +1,96 @@
+diff --git a/dist/dev.cjs b/dist/dev.cjs
+index cb363a341433462164697c4cc2a6f8115012f0d7..f28e16c7617ee3f6a4a6c9e932c9e67b7bec2881 100644
+--- a/dist/dev.cjs
++++ b/dist/dev.cjs
+@@ -1549,15 +1549,12 @@ function lazy(fn) {
+         setHydrateContext();
+       });
+       comp = s;
+-    } else if (!comp) {
+-      const [s] = createResource(() => load().then(mod => mod.default));
+-      comp = s;
+-      onCleanup(() => {
+-        if (comp === s) comp = undefined;
+-      });
+     }
++    // A resource of its own for each mount: a shared one goes with the mount that made it, and any
++    // other that waited for the same code then waited forever.
++    const read = ctx || comp ? comp : createResource(() => load().then(mod => mod.default))[0];
+     let Comp;
+-    return createMemo(() => (Comp = comp?.()) ? untrack(() => {
++    return createMemo(() => (Comp = read()) ? untrack(() => {
+       if (IS_DEV) Object.assign(Comp, {
+         [$DEVCOMP]: true
+       });
+diff --git a/dist/dev.js b/dist/dev.js
+index 1c75cf3182d6c7a94b76091eb4daaae0eeb2056f..729f2a7ecddecced9013ea0288d4e1132530c4c6 100644
+--- a/dist/dev.js
++++ b/dist/dev.js
+@@ -1547,15 +1547,12 @@ function lazy(fn) {
+         setHydrateContext();
+       });
+       comp = s;
+-    } else if (!comp) {
+-      const [s] = createResource(() => load().then(mod => mod.default));
+-      comp = s;
+-      onCleanup(() => {
+-        if (comp === s) comp = undefined;
+-      });
+     }
++    // A resource of its own for each mount: a shared one goes with the mount that made it, and any
++    // other that waited for the same code then waited forever.
++    const read = ctx || comp ? comp : createResource(() => load().then(mod => mod.default))[0];
+     let Comp;
+-    return createMemo(() => (Comp = comp?.()) ? untrack(() => {
++    return createMemo(() => (Comp = read()) ? untrack(() => {
+       if (IS_DEV) Object.assign(Comp, {
+         [$DEVCOMP]: true
+       });
+diff --git a/dist/solid.cjs b/dist/solid.cjs
+index 385c30e9b9e9030cc7c62be6a050e3e1b373f6bf..38f8027414126bf8887a92a1115b4a8978113dc9 100644
+--- a/dist/solid.cjs
++++ b/dist/solid.cjs
+@@ -1499,15 +1499,12 @@ function lazy(fn) {
+         setHydrateContext();
+       });
+       comp = s;
+-    } else if (!comp) {
+-      const [s] = createResource(() => load().then(mod => mod.default));
+-      comp = s;
+-      onCleanup(() => {
+-        if (comp === s) comp = undefined;
+-      });
+     }
++    // A resource of its own for each mount: a shared one goes with the mount that made it, and any
++    // other that waited for the same code then waited forever.
++    const read = ctx || comp ? comp : createResource(() => load().then(mod => mod.default))[0];
+     let Comp;
+-    return createMemo(() => (Comp = comp?.()) ? untrack(() => {
++    return createMemo(() => (Comp = read()) ? untrack(() => {
+       if (IS_DEV) ;
+       if (!ctx || sharedConfig.done) return Comp(props);
+       const c = sharedConfig.context;
+diff --git a/dist/solid.js b/dist/solid.js
+index 0e5425135d7b6ebcbbc24ddd487c951b7cab72b6..1f7d6e8464f18e0f86eabd97c55d5a071f49002e 100644
+--- a/dist/solid.js
++++ b/dist/solid.js
+@@ -1497,15 +1497,12 @@ function lazy(fn) {
+         setHydrateContext();
+       });
+       comp = s;
+-    } else if (!comp) {
+-      const [s] = createResource(() => load().then(mod => mod.default));
+-      comp = s;
+-      onCleanup(() => {
+-        if (comp === s) comp = undefined;
+-      });
+     }
++    // A resource of its own for each mount: a shared one goes with the mount that made it, and any
++    // other that waited for the same code then waited forever.
++    const read = ctx || comp ? comp : createResource(() => load().then(mod => mod.default))[0];
+     let Comp;
+-    return createMemo(() => (Comp = comp?.()) ? untrack(() => {
++    return createMemo(() => (Comp = read()) ? untrack(() => {
+       if (IS_DEV) ;
+       if (!ctx || sharedConfig.done) return Comp(props);
+       const c = sharedConfig.context;

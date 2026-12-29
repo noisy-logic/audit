@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
+import { RichDoc } from "@audit/domain/tasks/schema"
 import { CommandErrors } from "../errors.ts"
 import { Authentication } from "../http.ts"
 import {
@@ -330,6 +331,17 @@ export const DocsApi = HttpApiGroup.make("docs")
     HttpApiEndpoint.get("exportHtml", "/api/docs/:docId/export/html", {
       ...docParams,
       success: Schema.String.pipe(html),
+      error: CommandErrors,
+    }),
+  )
+  .add(
+    /**
+     * The doc's text as last saved, with the titles of links the caller may not see masked as in
+     * an export: drawn read-only until the doc's live connection has synced.
+     */
+    HttpApiEndpoint.get("text", "/api/docs/:docId/text", {
+      ...docParams,
+      success: RichDoc,
       error: CommandErrors,
     }),
   )

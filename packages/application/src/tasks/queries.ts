@@ -472,6 +472,17 @@ export const subtasksOf = (taskId: TaskId) =>
     return yield* toCards(yield* taskRows({ parentId: taskId }))
   })
 
+/**
+ * A task's page by its address (`engineering`, `#34`): the task and its subtasks in one answer, so
+ * the page's boot script can ask for it before the app knows the project's id.
+ */
+export const taskPage = (address: string, number: number) =>
+  Effect.gen(function* () {
+    const found = yield* projectAt(address)
+    const task = yield* taskByNumber(found.projectId, number)
+    return { task, subtasks: yield* subtasksOf(task.id) }
+  })
+
 export const savedFiltersOf = (projectId: ProjectId) =>
   Effect.gen(function* () {
     const reads = yield* TaskReads

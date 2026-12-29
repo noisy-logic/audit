@@ -20,7 +20,9 @@ export const Route = createFileRoute("/_app/my-tasks")({
     return (
       <MyTasksPage
         search={search}
-        setSearch={(next, options) => void navigate({ search: next, replace: options?.replace })}
+        setSearch={(next, options) =>
+          void navigate({ search: next, replace: options?.replace, resetScroll: false })
+        }
       />
     )
   },

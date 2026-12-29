@@ -19,7 +19,9 @@ export const Route = createFileRoute("/_app/p/$slug/board")({
     return (
       <BoardPage
         search={search}
-        setSearch={(next, options) => void navigate({ search: next, replace: options?.replace })}
+        setSearch={(next, options) =>
+          void navigate({ search: next, replace: options?.replace, resetScroll: false })
+        }
       />
     )
   },

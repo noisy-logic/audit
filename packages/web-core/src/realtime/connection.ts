@@ -7,11 +7,14 @@ import { RpcClient, RpcSerialization } from "effect/rpc"
 import { Socket } from "effect/socket"
 import { checkServer, reportServerReachable } from "../connection.ts"
 import type { Readable } from "../store.ts"
+import { discardHeld } from "../preload.ts"
 import { applyMessage, invalidateLiveKeys } from "./cache.ts"
-import { onPosition, type Position, takeOldestPosition } from "./position.ts"
+import { onPosition, type Position, positionOrIdle, takeOldestPosition } from "./position.ts"
 import { presenceScopes, subscriptions } from "./scopes.ts"
 
 const MAX_BACKOFF_MS = 30_000
+/** How long a first connection waits for an answer on its way to bring a position to resume from. */
+const FIRST_POSITION_WAIT_MS = 3_000
 /** Every connection follows the workspace; the rest come from the views and features. */
 const WORKSPACE_SCOPE = "workspace"
 
@@ -178,9 +181,16 @@ const connectOnce = (
           if (message._tag === "Hello") {
             onConnected(message.connectionId, message.seq)
             // A resumed connection has replayed what it missed, or the server sent a `Resync`.
-            if (resume === undefined) invalidateLiveKeys(queryClient)
+            if (resume === undefined) {
+              discardHeld()
+              invalidateLiveKeys(queryClient)
+            }
           }
-          if (message._tag === "Event") onSeq(message.seq)
+          if (message._tag === "Event") {
+            onSeq(message.seq)
+            // Answers read ahead may predate it; later reads ask the server.
+            discardHeld()
+          }
           if (message._tag !== "Hello") applyMessage(queryClient, message)
         }),
       ),
@@ -253,6 +263,11 @@ export const startRealtime = (
     while (!controller.signal.aborted) {
       restart = new AbortController()
       restartRequested = false
+      // The first connection resumes from the page's first answers, when they are on their way.
+      if (connectionId === undefined && resume === undefined) {
+        await positionOrIdle(FIRST_POSITION_WAIT_MS)
+        if (controller.signal.aborted) break
+      }
       const scopes = [WORKSPACE_SCOPE, ...subscriptions.list()]
       const next = resumeFrom(resume, takeOldestPosition())
       if (next === undefined && resume !== undefined) mustResync = true

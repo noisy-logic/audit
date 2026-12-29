@@ -97,6 +97,45 @@
           display: none;
         }
       }
+      /*
+       * The sign-in page's outline (sign-in.tsx), shown instead to someone this browser does not
+       * remember signed in: every page sends them there.
+       */
+      #boot-auth {
+        display: none;
+      }
+      html[data-boot-auth] #boot-auth {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 24px;
+        padding: 64px 16px 40px;
+        background: var(--surface);
+      }
+      #boot-auth * {
+        box-sizing: border-box;
+      }
+      .boot-auth-title {
+        width: 200px;
+        height: 20px;
+        border-radius: 4px;
+        background: var(--skeleton);
+      }
+      .boot-auth-card {
+        width: 100%;
+        max-width: 25rem;
+        height: 252px;
+        border-radius: 0.5rem;
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      @media (min-width: 40rem) {
+        html[data-boot-auth] #boot-auth {
+          padding-top: 96px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -116,6 +155,11 @@
         </div>
         <div class="boot-tabs"></div>
       </div>
+    </div>
+    <div id="boot-auth" aria-hidden="true">
+      <svg class="boot-mark" width="40" height="40"><rect width="40" height="40" rx="8" /></svg>
+      <div class="boot-auth-title"></div>
+      <div class="boot-auth-card"></div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
