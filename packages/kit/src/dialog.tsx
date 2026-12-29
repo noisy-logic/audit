@@ -113,8 +113,16 @@ const Frame = (props: FrameProps) => {
   // opens, a row removed) would leave focus on the page behind it: it comes back to the dialog,
   // on its title. A part that has somewhere better to put it does so in the same update.
   const keepFocusIn = (content: HTMLElement) => {
+    // The control of this dialog that last held the focus: only its leaving is answered here, not
+    // a dialog over this one closing, which gives the focus back on its own.
+    let held: Element | undefined
+    content.addEventListener("focusin", (event) => {
+      const target = event.target instanceof Element ? event.target : null
+      held = target?.closest("[role=dialog], [role=alertdialog]") === content ? target : undefined
+    })
     const observer = new MutationObserver(() => {
-      if (!props.open) return
+      if (!props.open || held === undefined || held.isConnected) return
+      held = undefined
       const active = document.activeElement
       if (active !== null && active !== document.body && active.isConnected) return
       const title = document.getElementById(titleId)
