@@ -153,7 +153,11 @@ interface ConnectionHooks {
   /** Where a subscription to `scopes` resumes from (`resumeFrom`), noted as covered. */
   readonly nextResume: (scopes: ReadonlyArray<string>) => Resume | undefined
   readonly onConnected: (connectionId: string, seq: number) => void
-  readonly onSeq: (seq: number) => void
+  /**
+   * Whether to apply event `seq`: not when it was applied already. `settled`: it comes from the
+   * only subscription, after its `Hello`, so the position moves to it.
+   */
+  readonly onEvent: (seq: number, settled: boolean) => boolean
   /** Hands the loop the way to reach this connection; the returned function takes it back. */
   readonly attach: (signal: (signal: Signal) => void) => () => void
 }
@@ -170,7 +174,9 @@ const keyOf = (scopes: ReadonlyArray<string>) => scopes.toSorted().join(" ")
 /**
  * Opens one socket and keeps it while it works: a change of scopes subscribes again on the same
  * socket, and the earlier subscription stops only once the new one has said `Hello`, so whatever
- * happened in between reaches one of them (an event both deliver is applied once). Presence joins
+ * happened in between reaches one of them (an event both deliver is applied once, `onEvent`). The
+ * position moves only with the subscription in use after its `Hello`: until then the new set
+ * covers no more than where it started, and a socket that drops resumes from there. Presence joins
  * start and stop one by one. Resolves when the subscription ends (the socket dropped, the server
  * refused a scope); the caller decides whether to reconnect.
  */
@@ -219,8 +225,6 @@ const connectOnce = (
     // --- Events: the subscription in use, and the one it replaces until the new one's `Hello`.
     let active: { readonly key: string; readonly fiber: Fiber.Fiber<void> } | undefined
     let handingOver: Fiber.Fiber<void> | undefined
-    /** Sequences applied while two subscriptions overlap. */
-    let overlap: Set<number> | undefined
 
     const subscribe = (scopes: ReadonlyArray<string>) =>
       Effect.gen(function* () {
@@ -230,10 +234,10 @@ const connectOnce = (
           if (handingOver === undefined) handingOver = previous.fiber
           // A subscription that had not said `Hello` yet covers nothing: the newest takes over.
           else yield* Fiber.interrupt(previous.fiber)
-          overlap ??= new Set()
         }
         const key = keyOf(scopes)
         let fiber: Fiber.Fiber<void> | undefined
+        let greeted = false
         const stream = client["realtime.subscribe"]({
           scopes: [...scopes],
           ...(resume === undefined ? {} : { resume }),
@@ -241,6 +245,7 @@ const connectOnce = (
           Stream.runForEach((message) =>
             Effect.gen(function* () {
               if (message._tag === "Hello") {
+                greeted = true
                 hooks.onConnected(message.connectionId, message.seq)
                 // A resumed subscription has replayed what it missed, or the server sent a `Resync`.
                 if (resume === undefined) {
@@ -251,17 +256,13 @@ const connectOnce = (
                 const replaced = handingOver
                 if (replaced !== undefined && active?.fiber === fiber) {
                   handingOver = undefined
-                  overlap = undefined
                   yield* Fiber.interrupt(replaced)
                 }
                 return
               }
               if (message._tag === "Event") {
-                if (overlap !== undefined) {
-                  if (overlap.has(message.seq)) return
-                  overlap.add(message.seq)
-                }
-                hooks.onSeq(message.seq)
+                const settled = greeted && handingOver === undefined && active?.fiber === fiber
+                if (!hooks.onEvent(message.seq, settled)) return
                 // Answers read ahead may predate it; later reads ask the server.
                 discardHeld()
               }
@@ -352,6 +353,14 @@ export const startRealtime = (
   // early would otherwise give the next one a position to resume from and skip the resync.
   let mustResync = false
   let attempt = 0
+  // Sequences applied above `resume`: those a replaced subscription delivered before the new one's
+  // `Hello`, and those a new one replayed before it. The new one, or the next socket resuming
+  // from `resume`, may deliver them again.
+  const applied = new Set<number>()
+  const settle = (id: string, lastSeq: number) => {
+    resume = { connectionId: id, lastSeq }
+    for (const seq of applied) if (seq <= lastSeq) applied.delete(seq)
+  }
 
   // The scopes of the last subscription, and where the answers of the last moments stood: a page
   // reads its data first and follows its scope once drawn, so a scope that is new is replayed from
@@ -419,16 +428,21 @@ export const startRealtime = (
       return resume
     },
     onConnected: (id, seq) => {
+      // Sequences of another server start say nothing about this one's.
+      if (id !== connectionId) applied.clear()
       connectionId = id
       attempt = 0
       mustResync = false
       reportServerReachable(true)
       // Covered up to `seq` now, even if no event arrives before the next change.
-      resume = { connectionId: id, lastSeq: seq }
+      settle(id, seq)
       covered = resume
     },
-    onSeq: (seq) => {
-      if (connectionId !== undefined) resume = { connectionId, lastSeq: seq }
+    onEvent: (seq, settled) => {
+      const fresh = !applied.has(seq)
+      if (settled && connectionId !== undefined) settle(connectionId, seq)
+      else applied.add(seq)
+      return fresh
     },
     attach: (next) => {
       signal = next

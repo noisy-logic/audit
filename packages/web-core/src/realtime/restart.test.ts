@@ -36,9 +36,63 @@ let refusedJoins = 0
 let opened = 0
 const requestIds: Array<string> = []
 const interrupted: Array<string> = []
-/** Set to keep the next subscription's `Hello` until `releaseHello` is called. */
+/** Set to keep the next subscription's `Hello`, and all after it, until `releaseHello` is called. */
 let holdNext = false
 let releaseHello: () => void = () => {}
+
+/** A subscription the server still serves; `held` keeps what it was sent while `holdNext` holds. */
+interface Live {
+  readonly id: string
+  readonly ws: Bun.ServerWebSocket<unknown>
+  readonly scopes: ReadonlyArray<string>
+  held: Array<string> | undefined
+}
+const live = new Map<string, Live>()
+/** The events published since this server start, each with its scope, for replays. */
+const log: Array<{ readonly seq: number; readonly scope: string }> = []
+
+const chunk = (requestId: string, value: unknown) =>
+  JSON.stringify({ _tag: "Chunk", requestId: Number(requestId), values: [value] })
+/** Event `n` names itself in its `userId`, so the client's handler can tell which it applied. */
+const userOf = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, "0")}`
+const eventOf = (n: number) => ({
+  _tag: "Event",
+  seq: n,
+  event: {
+    _tag: "PreferencesChanged",
+    entityId: null,
+    projectId: null,
+    actorId: null,
+    version: null,
+    userId: userOf(n),
+  },
+})
+const send = (subscription: Live, message: string) => {
+  if (subscription.held === undefined) subscription.ws.send(message)
+  else subscription.held.push(message)
+}
+
+/** Publishes the next event in `scope` to every subscription that follows it, as the server does. */
+const publish = (scope: string) => {
+  seq += 1
+  log.push({ seq, scope })
+  for (const subscription of live.values()) {
+    if (subscription.scopes.includes(scope))
+      send(subscription, chunk(subscription.id, eventOf(seq)))
+  }
+}
+
+/** The events the client applied, by sequence, in the order it applied them. */
+const applied: Array<number> = []
+const removeRecorder = registerRealtimeFeature({
+  events: {
+    PreferencesChanged: {
+      apply: (_, event) => {
+        applied.push(Number(event.userId.slice(-12)))
+      },
+    },
+  },
+})
 
 const server = Bun.serve({
   port: 0,
@@ -51,6 +105,7 @@ const server = Bun.serve({
     },
     close: (ws) => {
       sockets.delete(ws)
+      for (const [id, subscription] of live) if (subscription.ws === ws) live.delete(id)
     },
     message: (ws, raw) => {
       const message = JSON.parse(String(raw)) as {
@@ -76,25 +131,44 @@ const server = Bun.serve({
         )
         return
       }
-      if (message._tag === "Interrupt") interrupted.push(String(message.requestId))
+      if (message._tag === "Interrupt") {
+        interrupted.push(String(message.requestId))
+        live.delete(String(message.requestId))
+      }
       if (message._tag !== "Request" || message.tag !== "realtime.subscribe") return
-      subscriptions.push(message.payload ?? {})
-      requestIds.push(String(message.id))
+      const payload = message.payload ?? {}
+      const id = String(message.id)
+      subscriptions.push(payload)
+      requestIds.push(id)
       if (dropNext) {
         dropNext = false
         ws.close(1011, "gone")
         subscribed.resolve()
         return
       }
-      const hello = JSON.stringify({
-        _tag: "Chunk",
-        requestId: message.id,
-        values: [{ _tag: "Hello", connectionId: boot, seq }],
-      })
+      // What it missed in its scopes since its position, then `Hello`, then what comes after.
+      const subscription: Live = {
+        id,
+        ws,
+        scopes: payload.scopes ?? [],
+        held: holdNext ? [] : undefined,
+      }
+      live.set(id, subscription)
+      const from = payload.resume?.connectionId === boot ? payload.resume.lastSeq : undefined
+      for (const event of log) {
+        if (from !== undefined && event.seq > from && subscription.scopes.includes(event.scope)) {
+          send(subscription, chunk(id, eventOf(event.seq)))
+        }
+      }
+      send(subscription, chunk(id, { _tag: "Hello", connectionId: boot, seq }))
       if (holdNext) {
         holdNext = false
-        releaseHello = () => ws.send(hello)
-      } else ws.send(hello)
+        releaseHello = () => {
+          const held = subscription.held ?? []
+          subscription.held = undefined
+          for (const sent of held) ws.send(sent)
+        }
+      }
       subscribed.resolve()
     },
   },
@@ -123,8 +197,42 @@ let stop: () => void = () => {}
 afterAll(() => {
   stop()
   removeChat()
+  removeRecorder()
   server.stop(true)
 })
+
+/**
+ * Waits for messages over a real socket, which no fake clock drives. The tests check `applied`
+ * after another 50 ms too: what is under test is that nothing more arrives.
+ */
+const until = async (done: () => boolean) => {
+  for (let wait = 0; wait < 100 && !done(); wait += 1) await Bun.sleep(20)
+}
+
+/** Stops the client, then starts it again on a server start `bootId` that stands at `at`. */
+const startAgain = async (bootId: string, at: number) => {
+  stop()
+  // The previous test's socket says its last words first.
+  await Bun.sleep(100)
+  const queryClient = new QueryClient()
+  queryClient.setQueryData(chatKeys.channels, [])
+  boot = bootId
+  seq = at
+  log.length = 0
+  applied.length = 0
+  subscriptions.length = 0
+  requestIds.length = 0
+  interrupted.length = 0
+  subscribed = Promise.withResolvers<void>()
+  const socketsBefore = opened
+  stop = startRealtime(queryClient, protocol)
+  await subscribed.promise
+  await invalidated(queryClient)
+  return { socketsOpened: () => opened - socketsBefore }
+}
+
+const PROJECT = "project:01a2bed4-66e1-7676-b9a5-e05cc251b9df"
+const TASK = "entity:01a2bed4-66e1-7676-b9a5-e05cc251b9e0"
 
 // A real socket and the client's real reconnect backoff (two seconds after the first drop):
 // the restart is what is under test, so the clock is not faked.
@@ -226,27 +334,116 @@ test("a change of scopes is made on the open socket, and the old subscription st
   release()
 }, 15_000)
 
-test("a page that read its data before it followed its scope is told what happened in between", async () => {
+test("an event published while the scopes change is applied once", async () => {
+  await startAgain("boot-6", 30)
+  holdNext = true
+  subscribed = Promise.withResolvers<void>()
+  const release = subscribeScopes([PROJECT])
+  await subscribed.promise
+
+  // Both subscriptions follow the workspace: the old one delivers event 31 at once, the new one
+  // after its `Hello`, which it was answered with before 31 happened.
+  publish("workspace")
+  await until(() => applied.length === 1)
+  releaseHello()
+  await until(() => interrupted.length === 1)
+  publish(PROJECT)
+  await until(() => applied.includes(32))
+  await Bun.sleep(50)
+  expect(applied).toEqual([31, 32])
+  release()
+}, 15_000)
+
+test("a scope given up while others stay keeps the socket, and each event is applied once", async () => {
+  const project = subscribeScopes([PROJECT])
+  const task = subscribeScopes([TASK])
+  const { socketsOpened } = await startAgain("boot-7", 40)
+  expect(subscriptions.at(-1)?.scopes).toEqual(expect.arrayContaining([PROJECT, TASK]))
+
+  // The task closes; its project stays open.
+  holdNext = true
+  subscribed = Promise.withResolvers<void>()
+  task()
+  await subscribed.promise
+  expect(subscriptions.at(-1)?.scopes).toContain(PROJECT)
+  expect(subscriptions.at(-1)?.scopes).not.toContain(TASK)
+  expect(subscriptions.at(-1)?.resume).toEqual({ connectionId: "boot-7", lastSeq: 40 })
+
+  // Until the new subscription says `Hello`, the old one delivers both scopes.
+  publish(TASK)
+  publish(PROJECT)
+  await until(() => applied.length === 2)
+  releaseHello()
+  await until(() => interrupted.length === 1)
+  expect(interrupted).toEqual([requestIds.at(-2)!])
+  // The task's events stop; the project's go on, each once.
+  publish(TASK)
+  publish(PROJECT)
+  await until(() => applied.includes(44))
+  await Bun.sleep(50)
+  expect(applied).toEqual([41, 42, 44])
+  expect(socketsOpened()).toBe(1)
+  project()
+}, 15_000)
+
+// The client's real reconnect backoff (two seconds), as above.
+test("a socket that drops while the scopes change loses nothing and applies nothing twice", async () => {
+  await startAgain("boot-8", 50)
+  holdNext = true
+  subscribed = Promise.withResolvers<void>()
+  const release = subscribeScopes([PROJECT])
+  await subscribed.promise
+
+  // Event 51 is the project's, so only the new subscription has it, after a `Hello` it never
+  // gets. Event 52 is the workspace's: the old one applies it at once.
+  publish(PROJECT)
+  publish("workspace")
+  await until(() => applied.length === 1)
+  expect(applied).toEqual([52])
+
+  subscribed = Promise.withResolvers<void>()
+  for (const socket of sockets) socket.close(1012, "gone")
+  await subscribed.promise
+  // The new set covers only what the old one did before the change: the next socket resumes
+  // from there, and gets 51 without 52 again.
+  expect(subscriptions.at(-1)?.resume).toEqual({ connectionId: "boot-8", lastSeq: 50 })
+  expect(subscriptions.at(-1)?.scopes).toContain(PROJECT)
+  await until(() => applied.length === 2)
+  publish(PROJECT)
+  await until(() => applied.includes(53))
+  await Bun.sleep(50)
+  expect(applied).toEqual([52, 51, 53])
+  release()
+}, 15_000)
+
+test("a page that read its data before it followed its scope hears what happened in between", async () => {
   stop()
   await Bun.sleep(100)
   const queryClient = new QueryClient()
   queryClient.setQueryData(chatKeys.channels, [])
   boot = "boot-9"
-  // The board was read at 40; right after, someone moved a card of it: the server stands at 41.
-  notePosition("boot-9:40")
-  seq = 41
+  seq = 40
+  log.length = 0
+  applied.length = 0
   subscriptions.length = 0
   subscribed = Promise.withResolvers<void>()
+  // The board is read; right after, someone moves a card of it.
+  notePosition("boot-9:40")
+  const board = "project:01a2bed4-66e1-7676-b9a5-e05cc251b9dd"
+  publish(board)
   // The app starts with the workspace alone: the board's events are not its own yet.
   stop = startRealtime(queryClient, protocol)
   await subscribed.promise
   await Bun.sleep(50)
+  expect(applied).toEqual([])
 
   // The board is drawn and follows its project.
   subscribed = Promise.withResolvers<void>()
-  const release = subscribeScopes(["project:01a2bed4-66e1-7676-b9a5-e05cc251b9dd"])
+  const release = subscribeScopes([board])
   await subscribed.promise
+  await Bun.sleep(50)
   expect(subscriptions.at(-1)?.resume).toEqual({ connectionId: "boot-9", lastSeq: 40 })
+  expect(applied).toEqual([41])
   release()
 }, 15_000)
 
