@@ -3944,6 +3944,7 @@ msgstr "Comment on {0}"
 #~ msgstr "Comment on selection"
 
 #: ../../apps/web/src/docs/comments/comments-view.tsx
+#: ../../apps/web/src/docs/doc-pane.tsx
 msgid "Comment on the selected text"
 msgstr "Comment on the selected text"
 

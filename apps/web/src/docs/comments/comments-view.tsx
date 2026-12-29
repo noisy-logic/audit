@@ -25,6 +25,7 @@ import {
   setShownComment,
   shownComment,
 } from "./comment-state.ts"
+import { handTyping } from "./typing-hold.ts"
 
 export interface CommentsViewProps {
   readonly docId: DocId
@@ -115,10 +116,13 @@ export const CommentsView = (props: CommentsViewProps) => {
         }),
       )
     },
-    onSuccess: (_created, input) => {
+    onSuccess: async (created, input) => {
+      // The field of a selection or a reply goes: the focus stays with what was just written.
+      const next = input.parent ?? (pending() === null ? null : created.id)
       if (input.parent === null) setPendingComment(null)
       else setReplyingTo(null)
-      void refresh()
+      await refresh()
+      if (next !== null) requestAnimationFrame(() => reveal(next))
     },
   }))
   const update = useMutation(() => ({
@@ -302,6 +306,7 @@ export const CommentsView = (props: CommentsViewProps) => {
                 label={t`Comment on the selected text`}
                 placeholder={t`Add a comment`}
                 autofocus
+                onReady={handTyping}
                 onEscape={() => setPendingComment(null)}
                 onSend={(body) => create.mutateAsync({ body, parent: null })}
               />
