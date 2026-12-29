@@ -51,6 +51,10 @@ export const collabExtensions = (
     onDestroy() {
       this.editor.off("beforeTransaction", start)
       undoManager.destroy()
+      // Taking the view down, next, leaves the undo manager a way back into it (`restore`, set by
+      // `Collaboration` for a view mounted again), which holds the view and all its nodes. This
+      // editor is never mounted again, and its doc's Yjs document outlives it (`live-docs.ts`).
+      this.editor.on("unmount", () => Reflect.deleteProperty(undoManager, "restore"))
     },
   })
   return [

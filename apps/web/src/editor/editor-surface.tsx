@@ -421,7 +421,10 @@ const Surface = (props: EditorSurfaceProps) => {
     onUpdate: ({ editor: changed }) => props.onChange?.(changed),
   })
   const live = editor
-  if (owner !== null) editorOwners.set(live, owner)
+  if (owner !== null) {
+    editorOwners.set(live, owner)
+    onCleanup(() => editorOwners.delete(live))
+  }
 
   // Slash commands follow the language, the features' commands and what the place allows.
   const featureCommands = fromStore(featureSlashCommands)
