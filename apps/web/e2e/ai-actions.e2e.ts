@@ -416,7 +416,10 @@ test("a task's description takes the actions on its whole text", async ({ page }
     await refuse(page)
     await page.getByRole("button", { name: "More for Description", exact: true }).click()
     await page.getByRole("menuitem", { name: "Fix spelling and grammar", exact: true }).click()
-    const fixed = page.getByRole("region", { name: "Spelling and grammar fixed", exact: true })
+    const fixed = page.getByRole("region", {
+      name: "Spelling and grammar fixed: no result",
+      exact: true,
+    })
     await expect(fixed.getByRole("alert")).toContainText("The AI provider refused the request.")
     await shoot(page, "task-error")
     await fixed.getByRole("button", { name: "Discard", exact: true }).click()
