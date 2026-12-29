@@ -957,7 +957,7 @@ test("an event links a task and a doc from the app's picker, and each lists the 
       .getByRole("main")
       .getByRole("link", { name: title, exact: true })
       .and(page.locator(`[href="/x/calendar/event/${event.eventId}"]`)),
-  ).toBeVisible()
+  ).toHaveCount(2)
   await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   await page.getByRole("tab", { name: "Backlinks", exact: true }).click()
   await expect(

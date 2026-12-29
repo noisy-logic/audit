@@ -316,8 +316,8 @@ test("a tracked issue moves its task to the chosen column after GitHub's webhook
   await page.waitForLoadState("networkidle")
   expect(writes).toEqual([])
   await page.getByRole("button", { name: /Move it to/ }).click()
+  // A picker applies at once.
   await page.getByRole("option", { name: target.name, exact: true }).click()
-  await page.getByRole("button", { name: "Save" }).last().click()
   await expect
     .poll(
       async () =>
