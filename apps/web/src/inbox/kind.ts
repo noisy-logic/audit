@@ -20,6 +20,7 @@ import UserPlus from "lucide-solid/icons/user-plus"
 import { createRoot } from "solid-js"
 import { componentHost } from "../components/runtime.ts"
 import { fromStore } from "../lib/reactive.ts"
+import { navIcon } from "../shell/nav.ts"
 
 /**
  * The installed components as a signal for the whole app: a row names a component's kind once
@@ -77,5 +78,18 @@ export const kindLabel = (notification: Notification): string => {
   return own === undefined ? state.component.name : localized(own.title, i18n.locale)
 }
 
-export const kindIcon = (notification: Notification): Icon =>
-  CORE_KINDS[notification.kind]?.icon ?? (componentOf(notification) === undefined ? Bell : Puzzle)
+/** Core's own glyph for its kinds; a component's notification shows the component's mark. */
+export const kindIcon = (notification: Notification): Icon => {
+  const core = CORE_KINDS[notification.kind]
+  if (core !== undefined) return core.icon
+  const componentId = componentOf(notification)
+  if (componentId === undefined) return Bell
+  const state = components().get(componentId)
+  const mark =
+    state?.status === "off" ? undefined : state?.component.contributes.navigation?.[0]?.icon
+  return mark === undefined ? Puzzle : navIcon(mark)
+}
+
+/** Whether a notification is one of core's kinds, whose glyph already says what it is. */
+export const isCoreKind = (notification: Notification): boolean =>
+  CORE_KINDS[notification.kind] !== undefined

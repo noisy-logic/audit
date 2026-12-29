@@ -221,7 +221,7 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
     })
   }
 
-  const [count, setCount] = createSignal<number>()
+  const [count, setCount] = createSignal<{ total: number; open?: number }>()
   const [newProject, setNewProject] = createSignal("")
   const chosenProject = () =>
     writableProjects().find((project) => project.id === (newProject() || props.search().projectId))
@@ -245,11 +245,14 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
           size="compact"
           phoneTitle={false}
           title={t`My tasks`}
-          count={
-            count() === undefined
-              ? undefined
-              : plural(count()!, { one: "# task", other: "# tasks" })
-          }
+          count={(() => {
+            const shown = count()
+            if (shown === undefined) return undefined
+            // Open tasks, as home counts them, while any are shown; done ones are folded away.
+            return shown.open !== undefined && shown.open > 0
+              ? plural(shown.open, { one: "# open", other: "# open" })
+              : plural(shown.total, { one: "# task", other: "# tasks" })
+          })()}
           actions={
             <Show when={writableProjects().length > 0}>
               {/* As on the board: short of room, the button keeps its icon only. */}
@@ -275,7 +278,7 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
               search={search.text()}
               onSearchChange={search.type}
               searchLabel={t`Search my tasks`}
-              searchPlaceholder={t`Search titles and #numbers`}
+              searchPlaceholder={t`Search tasks`}
               filters={[
                 {
                   id: "project",
@@ -391,7 +394,8 @@ interface LayoutProps extends MyTasksPageProps {
   readonly newTask: () => void
   readonly panel: PanelTasks
   readonly projectName: (task: { readonly projectId: string }) => string
-  readonly onCount: (count: number | undefined) => void
+  /** How many tasks show; on the board also how many of them are open. */
+  readonly onCount: (count: { total: number; open?: number } | undefined) => void
   readonly onTitle: (title: string | undefined) => void
 }
 
@@ -473,7 +477,11 @@ const MyTasksBoard = (props: LayoutProps) => {
     selection,
     onTitle: props.onTitle,
   })
-  createEffect(() => props.onCount(data.view.data === undefined ? undefined : data.shown()))
+  createEffect(() =>
+    props.onCount(
+      data.view.data === undefined ? undefined : { total: data.shown(), open: data.open() },
+    ),
+  )
 
   return (
     <div
@@ -587,7 +595,7 @@ const MyTasksList = (props: LayoutProps) => {
     selection,
     onTitle: props.onTitle,
   })
-  createEffect(() => props.onCount(rows.ready() ? rows.total() : undefined))
+  createEffect(() => props.onCount(rows.ready() ? { total: rows.total() } : undefined))
   const categories = () =>
     CATEGORY_ORDER.map((category) => ({ id: category, name: categoryNames()[category] }))
 

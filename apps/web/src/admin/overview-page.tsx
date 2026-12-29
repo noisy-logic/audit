@@ -39,7 +39,7 @@ export const AdminOverviewPage = () => {
 
   return (
     <Allowed when={holds(session.data ?? undefined, "workspace.settings")} title={t`Overview`}>
-      <SettingsScreen title={t`Overview`} description={t`The workspace at a glance.`} wide>
+      <SettingsScreen title={t`Overview`} description={t`The workspace at a glance.`}>
         <Show
           when={!overview.isError}
           fallback={<LoadFailed onRetry={() => void overview.refetch()} />}
@@ -92,7 +92,7 @@ export const AdminOverviewPage = () => {
                 </SettingsSection>
                 <SettingsSection
                   title={t`Audit log`}
-                  description={t`${data().trailEvents} events recorded. Each links to the one before, so a changed entry shows.`}
+                  description={t`${new Intl.NumberFormat(i18n.locale).format(data().trailEvents)} events recorded. Each links to the one before, so a changed entry shows.`}
                 >
                   <SettingsRow label={t`Integrity`} description={verify()}>
                     <Button icon={ShieldCheck} loading={pending()} onClick={() => void check()}>

@@ -87,7 +87,12 @@ export const NotificationsPage = () => {
                 <Switch
                   label={channelLabel(channel)}
                   class="min-h-11 sm:min-h-0"
-                  checked={enabledFor(props.data, entry.kind, channel)}
+                  // Without email on the server an email switch is off, not on and greyed: nothing
+                  // would be sent. The choice is kept for when email is set up.
+                  checked={
+                    (channel !== "email" || props.data.emailEnabled) &&
+                    enabledFor(props.data, entry.kind, channel)
+                  }
                   disabled={channel === "email" && !props.data.emailEnabled}
                   onChange={(on) => setPref(entry.kind, channel, on)}
                 />
@@ -114,9 +119,16 @@ export const NotificationsPage = () => {
               <SettingsSection
                 title={t`What reaches you`}
                 description={
-                  data().emailEnabled
-                    ? t`In-app notifications are always on. Choose which also come by push or by email.`
-                    : t`In-app notifications are always on. Email is not set up on this server.`
+                  <>
+                    {data().emailEnabled
+                      ? t`In-app notifications are always on. Choose which also come by push or by email.`
+                      : t`In-app notifications are always on. Email is not set up on this server.`}
+                    {/* Push chosen here reaches only devices where it is turned on. */}
+                    <Show when={!data().pushSubscribed}>
+                      {" "}
+                      {t`Push reaches only devices where you turn it on, below.`}
+                    </Show>
+                  </>
                 }
               >
                 <KindRows data={data()} kinds={coreKinds()} />

@@ -4,27 +4,17 @@ import type { ProjectSummary } from "@audit/domain/projects/schema"
 import { Banner } from "@audit/kit/banner"
 import { Button, IconButton } from "@audit/kit/button"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
-import { Breadcrumbs } from "@audit/kit/page"
 import { page } from "@audit/kit/recipes.ts"
 import { announce } from "@audit/web-core/announce"
 import { deleteTasksLater } from "@audit/web-core/board/delete-later"
 import { bulkActionMutation } from "@audit/web-core/board/mutations"
-import { projectSwitcher } from "@audit/web-core/project-path"
-import {
-  labelsQuery,
-  membersQuery,
-  projectsQuery,
-  savedFiltersQuery,
-  sessionQuery,
-} from "@audit/web-core/queries"
-import { pinnedProjects, setPinned } from "@audit/web-core/sidebar"
+import { labelsQuery, membersQuery, savedFiltersQuery, sessionQuery } from "@audit/web-core/queries"
 import { tagTreeQuery } from "@audit/web-core/tags/queries"
 import { projectTaskListQuery, syncProjectListRow } from "@audit/web-core/tasks/mine"
 import { countActiveFilters } from "@audit/web-core/tasks/search"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
-import FolderKanban from "lucide-solid/icons/folder-kanban"
 import List from "lucide-solid/icons/list"
 import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
@@ -44,11 +34,11 @@ import { createBoardSelection } from "../board/board-selection.ts"
 import { BulkBar } from "../board/bulk-bar.tsx"
 import { boardColumnsQuery } from "../board/columns-query.ts"
 import { NewTaskDialog } from "../board/new-task-dialog.tsx"
-import { fromStore, useOnline } from "../lib/reactive.ts"
+import { useOnline } from "../lib/reactive.ts"
 import { projectRights, useProject } from "../projects/project-context.tsx"
+import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { usePaletteCommands } from "../shell/palette.tsx"
-import { useTopBar } from "../shell/top-bar.tsx"
 import { useTaskRows } from "./list-data.ts"
 import { TaskTable } from "./task-table.tsx"
 
@@ -192,11 +182,6 @@ const ListScreen = (
     )
   }
 
-  const projects = useQuery(() => projectsQuery)
-  const switcher = createMemo(() =>
-    projectSwitcher(projects.data ?? [], props.project.slug, "list"),
-  )
-  const pinned = fromStore(pinnedProjects)
   usePaletteCommands(() => [
     ...(editable()
       ? [
@@ -214,22 +199,10 @@ const ListScreen = (
       ? [{ id: "clear-filters", label: t`Clear filters`, icon: X, onSelect: clear }]
       : []),
   ])
-  useTopBar({
-    crumbs: () => (
-      <Breadcrumbs
-        label={t`Breadcrumb`}
-        type={{ label: t`Projects`, href: "/projects", icon: FolderKanban }}
-        object={props.project.name!}
-        objectHref={`/p/${props.project.slug!}/board`}
-        page={t`List`}
-        siblings={switcher().siblings}
-        jumpTo={switcher().jumpTo}
-        switchLabel={t`Switch project`}
-        starred={pinned().includes(props.project.id)}
-        onStarredChange={(next) => setPinned(props.project.id, next)}
-        starLabel={t`Pin to the sidebar`}
-      />
-    ),
+  useProjectTopBar({
+    project: () => props.project,
+    page: () => t`List`,
+    path: () => "list",
     actions: () => (
       <Show when={editable()}>
         <IconButton
@@ -242,12 +215,6 @@ const ListScreen = (
         />
       </Show>
     ),
-    phone: {
-      get title() {
-        return props.project.name!
-      },
-      back: { label: t`Projects`, href: "/projects" },
-    },
   })
 
   return (

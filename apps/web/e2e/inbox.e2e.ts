@@ -9,7 +9,11 @@ import { anotherMember, unique } from "./helpers.ts"
 import { createProject, createTask, expectAccessible, send, userIdOf } from "./home-shared.ts"
 
 const list = (page: Page) => page.getByRole("list", { name: "Notifications", exact: true })
-const row = (page: Page, text: string) => list(page).getByRole("link", { name: text })
+/** A row by what it is about, which its name starts with, then its kind (`subject, kind`). */
+const row = (page: Page, subject: string, kind = "Task assigned") =>
+  list(page).getByRole("link", {
+    name: new RegExp(`^${subject.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*, ${kind}`),
+  })
 
 test("a notification arrives live, opens beside the list, and is read", async ({
   page,
@@ -28,7 +32,8 @@ test("a notification arrives live, opens beside the list, and is read", async ({
     const task = await createTask(page.request, project, title, {
       assignees: [await userIdOf(someone.context.request)],
     })
-    const name = `Task assigned · ${project.slug}#${task.number} ${title}`
+    // The row says what it is about first, then the kind.
+    const name = `${project.slug}#${task.number} ${title}`
     await expect(row(inbox, name)).toBeVisible({ timeout: 15_000 })
     await expect(row(inbox, name)).toContainText("unread")
 
@@ -58,8 +63,8 @@ test("keys move, read and archive; views narrow; the archive brings an item back
     const second = unique("Second keyed")
     const a = await createTask(page.request, project, first, { assignees: [member] })
     const b = await createTask(page.request, project, second, { assignees: [member] })
-    const nameA = `Task assigned · ${project.slug}#${a.number} ${first}`
-    const nameB = `Task assigned · ${project.slug}#${b.number} ${second}`
+    const nameA = `${project.slug}#${a.number} ${first}`
+    const nameB = `${project.slug}#${b.number} ${second}`
 
     const inbox = someone.page
     await inbox.goto("/inbox")
@@ -150,7 +155,7 @@ test("an installed component's notification opens its page", async ({ page }) =>
   await page.goto("/x/probe")
   await page.getByRole("button", { name: "Notify me" }).click()
   await page.goto("/inbox")
-  await page.getByRole("link", { name: "Probe · Probe says hello" }).first().click()
+  await row(page, "Probe says hello", "Probe").first().click()
   await expect(page).toHaveURL(/\/x\/probe\/notes\/1$/)
 })
 

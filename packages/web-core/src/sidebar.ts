@@ -28,7 +28,6 @@ const write = (storage: () => Storage, key: string, value: string) => {
 }
 
 const local = () => localStorage
-const session = () => sessionStorage
 
 /** Whether the sidebar is the icon rail; `Ctrl+\` and the footer button switch it. */
 export const sidebarCollapsed = createStore(read(local, COLLAPSED_KEY) === "true")
@@ -67,10 +66,3 @@ export const setPinned = (projectId: string, pinned: boolean): void => {
   pins.set(next)
   write(local, personKey("audit.sidebar.pins"), JSON.stringify(next))
 }
-
-/** Where "Back" in a project view leads: the workspace page it was entered from. */
-export const sidebarBackPath = (): string | null => read(session, personKey("audit.sidebar.back"))
-
-/** Remembers the workspace page the person is on, for the next project view's "Back". */
-export const rememberWorkspacePath = (path: string): void =>
-  write(session, personKey("audit.sidebar.back"), path)

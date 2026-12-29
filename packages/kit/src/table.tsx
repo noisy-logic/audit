@@ -2,7 +2,7 @@ import ArrowDown from "lucide-solid/icons/arrow-down"
 import ArrowUp from "lucide-solid/icons/arrow-up"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Ellipsis from "lucide-solid/icons/ellipsis"
-import { createMemo, For, Index, Show, type JSX } from "solid-js"
+import { createMemo, createSignal, For, Index, onCleanup, Show, type JSX } from "solid-js"
 import { Checkbox } from "./choice.tsx"
 import { createMedia, PHONE } from "./media.ts"
 import { Menu, type MenuEntry } from "./menu.tsx"
@@ -36,6 +36,9 @@ export type Column<Row> = {
    */
   from?: "lg" | "xl"
 }
+
+/** A stacked table stacks below this width of its own box (px), whatever the window. */
+const STACK_BELOW = 640
 
 const fromClass = { lg: "md:max-lg:hidden", xl: "md:max-xl:hidden" } as const
 
@@ -81,8 +84,19 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
   const selectable = () => props.selected !== undefined
   const stack = () => props.phone === "stack"
   // One layout at a time: a stacked table on a phone is its list, not a hidden table beside it.
+  // It stacks as well where its own box is narrow (a tablet with the sidebar open), by the room
+  // it has, not the window.
   const phone = createMedia(PHONE)
-  const stacked = () => stack() && phone()
+  const [boxWidth, setBoxWidth] = createSignal(Number.POSITIVE_INFINITY)
+  const stacked = () => stack() && (phone() || boxWidth() < STACK_BELOW)
+  const measure = (element: HTMLDivElement) => {
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined) setBoxWidth(entry.contentRect.width)
+    })
+    observer.observe(element)
+    onCleanup(() => observer.disconnect())
+  }
   const ids = createMemo(() => (props.rows ?? []).map(props.rowId))
   const allSelected = () => ids().length > 0 && ids().every((id) => props.selected?.has(id))
   const someSelected = () => !allSelected() && ids().some((id) => props.selected?.has(id))
@@ -205,7 +219,7 @@ export const DataTable = <Row,>(props: DataTableProps<Row>) => {
     props.empty ?? <p class="p-6 text-center text-base text-fg-subtle">{strings.noResults}</p>
 
   return (
-    <div class={cx("relative min-w-0 overflow-auto", props.class)}>
+    <div ref={measure} class={cx("relative min-w-0 overflow-auto", props.class)}>
       <Show
         when={stacked()}
         fallback={

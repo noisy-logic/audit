@@ -17,7 +17,13 @@ Everything is on by default; turn kinds off per channel under **Settings → Not
 - In-app notifications are not delayed.
 - Push and email are delayed until quiet hours end.
 - Push needs a browser subscription on the notifications settings page.
-- Email is only available when the operator has configured SMTP.
+- Email is only available when the operator has configured SMTP; until then its switches show off.
+
+## Reading the inbox
+
+Each row starts with what it is about (the task or event), then the kind, who and when. Click or
+tap anywhere on a row to open it. On a wide screen a task opens beside the list; **Escape** closes
+it and puts you back on its row. On a phone the views (All, Unread, Mentions…) are one picker.
 
 ## Quiet hours
 

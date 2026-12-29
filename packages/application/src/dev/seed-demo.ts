@@ -70,9 +70,18 @@ const PROJECTS = [
 ]
 
 const CHANNELS: ReadonlyArray<{ readonly name: string; readonly kind: "public" | "private" }> = [
-  ...["general", "random", "engineering", "ops", "marketing", "finance", "product", "design"].map(
-    (name) => ({ name, kind: "public" as const }),
-  ),
+  // Each project has its channel already (`#engineering`, `#operations`…): these names reuse them
+  // instead of making a second channel beside each.
+  ...[
+    "general",
+    "random",
+    "engineering",
+    "operations",
+    "marketing",
+    "finance",
+    "product",
+    "design",
+  ].map((name) => ({ name, kind: "public" as const })),
   ...["releases", "incidents", "hiring", "sales", "support", "legal", "data", "security"].map(
     (name) => ({ name, kind: "public" as const }),
   ),
@@ -282,8 +291,8 @@ const seedProjects = (owner: Owner, rnd: Random, people: ReadonlyArray<Person>) 
 
 const seedChannels = (owner: Owner, rnd: Random, people: ReadonlyArray<Person>) =>
   Effect.gen(function* () {
-    // Workspace setup and project creation pre-create channels such as #general and #ops, so reuse
-    // those by name; `channel.create` would fail on the unique channel name.
+    // Workspace setup and project creation pre-create channels such as #general and #engineering,
+    // so reuse those by name; `channel.create` would fail on the unique channel name.
     const visible = [
       ...(yield* chatQueries.browse(owner.userId)),
       ...(yield* chatQueries.sidebar(owner.userId)),

@@ -16,7 +16,7 @@ test("renaming shows the new address and the old one still leads to the project"
 
   await page.goto(`/p/${project.slug}/settings`)
   await expect(page.getByRole("heading", { name: "Project settings", level: 1 })).toBeVisible()
-  const name = page.getByLabel("Name", { exact: true })
+  const name = page.getByLabel("Project name", { exact: true })
   await name.fill(newName)
   await expect(
     page.getByText(

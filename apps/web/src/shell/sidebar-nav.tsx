@@ -211,7 +211,10 @@ const ProjectRows = (props: {
   )
 }
 
-/** Recently opened items, in the expanded sidebar only. */
+/**
+ * Recently opened items, in the expanded sidebar only: three, so Tags and Admin stay in view on a
+ * short screen, and none on Home, which lists them itself.
+ */
 const Recents = (props: {
   projects: Accessor<ReadonlyArray<ProjectSummary>>
   recents: Accessor<ReadonlyArray<SearchHit>>
@@ -222,12 +225,12 @@ const Recents = (props: {
     props
       .recents()
       .filter((hit) => hit.type !== "project")
-      .slice(0, 5),
+      .slice(0, 3),
   )
   const projectOf = (hit: SearchHit) =>
     props.projects().find((project) => project.id === hit.projectId)
   return (
-    <Show when={sidebar.wide() && rows().length > 0}>
+    <Show when={sidebar.wide() && rows().length > 0 && props.pathname !== "/"}>
       <SidebarGroup label={t`Recent`}>
         <For each={rows()}>
           {(hit) => (

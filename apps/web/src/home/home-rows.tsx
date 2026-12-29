@@ -12,13 +12,16 @@ import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Pin from "lucide-solid/icons/pin"
 import { Show } from "solid-js"
 import { Dynamic } from "solid-js/web"
-import { kindIcon, kindLabel } from "../inbox/kind.ts"
+import { isCoreKind, kindIcon, kindLabel } from "../inbox/kind.ts"
 import { NotificationSubject } from "../inbox/notification-subject.tsx"
 
+// The row's link reaches over the whole row (`after:inset-0`), so all of its 44 px take a tap. The
+// row clips what overflows it: the link's read-only text, absolutely placed, would otherwise widen
+// the page on a phone.
 const rowClass =
-  "flex min-h-11 items-center gap-3 border-b border-hairline py-2 last:border-b-0 text-base"
+  "relative flex min-h-11 items-center gap-3 overflow-clip border-b border-hairline py-2 last:border-b-0 text-base [overflow-clip-margin:4px]"
 const rowLink =
-  "min-w-0 truncate rounded-sm text-fg-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+  "min-w-0 truncate rounded-sm text-fg-strong underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
 
 const DAY_MS = 86_400_000
 
@@ -99,7 +102,14 @@ export const WaitingRow = (props: {
       title={kindLabel(props.group.latest)}
       onClick={() => props.onOpen()}
     >
-      <span class="sr-only">{kindLabel(props.group.latest)} · </span>
+      {/* Core's glyphs say what waits (a mention, a reply); a component's mark only says whose it
+          is, so its kind is written out: "Invited to an event: Hiring sync". */}
+      <Show
+        when={!isCoreKind(props.group.latest)}
+        fallback={<span class="sr-only">{kindLabel(props.group.latest)} · </span>}
+      >
+        <span class="text-fg-subtle">{kindLabel(props.group.latest)}: </span>
+      </Show>
       <NotificationSubject notification={props.group.latest} quietRef />
     </a>
     <span class="ms-auto flex shrink-0 items-baseline gap-1.5 text-sm text-fg-subtle">
@@ -137,7 +147,7 @@ export const ProjectRow = (props: {
       </a>
       <span class="ms-auto flex shrink-0 items-baseline gap-3 text-sm text-fg-subtle tabular-nums">
         <Show when={props.unread > 0}>
-          <span class="font-medium text-accent">
+          <span class="font-medium text-fg-strong">
             {plural(props.unread, { one: "# new", other: "# new" })}
           </span>
         </Show>

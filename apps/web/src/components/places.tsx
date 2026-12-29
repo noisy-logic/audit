@@ -19,12 +19,16 @@ import { fromStore } from "../lib/reactive.ts"
 import { ComponentSlot, createSlotOwner } from "./component-slot.tsx"
 import { componentHost } from "./runtime.ts"
 
+/**
+ * The components ready to fill a place, by their id: a fixed order, so their sections and entries
+ * keep their places whichever loads first.
+ */
 const useReady = () => {
   const states = fromStore(componentHost.states)
   return createMemo(() =>
-    [...states().values()].flatMap((state) =>
-      state.status === "ready" && state.available ? [state] : [],
-    ),
+    [...states().values()]
+      .flatMap((state) => (state.status === "ready" && state.available ? [state] : []))
+      .toSorted((a, b) => a.component.id.localeCompare(b.component.id)),
   )
 }
 
@@ -73,7 +77,8 @@ export const ComponentSections = (props: {
         if (frame === undefined)
           return (
             <section aria-label={title()} class="flex flex-col gap-2">
-              <h2 class="text-sm font-medium text-fg-subtle">{title()}</h2>
+              {/* Inside a task or a doc, beside its Description and Comments: a heading as theirs. */}
+              <h3 class="text-sm font-medium text-fg-subtle">{title()}</h3>
               {slot}
             </section>
           )

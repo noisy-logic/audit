@@ -32,6 +32,7 @@ import { ComponentSections } from "../components/places.tsx"
 import { fromStore } from "../lib/reactive.ts"
 import { hasScreen } from "../shell/nav.ts"
 import { usePageTitle } from "../shell/page-title.ts"
+import { useTopBar } from "../shell/top-bar.tsx"
 import { FirstSteps } from "./first-steps.tsx"
 import { PlainRow, ProjectRow, TaskRow, WaitingRow } from "./home-rows.tsx"
 import { Quiet, Section } from "./home-section.tsx"
@@ -60,6 +61,8 @@ export const HomePage = (props: { me: () => Me }) => {
   const layout = fromStore(workspaceLayoutOf(props.me().userId))
 
   usePageTitle(() => t`Home`)
+  // On phones the bar names the page; the greeting under it is the page's own heading.
+  useTopBar({ phone: { title: t`Home` } })
 
   const allTasks = createMemo(() => listRows(tasks.data))
   const due = createMemo(() => dueTasks(allTasks()))
@@ -122,7 +125,11 @@ export const HomePage = (props: { me: () => Me }) => {
           <div class="flex min-w-0 flex-col gap-8">
             <Section
               title={t`Your tasks`}
-              count={openCount() > 0 ? openCount() : undefined}
+              count={
+                openCount() > 0
+                  ? plural(openCount(), { one: "# open", other: "# open" })
+                  : undefined
+              }
               countLabel={plural(openCount(), { one: "# open task", other: "# open tasks" })}
               more={
                 hasScreen(router, "/my-tasks")
@@ -161,7 +168,8 @@ export const HomePage = (props: { me: () => Me }) => {
                           when={hasScreen(router, "/my-tasks")}
                           fallback={moreDue(dueRows().length - ROWS - 2)}
                         >
-                          <a href="/my-tasks" class={link}>
+                          {/* My tasks with the same window: late or due within the week. */}
+                          <a href="/my-tasks?due=soon" class={link}>
                             {moreDue(dueRows().length - ROWS - 2)}
                           </a>
                         </Show>

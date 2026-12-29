@@ -1,27 +1,22 @@
 import { Banner } from "@audit/kit/banner"
 import { Button, IconButton } from "@audit/kit/button"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
-import { Breadcrumbs } from "@audit/kit/page"
 import { page } from "@audit/kit/recipes.ts"
 import { errorKind } from "@audit/web-core/errors"
-import { projectSwitcher } from "@audit/web-core/project-path"
-import { projectsQuery } from "@audit/web-core/queries"
-import { pinnedProjects, setPinned } from "@audit/web-core/sidebar"
 import { t } from "@lingui/core/macro"
 import type { ColumnId } from "@audit/domain/ids"
 import { deleteTasksLater } from "@audit/web-core/board/delete-later"
-import { useQuery, useQueryClient } from "@tanstack/solid-query"
+import { useQueryClient } from "@tanstack/solid-query"
 import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
 import Columns3 from "lucide-solid/icons/columns-3"
-import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
-import { createMemo, createSignal, Show, Suspense, type Accessor } from "solid-js"
-import { fromStore, useOnline } from "../lib/reactive.ts"
+import { createSignal, Show, Suspense, type Accessor } from "solid-js"
+import { useOnline } from "../lib/reactive.ts"
 import { projectRights, ProjectSkeleton, useProject } from "../projects/project-context.tsx"
+import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { usePaletteCommands } from "../shell/palette.tsx"
-import { useTopBar } from "../shell/top-bar.tsx"
 import { useBoardData, type BoardScope } from "./board-data.ts"
 import { createBoardDialogs } from "./board-dialogs.tsx"
 import { BoardGrid } from "./board-grid.tsx"
@@ -119,9 +114,6 @@ const BoardScreen = (
     onTitle: (title) => props.onTitle(title),
   })
 
-  const projects = useQuery(() => projectsQuery)
-  const switcher = createMemo(() => projectSwitcher(projects.data ?? [], props.project.slug))
-  const pinned = fromStore(pinnedProjects)
   usePaletteCommands(() => [
     ...(editable()
       ? [
@@ -139,22 +131,10 @@ const BoardScreen = (
       ? [{ id: "clear-filters", label: t`Clear filters`, icon: X, onSelect: clear }]
       : []),
   ])
-  useTopBar({
-    crumbs: () => (
-      <Breadcrumbs
-        label={t`Breadcrumb`}
-        type={{ label: t`Projects`, href: "/projects", icon: FolderKanban }}
-        object={props.project.name!}
-        objectHref={`/p/${props.project.slug!}/board`}
-        page={t`Board`}
-        siblings={switcher().siblings}
-        jumpTo={switcher().jumpTo}
-        switchLabel={t`Switch project`}
-        starred={pinned().includes(props.project.id)}
-        onStarredChange={(next) => setPinned(props.project.id, next)}
-        starLabel={t`Pin to the sidebar`}
-      />
-    ),
+  useProjectTopBar({
+    project: () => props.project,
+    page: () => t`Board`,
+    path: () => "board",
     actions: () => (
       <Show when={editable()}>
         <IconButton
@@ -167,12 +147,6 @@ const BoardScreen = (
         />
       </Show>
     ),
-    phone: {
-      get title() {
-        return props.project.name!
-      },
-      back: { label: t`Projects`, href: "/projects" },
-    },
   })
 
   return (

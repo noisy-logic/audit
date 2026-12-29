@@ -107,8 +107,9 @@ test("the sidebar lists the pages of the settings and the admin console, and lea
   )
   await settings.getByRole("link", { name: "Notifications", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible()
-  await settings.getByRole("link", { name: "Back to Projects" }).click()
-  await expect(page).toHaveURL(/\/projects$/)
+  // The settings' way back is their parent, Home, wherever they were opened from.
+  await settings.getByRole("link", { name: "Back to Home" }).click()
+  await expect(page).toHaveURL(/\/$/)
 
   await page.getByRole("link", { name: "Admin", exact: true }).click()
   const admin = page.getByRole("navigation", { name: "Admin", exact: true })

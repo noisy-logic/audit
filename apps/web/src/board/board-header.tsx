@@ -153,7 +153,7 @@ export const BoardHeader = (props: {
             search={search.text()}
             onSearchChange={search.type}
             searchLabel={props.searchLabel}
-            searchPlaceholder={t`Search titles and #numbers`}
+            searchPlaceholder={t`Search tasks`}
             filters={[
               {
                 id: "assignee",

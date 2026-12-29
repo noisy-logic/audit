@@ -64,6 +64,7 @@ export const taskFilters = (options: {
         { value: "overdue", label: t`Overdue` },
         { value: "today", label: t`Today` },
         { value: "week", label: t`Next 7 days` },
+        { value: "soon", label: t`Late or due this week` },
         { value: "none", label: t`No due date` },
       ],
     },

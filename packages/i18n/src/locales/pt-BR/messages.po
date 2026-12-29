@@ -153,7 +153,11 @@ msgid "{0, plural, one {# open task} other {# open tasks}}"
 msgstr "{0, plural, one {# tarefa aberta} other {# tarefas abertas}}"
 
 #. placeholder {0}: activity()?.openTaskCount ?? 0
+#. placeholder {0}: openCount()
+#. placeholder {0}: shown.open
+#: ../../apps/web/src/home/home-page.tsx
 #: ../../apps/web/src/home/home-rows.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 msgid "{0, plural, one {# open} other {# open}}"
 msgstr "{0, plural, one {# aberta} other {# abertas}}"
 
@@ -223,8 +227,8 @@ msgstr "{0, plural, one {# tarefa selecionada} other {# tarefas selecionadas}}"
 #~ msgid "{0, plural, one {# task shown} other {# tasks shown}}"
 #~ msgstr "{0, plural, one {# tarefa exibida} other {# tarefas exibidas}}"
 
-#. placeholder {0}: count()
 #. placeholder {0}: data().all()
+#. placeholder {0}: shown.total
 #: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 msgid "{0, plural, one {# task} other {# tasks}}"
@@ -386,7 +390,7 @@ msgstr "{0} documentos"
 #~ msgid "{0} events recorded."
 #~ msgstr "{0} eventos registrados."
 
-#. placeholder {0}: data().trailEvents
+#. placeholder {0}: new Intl.NumberFormat(i18n.locale).format(data().trailEvents)
 #: ../../apps/web/src/admin/overview-page.tsx
 msgid "{0} events recorded. Each links to the one before, so a changed entry shows."
 msgstr "{0} eventos registrados. Cada um se liga ao anterior, então uma entrada alterada fica visível."
@@ -714,6 +718,11 @@ msgstr "{0} respostas não lidas"
 msgid "{0}, not sent yet"
 msgstr "{0}, ainda não enviada"
 
+#. placeholder {0}: kindLabel(props.group.latest)
+#: ../../apps/web/src/home/home-rows.tsx
+#~ msgid "{0}:"
+#~ msgstr ""
+
 #. placeholder {0}: kindText(kind)
 #. placeholder {1}: channel.label
 #: ../../apps/web/src/routes/_app.settings.notifications.tsx
@@ -992,6 +1001,10 @@ msgstr "{minutes, plural, one {Você entrou como você. O teste vale por mais # 
 #~ msgid "{more, plural, one {And # more issue.} other {And # more issues.}}"
 #~ msgstr "{more, plural, one {E mais # problema.} other {E mais # problemas.}}"
 
+#: ../web-core/src/extensions/host.ts
+#~ msgid "{n} new"
+#~ msgstr ""
+
 #: ../../apps/web/src/editor/editor-surface.tsx
 #~ msgid "{name} block"
 #~ msgstr "Bloco de {name}"
@@ -1225,8 +1238,8 @@ msgstr "Um componente roda com todo o acesso do servidor"
 
 #. placeholder {0}: text(entry.title)
 #: ../../apps/web/src/store/store-page.tsx
-msgid "A doc block: {0}"
-msgstr "Um bloco de documento: {0}"
+#~ msgid "A doc block: {0}"
+#~ msgstr "Um bloco de documento: {0}"
 
 #: ../../apps/web/src/components/docs/doc-tree.tsx
 #~ msgid "A document changed elsewhere, so none were moved. Try again."
@@ -1264,13 +1277,13 @@ msgstr "Há uma nova versão do aplicativo."
 
 #. placeholder {0}: text(entry.label)
 #: ../../apps/web/src/store/store-page.tsx
-msgid "A page: {0}"
-msgstr "Uma página: {0}"
+#~ msgid "A page: {0}"
+#~ msgstr "Uma página: {0}"
 
 #. placeholder {0}: text(entry.title)
 #: ../../apps/web/src/store/store-page.tsx
-msgid "A permission: {0}"
-msgstr "Uma permissão: {0}"
+#~ msgid "A permission: {0}"
+#~ msgstr "Uma permissão: {0}"
 
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 msgid "A project holds a board of tasks and the people working on them."
@@ -1295,8 +1308,8 @@ msgstr "Um acesso em {title} foi vinculado à conta de {actor}. Se ninguém espe
 
 #. placeholder {0}: text(entry.title)
 #: ../../apps/web/src/store/store-page.tsx
-msgid "A slash command: {0}"
-msgstr "Um comando de barra: {0}"
+#~ msgid "A slash command: {0}"
+#~ msgstr "Um comando de barra: {0}"
 
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "A square image looks best."
@@ -1669,8 +1682,8 @@ msgstr "Endereço: /p/{0}"
 
 #. placeholder {0}: contributionList(contributesOf(component.id)).join(", ")
 #: ../../apps/web/src/store/store-page.tsx
-msgid "Adds: {0}"
-msgstr "Adiciona: {0}"
+#~ msgid "Adds: {0}"
+#~ msgstr "Adiciona: {0}"
 
 #: ../../apps/web/src/admin/people-shared.tsx
 #: ../../apps/web/src/shell/sidebar-nav.tsx
@@ -2565,15 +2578,13 @@ msgstr "Identidade visual salva"
 #~ msgid "Breached-password check on"
 #~ msgstr "Verificação de senhas vazadas ativada"
 
-#: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/chat/admin-channel.tsx
 #: ../../apps/web/src/chat/channel-screen.tsx
 #: ../../apps/web/src/chat/chat-lists.tsx
 #: ../../apps/web/src/components/component-page.tsx
-#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/docs/docs-breadcrumb.tsx
 #: ../../apps/web/src/kit-strings.ts
-#: ../../apps/web/src/task-list/task-list-page.tsx
+#: ../../apps/web/src/projects/project-top-bar.tsx
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
 #: ../../apps/web/src/tasks/task-page.tsx
 msgid "Breadcrumb"
@@ -3318,6 +3329,10 @@ msgstr "Cor de {0}"
 #: ../../apps/web/src/components/calendar/calendar-list.tsx
 #~ msgid "Colour of {subject}"
 #~ msgstr "Cor de {subject}"
+
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "Coloured labels the project's tasks can carry, apart from #tags. Renaming one renames it on every task."
+msgstr "Etiquetas coloridas que as tarefas do projeto podem ter, além das #tags. Renomear uma a renomeia em todas as tarefas."
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #~ msgid "Column"
@@ -4595,6 +4610,10 @@ msgstr "Divisor"
 #: ../../apps/web/src/search/search-labels.ts
 msgid "Doc"
 msgstr "Documento"
+
+#: ../../apps/web/src/store/store-page.tsx
+msgid "Doc blocks"
+msgstr "Blocos de documento"
 
 #: ../../apps/web/src/admin/maintenance-page.tsx
 msgid "Doc compaction"
@@ -6132,6 +6151,18 @@ msgstr "Manutenção"
 msgid "How {0} is named, who is in it and how its board is laid out."
 msgstr "Como {0} se chama, quem faz parte e como o quadro está organizado."
 
+#: ../../apps/web/src/store/schema-form.tsx
+msgid "How it works for you."
+msgstr "Como funciona para você."
+
+#: ../../apps/web/src/store/schema-form.tsx
+msgid "How it works in the workspace."
+msgstr "Como funciona no espaço de trabalho."
+
+#: ../../apps/web/src/store/schema-form.tsx
+msgid "How it works in this project."
+msgstr "Como funciona neste projeto."
+
 #: ../../apps/web/src/routes/_app.admin.retention.tsx
 #~ msgid "How long audit records, deleted files and messages are kept."
 #~ msgstr "Por quanto tempo os registros de auditoria, os arquivos excluídos e as mensagens são mantidos."
@@ -6527,6 +6558,7 @@ msgstr "Convidar membros e convidados, quando o espaço de trabalho permite que 
 msgid "permission.invites.create.title"
 msgstr "Convidar pessoas"
 
+#: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/home/first-steps.tsx
 #: ../../apps/web/src/shell/app-shell.tsx
 msgid "Invite people"
@@ -6700,14 +6732,18 @@ msgstr "Item"
 #~ msgid "Item type"
 #~ msgstr "Tipo de item"
 
+#: ../../apps/web/src/store/store-page.tsx
+msgid "Items"
+msgstr "Itens"
+
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Items you open show up here."
 #~ msgstr "Os itens que você abre aparecem aqui."
 
 #. placeholder {0}: text(entry.title)
 #: ../../apps/web/src/store/store-page.tsx
-msgid "Items: {0}"
-msgstr "Itens: {0}"
+#~ msgid "Items: {0}"
+#~ msgstr "Itens: {0}"
 
 #. placeholder {0}: isolated(slug())
 #. placeholder {1}: isolated(slug())
@@ -7018,6 +7054,14 @@ msgstr "Última resposta {0}"
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #~ msgid "Last updated"
 #~ msgstr "Última atualização"
+
+#: ../../apps/web/src/board/task-filters.ts
+msgid "Late or due this week"
+msgstr "Atrasadas ou para esta semana"
+
+#: ../../apps/web/src/board/task-filters.ts
+#~ msgid "Late or next 7 days"
+#~ msgstr "Atrasadas ou próximos 7 dias"
 
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 msgid "Layout"
@@ -8767,8 +8811,12 @@ msgstr "Nenhuma outra coluna"
 #~ msgstr "Nenhum outro documento menciona este título sem vinculá-lo."
 
 #: ../../apps/web/src/docs/docs-breadcrumb.tsx
-msgid "No other documents here"
-msgstr "Nenhum outro documento aqui"
+msgid "No other docs here"
+msgstr "Não há outros documentos aqui"
+
+#: ../../apps/web/src/docs/docs-breadcrumb.tsx
+#~ msgid "No other documents here"
+#~ msgstr "Nenhum outro documento aqui"
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "No other open tasks."
@@ -8910,8 +8958,12 @@ msgstr "Essas configurações não existem"
 #~ msgstr "Nenhuma tag neste documento."
 
 #: ../../apps/web/src/docs/tags-page.tsx
-msgid "No tags yet."
-msgstr "Nenhuma etiqueta ainda."
+msgid "No tags yet"
+msgstr "Ainda não há tags"
+
+#: ../../apps/web/src/docs/tags-page.tsx
+#~ msgid "No tags yet."
+#~ msgstr "Nenhuma etiqueta ainda."
 
 #: ../../apps/web/src/components/tags/tags-pane.tsx
 #~ msgid "No tags yet. Type #tag in a doc or task."
@@ -9258,6 +9310,7 @@ msgstr "Notificação desarquivada"
 #: ../../apps/web/src/inbox/inbox-page.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/settings/notifications-page.tsx
+#: ../../apps/web/src/store/store-page.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/navigation.ts
 msgid "Notifications"
@@ -9285,8 +9338,8 @@ msgstr "Notificações enviadas pelos componentes do workspace."
 
 #. placeholder {0}: text(entry.title)
 #: ../../apps/web/src/store/store-page.tsx
-msgid "Notifications: {0}"
-msgstr "Notificações: {0}"
+#~ msgid "Notifications: {0}"
+#~ msgstr "Notificações: {0}"
 
 #: ../../apps/web/src/chat/details-pane.tsx
 msgid "Notify me about"
@@ -9942,6 +9995,10 @@ msgstr "Página {page}"
 msgid "Page not found"
 msgstr "Página não encontrada"
 
+#: ../../apps/web/src/store/store-page.tsx
+msgid "Pages"
+msgstr "Páginas"
+
 #: ../../apps/web/src/kit-strings.ts
 msgid "Pagination"
 msgstr "Paginação"
@@ -10098,6 +10155,7 @@ msgid "People who can reach this project"
 msgstr "Pessoas que podem acessar este projeto"
 
 #: ../../apps/web/src/admin/roles-page.tsx
+#: ../../apps/web/src/store/store-page.tsx
 msgid "Permissions"
 msgstr "Permissões"
 
@@ -10130,6 +10188,10 @@ msgstr "Pessoa adicionada"
 msgid "Person or team"
 msgstr "Pessoa ou equipe"
 
+#: ../../apps/web/src/store/store-page.tsx
+msgid "Personal"
+msgstr "Pessoais"
+
 #: ../../apps/web/src/settings/privacy-page.tsx
 msgid "Personal data"
 msgstr "Dados pessoais"
@@ -10143,8 +10205,8 @@ msgstr "Dados pessoais"
 #~ msgstr "Notas pessoais"
 
 #: ../../apps/web/src/store/store-page.tsx
-msgid "Personal settings"
-msgstr "Configurações pessoais"
+#~ msgid "Personal settings"
+#~ msgstr "Configurações pessoais"
 
 #: ../../apps/web/src/routes/_app.tags.tsx
 #~ msgid "Pick a tag to list its docs and tasks."
@@ -10195,10 +10257,8 @@ msgstr "Fixe uma mensagem pelo menu dela para mantê-la aqui."
 #~ msgid "Pin to sidebar"
 #~ msgstr "Fixar na barra lateral"
 
-#: ../../apps/web/src/board/board-page.tsx
-#: ../../apps/web/src/components/project-view-page.tsx
+#: ../../apps/web/src/projects/project-top-bar.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
-#: ../../apps/web/src/task-list/task-list-page.tsx
 msgid "Pin to the sidebar"
 msgstr "Fixar na barra lateral"
 
@@ -10365,6 +10425,7 @@ msgstr "Perfil salvo"
 #: ../../apps/web/src/search/search-filters.tsx
 #: ../../apps/web/src/search/search-labels.ts
 #: ../../apps/web/src/shell/palette.tsx
+#: ../../apps/web/src/store/store-page.tsx
 #: ../web-core/src/navigation.ts
 msgid "Project"
 msgstr "Projeto"
@@ -10396,6 +10457,10 @@ msgstr "Projeto excluído"
 #~ msgid "Project key"
 #~ msgstr "Chave do projeto"
 
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "Project name"
+msgstr "Nome do projeto"
+
 #: ../../apps/web/src/projects/project-context.tsx
 msgid "Project not found"
 msgstr "Projeto não encontrado"
@@ -10417,7 +10482,6 @@ msgid "Project restored"
 msgstr "Projeto restaurado"
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
-#: ../../apps/web/src/store/store-page.tsx
 msgid "Project settings"
 msgstr "Configurações do projeto"
 
@@ -10434,13 +10498,11 @@ msgid "Project views"
 msgstr "Visualizações do projeto"
 
 #: ../../apps/web/src/admin/projects-page.tsx
-#: ../../apps/web/src/board/board-page.tsx
-#: ../../apps/web/src/components/project-view-page.tsx
 #: ../../apps/web/src/home/home-page.tsx
+#: ../../apps/web/src/projects/project-top-bar.tsx
 #: ../../apps/web/src/projects/projects-page.tsx
 #: ../../apps/web/src/search/search-labels.ts
 #: ../../apps/web/src/shell/sidebar-nav.tsx
-#: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
 #: ../../apps/web/src/tasks/task-page.tsx
 #: ../web-core/src/navigation.ts
@@ -10579,6 +10641,10 @@ msgstr "As notificações push estão ativadas neste dispositivo."
 #: ../../apps/web/src/settings/notifications-page.tsx
 msgid "Push on this device"
 msgstr "Push neste dispositivo"
+
+#: ../../apps/web/src/settings/notifications-page.tsx
+msgid "Push reaches only devices where you turn it on, below."
+msgstr "O push só chega aos dispositivos onde você o ativa, abaixo."
 
 #: ../../apps/web/src/settings/notifications-page.tsx
 msgid "Push reaches this browser even when the app is closed."
@@ -11892,18 +11958,19 @@ msgstr "Buscar ou executar um comando…"
 msgid "Search projects"
 msgstr "Buscar projetos"
 
-#: ../../apps/web/src/components/docs/side-panes.tsx
-#~ msgid "Search results"
-#~ msgstr "Resultados da busca"
+#: ../../apps/web/src/store/store-page.tsx
+msgid "Search results"
+msgstr "Resultados da busca"
 
 #. placeholder {0}: text(contributes.search.title)
 #: ../../apps/web/src/store/store-page.tsx
-msgid "Search results: {0}"
-msgstr "Resultados da busca: {0}"
+#~ msgid "Search results: {0}"
+#~ msgstr "Resultados da busca: {0}"
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-#~ msgid "Search tasks"
-#~ msgstr "Pesquisar tarefas"
+#: ../../apps/web/src/board/board-header.tsx
+#: ../../apps/web/src/my-tasks/my-tasks-page.tsx
+msgid "Search tasks"
+msgstr "Pesquisar tarefas"
 
 #: ../../apps/web/src/components/calendar/linked-items.tsx
 #: ../../apps/web/src/components/task-panel/relations.tsx
@@ -11932,8 +11999,8 @@ msgstr "Pesquisar nesta lista"
 
 #: ../../apps/web/src/board/board-header.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
-msgid "Search titles and #numbers"
-msgstr "Buscar títulos e #números"
+#~ msgid "Search titles and #numbers"
+#~ msgstr "Buscar títulos e #números"
 
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #~ msgid "Search to link…"
@@ -12238,6 +12305,7 @@ msgstr "Configurar autenticação de dois fatores"
 msgid "Set; leave empty to keep it"
 msgstr "Definido; deixe vazio para manter"
 
+#: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../../apps/web/src/shell/sidebar-nav.tsx
 #: ../../apps/web/src/shell/user-menu.tsx
 #: ../../apps/web/src/store/store-page.tsx
@@ -12268,8 +12336,8 @@ msgid "Settings saved"
 msgstr "Configurações salvas"
 
 #: ../../apps/web/src/store/schema-form.tsx
-msgid "Settings this component declares."
-msgstr "Configurações que este componente declara."
+#~ msgid "Settings this component declares."
+#~ msgstr "Configurações que este componente declara."
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Setup progress"
@@ -12653,6 +12721,10 @@ msgstr "As teclas simples funcionam quando você não está digitando em um camp
 msgid "Skip to content"
 msgstr "Pular para o conteúdo"
 
+#: ../../apps/web/src/store/store-page.tsx
+msgid "Slash commands"
+msgstr "Comandos de barra"
+
 #: ../../apps/web/src/routes/_app.admin.teams.tsx
 #~ msgid "Slug"
 #~ msgstr "Slug"
@@ -12952,9 +13024,7 @@ msgstr "Trocar de conversa"
 #~ msgid "Switch language"
 #~ msgstr "Trocar idioma"
 
-#: ../../apps/web/src/board/board-page.tsx
-#: ../../apps/web/src/components/project-view-page.tsx
-#: ../../apps/web/src/task-list/task-list-page.tsx
+#: ../../apps/web/src/projects/project-top-bar.tsx
 msgid "Switch project"
 msgstr "Trocar de projeto"
 
@@ -13071,8 +13141,8 @@ msgid "Tags"
 msgstr "Etiquetas"
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
-msgid "Tags for the project's tasks. Renaming one renames it on every task."
-msgstr "Etiquetas para as tarefas do projeto. Renomear uma a renomeia em todas as tarefas."
+#~ msgid "Tags for the project's tasks. Renaming one renames it on every task."
+#~ msgstr "Etiquetas para as tarefas do projeto. Renomear uma a renomeia em todas as tarefas."
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "Tags in this document"
@@ -15449,7 +15519,6 @@ msgid "permission.workspace.settings.title"
 msgstr "Configurações do espaço de trabalho"
 
 #: ../../apps/web/src/shell/app-shell.tsx
-#: ../../apps/web/src/store/store-page.tsx
 msgid "Workspace settings"
 msgstr "Configurações do espaço de trabalho"
 
@@ -15460,6 +15529,10 @@ msgstr "Configurações do espaço de trabalho"
 #: ../../apps/web/src/admin/teams-page.tsx
 msgid "Workspace teams"
 msgstr "Equipes do espaço de trabalho"
+
+#: ../../apps/web/src/docs/tags-page.tsx
+msgid "Write #name in a doc or a task to tag it; its tags list here, with everything that carries them."
+msgstr "Escreva #nome em um documento ou uma tarefa para marcá-lo; suas tags aparecem aqui, com tudo o que as tem."
 
 #: ../../apps/web/src/tasks/task-text.tsx
 msgid "Write a comment; @ mentions someone"

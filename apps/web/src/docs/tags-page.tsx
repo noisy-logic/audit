@@ -65,13 +65,20 @@ export const TagsPage = (props: { readonly tag: Accessor<string | undefined> }) 
   return (
     <div class={cx(page.frame, page.directory, "flex flex-col gap-6")}>
       <PageHeader title={t`Tags`} icon={Hash} count={rows().length} />
-      <div class="flex flex-col gap-6 md:flex-row">
-        <nav aria-label={t`Tags`} class="md:w-64 md:shrink-0">
-          <Show when={tree.isSuccess} fallback={<SkeletonText lines={5} />}>
-            <Show
-              when={rows().length > 0}
-              fallback={<p class="text-sm text-fg-subtle">{t`No tags yet.`}</p>}
-            >
+      {/* No tags at all: one state that says how to make one, not a list and a picker of nothing. */}
+      <Show
+        when={!tree.isSuccess || rows().length > 0}
+        fallback={
+          <EmptyState
+            icon={Hash}
+            title={t`No tags yet`}
+            description={t`Write #name in a doc or a task to tag it; its tags list here, with everything that carries them.`}
+          />
+        }
+      >
+        <div class="flex flex-col gap-6 md:flex-row">
+          <nav aria-label={t`Tags`} class="md:w-64 md:shrink-0">
+            <Show when={tree.isSuccess} fallback={<SkeletonText lines={5} />}>
               <ul class="flex flex-col gap-px">
                 <For each={rows()}>
                   {(row) => (
@@ -93,76 +100,76 @@ export const TagsPage = (props: { readonly tag: Accessor<string | undefined> }) 
                 </For>
               </ul>
             </Show>
-          </Show>
-        </nav>
-        <section class="min-w-0 flex-1" aria-label={t`Tagged items`}>
-          <Show
-            when={props.tag()}
-            keyed
-            fallback={
-              <EmptyState
-                icon={Hash}
-                title={t`Choose a tag`}
-                description={t`Docs and tasks carrying it show here, with those of its nested tags.`}
-              />
-            }
-          >
-            {(tag) => (
-              <section class="flex flex-col gap-3">
-                <h2 class="text-lg font-semibold text-fg-strong">#{tag}</h2>
-                <Show when={items.isSuccess} fallback={<SkeletonText lines={4} />}>
-                  <Show
-                    when={(items.data ?? []).length > 0}
-                    fallback={
-                      <p class="text-sm text-fg-subtle">{t`Nothing you can see carries this tag.`}</p>
-                    }
-                  >
-                    <p class="text-sm text-fg-subtle">
-                      {plural(items.data?.length ?? 0, { one: "# item", other: "# items" })}
-                    </p>
-                    <ul class="divide-y divide-hairline rounded-lg ring-1 ring-line">
-                      <For each={items.data}>
-                        {(item) => (
-                          <li class="flex min-h-11 items-center gap-3 px-3 py-2">
-                            {item.type === "doc" ? (
-                              <FileText
-                                size={16}
-                                aria-hidden="true"
-                                class="shrink-0 text-fg-subtle"
-                              />
-                            ) : (
-                              <CircleCheck
-                                size={16}
-                                aria-hidden="true"
-                                class="shrink-0 text-fg-subtle"
-                              />
-                            )}
-                            <a
-                              href={itemHref(item)}
-                              class="min-w-0 flex-1 truncate text-base text-fg hover:underline"
-                            >
-                              {item.title}
-                            </a>
-                            <span class="hidden shrink-0 text-xs text-fg-subtle sm:inline">
-                              {item.tags.map((path) => `#${path}`).join(" ")}
-                            </span>
-                            <time
-                              class="shrink-0 text-xs text-fg-subtle tabular-nums"
-                              dateTime={item.updatedAt.toISOString()}
-                            >
-                              {formatShortDay(item.updatedAt)}
-                            </time>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
+          </nav>
+          <section class="min-w-0 flex-1" aria-label={t`Tagged items`}>
+            <Show
+              when={props.tag()}
+              keyed
+              fallback={
+                <EmptyState
+                  icon={Hash}
+                  title={t`Choose a tag`}
+                  description={t`Docs and tasks carrying it show here, with those of its nested tags.`}
+                />
+              }
+            >
+              {(tag) => (
+                <section class="flex flex-col gap-3">
+                  <h2 class="text-lg font-semibold text-fg-strong">#{tag}</h2>
+                  <Show when={items.isSuccess} fallback={<SkeletonText lines={4} />}>
+                    <Show
+                      when={(items.data ?? []).length > 0}
+                      fallback={
+                        <p class="text-sm text-fg-subtle">{t`Nothing you can see carries this tag.`}</p>
+                      }
+                    >
+                      <p class="text-sm text-fg-subtle">
+                        {plural(items.data?.length ?? 0, { one: "# item", other: "# items" })}
+                      </p>
+                      <ul class="divide-y divide-hairline rounded-lg ring-1 ring-line">
+                        <For each={items.data}>
+                          {(item) => (
+                            <li class="flex min-h-11 items-center gap-3 px-3 py-2">
+                              {item.type === "doc" ? (
+                                <FileText
+                                  size={16}
+                                  aria-hidden="true"
+                                  class="shrink-0 text-fg-subtle"
+                                />
+                              ) : (
+                                <CircleCheck
+                                  size={16}
+                                  aria-hidden="true"
+                                  class="shrink-0 text-fg-subtle"
+                                />
+                              )}
+                              <a
+                                href={itemHref(item)}
+                                class="min-w-0 flex-1 truncate text-base text-fg hover:underline"
+                              >
+                                {item.title}
+                              </a>
+                              <span class="hidden shrink-0 text-xs text-fg-subtle sm:inline">
+                                {item.tags.map((path) => `#${path}`).join(" ")}
+                              </span>
+                              <time
+                                class="shrink-0 text-xs text-fg-subtle tabular-nums"
+                                dateTime={item.updatedAt.toISOString()}
+                              >
+                                {formatShortDay(item.updatedAt)}
+                              </time>
+                            </li>
+                          )}
+                        </For>
+                      </ul>
+                    </Show>
                   </Show>
-                </Show>
-              </section>
-            )}
-          </Show>
-        </section>
-      </div>
+                </section>
+              )}
+            </Show>
+          </section>
+        </div>
+      </Show>
     </div>
   )
 }
