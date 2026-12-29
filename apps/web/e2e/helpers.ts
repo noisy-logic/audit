@@ -48,35 +48,55 @@ export const api = async <T>(
 export const CALENDAR_API = "/api/components/calendar"
 
 /**
- * Turns the bundled calendar on as the owner: a fresh workspace has it installed but off. Turning
- * it on again when it already is changes nothing.
+ * Turns the official component `id` on as the owner: installed from the store (the setup chose
+ * none), or enabled when it is off. When it already is on, nothing changes.
  */
-export const enableCalendar = async (request: APIRequestContext): Promise<void> => {
-  const { proof } = await api<{ readonly proof: string }>(
+const turnOn = async (request: APIRequestContext, id: string): Promise<void> => {
+  const { components } = await api<{
+    components: ReadonlyArray<{ id: string; file: string; status: string | null }>
+  }>(request, "GET", "/api/admin/components/official")
+  const entry = components.find((component) => component.id === id)
+  if (entry === undefined) throw new Error(`${id} is not an official component`)
+  if (entry.status === "enabled") return
+  const { proof } = await api<{ proof: string }>(request, "POST", "/api/auth/reauthenticate", {
+    action: "components.manage",
+    password: OWNER.password,
+  })
+  const send = async (path: string, data?: unknown) => {
+    const response = await request.fetch(path, {
+      method: "POST",
+      data,
+      headers: { origin: BASE_URL, "reauth-proof": proof },
+    })
+    if (!response.ok()) {
+      throw new Error(`POST ${path} failed: ${response.status()} ${await response.text()}`)
+    }
+  }
+  if (entry.status !== null) return send(`/api/admin/components/${id}/enable`)
+  const consent = await api<{ sha256: string; permissions: ReadonlyArray<{ permission: string }> }>(
     request,
     "POST",
-    "/api/auth/reauthenticate",
-    { action: "components.manage", password: OWNER.password },
+    "/api/admin/components/inspect",
+    { file: entry.file },
   )
-  await api(request, "POST", "/api/admin/components/calendar/enable", undefined, {
-    "reauth-proof": proof,
+  return send("/api/admin/components/install", {
+    file: entry.file,
+    sha256: consent.sha256,
+    permissions: consent.permissions.map((item) => item.permission),
   })
 }
+
+/** Turns the bundled calendar on as the owner (`turnOn`). */
+export const enableCalendar = (request: APIRequestContext) => turnOn(request, "calendar")
 
 /** The bundled assistant's routes. */
 export const ASSISTANT_API = "/api/components/assistant"
 
-/**
- * Turns the bundled assistant on as the owner: a fresh workspace has it installed but off.
- */
-/** Turns the bundled graph on as the owner: a workspace set up after the first start has it off. */
-export const enableGraph = async (request: APIRequestContext): Promise<void> => {
-  await api(request, "POST", "/api/admin/components/graph/enable", { password: OWNER.password })
-}
+/** Turns the bundled graph on as the owner (`turnOn`). */
+export const enableGraph = (request: APIRequestContext) => turnOn(request, "graph")
 
-export const enableAssistant = async (request: APIRequestContext): Promise<void> => {
-  await api(request, "POST", "/api/admin/components/assistant/enable", { password: OWNER.password })
-}
+/** Turns the bundled assistant on as the owner (`turnOn`). */
+export const enableAssistant = (request: APIRequestContext) => turnOn(request, "assistant")
 
 /** Signs the browser in through the sign-in form and waits for the first screen, Projects. */
 export const signIn = async (page: Page, email: string, password: string) => {

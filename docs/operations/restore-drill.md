@@ -93,7 +93,7 @@ audit create-owner --email <address> [--name <name>] [--workspace <name>]
 audit reset-password <email>
 ```
 
-Both print a one-time password link that is valid for 24 hours. `create-owner` creates the workspace when none exists, creates an owner, or promotes an existing member. Neither command accepts a password on the command line.
+Both print a one-time password link that is valid for 24 hours. `create-owner` creates the workspace when none exists, creates an owner, or promotes an existing member. Creating the workspace works as the setup page does with no component chosen: it waits for a setup running on a server to finish (and then adds the owner to that workspace), and first removes the components a setup whose server stopped part way had turned on. Neither command accepts a password on the command line.
 
 ## Search and embeddings
 

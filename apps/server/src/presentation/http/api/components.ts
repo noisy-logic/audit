@@ -10,6 +10,7 @@ import {
   revokeDelegation,
 } from "@audit/application/components/services"
 import * as links from "@audit/application/components/link-requests"
+import { storeComponents } from "@audit/application/components/official"
 import * as settings from "@audit/application/components/settings"
 import { externalBacklinks } from "@audit/application/references"
 import { Effect } from "effect"
@@ -25,6 +26,7 @@ export const componentsHandlers: GroupHandlers<"components", ServerServices> = {
 
 export const componentsAdminHandlers: GroupHandlers<"componentsAdmin", HandlerServices> = {
   list: () => components.listComponents,
+  official: ({ query }) => storeComponents(query.locale),
   inspect: ({ payload }) => components.inspectBundled(payload.file),
   install: ({ payload }) =>
     Effect.flatMap(reauthProof, (proof) =>

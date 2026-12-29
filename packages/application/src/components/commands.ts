@@ -42,11 +42,12 @@ import { missingRequirement } from "@audit/domain/components/requirements"
 import { compareVersions, parseVersion } from "@audit/domain/components/semver"
 import { Conflict, Forbidden, NotFound, ValidationError } from "@audit/domain/errors"
 import type { UserId } from "@audit/domain/ids"
-import { Effect, Schema, Semaphore } from "effect"
+import { Effect, Option, Schema, Semaphore } from "effect"
 import { Authz } from "../authz.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
 import { AuthStore } from "../auth/ports.ts"
+import { IdentityStore } from "../identity/ports.ts"
 import { consumeProof } from "../auth/reauth.ts"
 import { AppConfig } from "../shared/config.ts"
 import { RoleStore } from "../roles/ports.ts"
@@ -54,6 +55,7 @@ import { emit, record } from "../trail.ts"
 import { queueLinkBackfill } from "./link-backfill.ts"
 import { type Consent, enforcementText, permissionInfo, requireConsent } from "./consent.ts"
 import { inspectPackage, type InspectedPackage } from "./package.ts"
+import { type OfficialPackage, officialPackages, offeredAtSetup } from "./official.ts"
 import {
   ComponentBundles,
   ComponentEvents,
@@ -751,11 +753,18 @@ export const listComponents = Effect.gen(function* () {
   }
 })
 
-/** The components running here, as the web client loads them: any signed-in member. */
+/**
+ * The components running here, as the web client loads them, each with what it tells the
+ * interface of the person (`availability`): one answer at start for any signed-in member.
+ */
 export const enabledComponents = Effect.gen(function* () {
-  yield* currentUser("components.read")
+  const userId = yield* currentUser("components.read")
   const runtime = yield* ComponentRuntime
-  return (yield* runtime.active()).map(({ id, version, manifest, sha256 }): EnabledComponent => ({
+  const [active, availability] = yield* Effect.all(
+    [runtime.active(), runtime.availability(userId)],
+    { concurrency: 2 },
+  )
+  return active.map(({ id, version, manifest, sha256 }): EnabledComponent => ({
     id,
     version,
     name: manifest.name,
@@ -763,6 +772,7 @@ export const enabledComponents = Effect.gen(function* () {
     permissionsPolicy: manifest.permissionsPolicy ?? [],
     web: manifest.web === undefined ? null : `/components/${id}/${sha256}/${manifest.web}`,
     style: manifest.style === undefined ? null : `/components/${id}/${sha256}/${manifest.style}`,
+    availability: availability.get(id) ?? null,
   }))
 })
 
@@ -778,10 +788,16 @@ export const searchComponents = (text: string) =>
 /**
  * Starts the enabled components (and retries failed and blocked ones) when the server starts, as
  * the system: `boot` ones (auth providers) before it listens, the others once it does. One that
- * fails is marked failed with its error; the others and the server go on.
+ * fails is marked failed with its error; the others and the server go on. First, before any
+ * starts, what a setup that did not finish left is taken back, unless a setup runs elsewhere now.
  */
 export const startComponents = (phase: "boot" | "ready") =>
   Effect.gen(function* () {
+    if (phase === "boot" && !(yield* (yield* IdentityStore).workspaceExists())) {
+      yield* (yield* ComponentSchemas).whileSettingUp(exclusively(takeBackAbandoned), {
+        wait: false,
+      })
+    }
     const config = yield* AppConfig
     if (!config.components) {
       yield* Effect.logWarning("Components are turned off (COMPONENTS=false); none was loaded")
@@ -848,3 +864,204 @@ export const startComponents = (phase: "boot" | "ready") =>
     Effect.provideService(CurrentActor, { _tag: "system", reason: "components" }),
     Effect.catchCause((cause) => Effect.logError("Starting components failed", cause)),
   )
+
+/** Takes back a component a setup turned on: stopped, its jobs, data and registry rows gone. */
+const takeBack = (id: ComponentId) =>
+  Effect.gen(function* () {
+    const runtime = yield* ComponentRuntime
+    yield* runtime.deactivate(id)
+    yield* runtime.retire(id, { dropJobs: true })
+    yield* (yield* ComponentSchemas).purge(id, { keepSchema: false })
+    yield* (yield* ComponentEvents).drop(id)
+  })
+
+/**
+/**
+ * What a setup that did not finish left behind (its process died before the workspace existed):
+ * the official components it turned on, taken back. Only on a database nobody has set up or used
+ * (`ComponentSchemas.untouched`), and while the caller holds the setup's lock, so a setup running
+ * on another instance keeps what it turned on. One whose tables hold a row is kept, with an
+ * error logged: it may be someone's (a restore under way).
+ */
+const takeBackAbandoned = Effect.gen(function* () {
+  if (yield* (yield* IdentityStore).workspaceExists()) return
+  const schemas = yield* ComponentSchemas
+  if (!(yield* schemas.untouched())) return
+  for (const row of yield* (yield* ComponentStore).list()) {
+    if (row.source !== "bundled" || !isReservedComponentId(row.id)) continue
+    if ((yield* schemas.schemaState(row.id)) === "used") {
+      yield* Effect.logError(
+        `Component ${row.id} is installed on a database with no workspace and its tables hold rows: it was kept`,
+      )
+      continue
+    }
+    yield* takeBack(row.id)
+  }
+})
+
+/**
+ * `createWorkspace` with the entries of the components turned on for it, in one transaction: a
+ * workspace never exists without the record of what it was set up with, even when the process
+ * dies right after. `createWorkspace` runs inside as a nested command (a savepoint).
+ */
+const createWorkspaceWith = <A, E, R, E2, R2>(
+  createWorkspace: Effect.Effect<A, E, R>,
+  chosen: ReadonlyArray<ComponentId>,
+  entries: Effect.Effect<void, E2, R2>,
+) =>
+  Command.make("components.chosen_at_setup", {
+    input: Schema.Struct({}),
+    output: Schema.Unknown,
+    idempotent: false,
+    authorize: () => Effect.void,
+    run: () =>
+      Effect.gen(function* () {
+        const created = yield* createWorkspace
+        yield* entries
+        yield* record({ action: "components.chosen_at_setup", details: { components: chosen } })
+        return created as unknown
+      }),
+  })
+    .execute({})
+    .pipe(Effect.map((created) => created as A))
+
+/** `turnOnAtSetup`'s work, once it holds its locks. */
+const setUpWith = <A, E, R>(
+  chosen: ReadonlyArray<string>,
+  createWorkspace: Effect.Effect<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    if (yield* (yield* IdentityStore).workspaceExists()) {
+      return yield* new Conflict({ message: "The workspace is already set up" })
+    }
+    const official = yield* officialPackages
+    const wanted = [...new Set(chosen)] as ReadonlyArray<ComponentId>
+    for (const id of wanted) {
+      const found = official.get(id)
+      if (found === undefined || !offeredAtSetup(found)) {
+        return yield* new ValidationError({
+          message: `${id} is not an official component this server offers at setup`,
+          field: "components",
+        })
+      }
+    }
+    if (wanted.length > 0) yield* requireLoading
+    const store = yield* ComponentStore
+    const runtime = yield* ComponentRuntime
+    const schemas = yield* ComponentSchemas
+    yield* takeBackAbandoned
+    for (const id of wanted) {
+      // Left as it was where someone's data may be (a restore under way): a failure below takes
+      // back only what this setup made.
+      if ((yield* store.find(id)) !== undefined || (yield* schemas.schemaState(id)) !== "absent") {
+        return yield* new ValidationError({
+          message: `${id} already has data on this database, which has no workspace`,
+          field: "components",
+        })
+      }
+    }
+    // What this setup stored, and of those what it migrated, in order.
+    const stored: Array<ComponentId> = []
+    const turnedOn: Array<{ readonly id: ComponentId; readonly ran: ReadonlyArray<string> }> = []
+    const turnOn = Effect.gen(function* () {
+      for (const id of wanted) {
+        const { inspected } = official.get(id)!
+        stored.push(id)
+        yield* store.savePackage(
+          {
+            manifest: inspected.manifest,
+            bytes: inspected.bytes,
+            sha256: inspected.sha256,
+            source: "bundled",
+            installedBy: null,
+          },
+          "disabled",
+        )
+        const ran = yield* schemas.migrate(id, inspected.migrations)
+        turnedOn.push({ id, ran })
+        yield* store.setStatus(id, "enabled", null)
+        const outcome = yield* runtime.activate(yield* installed(id))
+        if (outcome._tag === "Blocked") {
+          return yield* new ValidationError({ message: outcome.message, field: "components" })
+        }
+      }
+    })
+    const failure = (id: ComponentId | undefined, message: string) =>
+      new ValidationError({
+        message:
+          id === undefined
+            ? message
+            : `Turning on ${official.get(id)?.inspected.manifest.name ?? id} failed, so nothing was set up: ${message}`,
+        field: "components",
+      })
+    const started = yield* turnOn.pipe(
+      Effect.catchTags({
+        // Its migrations ran in one transaction that rolled back: it is not in `turnedOn` yet.
+        ComponentMigrationFailed: (error) =>
+          Effect.fail(failure(wanted[turnedOn.length], error.message)),
+        ComponentActivationFailed: (error) =>
+          Effect.fail(failure(wanted[turnedOn.length - 1], error.message)),
+        ValidationError: (error) =>
+          Effect.fail(failure(wanted[turnedOn.length - 1], error.message)),
+        NotFound: (error) => Effect.fail(failure(wanted[turnedOn.length - 1], error.message)),
+      }),
+      Effect.andThen(
+        Effect.gen(function* () {
+          if (wanted.length === 0) return yield* createWorkspace
+          return yield* createWorkspaceWith(createWorkspace, wanted, entriesOf(official, turnedOn))
+        }),
+      ),
+      Effect.exit,
+    )
+    if (started._tag === "Failure") {
+      // Everything it stored, migrated or started, after a defect too: the next try starts from
+      // nothing.
+      for (const id of stored.toReversed()) yield* takeBack(id)
+      return yield* Effect.failCause(started.cause)
+    }
+    return started.value
+  })
+
+/** The lifecycle entries of the components a setup turned on, as `install` and `enable` write. */
+const entriesOf = (
+  official: ReadonlyMap<string, OfficialPackage>,
+  turnedOn: ReadonlyArray<{ readonly id: ComponentId; readonly ran: ReadonlyArray<string> }>,
+) =>
+  Effect.gen(function* () {
+    for (const { id, ran } of turnedOn) {
+      const { inspected } = official.get(id)!
+      const version = inspected.manifest.version
+      yield* step("component.installed", id, {
+        version,
+        source: "bundled",
+        sha256: inspected.sha256,
+        permissions: inspected.manifest.permissions,
+        atSetup: true,
+      })
+      if (ran.length > 0) yield* step("component.migrated", id, { version, ran })
+      yield* step("component.enabled", id, { version })
+      yield* step("component.activated", id, { version })
+    }
+  })
+
+/**
+ * Turns on the official components chosen at setup, then runs `createWorkspace`, as one step: each
+ * chosen component is installed from the bundled folder, migrated and started before the
+ * workspace exists; when one of them fails, or the workspace cannot be made, every one of them is
+ * taken back (stopped, its data and rows gone) and the setup fails, naming the component, so the
+ * next try starts from nothing. What a setup that did not finish left is taken back first. Each
+ * step's entries are written once the workspace exists. Runs as the system, holding the setup's
+ * lock (one setup at a time across instances) and the lifecycle lock.
+ */
+export const turnOnAtSetup = <A, E, R>(
+  chosen: ReadonlyArray<string>,
+  createWorkspace: Effect.Effect<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    const schemas = yield* ComponentSchemas
+    const done = yield* schemas.whileSettingUp(exclusively(setUpWith(chosen, createWorkspace)), {
+      wait: true,
+    })
+    // Waiting for the lock, it always runs.
+    return Option.getOrThrow(done)
+  })

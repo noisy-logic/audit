@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { FileId, InviteId, ProjectId, TeamId, UserId } from "../ids.ts"
 import { ResourceRole, TeamRole, WorkspaceRole } from "../roles.ts"
 import { OwnPermissions } from "../roles/schema.ts"
+import { ComponentId } from "../components/manifest.ts"
 
 export const Locale = Schema.Literals(["en", "pt-BR", "es"])
 export type Locale = typeof Locale.Type
@@ -48,6 +49,11 @@ export const SetupInput = Schema.Struct({
   password: Password,
   locale: Schema.optionalKey(Locale),
   timezone: Schema.optionalKey(Schema.String),
+  /**
+   * The official components to turn on with the workspace (`GET /api/setup/components`), by id;
+   * none when absent. They are on together with the workspace or, when one fails, nothing is.
+   */
+  components: Schema.optionalKey(Schema.Array(ComponentId).check(Schema.isMaxLength(50))),
 })
 export type SetupInput = typeof SetupInput.Type
 

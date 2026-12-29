@@ -103,6 +103,27 @@ const scenario = databaseName("upgrade_digests")
 const unused = databaseName("upgrade_no_ai")
 // The fixture with projects v2.1.0 allowed whose names make one slug or are in other scripts.
 const named = databaseName("upgrade_names")
+/** Sets up the fresh database's workspace, choosing the official components. */
+const FRESH_SETUP_TOKEN = "upgrade-test-fresh-setup-token"
+
+/**
+ * `schema` without the rows of the components' own schemas (`component_<id>`): what a fresh database
+ * has before anyone chose a component.
+ */
+const withoutComponents = (schema: Awaited<ReturnType<typeof readSchema>>) =>
+  Object.fromEntries(
+    Object.entries(schema).map(([kind, rows]) => [
+      kind,
+      rows.filter(
+        (row) =>
+          !["table_schema", "schema", "schemaname", "nspname"].some((key) => {
+            const name = row[key]
+            return typeof name === "string" && name.startsWith("component_")
+          }),
+      ),
+    ]),
+  )
+
 /** The fixture's events with reminders: a series queued for 2099, and one reminded before the backup. */
 const QUEUED_SERIES = "01a2b297-93c1-77a7-a2f5-200ff3da82c3"
 const REMINDED_EVENT = "01a2b297-941c-772f-82f9-7e6a0ab3d3e3"
@@ -406,18 +427,51 @@ try {
   )
   if (moved.length > 0) throw new Error(`the calendar's data changed:\n  ${moved.join("\n  ")}`)
 
-  step("a fresh database has the upgraded one's schema")
+  step("a fresh database has the upgraded one's core schema, and nothing of a component")
   await createDatabase(fresh)
   const freshData = await tempDir("upgrade-fresh")
   dirs.push(freshData)
-  const freshEnv = appEnv({
-    database: databaseUrl(fresh),
-    dataDir: freshData,
-    port: freePort(),
-    componentsDir: components,
-  })
+  const freshPort = freePort()
+  const freshEnv = {
+    ...appEnv({
+      database: databaseUrl(fresh),
+      dataDir: freshData,
+      port: freshPort,
+      componentsDir: components,
+    }),
+    SETUP_TOKEN: FRESH_SETUP_TOKEN,
+  }
   await runCli(["migrate"], freshEnv)
-  const schema = compareSchemas(await readSchema(databaseUrl(fresh)), await readSchema(releasedUrl))
+  const upgradedSchema = await readSchema(releasedUrl)
+  const core = compareSchemas(
+    await readSchema(databaseUrl(fresh)),
+    withoutComponents(upgradedSchema),
+  )
+  if (core.length > 0) throw new Error(`the core schemas differ:\n  ${core.join("\n  ")}`)
+
+  step("a fresh workspace that chose the official components has the upgraded one's schema")
+  const freshOrigin = `http://127.0.0.1:${freshPort}`
+  const freshServer = await startServer(freshEnv, freshOrigin)
+  try {
+    const setUp = await fetch(`${freshOrigin}/api/setup`, {
+      method: "POST",
+      headers: { origin: freshOrigin, "content-type": "application/json" },
+      body: JSON.stringify({
+        token: FRESH_SETUP_TOKEN,
+        workspaceName: "Fresh",
+        name: "Fresh Owner",
+        email: "fresh.owner@example.test",
+        password: PASSWORD,
+        components: ["calendar", "assistant", "graph"],
+      }),
+    })
+    if (setUp.status !== 204) {
+      throw new Error(`the setup answered ${setUp.status}: ${await setUp.text()}`)
+    }
+  } finally {
+    await freshServer.stop()
+  }
+  const schema = compareSchemas(await readSchema(databaseUrl(fresh)), upgradedSchema)
   if (schema.length > 0) throw new Error(`the schemas differ:\n  ${schema.join("\n  ")}`)
 
   step("the assistant's first migration makes the schema its move left")

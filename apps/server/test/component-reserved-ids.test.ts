@@ -62,7 +62,7 @@ test("an upload may take neither a built-in feature's id nor a bundled package's
     expect(response.status).toBe(422)
     expect(await response.text()).toContain(`${id} is reserved for a component bundled`)
   }
-  // The bundled calendar, assistant and graph only, adopted at start.
+  // None was stored: a database nobody set up holds no component until someone chooses one.
   const rows = await db.superuser`select id from public.components order by id`
-  expect(rows).toEqual([{ id: "assistant" }, { id: "calendar" }, { id: "graph" }])
+  expect(rows).toEqual([])
 })

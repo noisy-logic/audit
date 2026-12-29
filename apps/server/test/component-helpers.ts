@@ -146,6 +146,16 @@ export const client = (origin: string) => {
         await proofHeader(origin, cookie),
       )
     },
+    /** Installs the official component `id` from the store's list, as the owner does. */
+    installOfficial: async (id: string, cookie: string) => {
+      const response = await call("GET", "/api/admin/components/official", cookie)
+      const { components } = (await response.json()) as {
+        components: ReadonlyArray<{ id: string; file: string }>
+      }
+      const entry = components.find((component) => component.id === id)
+      if (entry === undefined) throw new Error(`${id} is not in the store`)
+      return client(origin).install(entry.file, cookie)
+    },
     put: (path: string, cookie: string | null, body?: unknown) => call("PUT", path, cookie, body),
     patch: (path: string, cookie: string | null, body?: unknown) =>
       call("PATCH", path, cookie, body),

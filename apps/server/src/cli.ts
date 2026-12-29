@@ -281,7 +281,8 @@ const createOwnerCommand = async () => {
   const email = flagValue("--email")
   if (email === undefined) return fail("create-owner needs --email <address>")
   const config = await loadConfig()
-  const runtime = ManagedRuntime.make(makeInfrastructureLayer(config).pipe(Layer.orDie))
+  // With the component runtime: a setup run here takes back what a setup that died left.
+  const runtime = componentsRuntime(config)
   try {
     const owner = await runtime.runPromise(
       createOwner({

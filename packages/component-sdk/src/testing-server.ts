@@ -44,6 +44,11 @@ export interface TestServer {
   readonly proof: (cookie: string, action: string) => Promise<Readonly<Record<string, string>>>
   /** Builds the component in `dir` into the bundled folder and installs (or updates) it. */
   readonly install: (dir: string) => Promise<Response>
+  /**
+   * Turns the official component `id` on as the owner: installed from the bundled folder as the
+   * component store does when the workspace has none, enabled when it has one that is off.
+   */
+  readonly enable: (id: string) => Promise<Response>
   /** Stops and starts the server on the same database, as a restart does. */
   readonly restart: () => Promise<void>
   readonly stop: () => Promise<void>
@@ -61,9 +66,10 @@ export const startTestServer = async (
   options: {
     readonly components?: ReadonlyArray<string>
     /**
-     * Bundled components to turn on, by id: those the server adopts at every start (`calendar`,
-     * `assistant`) are installed but off on a fresh workspace. A component under test that is one
-     * of them goes here rather than in `components`, which would install it a second time.
+     * Official components to turn on, by id (`calendar`, `assistant`, `graph`): installed from
+     * the bundled folder as the component store does when the workspace has none, enabled when it
+     * has one that is off. A component under test that is one of them goes here rather than in
+     * `components`, which would build and install it under its folder's version.
      */
     readonly enable?: ReadonlyArray<string>
     readonly limits?: Partial<ComponentLimits>
@@ -134,10 +140,11 @@ export const startTestServer = async (
   const owner = await setupWorkspace(db)
   const ownerCookie = await signIn(owner.email)
 
-  const install = async (dir: string) => {
-    const built = await buildComponent({ dir, outDir: db.config.componentsDir })
-    const file = built.file.slice(built.file.lastIndexOf("/") + 1)
-    // As the owner does: reviewed first, then installed with every permission it asks for.
+  /**
+   * Installs a package of the bundled folder as the owner does: reviewed first, then installed
+   * with every permission it asks for.
+   */
+  const installFile = async (file: string) => {
     const inspected = await fetchAs("POST", "/api/admin/components/inspect", ownerCookie, { file })
     if (inspected.status !== 200) return inspected
     const consent = (await inspected.json()) as {
@@ -157,6 +164,35 @@ export const startTestServer = async (
     )
   }
 
+  const install = async (dir: string) => {
+    const built = await buildComponent({ dir, outDir: db.config.componentsDir })
+    return installFile(built.file.slice(built.file.lastIndexOf("/") + 1))
+  }
+
+  const enable = async (id: string) => {
+    const listed = (await (await fetchAs("GET", "/api/admin/components", ownerCookie)).json()) as {
+      installed: ReadonlyArray<{ id: string; status: string }>
+    }
+    const present = listed.installed.some(
+      (component) => component.id === id && component.status !== "uninstalled",
+    )
+    if (present) {
+      return fetchAs(
+        "POST",
+        `/api/admin/components/${id}/enable`,
+        ownerCookie,
+        undefined,
+        await proof(ownerCookie, "components.manage"),
+      )
+    }
+    const official = (await (
+      await fetchAs("GET", "/api/admin/components/official", ownerCookie)
+    ).json()) as { components: ReadonlyArray<{ id: string; file: string }> }
+    const entry = official.components.find((component) => component.id === id)
+    if (entry === undefined) throw new Error(`${id} is not an official component of this build`)
+    return installFile(entry.file)
+  }
+
   for (const dir of options.components ?? []) {
     const response = await install(dir)
     if (response.status !== 200) {
@@ -164,13 +200,7 @@ export const startTestServer = async (
     }
   }
   for (const id of options.enable ?? []) {
-    const response = await fetchAs(
-      "POST",
-      `/api/admin/components/${id}/enable`,
-      ownerCookie,
-      undefined,
-      await proof(ownerCookie, "components.manage"),
-    )
+    const response = await enable(id)
     if (response.status !== 200) {
       throw new Error(`Enabling ${id} failed: ${response.status} ${await response.text()}`)
     }
@@ -192,6 +222,7 @@ export const startTestServer = async (
     proof,
     fetch: fetchAs,
     install,
+    enable,
     restart: async () => {
       await running.stop()
       running = await startServer(config, serverOptions)

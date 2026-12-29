@@ -4,6 +4,7 @@
  */
 import { Schema } from "effect"
 import { UserId, Uuid } from "../ids.ts"
+import { Locale } from "../identity/schema.ts"
 import { LocalizedText as CatalogText } from "../roles/schema.ts"
 import {
   ComponentContributions,
@@ -88,6 +89,52 @@ export const BundledComponent = Schema.Struct({
 })
 export type BundledComponent = typeof BundledComponent.Type
 
+/**
+ * An official component this build came with (a bundled package whose id is reserved for the
+ * official ones), as the setup screen and the component store list it, in one reader's language.
+ * Packages an organization adds to the bundled folder itself are not official.
+ */
+export const OfficialComponent = Schema.Struct({
+  id: ComponentId,
+  /** Its package in the bundled folder: what `inspect` and `install` take to turn it on later. */
+  file: Schema.String,
+  name: Schema.String,
+  version: Schema.String,
+  /** What it is for. */
+  description: Schema.String,
+  /** A Lucide icon name, or `null`. */
+  icon: Schema.NullOr(Schema.String),
+  /** What it asks for, each permission explained. */
+  permissions: Schema.Array(
+    Schema.Struct({
+      permission: ComponentPermission,
+      title: Schema.String,
+      description: Schema.String,
+    }),
+  ),
+  /**
+   * It signs people in: it takes over sign-in only at the next start and needs its settings first,
+   * so the setup does not offer it; the store does.
+   */
+  signIn: Schema.Boolean,
+  /** Its state here; `null` when it is not installed. */
+  status: Schema.NullOr(ComponentStatus),
+})
+export type OfficialComponent = typeof OfficialComponent.Type
+
+/** The official components, in `locale`. */
+export const OfficialComponents = Schema.Struct({
+  locale: Locale,
+  /** `COMPONENTS=false`: none can be turned on, at setup or later. */
+  safeMode: Schema.Boolean,
+  components: Schema.Array(OfficialComponent),
+})
+export type OfficialComponents = typeof OfficialComponents.Type
+
+/** Which language the official components are named in; the reader's own when absent. */
+export const OfficialComponentsQuery = Schema.Struct({ locale: Schema.optionalKey(Locale) })
+export type OfficialComponentsQuery = typeof OfficialComponentsQuery.Type
+
 export const ComponentAdminList = Schema.Struct({
   installed: Schema.Array(InstalledComponent),
   available: Schema.Array(BundledComponent),
@@ -111,6 +158,12 @@ export const EnabledComponent = Schema.Struct({
    */
   web: Schema.NullOr(Schema.String),
   style: Schema.NullOr(Schema.String),
+  /**
+   * What the component tells the interface of the person asking (`host.http.availability`), as
+   * JSON: the assistant's says whether there is AI for them. `null` when it tells nothing, failed
+   * or took too long.
+   */
+  availability: Schema.Unknown,
 })
 export type EnabledComponent = typeof EnabledComponent.Type
 

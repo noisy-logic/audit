@@ -3,8 +3,8 @@
  * place: on a fresh workspace it starts disabled; disabled, its pages, items, reminders and feed
  * are gone and come back with it, without a flood of the reminders that fell due meanwhile;
  * uninstalled and installed again it finds its data; `COMPONENTS=false` keeps the data and runs
- * none of it; purged, it takes the `calendar` and `event` items and nothing else, and the next
- * start brings it back empty; a start that died between the core migration and the adoption
+ * none of it; purged, it takes the `calendar` and `event` items and nothing else, and only the
+ * store brings it back, empty; a start that died between the core migration and the adoption
  * adopts on the next one; two servers starting at once adopt it once.
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
@@ -251,7 +251,7 @@ describe("the adopted calendar", () => {
     expect(await feed()).toEqual({ status: 200, calendar: true })
   })
 
-  test("purged, it takes the calendar and event items and nothing else; the next start brings it back empty", async () => {
+  test("purged, it takes the calendar and event items and nothing else; only the store brings it back, empty", async () => {
     await runAs(
       db,
       owner.actor,
@@ -282,15 +282,16 @@ describe("the adopted calendar", () => {
 
     await stop()
     await start()
-    expect(await status()).toBe("disabled")
-    expect((await admin("enable")).status).toBe(200)
+    expect(await status()).toBeUndefined()
+    expect((await api.installOfficial("calendar", ownerCookie)).status).toBe(200)
     expect(await titlesFor("2099-01-01T00:00:00Z", "2099-12-01T00:00:00Z")).toEqual([])
     expect((await feed()).status).toBe(404)
   })
 })
 
-test("two servers starting at once adopt it once", async () => {
+test("two servers starting at once on an upgraded workspace adopt it once", async () => {
   const fresh = await makeTestDatabase()
+  await setupWorkspace(fresh)
   const servers = await Promise.all([spawnServer(fresh.config), spawnServer(fresh.config)])
   try {
     expect(

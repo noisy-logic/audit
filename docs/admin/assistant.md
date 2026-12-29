@@ -8,10 +8,11 @@ folder (`COMPONENTS_DIR`). The workspace **owner** turns it on and off under
 
 ## Turning it on
 
-- **A new workspace** has the assistant installed but off. Turn it on with **Enable**; it asks for
-  your password again. AI then stays off until it is configured below.
+- **A new workspace** has it only if the owner chose it at setup. Later, install it from the
+  official components under **Admin → Components**; it asks for your password again. AI then stays
+  off until it is configured below.
 - **An upgraded workspace** has it on if AI was on there with a default provider. Otherwise it is
-  installed and off, as in a new workspace.
+  installed and off.
 
 ## Configuring it
 

@@ -75,6 +75,14 @@ items, name each of them; otherwise check `host.items.readable` yourself before 
 webhooks from other services. Check the caller yourself (a signature). A path declared in
 `aliases` is also served at that path itself.
 
+`host.http.availability(handler)` tells the interface whether the component is there for a person
+when the app starts, so it asks no component one by one before it draws: `handler(userId)` returns
+any JSON value, which `GET /api/components` carries as the component's `availability` (the
+assistant answers whether there is AI for them). It is asked for every person who loads the app,
+alongside the other components, and cut off after 2 seconds; then, when it throws, or without a
+handler, `availability` is `null`. Keep it to a read or two. In tests, `host.availability(userId)`
+answers as core asks it.
+
 ## Act for a person
 
 - In a route, `person` acts for the signed-in person, until the route's `signal` fires. Keeping it

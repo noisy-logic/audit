@@ -7,10 +7,10 @@ calendar. What people see is in the [user guide](../user/calendar.md).
 
 ## Turning it on
 
-- **A new workspace** has the calendar installed but off. Turn it on with **Enable**; it asks for
-  your password again.
+- **A new workspace** has it only if the owner chose it at setup. Later, install it from the
+  official components under **Admin → Components**; it asks for your password again.
 - **An upgraded workspace** has it on if the calendar was in use: any event, a calendar that is not
-  a project's, or a feed address. Otherwise it is installed and off, as in a new workspace.
+  a project's, or a feed address. Otherwise it is installed and off.
 
 Once on, everyone sees **Calendar** in the sidebar and in each project. Every project gets its
 calendar, also the projects made while the calendar was off.

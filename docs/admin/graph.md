@@ -7,8 +7,8 @@ The graph is an official component that comes with the server, in its bundled co
 
 ## Turning it on
 
-- **A new workspace** has the graph installed but off. Turn it on with **Enable**; it asks for
-  your password again.
+- **A new workspace** has it only if the owner chose it at setup. Later, install it from the
+  official components under **Admin → Components**; it asks for your password again.
 - **An upgraded workspace** has it on, as the graph was part of every workspace before.
 
 It asks for two permissions: reading members (people are nodes) and reading content (items, links

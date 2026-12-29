@@ -20,6 +20,62 @@ import { APP_ROLE } from "../database.ts"
 const lockKey = (id: string) => `audit:component:${id}`
 
 /**
+ * Held by a setup on whichever instance runs it, for as long as it runs. Not `audit:setup`, which
+ * the workspace's own transaction takes inside it.
+ */
+const SETUP_LOCK = "audit:components:setup"
+
+/**
+ * Why the database is not one nobody has set up, or `null` when it is: a workspace, a person or a
+ * package that is not a bundled one. (The audit trail is no sign: the system writes entries before
+ * anyone sets up.) The locks wait for a setup or a restore writing those tables to commit, so its
+ * rows count.
+ */
+const usedBy = async (tx: TransactionSQL): Promise<string | null> => {
+  await tx`lock table public.workspace, public."user", public.components in share mode`
+  const [state] = await tx<{ workspace: boolean; people: boolean; packages: boolean }[]>`
+    select exists (select 1 from public.workspace) as workspace,
+      exists (select 1 from public."user") as people,
+      exists (select 1 from public.components where source <> 'bundled') as packages`
+  if (state?.workspace === true) return "the workspace exists"
+  if (state?.people === true) return "people exist"
+  if (state?.packages === true) return "a package was installed"
+  return null
+}
+
+/**
+ * The first table of `schema` that holds a row, or `null`. Its tables stay locked until the
+ * transaction ends, after waiting for whoever writes them to commit.
+ */
+const tableWithRows = async (tx: TransactionSQL, schema: string): Promise<string | null> => {
+  const tables = (
+    await tx<{ name: string }[]>`
+      select format('%I.%I', schemaname, tablename) as name
+      from pg_tables where schemaname = ${schema} order by tablename`
+  ).map((table) => table.name)
+  if (tables.length === 0) return null
+  await tx.unsafe(`lock table ${tables.join(", ")} in access exclusive mode`)
+  for (const table of tables) {
+    const [row] = await tx.unsafe<{ used: boolean }[]>(
+      `select exists (select 1 from ${table}) as used`,
+    )
+    if (row?.used === true) return table
+  }
+  return null
+}
+
+/**
+ * Why a database nobody has set up still may hold someone's data for the component, or `null`
+ * when it holds none: what `usedBy` finds, or a row in any table of its schema.
+ */
+const keptBy = async (tx: TransactionSQL, schema: string): Promise<string | null> => {
+  const used = await usedBy(tx)
+  if (used !== null) return used
+  const table = await tableWithRows(tx, schema)
+  return table === null ? null : `${table} holds rows`
+}
+
+/**
  * Bounds for the owner's transaction: a table lock it waits for (another session holding the
  * component's tables) fails it after 10 seconds, and a migration may run 10 minutes. Without
  * them a blocked change would hold the lifecycle lock for good.
@@ -122,6 +178,50 @@ export const componentSchemasLayer = Layer.effect(
             ),
           catch: (error) => new ComponentMigrationFailed({ message: message(error) }),
         }),
+      untouched: () =>
+        Effect.promise(() =>
+          asOwner((db) =>
+            db.begin(async (tx) => {
+              await tx.unsafe(BOUNDS)
+              return (await usedBy(tx)) === null
+            }),
+          ),
+        ),
+      schemaState: (id) =>
+        Effect.promise(() =>
+          asOwner((db) =>
+            db.begin(async (tx) => {
+              await tx.unsafe(BOUNDS)
+              await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
+              const schema = componentSchemaName(id)
+              const [made] = await tx<{ exists: boolean }[]>`
+                select to_regnamespace(${schema}) is not null as exists`
+              if (made?.exists !== true) return "absent" as const
+              return (await tableWithRows(tx, schema)) === null ? ("empty" as const) : "used"
+            }),
+          ),
+        ),
+      whileSettingUp: (work, { wait }) =>
+        Effect.acquireUseRelease(
+          Effect.promise(async () => {
+            // A session lock on a connection of its own, held across the setup's transactions;
+            // a process that dies takes it with its connection.
+            const db = new SQL(Redacted.value(config.databaseMigratorUrl), { max: 1 })
+            try {
+              const [row] = wait
+                ? await db<{ held: boolean }[]>`
+                    select true as held from pg_advisory_lock(hashtext(${SETUP_LOCK}))`
+                : await db<{ held: boolean }[]>`
+                    select pg_try_advisory_lock(hashtext(${SETUP_LOCK})) as held`
+              return { db, held: row?.held === true }
+            } catch (error) {
+              await db.close()
+              throw error
+            }
+          }),
+          ({ held }) => (held ? Effect.asSome(work) : Effect.succeedNone),
+          ({ db }) => Effect.promise(() => db.close()),
+        ),
       adopt: (row, adoption) => {
         const id = row.manifest.id
         return Effect.tryPromise({
@@ -135,7 +235,7 @@ export const componentSchemasLayer = Layer.effect(
                 await tx`select pg_advisory_xact_lock(hashtext(${lockKey(id)}))`
                 const [present] = await tx<{ source: string; last_error: string | null }[]>`
                   select source, last_error from public.components where id = ${id}`
-                if (present?.source === "bundled") return { _tag: "Present" }
+                if (present?.source === "bundled") return { _tag: "Present" as const }
                 if (present !== undefined) {
                   // Someone else's package holds the id: it never runs over the feature's data.
                   const reason = `${id} is the id of a built-in feature whose data only its bundled component may take over; uninstall and purge this ${present.source} package (its schema, which holds the feature's data, stays)`
@@ -148,18 +248,32 @@ export const componentSchemasLayer = Layer.effect(
                     where id = ${id}`
                   return { _tag: "Refused", reason, first: true }
                 }
-                // No schema: nothing was moved, or it was purged since it was adopted (its schema
-                // went with the moved data). It comes as a fresh install, every migration to run,
-                // and its rule has no data to find.
-                const [schema] = await tx<{ moved: boolean }[]>`
-                  select to_regnamespace(${componentSchemaName(id)}) is not null as moved`
-                const moved = schema?.moved === true
+                // No schema: a fresh install dropped what the core migration made, or it was
+                // purged since it was adopted (its schema went with the moved data). Nothing to
+                // take over; the owner installs it from the store when they want it.
+                const schema = componentSchemaName(id)
+                const [made] = await tx<{ moved: boolean }[]>`
+                  select to_regnamespace(${schema}) is not null as moved`
+                if (made?.moved !== true) return { _tag: "Absent" as const }
+                // A database nobody has set up: what the core migration made goes, unless
+                // someone's data may be in it (a restore under way, a setup committing).
+                const [workspace] = await tx<{ set_up: boolean }[]>`
+                  select exists (select 1 from public.workspace) as set_up`
+                if (workspace?.set_up !== true) {
+                  const reason = await keptBy(tx, schema)
+                  if (reason !== null) return { _tag: "Deferred" as const, reason }
+                  await tx.unsafe(`drop schema "${schema}" cascade`)
+                  await tx`delete from public.entity_types where component_id = ${id}`
+                  await tx`delete from public.notification_kinds where component_id = ${id}`
+                  await tx`delete from public.roles where component_id = ${id}`
+                  await tx`delete from public.permissions where component_id = ${id}`
+                  return { _tag: "Released" as const }
+                }
                 const enabled =
                   typeof adoption.enabled === "boolean"
                     ? adoption.enabled
-                    : moved &&
-                      (await tx.unsafe<{ enabled: boolean }[]>(adoption.enabled))[0]?.enabled ===
-                        true
+                    : (await tx.unsafe<{ enabled: boolean }[]>(adoption.enabled))[0]?.enabled ===
+                      true
                 await tx`
                   insert into public.components
                     (id, version, name, manifest, package, sha256, size, status, source, adopted_at,
@@ -167,14 +281,14 @@ export const componentSchemasLayer = Layer.effect(
                   values (${id}, ${row.manifest.version}, ${row.manifest.name},
                     ${row.manifest}, ${row.bytes}, ${row.sha256}, ${row.bytes.byteLength},
                     ${enabled ? "enabled" : "disabled"}, 'bundled', now(), false)`
-                for (const name of moved ? adoption.baseline : []) {
+                for (const name of adoption.baseline) {
                   const file = adoption.files.find((candidate) => candidate.name === name)
                   if (file === undefined) throw new Error(`${id} has no migration ${name}`)
                   await tx`
                     insert into public.component_migrations (component_id, name, hash)
                     values (${id}, ${file.name}, ${file.hash})`
                 }
-                if (moved && adoption.move !== undefined) {
+                if (adoption.move !== undefined) {
                   await adoption.move({
                     query: (statement, params = []) =>
                       tx.unsafe<Array<Record<string, unknown>>>(statement, [...params]),
@@ -197,36 +311,36 @@ export const componentSchemasLayer = Layer.effect(
               if (!keepSchema) {
                 await tx.unsafe(`drop schema if exists "${componentSchemaName(id)}" cascade`)
               }
-              // Only what it owns: the types and kinds named `<id>:…`, and a built-in feature's
-              // registered under its id only if it adopted that feature's data. Its entities (and
+              // Only what it owns: the types and kinds named `<id>:…`, and a built-in feature's bare
+              // ones registered under its id when it is the image's own package. Its entities (and
               // what hangs off them: references, grants, comments) and its notifications go before
               // its registry rows, which the foreign keys keep until then.
-              const [row] = await tx<{ adopted: boolean }[]>`
-                select adopted_at is not null as adopted from public.components where id = ${id}`
-              const adopted = row?.adopted === true
+              const [row] = await tx<{ owns: boolean }[]>`
+                select source = 'bundled' as owns from public.components where id = ${id}`
+              const owns = row?.owns === true
               const prefix = `${id}:`
               await tx`
                 delete from public.entities
                 where type in (select type from public.entity_types where component_id = ${id}
-                  and (${adopted} or starts_with(type, ${prefix})))`
+                  and (${owns} or starts_with(type, ${prefix})))`
               await tx`
                 delete from public.notifications
                 where kind in (select kind from public.notification_kinds where component_id = ${id}
-                  and (${adopted} or starts_with(kind, ${prefix})))`
+                  and (${owns} or starts_with(kind, ${prefix})))`
               await tx`
                 delete from public.notification_prefs
                 where kind in (select kind from public.notification_kinds where component_id = ${id}
-                  and (${adopted} or starts_with(kind, ${prefix})))`
+                  and (${owns} or starts_with(kind, ${prefix})))`
               // Its roles (with their assignments) and its permissions (with their place in custom
               // roles) go too: the foreign keys cascade.
               await tx`delete from public.roles where component_id = ${id}`
               await tx`delete from public.permissions where component_id = ${id}`
               await tx`
                 delete from public.entity_types
-                where component_id = ${id} and (${adopted} or starts_with(type, ${prefix}))`
+                where component_id = ${id} and (${owns} or starts_with(type, ${prefix}))`
               await tx`
                 delete from public.notification_kinds
-                where component_id = ${id} and (${adopted} or starts_with(kind, ${prefix}))`
+                where component_id = ${id} and (${owns} or starts_with(kind, ${prefix}))`
               // References to its outside things: their keys start with its id, and nothing could
               // resolve them any more.
               await tx`

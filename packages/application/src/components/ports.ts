@@ -11,7 +11,7 @@ import type {
 } from "@audit/domain/components/schema"
 import type { EntityId, ProjectId, UserId } from "@audit/domain/ids"
 import type { ResourceRole } from "@audit/domain/roles"
-import { Context, type Effect, Schema } from "effect"
+import { Context, type Effect, type Option, Schema } from "effect"
 import type { Sealed } from "../shared/secrets.ts"
 
 /**
@@ -151,18 +151,44 @@ export interface ComponentSchemasShape {
    * Drops the schema with everything in it (unless `keepSchema`), the entities of the types it
    * owns, its notifications and their preferences, its registry rows, and its row, migrations and
    * secrets. It owns the types and kinds named `<id>:…`, and those of the built-in feature
-   * registered under its id only once it adopted that feature's data.
+   * registered under its id when it is the image's own package (`bundled`), adopted or not.
    */
   readonly purge: (
     id: ComponentId,
     options: { readonly keepSchema: boolean },
   ) => Effect.Effect<void>
   /**
+   * Whether nobody has set up or used the database: no workspace, no person and no package but a
+   * bundled one. Waits for a setup or a restore writing those to commit. Its
+   * components can then only be those a setup turned on and did not finish.
+   */
+  readonly untouched: () => Effect.Effect<boolean>
+  /**
+   * Whether the component's schema exists, and if so whether any of its tables holds a row
+   * (`used`), waiting for whoever writes them to commit.
+   */
+  readonly schemaState: (id: ComponentId) => Effect.Effect<"absent" | "empty" | "used">
+  /**
+   * Runs `work` holding the setup's lock, which one setup holds on every instance sharing the
+   * database until it ends or its process dies. With `wait`, it waits for a setup elsewhere to
+   * end; without, it gives up at once when another holds it (`None`).
+   */
+  readonly whileSettingUp: <A, E, R>(
+    work: Effect.Effect<A, E, R>,
+    options: { readonly wait: boolean },
+  ) => Effect.Effect<Option.Option<A>, E, R>
+  /**
    * Takes over a built-in feature's data for its bundled component, once: under the core
    * migrations' lock, in one transaction, unless the component already has a row (`Present` when
    * that row is a bundled package's; `Refused` when someone else's package holds the id, which is
-   * then left disabled with the reason, `first` the run that marked it). Stores the
-   * package as the system's (bundled, `enabled` where `enabled` answers true), records the
+   * then left disabled with the reason, `first` the run that marked it). Without the schema the
+   * core migration made for it (a fresh install that dropped it, or a purge), there is nothing to
+   * take over: `Absent`, and nothing is written. On a database nobody has set up (no workspace),
+   * what the core migration made is dropped instead, so a fresh install holds nothing nobody
+   * chose (`Released`): only when no person exists, no package but a bundled one was installed,
+   * and every table of the schema is empty, each checked under locks that wait for a setup or a
+   * restore committing meanwhile; otherwise it is left as it is (`Deferred`, with the reason).
+   * Stores the package as the system's (bundled, `enabled` where `enabled` answers true), records the
    * `baseline` files as run with their real hashes (the core migration already made what they
    * make, by moving the feature's tables into the component's schema), runs its later files and
    * grants the app role its schema. `enabled` is a boolean or a query answering one row with a
@@ -204,6 +230,9 @@ export interface AdoptionTransaction {
 export type AdoptOutcome =
   | { readonly _tag: "Adopted" }
   | { readonly _tag: "Present" }
+  | { readonly _tag: "Absent" }
+  | { readonly _tag: "Released" }
+  | { readonly _tag: "Deferred"; readonly reason: string }
   | { readonly _tag: "Refused"; readonly reason: string; readonly first: boolean }
 
 export class ComponentSchemas extends Context.Service<ComponentSchemas, ComponentSchemasShape>()(
@@ -299,6 +328,12 @@ export interface ComponentRuntimeShape {
   readonly retire: (id: ComponentId, options: { readonly dropJobs: boolean }) => Effect.Effect<void>
   /** The components running on this instance. */
   readonly active: () => Effect.Effect<ReadonlyArray<ActiveComponent>>
+  /**
+   * What each running component that answers it tells the interface of `userId`
+   * (`host.http.availability`), by id, each cut off when slow; one that fails or is cut off is
+   * left out.
+   */
+  readonly availability: (userId: UserId) => Effect.Effect<ReadonlyMap<string, unknown>>
   /** Results from every running component with a search provider, each cut off when slow. */
   readonly search: (input: {
     readonly userId: UserId

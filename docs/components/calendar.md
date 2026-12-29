@@ -124,7 +124,8 @@ The types both halves share are in `src/types.ts`.
 Only bundled packages can do this, and only for the ids reserved for built-in features. A core
 migration moved the old tables into `component_calendar` and a code step at start installed the
 package, recorded `0001_calendar.sql` as applied and turned it on where the calendar was in use.
-Fresh workspaces run the same `0001_calendar.sql`, so both end with the same schema, which
+A database nobody had set up drops what that migration made at start; fresh workspaces that choose
+the calendar run the same `0001_calendar.sql`, so both end with the same schema, which
 `bun run test:upgrade` checks. The admin side is in [Calendar for admins](../admin/calendar.md).
 
 ## Its tests

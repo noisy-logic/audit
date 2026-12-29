@@ -127,7 +127,8 @@ Brazilian Portuguese.
 The built-in graph kept nothing of its own, so the core migration that retired it only made the
 schema `component_graph` with an empty `layouts` table, exactly as `0001_graph.sql` makes it. A
 code step at start installed the package, recorded that migration as applied and turned the graph
-on where a workspace existed; a database set up after that has it off. `bun run test:upgrade`
+on where a workspace existed. A database nobody had set up drops that schema at start, and has
+the graph only once the owner chooses it at setup or later. `bun run test:upgrade`
 checks that a fresh and an upgraded schema are the same.
 
 ## Its tests

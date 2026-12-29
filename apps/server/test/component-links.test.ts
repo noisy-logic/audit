@@ -276,9 +276,7 @@ beforeAll(async () => {
     }),
   )
   // The bundled calendar, which a fresh workspace starts without: an event written through it.
-  expect((await api.confirmed("/api/admin/components/calendar/enable", ownerCookie)).status).toBe(
-    200,
-  )
+  expect((await api.installOfficial("calendar", ownerCookie)).status).toBe(200)
   const calendarId = (
     await json<{ id: string }>(
       await api.post("/api/components/calendar/calendars", ownerCookie, {

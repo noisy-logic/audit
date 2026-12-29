@@ -36,6 +36,7 @@ Start the component with `host.start(server)` and stop with `host.close()`. Then
 | Stand in for an implementer              | `host.provideImplementation(ref, componentId, impl)`, `host.withdrawImplementation(id, componentId)`; its own: `host.implementation(ref)`                                              |
 | Run its CLI commands and demo data       | `host.runCommand(name, args)`, `host.runSeeds(ownerId)`, `host.personalExport(userId)`                                                                                                 |
 | Read item routes and search              | `host.itemRoutes(type, ids)`, `host.searchProvider()`, `host.ranker()`                                                                                                                 |
+| Ask what it tells the interface          | `host.availability(userId)`: what `host.http.availability` answers for the person, `null` without it                                                                                   |
 | See what it did                          | `host.sql`, `host.logs`, `host.sentNotifications`, `host.published`, `host.trailEntries`, `host.emitted`, `host.calls`, `host.itemStore`, `host.secretValues`, `host.userSecretValues` |
 | Fake the network                         | `host.dns`, `host.resolved`, `host.remote` (what `host.net.fetch` reaches, by origin)                                                                                                  |
 | Check the manifest against the code      | `host.registered()`, or `checkContributions(manifest, server)`                                                                                                                         |
@@ -74,10 +75,11 @@ person and signs them in; `server.fetch(method, path, cookie, body)` calls the a
 gives the headers for a request that asks to confirm it is really you;
 `server.install(dir)` installs or updates a component as the owner does: it inspects the package,
 then installs it with its hash and every permission it asks for; `server.restart()` restarts on
-the same database; `server.stop()` ends it. Pass `enable` (`["assistant"]`) to turn on bundled
-components the server takes over at every start (`calendar`, `assistant`), which a fresh
-workspace has installed but off; name one of them there, not in `components`, which would install
-it a second time. Pass `limits` to shorten time limits, and
+the same database; `server.stop()` ends it. Pass `enable` (`["assistant"]`) to turn on official
+components (`calendar`, `assistant`, `graph`), which a fresh workspace does not have: each is
+installed from the bundled folder as the component store does; name one of them there, not in
+`components`, which would build and install it from its folder. `server.enable(id)` does the same
+later in a test. Pass `limits` to shorten time limits, and
 `privateHosts` (`["<component>=<host>:<port>"]`) for the private addresses a component may reach
 with `host.net.fetch`, as `COMPONENT_PRIVATE_HOSTS` lists them.
 

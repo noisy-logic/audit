@@ -562,6 +562,7 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
         entry.itemTypes.clear()
         entry.search = undefined
         entry.ranker = undefined
+        entry.availability = undefined
         entry.signIn = undefined
       }
 
@@ -1696,6 +1697,28 @@ export const componentRuntimeLayer = (options: ComponentRuntimeOptions) =>
               }),
             )
             return groups.filter((group): group is ComponentSearchGroup => group !== null)
+          }),
+        availability: (userId) =>
+          Effect.promise(async () => {
+            const answers = new Map<string, unknown>()
+            await Promise.all(
+              [...running.values()].map(async (entry) => {
+                const availability = entry.availability
+                if (availability === undefined) return
+                try {
+                  const answer = await withTimeout(
+                    () => availability(userId),
+                    limits.searchMs,
+                    "availability",
+                  )
+                  // Only what JSON keeps: a component's own objects (dates, classes) as text.
+                  answers.set(entry.id, JSON.parse(JSON.stringify(answer ?? null)))
+                } catch (error) {
+                  log(entry.id, "warn", "Component availability failed", messageOf(error))
+                }
+              }),
+            )
+            return answers
           }),
       })
       // One ranker for every running component that ranks: core fuses each of their rankings.

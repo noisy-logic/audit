@@ -56,13 +56,14 @@ const feedOf = async (key: string) => {
 
 beforeAll(async () => {
   db = await makeTestDatabase()
+  // Before the first start: the calendar core's migrations made is adopted, installed and off.
+  owner = await setupWorkspace(db)
   const port = freePort()
   origin = `http://localhost:${port}`
   server = await startServer(
     { ...db.config, port, url: new URL(origin), trustProxy: true, trustProxyHops: 1 },
     { gracefulStopMs: 500, authProviders: [fake.provider] },
   )
-  owner = await setupWorkspace(db)
   ownerBrowser = new Browser(origin)
   expect((await ownerBrowser.signIn(owner.email, PASSWORD)).status).toBe(200)
   await setCalendar("enable")

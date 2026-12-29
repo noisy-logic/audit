@@ -19,6 +19,7 @@ const component: EnabledComponent = {
   permissionsPolicy: [],
   web: "/components/t/abc/web.js",
   style: null,
+  availability: null,
 }
 
 /** A host whose module is `status`, rendering a block as its source and a counter of mounts. */

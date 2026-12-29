@@ -23,6 +23,7 @@ import { AuthStore } from "../auth/ports.ts"
 import { requireBuiltinActive } from "../auth/state.ts"
 import { BUILTIN_PROVIDER } from "@audit/domain/auth/schema"
 import { AppConfig } from "../shared/config.ts"
+import { turnOnAtSetup } from "../components/commands.ts"
 import { Effect, Schema } from "effect"
 
 const RESET_LINK_HOURS = 24
@@ -114,57 +115,85 @@ export interface OwnerResult {
   readonly expiresAt: Date
 }
 
-/**
- * Recovery path for a lost owner. With no workspace it runs setup; otherwise it creates an owner
- * for an unknown email, or promotes the existing member, and returns a one-time password link.
- */
-export const createOwner = (input: {
+interface OwnerInput {
   readonly email: string
   readonly name: string
   readonly workspaceName: string
-}) =>
+}
+
+/**
+ * An owner for the workspace that exists: a new account for an unknown email, or the existing
+ * member promoted, with a one-time password link (a recovery link while another provider signs
+ * people in).
+ */
+export const addOwner = (input: OwnerInput) =>
   Effect.gen(function* () {
     const store = yield* IdentityStore
     const email = normalizeEmail(input.email)
     const builtin = (yield* (yield* AuthStore).state()).provider === BUILTIN_PROVIDER
     let userId: string
     let status: OwnerStatus
-    if (!(yield* store.workspaceExists())) {
-      userId = yield* identity.completeSetup.executeUnknown({
+    const account = yield* accountByEmail(email)
+    if (account === undefined) {
+      userId = yield* createOwnerAccount.execute({
+        name: input.name,
+        email,
+        password: builtin ? unknownPassword() : null,
+      })
+      status = "created"
+    } else {
+      userId = account.id
+      const role = yield* store.findMemberRole(account.id)
+      status = role === "owner" ? "unchanged" : "promoted"
+      // Reactivating an active member is a no-op, so a deactivated owner-to-be comes back too.
+      yield* identity.reactivateMember.execute(account.id)
+      yield* promoteToOwner.execute(account.id)
+    }
+    const link = builtin
+      ? yield* issueResetLink.execute(userId)
+      : yield* issueRecoveryLink(userId as UserId)
+    return {
+      status,
+      email,
+      link: builtin ? "password" : "recovery",
+      url: link.url,
+      expiresAt: link.expiresAt,
+    } satisfies OwnerResult
+  })
+
+/**
+ * Recovery path for a lost owner. With no workspace it runs setup as the setup page does (one
+ * setup at a time across instances, what a setup that died left taken back first), turning on no
+ * component; otherwise, or when a setup running elsewhere made the workspace first, `addOwner`.
+ */
+export const createOwner = (input: OwnerInput) =>
+  Effect.gen(function* () {
+    const store = yield* IdentityStore
+    if (yield* store.workspaceExists()) return yield* addOwner(input)
+    const email = normalizeEmail(input.email)
+    const setUp = yield* turnOnAtSetup(
+      [],
+      identity.completeSetup.executeUnknown({
         token: "cli",
         workspaceName: input.workspaceName,
         name: input.name,
         email,
         password: unknownPassword(),
-      })
-      status = "setup"
-    } else {
-      const account = yield* accountByEmail(email)
-      if (account === undefined) {
-        userId = yield* createOwnerAccount.execute({
-          name: input.name,
-          email,
-          password: builtin ? unknownPassword() : null,
-        })
-        status = "created"
-      } else {
-        userId = account.id
-        const role = yield* store.findMemberRole(account.id)
-        status = role === "owner" ? "unchanged" : "promoted"
-        // Reactivating an active member is a no-op, so a deactivated owner-to-be comes back too.
-        yield* identity.reactivateMember.execute(account.id)
-        yield* promoteToOwner.execute(account.id)
+      }),
+    ).pipe(Effect.result)
+    if (setUp._tag === "Failure") {
+      if (setUp.failure._tag === "Conflict" && (yield* store.workspaceExists())) {
+        return yield* addOwner(input)
       }
+      return yield* Effect.fail(setUp.failure)
     }
+    const userId = setUp.success
     // Setup runs under the built-in provider, which a new workspace always starts with.
-    const link =
-      builtin || status === "setup"
-        ? yield* issueResetLink.execute(userId)
-        : yield* issueRecoveryLink(userId as UserId)
+    const link = yield* issueResetLink.execute(userId)
     return {
-      status,
+      status: "setup",
       email,
-      link: builtin || status === "setup" ? "password" : "recovery",
+      link: "password",
       url: link.url,
       expiresAt: link.expiresAt,
     } satisfies OwnerResult
