@@ -44,13 +44,16 @@ export const holdPlace = (element: Element, top: number): void => {
   let frames = 0
   let quiet = 0
   let ours: number | undefined
+  let held = true
   const stop = () => {
+    held = false
     cancelAnimationFrame(frame)
+    sizes.disconnect()
     scroller.style.overflowAnchor = ""
     holds.delete(scroller)
     for (const type of TAKES_OVER) scroller.removeEventListener(type, stop, true)
   }
-  const hold = () => {
+  const correct = () => {
     // Scrolled by something else since (a heading shown, the caret): that is the place now. Less
     // to scroll is not: the text above got shorter.
     const end = scroller.scrollHeight - scroller.clientHeight
@@ -62,9 +65,17 @@ export const holdPlace = (element: Element, top: number): void => {
       if (scroller.scrollTop !== ours) quiet = 0
     }
     ours = scroller.scrollTop
+  }
+  // Blocks drawn in a frame change the text's height before that frame is painted: corrected
+  // there, the reader never sees the place it would have moved to.
+  const sizes = new ResizeObserver(correct)
+  const hold = () => {
+    correct()
+    if (!held) return
     if (++quiet > QUIET_FRAMES || ++frames > MAX_FRAMES) return stop()
     frame = requestAnimationFrame(hold)
   }
+  if (element.parentElement !== null) sizes.observe(element.parentElement)
   holds.set(scroller, stop)
   for (const type of TAKES_OVER)
     scroller.addEventListener(type, stop, { capture: true, passive: true })
