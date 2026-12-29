@@ -12,15 +12,17 @@ const tab =
 
 /**
  * The phone's bottom bar: the main places, search, and More, which opens the sidebar as a
- * drawer (the project's views inside a project). On a page none of the tabs holds (Mail, a
- * project, Admin) More is the current tab: the page is one of those it opens.
+ * drawer (the project's views inside a project). Search is the current tab on the search page;
+ * on a page none of the tabs holds (Mail, Admin) More is: the page is one of those it opens.
  */
 export const PhoneBar = (props: {
   entries: Accessor<ReadonlyArray<NavEntry>>
   pathname: string
   onMore: () => void
 }) => {
+  const searching = () => props.pathname === "/search" || props.pathname.startsWith("/search/")
   const elsewhere = () =>
+    !searching() &&
     !props.entries().some((entry) => isEntryActive(entry, props.pathname, undefined))
   return (
     <nav
@@ -65,7 +67,12 @@ export const PhoneBar = (props: {
           )
         }}
       </For>
-      <button type="button" class={tab} onClick={openCommandPalette}>
+      <button
+        type="button"
+        class={tab}
+        aria-current={searching() ? "page" : undefined}
+        onClick={openCommandPalette}
+      >
         <Search size={20} aria-hidden="true" />
         <span class="short:sr-only">{t`Search`}</span>
       </button>

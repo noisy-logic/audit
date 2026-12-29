@@ -94,27 +94,61 @@ export const actionWords = (action: string): string => {
   return sentence.charAt(0).toUpperCase() + sentence.slice(1)
 }
 
+/** An action's id as the server writes it (`auth.signed_in`, a component's `calendar.event.create`). */
+const ACTION_ID = /^[a-z0-9_]+(\.[a-z0-9_]+)+$/i
+
+/**
+ * The actions the Action filter offers, by the words the table shows (the value is the id): the
+ * ones named here and those `seen` on the page. An id typed as it is (a component's own action)
+ * is offered first, so Enter takes it.
+ */
+export const actionOptions = (
+  typed: string,
+  seen: Iterable<string>,
+): ReadonlyArray<{ value: string; label: string; description: string }> => {
+  const ids = new Set([...Object.keys(named()), ...seen])
+  const raw = typed.trim()
+  const asId = ACTION_ID.test(raw) ? raw : undefined
+  const options = [...ids]
+    .filter((id) => id !== asId)
+    .map((id) => ({ value: id, label: actionWords(id), description: id }))
+    .toSorted((a, b) => a.label.localeCompare(b.label))
+  return asId === undefined
+    ? options
+    : [{ value: asId, label: asId, description: actionWords(asId) }, ...options]
+}
+
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() !== "" ? value : undefined
 
 /**
  * What an entry was done to, by name: a person or a project by theirs, anything else by a title or
- * name the entry kept, else by its kind alone.
+ * name the entry kept, else by its kind alone. An entry about no stored thing names what its
+ * details do: a component (by its name while installed, else its id), the address of an invite or
+ * of a failed sign-in.
  */
 export const entityWords = (
   event: TrailEvent,
   names: {
     person: (id: string) => string | undefined
     project: (id: string) => string | undefined
+    component: (id: string) => string | undefined
   },
 ): string | undefined => {
-  if (event.entityId === null) return undefined
+  const details = event.meta.details ?? {}
+  if (event.entityId === null) {
+    const component = text(details["componentId"])
+    if (component !== undefined)
+      return `${t`Component`}: ${names.component(component) ?? component}`
+    const email = text(details["email"])
+    if (email === undefined) return undefined
+    return event.action.startsWith("invite.") ? `${t`Invite`}: ${email}` : email
+  }
   if (event.entityType === "user") return names.person(event.entityId) ?? t`A former member`
   if (event.entityType === "project") {
     const project = names.project(event.entityId)
     if (project !== undefined) return project
   }
-  const details = event.meta.details ?? {}
   const kept =
     text(details["title"]) ??
     text(details["name"]) ??

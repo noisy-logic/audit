@@ -181,8 +181,10 @@ export const TaskDetailView = (props: TaskDetailProps) => {
     <div
       class={cx(
         "flex flex-col gap-5",
+        // The properties' column leaves a value 196 px beside its label: a long date ("September
+        // 30, 2027") stands beside "Due date" as the other values do.
         page() &&
-          "lg:grid lg:grid-cols-[minmax(0,1fr)_--spacing(72)] lg:items-start lg:gap-x-10 lg:gap-y-5",
+          "lg:grid lg:grid-cols-[minmax(0,1fr)_--spacing(80)] lg:items-start lg:gap-x-10 lg:gap-y-5",
       )}
     >
       <div class={cx("flex flex-col gap-1", page() && "lg:col-span-2")}>

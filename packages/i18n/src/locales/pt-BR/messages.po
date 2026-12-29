@@ -2400,6 +2400,10 @@ msgstr "e abra o link exibido em até 15 minutos."
 #~ msgid "Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider."
 #~ msgstr "As respostas podem incluir tabelas, gráficos, números-chave e botões que fazem uma pergunta de acompanhamento. Cada pessoa ainda pode desativá-las para si. Desativado: todas as respostas são texto, para todos, e as instruções delas não são enviadas ao provedor."
 
+#: ../../apps/web/src/admin/audit-page.tsx
+msgid "Any action"
+msgstr "Qualquer ação"
+
 #: ../../apps/web/src/components/board/filters-bar.tsx
 #~ msgid "Any assignee"
 #~ msgstr "Qualquer responsável"
@@ -4033,6 +4037,7 @@ msgstr "Complete as configurações: {label} não as aceita como estão."
 #~ msgstr "Conclusão"
 
 #: ../../apps/web/src/admin/audit-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/settings/privacy-page.tsx
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Component"
@@ -7148,6 +7153,7 @@ msgstr "Integridade"
 #~ msgstr "Convites"
 
 #: ../../apps/web/src/admin/invites-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 msgid "Invite"
 msgstr "Convite"
 

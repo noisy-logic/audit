@@ -43,6 +43,81 @@ test("a card dragged to another column stays there after reload", async ({ page 
   ).toBeVisible()
 })
 
+/**
+ * Elements from `from` up to (not including) the first that matches `stop` whose content is wider
+ * than they are, past the 2 px a card's focus ring reaches beyond it.
+ */
+const wider = (from: Locator, stop: string) =>
+  from.evaluate((element, selector) => {
+    const found: Array<string> = []
+    for (
+      let node: HTMLElement | null = element as HTMLElement;
+      node !== null && !node.matches(selector);
+      node = node.parentElement
+    ) {
+      if (node.scrollWidth > node.clientWidth + 2)
+        found.push(`${node.tagName} ${node.scrollWidth}/${node.clientWidth}`)
+    }
+    return found
+  }, stop)
+
+test("a title of one long word wraps inside its card, its drag copy and its toast", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Long word")
+  await page.goto(`/p/${board.slug}/board`)
+  // A pasted address: one word far wider than a column.
+  const word = `https://example.test/${"a1b2c3d4e5f6".repeat(6)}`
+  const title = `${word} ${Date.now().toString(36)}`
+  const field = page.getByRole("textbox", { name: "Add a task to To do", exact: true })
+  await field.fill(title)
+  await field.press("Enter")
+
+  const todo = page.getByRole("region", { name: "To do", exact: true })
+  const card = todo.getByRole("button", { name: title, exact: true })
+  await expect(card).toBeVisible()
+  const article = card.locator("xpath=ancestor::article[1]")
+  // Nothing between the card and its column is wider than its box: no sideways scroll, no cut text.
+  expect(await wider(article.locator(".."), "section")).toEqual([])
+  const column = await todo.boundingBox()
+  const box = await article.boundingBox()
+  if (column === null || box === null) throw new Error("the column is not laid out")
+  expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width)
+  expect(await card.locator("span").evaluate((text) => text.scrollWidth <= text.clientWidth)).toBe(
+    true,
+  )
+
+  // The copy that follows the pointer keeps the card's width.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 + 30, { steps: 8 })
+  const copy = page.locator("body > [data-dragging] article")
+  await expect(copy).toBeVisible()
+  // Its layout width: the copy is tilted, so its box on screen is a little wider.
+  expect(
+    Math.abs((await copy.evaluate((element) => (element as HTMLElement).offsetWidth)) - box.width),
+  ).toBeLessThanOrEqual(1)
+  await page.keyboard.press("Escape")
+  await page.mouse.up()
+
+  // Added where the search hides it, the task is confirmed by a toast that repeats its title.
+  await createTask(page.request, board, unique("Out of the search"))
+  const hidden = page.getByRole("button", { name: /^Out of the search/ })
+  await expect(hidden).toBeVisible()
+  await page.getByPlaceholder("Search tasks").fill(word)
+  await expect(hidden).toHaveCount(0)
+  const other = `https://example.org/${"f6e5d4c3b2a1".repeat(6)}`
+  await field.focus()
+  await page.keyboard.insertText(other)
+  await page.keyboard.press("Enter")
+  const toast = page
+    .getByRole("region", { name: /^Notifications/ })
+    .locator("li")
+    .filter({ hasText: other })
+  await expect(toast).toBeVisible()
+  expect(await wider(toast.getByText(other), "li")).toEqual([])
+})
+
 test("every way to start a new task creates it", async ({ page }) => {
   const name = unique("Create paths")
   const { slug } = await api<ProjectDetail>(page.request, "POST", "/api/projects", { name })

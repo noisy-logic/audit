@@ -2400,6 +2400,10 @@ msgstr "and open the link it prints within 15 minutes."
 #~ msgid "Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider."
 #~ msgstr "Answers may include tables, charts, key figures and buttons that ask a follow-up question. Each person can still turn them off for themselves. Off: every answer is text, for everyone, and the instructions for them are not sent to the provider."
 
+#: ../../apps/web/src/admin/audit-page.tsx
+msgid "Any action"
+msgstr "Any action"
+
 #: ../../apps/web/src/components/board/filters-bar.tsx
 #~ msgid "Any assignee"
 #~ msgstr "Any assignee"
@@ -4033,6 +4037,7 @@ msgstr "Complete the settings: {label} refuses them as they are."
 #~ msgstr "Completion"
 
 #: ../../apps/web/src/admin/audit-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/settings/privacy-page.tsx
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Component"
@@ -7152,6 +7157,7 @@ msgstr "Integrity"
 #~ msgstr "Invitations"
 
 #: ../../apps/web/src/admin/invites-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 msgid "Invite"
 msgstr "Invite"
 

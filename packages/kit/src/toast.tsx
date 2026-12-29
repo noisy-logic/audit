@@ -60,9 +60,10 @@ const ToastView = (props: ToastOptions & { toastId: number }) => {
         <CircleAlert size={16} aria-hidden="true" class="mt-0.5 shrink-0 text-danger" />
       </Show>
       <div class="min-w-0 flex-1">
-        <Toast.Title class="font-medium text-fg-strong">{props.title}</Toast.Title>
+        <Toast.Title class="font-medium wrap-anywhere text-fg-strong">{props.title}</Toast.Title>
         <Show when={props.description}>
-          <Toast.Description class="mt-0.5 text-sm text-fg-subtle">
+          {/* A long word (an address in a title) wraps; a long text stops after two lines. */}
+          <Toast.Description class="mt-0.5 line-clamp-2 text-sm wrap-anywhere text-fg-subtle">
             {props.description}
           </Toast.Description>
         </Show>

@@ -2,11 +2,11 @@ import type { TrailEvent, TrailFilter } from "@audit/domain/trail/schema"
 import type { ProjectId, UserId } from "@audit/domain/ids"
 import { Button } from "@audit/kit/button"
 import { DateField } from "@audit/kit/date"
-import { Input } from "@audit/kit/field"
 import { Combobox, Select } from "@audit/kit/select"
 import { DataTable } from "@audit/kit/table"
-import { holds, saveBlob, trailCsv, trailQuery } from "@audit/web-core/admin"
+import { adminComponentsQuery, holds, saveBlob, trailCsv, trailQuery } from "@audit/web-core/admin"
 import { callApi } from "@audit/web-core/api"
+import { enabledComponentsQuery } from "@audit/web-core/extensions/enabled"
 import { i18n } from "@audit/web-core/i18n"
 import { formatDateTime, formatDay } from "@audit/web-core/time"
 import { membersQuery, projectsQuery, sessionQuery } from "@audit/web-core/queries"
@@ -17,7 +17,7 @@ import ShieldCheck from "lucide-solid/icons/shield-check"
 import { createMemo, createSignal, Show } from "solid-js"
 import { Allowed, SettingsScreen, usePending } from "../settings/frame.tsx"
 import { toast } from "@audit/web-core/toast"
-import { actionWords, entityWords } from "./trail-words.ts"
+import { actionOptions, actionWords, entityWords } from "./trail-words.ts"
 
 const actorName = (event: TrailEvent) =>
   event.actorName ??
@@ -32,8 +32,15 @@ export const AdminAuditPage = () => {
   const session = useQuery(() => sessionQuery)
   const members = useQuery(() => membersQuery)
   const projects = useQuery(() => projectsQuery)
+  const enabled = useQuery(() => enabledComponentsQuery)
+  // Installed but turned off, a component is named only in the owner's list.
+  const installed = useQuery(() => ({
+    ...adminComponentsQuery,
+    enabled: holds(session.data ?? undefined, "components.manage"),
+  }))
   const [actor, setActor] = createSignal<string>()
   const [action, setAction] = createSignal("")
+  const [actionText, setActionText] = createSignal("")
   const [project, setProject] = createSignal("any")
   const [from, setFrom] = createSignal("")
   const [to, setTo] = createSignal("")
@@ -52,10 +59,20 @@ export const AdminAuditPage = () => {
         ),
       ),
   )
+  const componentNames = createMemo(
+    () =>
+      new Map([
+        ...(installed.data?.installed ?? []).map(
+          (entry) => [entry.id as string, entry.name] as const,
+        ),
+        ...(enabled.data ?? []).map((entry) => [entry.id as string, entry.name] as const),
+      ]),
+  )
   const entityOf = (event: TrailEvent) =>
     entityWords(event, {
       person: (id) => people().get(id),
       project: (id) => projectNames().get(id),
+      component: (id) => componentNames().get(id),
     })
 
   const filter = createMemo((): TrailFilter => {
@@ -63,7 +80,7 @@ export const AdminAuditPage = () => {
     return {
       limit: 50,
       ...(actor() === undefined ? {} : { actorId: actor() as UserId }),
-      ...(action().trim() === "" ? {} : { action: action().trim() }),
+      ...(action() === "" ? {} : { action: action() }),
       ...(project() === "any" ? {} : { projectId: project() as ProjectId }),
       ...(from() === "" ? {} : { from: new Date(`${from()}T00:00:00`) }),
       ...(to() === "" ? {} : { to: new Date(`${to()}T23:59:59`) }),
@@ -74,6 +91,13 @@ export const AdminAuditPage = () => {
     ...trailQuery(filter()),
     placeholderData: keepPreviousData,
   }))
+  // The actions named here and those on the page, in the table's words; an id typed as it is too.
+  const actions = createMemo(() =>
+    actionOptions(
+      actionText(),
+      (page.data?.events ?? []).map((event) => event.action),
+    ),
+  )
   const narrow = (apply: () => void) => {
     apply()
     setBefore([])
@@ -131,14 +155,19 @@ export const AdminAuditPage = () => {
             }))}
             onChange={(value) => narrow(() => setActor(value))}
           />
-          <label class="flex w-full flex-col gap-1.5 sm:w-40">
-            <span class="text-base font-medium text-fg">{t`Action`}</span>
-            <Input
-              placeholder="project.created"
-              value={action()}
-              onChange={(event) => narrow(() => setAction(event.currentTarget.value))}
-            />
-          </label>
+          <Combobox
+            label={t`Action`}
+            class="w-full sm:w-48"
+            placeholder={t`Any action`}
+            value={action() === "" ? undefined : action()}
+            options={actions()}
+            onChange={(value) => narrow(() => setAction(value ?? ""))}
+            onInputChange={(text) => {
+              setActionText(text)
+              // An emptied field is no filter; the list keeps a chosen option until told.
+              if (text === "" && action() !== "") narrow(() => setAction(""))
+            }}
+          />
           <Select
             label={t`Project`}
             class="w-full sm:w-40"
@@ -183,6 +212,7 @@ export const AdminAuditPage = () => {
             {
               id: "action",
               header: t`Action`,
+              width: "w-48",
               cell: (event) => <span title={event.action}>{actionWords(event.action)}</span>,
             },
             {
@@ -200,11 +230,14 @@ export const AdminAuditPage = () => {
               id: "entity",
               header: t`Entity`,
               phone: "labelled",
+              // The column takes what the others leave. In the table a name adds nothing to its
+              // width (`contain`): a long one stops at the edge, whole in the title, and When stays.
+              width: "min-w-24",
               cell: (event) => (
                 <span
-                  class="block truncate text-fg-subtle max-md:whitespace-normal"
+                  class="block truncate text-fg-subtle in-[td]:[contain:inline-size] max-md:whitespace-normal"
                   dir="auto"
-                  title={event.entityId ?? undefined}
+                  title={entityOf(event)}
                 >
                   {entityOf(event) ?? "—"}
                 </span>
@@ -213,7 +246,7 @@ export const AdminAuditPage = () => {
             {
               id: "at",
               header: t`When`,
-              width: "w-44",
+              width: "w-44 min-w-44",
               phone: "labelled",
               cell: (event) => <span class="whitespace-nowrap">{formatDateTime(event.at)}</span>,
             },

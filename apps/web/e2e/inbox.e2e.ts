@@ -173,6 +173,31 @@ test("an installed component's notification opens its page", async ({ page }) =>
   await expect(page).toHaveURL(/\/x\/probe\/notes\/1$/)
 })
 
+test("on a phone the quiet line of a row keeps its time whole", async ({ page, browser }) => {
+  const project = await createProject(page.request, "A project with a rather long name")
+  const someone = await anotherMember(page, browser)
+  try {
+    const inbox = someone.page
+    await inbox.setViewportSize({ width: 375, height: 812 })
+    const title = unique("Phone task")
+    const task = await createTask(page.request, project, title, {
+      assignees: [await userIdOf(someone.context.request)],
+    })
+    await inbox.goto("/inbox")
+    const name = `${project.slug}#${task.number} ${title}`
+    const item = row(inbox, name).locator("xpath=ancestor::li[1]")
+    const time = item.locator("time")
+    await expect(time).toBeVisible({ timeout: 15_000 })
+    const line = await time.locator("..").boundingBox()
+    const box = await time.boundingBox()
+    if (line === null || box === null) throw new Error("the row is not laid out")
+    expect(box.x + box.width).toBeLessThanOrEqual(line.x + line.width + 0.5)
+    expect(await time.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  } finally {
+    await someone.context.close()
+  }
+})
+
 test("the inbox has no serious accessibility violation, light, dark and on a phone", async ({
   page,
 }) => {

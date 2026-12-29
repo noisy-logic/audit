@@ -178,7 +178,7 @@ export const BoardColumn = (props: BoardColumnProps) => {
         <div
           ref={(element) => props.scrollRef?.(element)}
           tabIndex={-1}
-          class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-y-auto px-2 pt-0.5 pb-2 outline-none"
+          class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-x-hidden overflow-y-auto px-2 pt-0.5 pb-2 outline-none"
         >
           <Show
             when={props.count > 0}
@@ -427,8 +427,10 @@ export const BoardCard = (props: BoardCardProps) => {
   )
 }
 
+// `wrap-anywhere`, not `wrap-break-word`: only it lets a long word (a pasted address) shrink the
+// title's own width, so the card stays its column's width instead of growing to the word.
 const cardTitle =
-  "rounded-sm wrap-break-word outline-none after:absolute after:-inset-0.5 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-focus"
+  "min-w-0 rounded-sm wrap-anywhere outline-none after:absolute after:-inset-0.5 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-focus"
 
 /** Where a dragged card will land: a 2 px accent line with a dot at its start. */
 export const DropIndicator = (props: { class?: string }) => (

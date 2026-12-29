@@ -45,7 +45,7 @@ import { usePageTitle } from "../shell/page-title.ts"
 import { DocPane } from "./doc-pane.tsx"
 import { useDocsTopBar } from "./docs-breadcrumb.tsx"
 import { EmptyPane } from "./empty-pane.tsx"
-import { ProjectDocs } from "./project-docs.tsx"
+import { ProjectDocs, useDocProjects } from "./project-docs.tsx"
 import { Explorer } from "./explorer.tsx"
 import { QuickSwitcher } from "./quick-switcher.tsx"
 import type { DocsScope, DocsSearch } from "./scope.ts"
@@ -99,6 +99,7 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
   const go = (href: string, replace = false) => void navigate({ href, replace })
 
   const treeQuery = useQuery(() => docTreeQuery(props.scope.projectId))
+  const docProjects = useDocProjects()
   const tree = createMemo(() => (treeQuery.isSuccess ? explorerTree(treeQuery.data) : undefined))
 
   const nav = useDocsNavigation({ scope: props.scope, tabs, docId, split, go, queryClient })
@@ -441,10 +442,12 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
             fallback={
               <EmptyPane
                 writable={props.writable}
+                // On `/docs`, project folders listed beside an empty tree hold docs: none is open.
                 none={
                   treeQuery.isSuccess &&
                   treeQuery.data.docs.length === 0 &&
-                  treeQuery.data.folders.length === 0
+                  treeQuery.data.folders.length === 0 &&
+                  (slug !== null || docProjects().length === 0)
                 }
                 onCreate={() => void creation.newNote({ sameTab: true })}
               />

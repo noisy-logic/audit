@@ -97,15 +97,16 @@ export const InboxRow = (props: {
             <span class="sr-only">{`, ${t`unread`}`}</span>
           </Show>
         </a>
+        {/* On a narrow row the place gives way first, to an ellipsis, then the kind; the time never. */}
         <p class="flex min-w-0 items-baseline gap-1.5 text-sm text-fg-subtle">
-          <span class="shrink-0" aria-hidden="true">
+          <span class="min-w-0 truncate" aria-hidden="true">
             {kindLabel(latest())}
           </span>
           <span aria-hidden="true">·</span>
           <Show when={place()}>
             {(where) => (
               <>
-                <bdi class="max-w-48 shrink-0 truncate" aria-hidden="true">
+                <bdi class="max-w-48 min-w-10 shrink-100 truncate" aria-hidden="true">
                   {where()}
                 </bdi>
                 <span aria-hidden="true">·</span>
@@ -115,7 +116,7 @@ export const InboxRow = (props: {
           <Show when={actor()}>
             {(name) => (
               <>
-                <bdi class="max-w-40 shrink-0 truncate">{name()}</bdi>
+                <bdi class="max-w-40 min-w-10 shrink-10 truncate">{name()}</bdi>
                 <span aria-hidden="true">·</span>
               </>
             )}
@@ -129,7 +130,8 @@ export const InboxRow = (props: {
           </time>
           <Show when={props.group.items.length > 1}>
             <span aria-hidden="true">·</span>
-            <span class="shrink-0 tabular-nums">
+            {/* Gives way with the others, down to its number. */}
+            <span class="min-w-6 shrink-100 truncate tabular-nums">
               {plural(props.group.items.length, {
                 one: "# notification",
                 other: "# notifications",
@@ -138,7 +140,8 @@ export const InboxRow = (props: {
           </Show>
           <Show when={snippet() !== ""}>
             <span aria-hidden="true">·</span>
-            <span dir="auto" class="min-w-0 truncate">
+            {/* The first to give way. */}
+            <span dir="auto" class="min-w-0 shrink-1000 truncate">
               {snippet()}
             </span>
           </Show>

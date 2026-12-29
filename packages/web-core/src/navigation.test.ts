@@ -34,4 +34,12 @@ describe("isEntryActive", () => {
     expect(isEntryActive(chat, "/calendar", undefined)).toBe(false)
     expect(isEntryActive(chat, "/savedsearch", undefined)).toBe(false)
   })
+
+  test("Projects is current on a project's pages", () => {
+    const projects = BUILT_IN_ENTRIES.find((entry) => entry.id === "projects")!
+    for (const path of ["/projects", "/p/ops/board", "/p/ops/t/12"]) {
+      expect(isEntryActive(projects, path, undefined)).toBe(true)
+    }
+    expect(isEntryActive(projects, "/people", undefined)).toBe(false)
+  })
 })
