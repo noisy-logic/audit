@@ -512,7 +512,9 @@ export const checkSealedKey = async (owner: Session, providerId: string, mock: M
     `/api/components/assistant/admin/providers/${providerId}/test`,
   )
   if (mock.served() === served || mock.refused() > 0) {
-    throw new Error(`the sealed AI key no longer opens: ${JSON.stringify(result)}`)
+    throw new Error(
+      `the sealed AI key no longer opens (served ${mock.served() - served}, refused ${mock.refused()}): ${JSON.stringify(result)}`,
+    )
   }
 }
 

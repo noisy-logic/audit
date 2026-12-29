@@ -183,14 +183,14 @@ const checkReminders = async (
   }
 }
 
-/** Fails when the mock was asked anything since it counted `served`, or refused anything. */
-const checkNoProviderCall = (mock: MockOpenAi, served: number, when: string) => {
-  if (mock.served() !== served || mock.refused() > 0) {
-    throw new Error(
-      `a provider was asked ${mock.served() - served + mock.refused()} time(s) ${when}`,
-    )
-  }
+/** Fails when the mock was asked anything since it counted `before`, or refused anything. */
+const checkNoProviderCall = (mock: MockOpenAi, before: number, when: string) => {
+  const more = asked(mock) - before + mock.refused()
+  if (more > 0) throw new Error(`a provider was asked ${more} time(s) ${when}`)
 }
+
+/** Everything asked of the mock so far, a look without a key included. */
+const asked = (mock: MockOpenAi) => mock.served() + mock.keyless()
 
 /**
  * Migrates `url` as it is (a raw v2.1.0 restore, changed or not) with this build and starts the
@@ -509,10 +509,10 @@ try {
   await createDatabase(scenario)
   await restoreDump(join(fixtureDir, "database.dump"), databaseUrl(scenario))
   const written = await writeScenario(databaseUrl(scenario))
-  const servedBefore = mock.served()
+  const askedBefore = asked(mock)
   const digests = await upgradeAndStart(databaseUrl(scenario), releasedEnv, "upgrade-digests")
   try {
-    checkNoProviderCall(mock, servedBefore, "while the digests' workspace upgraded and started")
+    checkNoProviderCall(mock, askedBefore, "while the digests' workspace upgraded and started")
     const scenarioProblems = await checkScenario(databaseUrl(scenario), written)
     if (scenarioProblems.length > 0) {
       throw new Error(`digests and upkeep:\n  ${scenarioProblems.join("\n  ")}`)
@@ -528,7 +528,7 @@ try {
   const unusedBefore = await readAssistantData(databaseUrl(unused), "v2.1.0", assistantColumns)
   const noAi = await upgradeAndStart(databaseUrl(unused), releasedEnv, "upgrade-no-ai")
   try {
-    checkNoProviderCall(mock, servedBefore, "while a workspace without AI upgraded and started")
+    checkNoProviderCall(mock, askedBefore, "while a workspace without AI upgraded and started")
     const state = await readAssistantState(databaseUrl(unused))
     if (state.status !== "disabled" || state.keys !== 0) {
       throw new Error(`the assistant of a workspace without AI: ${JSON.stringify(state)}`)
