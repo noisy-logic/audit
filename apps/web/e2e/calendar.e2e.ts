@@ -901,6 +901,48 @@ test("Schedule an event opens over the task, filled in, and Save leaves you wher
   await expect(panel.getByText(second)).toBeVisible()
 })
 
+test("Schedule an event from a card's menu gives focus back to the card on Cancel and on Save", async ({
+  page,
+}) => {
+  const project = await createProject(page.request, "Schedule card")
+  const title = unique("Plan the review")
+  await createTask(page.request, project, title)
+  await page.goto(`/p/${project.slug}/board`)
+  const card = page.locator("[data-task-id]").filter({ hasText: title })
+  const actions = card.getByRole("button", { name: /^Actions for / })
+  const newEvent = page.getByRole("dialog", { name: "New event" })
+  const schedule = async (how: "click" | "context") => {
+    if (how === "context") await card.click({ button: "right" })
+    else await actions.click()
+    await page.getByRole("menuitem", { name: "Schedule an event", exact: true }).click()
+    await expect(newEvent.getByLabel("Title", { exact: true })).toHaveValue(title)
+  }
+  const focusOnCard = () =>
+    expect
+      .poll(() => card.evaluate((element) => element.contains(document.activeElement)))
+      .toBe(true)
+
+  // From the "…", with the pointer, and from a right click on the card.
+  await schedule("click")
+  await newEvent.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(newEvent).toHaveCount(0)
+  await focusOnCard()
+
+  await schedule("context")
+  await newEvent.getByLabel("Title", { exact: true }).fill(unique("Review sync"))
+  await newEvent.locator("button[type=submit][form=event-form]").click()
+  await expect(newEvent).toHaveCount(0)
+  await focusOnCard()
+  // Still there once the dialog and the overlay have left.
+  await page.waitForTimeout(1_500)
+  await focusOnCard()
+
+  await schedule("context")
+  await newEvent.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(newEvent).toHaveCount(0)
+  await focusOnCard()
+})
+
 test("an event links a task and a doc from the app's picker, and each lists the event back", async ({
   page,
 }) => {
