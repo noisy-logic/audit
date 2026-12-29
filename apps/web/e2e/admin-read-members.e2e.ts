@@ -85,9 +85,20 @@ test("a member's access and sign-ins open from their row; a sign-in is linked by
   const password = dialog.getByRole("listitem").filter({ hasText: "Email and password" })
   await expect(password).toContainText("Their only sign-in. To shut them out, deactivate them.")
   await expect(password.getByRole("button", { name: /^Remove/ })).toHaveCount(0)
+  // The built-in sign-in is named alone, without its internal issuer and id.
+  await expect(password).not.toContainText(/ · [0-9a-f]{8}-/)
+
+  // The form takes the focus on its first field, and an untouched one closes without asking,
+  // giving the focus back to its button.
+  const linkButton = dialog.getByRole("button", { name: "Link a sign-in", exact: true })
+  await linkButton.focus()
+  await page.keyboard.press("Enter")
+  await expect(dialog.getByLabel("Provider", { exact: true })).toBeFocused()
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(linkButton).toBeFocused()
 
   const subject = unique("subject").replaceAll(" ", "-")
-  await dialog.getByRole("button", { name: "Link a sign-in", exact: true }).click()
+  await linkButton.click()
   await dialog.getByLabel("Provider", { exact: true }).fill("oidc")
   await dialog.getByLabel("Issuer", { exact: true }).fill("https://id.example.test")
   await dialog.getByLabel("Subject", { exact: true }).fill(subject)
@@ -105,6 +116,8 @@ test("a member's access and sign-ins open from their row; a sign-in is linked by
   await confirmIfAsked()
   const link = dialog.getByRole("listitem").filter({ hasText: subject })
   await expect(link).toContainText("By an admin")
+  // The new sign-in's row holds the focus, after "Confirm it is you" too.
+  await expect(link).toBeFocused()
   await link.getByRole("button", { name: "Remove oidc", exact: true }).click()
   // Removing asks first and names what is lost.
   const ask = page.getByRole("alertdialog", { name: "Remove this sign-in?" })
