@@ -784,6 +784,18 @@
   }
 }
 
+/*
+ * A doc's saved text, drawn until its editor takes over, sets its words as ProseMirror does (spaces
+ * kept at line ends, no ligatures). With the normal wrapping each line's text box was a space
+ * narrower, so the editor's first paragraph counted as larger text and became the page's LCP again,
+ * seconds after the same words were painted.
+ */
+[data-doc-saved] .rich-text {
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+}
+
 /* The text a component's offer is about stays marked while the offer is open (`text-offer.tsx`). */
 .text-offer-range {
   background-color: var(--color-tint);
