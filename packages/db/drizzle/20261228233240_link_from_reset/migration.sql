@@ -1,0 +1,2 @@
+-- A password reset gives back an account the built-in sign-in that was removed from it.
+ALTER TABLE "identity_links" DROP CONSTRAINT "identity_links_source_check", ADD CONSTRAINT "identity_links_source_check" CHECK ("linked_by" in ('setup', 'invite', 'migration', 'verified_email', 'admin', 'switch', 'cli', 'reset'));

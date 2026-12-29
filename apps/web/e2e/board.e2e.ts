@@ -1402,9 +1402,10 @@ test("at 200 and 400 % zoom the page scrolls, the header scrolls away and a colu
     await page.goto(`/p/${board.slug}/board`)
     const column = page.getByRole("region", { name: [...board.columns.keys()][0], exact: true })
     await expect(column.locator("[data-card-title]").first()).toBeVisible()
-    await page.locator("main").evaluate((main) => main.scrollTo(0, main.scrollHeight))
+    // A short window scrolls the whole page, bars and all (#page), not the main area alone.
+    await page.locator("#page").evaluate((scroller) => scroller.scrollTo(0, scroller.scrollHeight))
     const layout = await page.evaluate(() => {
-      const main = document.querySelector("main")!
+      const main = document.getElementById("page")!
       const view = main.getBoundingClientRect()
       const heading = document.querySelector("main h1")!.getBoundingClientRect()
       const first = document.querySelector("[data-column-id]")!.getBoundingClientRect()
@@ -1424,7 +1425,7 @@ test("at 200 and 400 % zoom the page scrolls, the header scrolls away and a colu
     await card.locator("[data-card-title]").focus()
     const shown = await card.evaluate((row) => {
       const box = row.firstElementChild!.getBoundingClientRect()
-      const view = document.querySelector("main")!.getBoundingClientRect()
+      const view = document.getElementById("page")!.getBoundingClientRect()
       const inside = (x: number, y: number) => row.contains(document.elementFromPoint(x, y))
       return {
         height: box.height,

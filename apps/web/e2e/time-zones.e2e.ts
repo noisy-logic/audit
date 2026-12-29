@@ -65,8 +65,10 @@ test("a device in Bahia shows the Tokyo profile's day and times, and says so onc
     // Tokyo's Monday, not Bahia's Sunday.
     await expect(bahia.page.getByText("Monday, December 28")).toBeVisible()
     const notice = bahia.page.getByRole("region", { name: "Time zone" })
-    await expect(notice).toContainText("Times are shown in Tokyo")
-    await expect(notice).toContainText("This device is in Bahia")
+    // One line, ending in its answers.
+    await expect(notice.getByText("Times in Tokyo. Use Bahia?")).toBeVisible()
+    const box = await notice.boundingBox()
+    expect(box?.height).toBeLessThan(48)
 
     // A message's time is Tokyo's.
     await bahia.page.goto(`/c/${channel.id}`)
@@ -74,7 +76,7 @@ test("a device in Bahia shows the Tokyo profile's day and times, and says so onc
     await expect(row).toContainText(clock(new Date(message.createdAt), "Asia/Tokyo"))
 
     // Kept once, not asked again on this device.
-    await notice.getByRole("button", { name: "Keep Tokyo" }).click()
+    await notice.getByRole("button", { name: "No, keep Tokyo" }).click()
     await expect(notice).toHaveCount(0)
     await bahia.page.reload()
     await expect(bahia.page.getByRole("region", { name: /^Messages in / })).toBeVisible()
@@ -100,7 +102,7 @@ test("switching to the device's zone moves every time with it", async ({ page, b
     await bahia.page.goto("/")
     await bahia.page
       .getByRole("region", { name: "Time zone" })
-      .getByRole("button", { name: "Use Bahia" })
+      .getByRole("button", { name: "Yes, use Bahia" })
       .click()
     await expect(bahia.page.getByText("Sunday, December 27")).toBeVisible()
     expect((await api<Me>(page.request, "GET", "/api/me")).timezone).toBe("America/Bahia")

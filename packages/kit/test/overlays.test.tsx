@@ -146,23 +146,34 @@ describe("Toast", () => {
 
   test("stays while hovered for as long as it was given, and expires only when it goes", async () => {
     let expired = 0
-    let undone = 0
+    const { screen, user } = render(() => <Toaster />)
+    toast({ title: "Saved engineering#409", duration: 150, onExpire: () => expired++ })
+    await settle()
+    await user.hover(screen.getByText("Saved engineering#409"))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.getByText("Saved engineering#409")).toBeTruthy()
+    expect(expired).toBe(0)
+    await user.unhover(screen.getByText("Saved engineering#409"))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.queryByText("Saved engineering#409")).toBeNull()
+    expect(expired).toBe(1)
+  })
+
+  test("one with an action outlasts a shorter time, and F8 reaches it", async () => {
     const { screen, user } = render(() => <Toaster />)
     toast({
       title: "Deleted engineering#409",
       duration: 150,
-      action: { label: "Undo", onClick: () => undone++ },
-      onExpire: () => expired++,
+      action: { label: "Undo", onClick: () => {} },
     })
     await settle()
-    await user.hover(screen.getByText("Deleted engineering#409"))
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy()
-    expect(expired).toBe(0)
-    await user.unhover(screen.getByText("Deleted engineering#409"))
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    expect(screen.queryByText("Deleted engineering#409")).toBeNull()
-    expect([expired, undone]).toEqual([1, 0])
+    const region = screen.getByRole("region", { name: "Notifications (F8)" })
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true }))
+    expect(region.contains(document.activeElement)).toBe(true)
+    await user.click(screen.getByRole("button", { name: "Undo" }))
+    await settle()
   })
 
   test("an action used is not an expiry", async () => {

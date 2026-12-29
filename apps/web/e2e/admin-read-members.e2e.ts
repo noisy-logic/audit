@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test"
-import { anotherMember, api, OWNER, paragraph, unique } from "./helpers.ts"
+import {
+  anotherMember,
+  api,
+  BASE_URL,
+  newMember,
+  OWNER,
+  paragraph,
+  signIn,
+  unique,
+} from "./helpers.ts"
 
 test("an owner opens a member's private channel from the members list, never their DMs", async ({
   page,
@@ -68,6 +77,14 @@ test("a member's access and sign-ins open from their row; a sign-in is linked by
   const dialog = page.getByRole("dialog", { name: `Access and sign-in of ${someone.name}` })
   await expect(dialog.getByRole("list", { name: "Permissions" })).toBeVisible()
   await expect(dialog.getByText("No component acts for them.")).toBeVisible()
+  // Opening starts on the title, never on a button that changes something at once.
+  await expect(
+    dialog.getByRole("heading", { name: `Access and sign-in of ${someone.name}` }),
+  ).toBeFocused()
+  // The only sign-in cannot be removed: the row says how to shut them out instead.
+  const password = dialog.getByRole("listitem").filter({ hasText: "Email and password" })
+  await expect(password).toContainText("Their only sign-in. To shut them out, deactivate them.")
+  await expect(password.getByRole("button", { name: /^Remove/ })).toHaveCount(0)
 
   const subject = unique("subject").replaceAll(" ", "-")
   await dialog.getByRole("button", { name: "Link a sign-in", exact: true }).click()
@@ -88,7 +105,95 @@ test("a member's access and sign-ins open from their row; a sign-in is linked by
   await confirmIfAsked()
   const link = dialog.getByRole("listitem").filter({ hasText: subject })
   await expect(link).toContainText("By an admin")
-  await link.getByRole("button", { name: "Remove", exact: true }).click()
+  await link.getByRole("button", { name: "Remove oidc", exact: true }).click()
+  // Removing asks first and names what is lost.
+  const ask = page.getByRole("alertdialog", { name: "Remove this sign-in?" })
+  await expect(ask).toContainText(`${someone.name} can no longer sign in through oidc`)
+  await ask.getByRole("button", { name: "Remove sign-in", exact: true }).click()
   await confirmIfAsked()
   await expect(link).toHaveCount(0)
+  // Its row is gone and the one left has nothing to press: focus goes to the section's heading.
+  await expect(dialog.getByRole("heading", { name: "Sign-ins", exact: true })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+  await expect(
+    page.getByRole("button", { name: `More actions: ${someone.name}`, exact: true }),
+  ).toBeFocused()
+})
+
+test("a sign-in removed down to the last asks first; a reset link brings the password back", async ({
+  page,
+  browser,
+}) => {
+  const person = await newMember(page, browser, "Reset target")
+  await person.context.close()
+  const members = await api<ReadonlyArray<{ email: string; displayName: string }>>(
+    page.request,
+    "GET",
+    "/api/members",
+  )
+  const email = members.find((member) => member.displayName === person.name)?.email ?? ""
+  expect(email).not.toBe("")
+
+  await page.goto("/admin/members")
+  const more = page.getByRole("button", { name: `More actions: ${person.name}`, exact: true })
+  await more.click()
+  await page.getByRole("menuitem", { name: "Access and sign-in", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: `Access and sign-in of ${person.name}` })
+  const reauth = page.getByRole("dialog", { name: "Confirm it is you" })
+  const confirmIfAsked = () =>
+    reauth
+      .waitFor({ timeout: 3000 })
+      .then(async () => {
+        await reauth.getByRole("textbox", { name: "Password", exact: true }).fill(OWNER.password)
+        await reauth.getByRole("button", { name: "Confirm", exact: true }).click()
+      })
+      .catch(() => undefined)
+
+  // A second sign-in, then the password one goes: asked first, and what is lost is named.
+  const subject = unique("subject").replaceAll(" ", "-")
+  await dialog.getByRole("button", { name: "Link a sign-in", exact: true }).click()
+  await dialog.getByLabel("Provider", { exact: true }).fill("oidc")
+  await dialog.getByLabel("Issuer", { exact: true }).fill("https://id.example.test")
+  await dialog.getByLabel("Subject", { exact: true }).fill(subject)
+  await dialog.getByRole("button", { name: "Link", exact: true }).click()
+  await confirmIfAsked()
+  const oidc = dialog.getByRole("listitem").filter({ hasText: subject })
+  await expect(oidc).toBeVisible()
+  const password = dialog.getByRole("listitem").filter({ hasText: "Email and password" })
+  await password.getByRole("button", { name: "Remove Email and password", exact: true }).click()
+  const ask = page.getByRole("alertdialog", { name: "Remove this sign-in?" })
+  await expect(ask).toContainText(
+    `${person.name} can no longer sign in with their email and password.`,
+  )
+  await ask.getByRole("button", { name: "Remove sign-in", exact: true }).click()
+  await confirmIfAsked()
+  await expect(password).toHaveCount(0)
+  // The one left is the last: it has no Remove.
+  await expect(oidc).toContainText("Their only sign-in. To shut them out, deactivate them.")
+  await expect(oidc.getByRole("button", { name: /^Remove/ })).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+
+  // A reset link works for the account all the same: the new password signs in.
+  await more.click()
+  await page.getByRole("menuitem", { name: "Create password reset link", exact: true }).click()
+  await confirmIfAsked()
+  const share = page.getByRole("dialog", { name: "Share this link" })
+  const url = await share.getByRole("textbox", { name: "Link", exact: true }).inputValue()
+  await share.getByRole("button", { name: "Done", exact: true }).click()
+  const context = await browser.newContext({
+    baseURL: BASE_URL,
+    storageState: { cookies: [], origins: [] },
+  })
+  try {
+    const guest = await context.newPage()
+    await guest.goto(url)
+    await guest.getByLabel("New password", { exact: true }).fill("a brand new password 456")
+    await guest.getByRole("button", { name: "Change password", exact: true }).click()
+    await expect(guest.getByRole("heading", { name: "Password changed" })).toBeVisible()
+    await signIn(guest, email, "a brand new password 456")
+  } finally {
+    await context.close()
+  }
 })

@@ -49,7 +49,6 @@ export const AdminTeamsPage = () => {
             {t`New team`}
           </Button>
         }
-        wide
       >
         <SettingsSection
           title={t`Workspace teams`}

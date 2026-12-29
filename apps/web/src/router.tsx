@@ -21,7 +21,7 @@ export const router = createRouter({
   defaultErrorComponent: RouteError,
   defaultNotFoundComponent: NotFoundPage,
   scrollRestoration: true,
-  scrollToTopSelectors: ["#main"],
+  scrollToTopSelectors: ["#main", "#page"],
 })
 
 // Every page, once drawn, stays while parts of it load.

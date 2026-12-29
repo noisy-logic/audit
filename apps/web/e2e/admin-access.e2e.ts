@@ -122,3 +122,57 @@ test("the sidebar lists the pages of the settings and the admin console, and lea
     )
   }
 })
+
+test("branding's accent and default theme apply at once, without a Save or a reload", async ({
+  page,
+}) => {
+  const before = await api<{ workspace: { accentColor: string; defaultTheme: string } }>(
+    page.request,
+    "GET",
+    "/api/me",
+  )
+  const accent = () =>
+    page.evaluate(() =>
+      document.documentElement.style.getPropertyValue("--workspace-accent").trim(),
+    )
+  await page.goto("/admin/branding")
+  await expect(page.getByRole("heading", { name: "Branding", level: 1 })).toBeVisible()
+  const colour = page.getByLabel("Accent colour", { exact: true })
+  const themes = page.getByRole("radiogroup", { name: "Default theme" })
+  try {
+    await colour.fill("#0f766e")
+    await expect(page.getByText("Accent colour saved", { exact: true })).toBeVisible()
+    await expect.poll(accent).toBe("#0f766e")
+    const other = before.workspace.defaultTheme === "dark" ? "Light" : "Dark"
+    await themes.getByText(other, { exact: true }).click()
+    await expect(page.getByText("Default theme saved", { exact: true })).toBeVisible()
+    await expect(page.locator("html")).toHaveClass(
+      other === "Dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
+    )
+    const after = await api<{ workspace: { accentColor: string; defaultTheme: string } }>(
+      page.request,
+      "GET",
+      "/api/me",
+    )
+    expect(after.workspace).toMatchObject({
+      accentColor: "#0f766e",
+      defaultTheme: other.toLowerCase(),
+    })
+  } finally {
+    // Back as it was: other tests share the workspace.
+    const label = { light: "Light", dark: "Dark", system: "System" }[
+      before.workspace.defaultTheme as "light" | "dark" | "system"
+    ]
+    await themes.getByText(label, { exact: true }).click()
+    await expect(themes.getByRole("radio", { name: label, exact: true })).toBeChecked()
+    await expect
+      .poll(
+        async () =>
+          (await api<{ workspace: { defaultTheme: string } }>(page.request, "GET", "/api/me"))
+            .workspace.defaultTheme,
+      )
+      .toBe(before.workspace.defaultTheme)
+    await colour.fill(before.workspace.accentColor)
+    await expect.poll(accent).toBe(before.workspace.accentColor)
+  }
+})

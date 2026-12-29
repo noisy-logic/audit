@@ -375,6 +375,7 @@ export const IdentityLinkSource = Schema.Literals([
   "admin",
   "switch",
   "cli",
+  "reset",
 ])
 
 export const IdentityLinkConfirmer = Schema.Literals(["person", "owner"])

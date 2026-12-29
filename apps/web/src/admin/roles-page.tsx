@@ -71,7 +71,6 @@ export const AdminRolesPage = () => {
             {t`New role`}
           </Button>
         }
-        wide
       >
         <SettingsSection
           title={t`Roles and permissions`}

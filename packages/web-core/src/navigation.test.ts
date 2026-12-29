@@ -1,7 +1,8 @@
 import "../test/dom.ts"
 import { describe, expect, test } from "bun:test"
 // Loaded after dom.ts registers the Lingui macro mock.
-const { navIconName, sidebarViewFor } = await import("./navigation.ts")
+const { BUILT_IN_ENTRIES, isEntryActive, navIconName, sidebarViewFor } =
+  await import("./navigation.ts")
 
 describe("navigation registry", () => {
   test("unknown icons fall back", () => {
@@ -21,5 +22,16 @@ describe("sidebarViewFor", () => {
     expect(sidebarViewFor("/admin/members")).toBe("admin")
     expect(sidebarViewFor("/administrators")).toBe("workspace")
     expect(sidebarViewFor("/settings/profile")).toBe("settings")
+  })
+})
+
+describe("isEntryActive", () => {
+  test("Chat is current in its conversations, threads and saved messages", () => {
+    const chat = BUILT_IN_ENTRIES.find((entry) => entry.id === "chat")!
+    for (const path of ["/chat", "/c/general", "/c/general/t/1", "/threads", "/saved"]) {
+      expect(isEntryActive(chat, path, undefined)).toBe(true)
+    }
+    expect(isEntryActive(chat, "/calendar", undefined)).toBe(false)
+    expect(isEntryActive(chat, "/savedsearch", undefined)).toBe(false)
   })
 })

@@ -47,13 +47,13 @@ export const AdminAccessPage = () => {
       <SettingsScreen
         title={t`Access review`}
         description={t`Who can reach what, and through which grant.`}
-        wide
       >
         <SettingsSection title={t`By person`} description={t`Everything one person can reach.`}>
           <SettingsRow label={t`Person`}>
             <Combobox
               label={t`Person`}
               hideLabel
+              placeholder={t`Choose a person`}
               class="sm:w-72"
               value={person()}
               options={(members.data ?? []).map((member) => ({
@@ -118,6 +118,7 @@ export const AdminAccessPage = () => {
             <Combobox
               label={t`Project`}
               hideLabel
+              placeholder={t`Choose a project`}
               class="sm:w-72"
               value={project()}
               options={(projects.data ?? [])

@@ -42,7 +42,8 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
       aria-valuemin={props.min}
       aria-valuemax={props.max}
       class={cx(
-        "group relative z-10 flex w-2 shrink-0 cursor-col-resize touch-none items-center justify-center rounded-full outline-none focus-visible:bg-focus/20 pointer-coarse:w-6",
+        // Focused, the whole handle is outlined in the focus colour (2 px, 3:1 on any surface).
+        "group relative z-10 flex w-2 shrink-0 cursor-col-resize touch-none items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus pointer-coarse:w-6",
         "-mx-1 pointer-coarse:-mx-3",
         props.class,
       )}

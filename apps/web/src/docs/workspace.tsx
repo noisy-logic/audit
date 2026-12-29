@@ -382,7 +382,7 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
       </aside>
       <Show when={filesInline()}>
         <ResizeHandle
-          size={left?.offsetWidth ?? 240}
+          size={filesWidth()}
           min={208}
           max={480}
           edge="end"
@@ -502,7 +502,7 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
       </div>
       <Show when={sideInline()}>
         <ResizeHandle
-          size={right?.offsetWidth ?? 280}
+          size={paneWidth(width(), layout().rightSize, SIDE)}
           min={224}
           max={520}
           edge="start"

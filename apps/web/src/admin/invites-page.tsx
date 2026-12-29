@@ -75,7 +75,6 @@ export const AdminInvitesPage = () => {
       <SettingsScreen
         title={t`Invites`}
         description={t`Bring people in by email. Each invite is a link that works once.`}
-        wide
       >
         <form onSubmit={create}>
           <SettingsSection
@@ -122,6 +121,7 @@ export const AdminInvitesPage = () => {
               <MultiSelect
                 label={t`Teams`}
                 hideLabel
+                placeholder={t`Any team`}
                 class="sm:w-72"
                 value={teamIds()}
                 options={(teams.data ?? []).map((team) => ({ value: team.id, label: team.name }))}
@@ -146,7 +146,7 @@ export const AdminInvitesPage = () => {
             <Show when={created()}>
               {(url) => (
                 <div class="px-4 py-3">
-                  <LinkField url={url()} label={t`Invite link`} />
+                  <LinkField url={url()} label={t`Invite link`} focus />
                 </div>
               )}
             </Show>

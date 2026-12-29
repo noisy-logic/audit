@@ -8,7 +8,7 @@ import type { IdentityLink } from "@audit/domain/auth/schema"
 import type { UserId } from "@audit/domain/ids"
 import { Badge } from "@audit/kit/badge"
 import { Button } from "@audit/kit/button"
-import { Dialog } from "@audit/kit/dialog"
+import { ConfirmDialog, Dialog } from "@audit/kit/dialog"
 import { Input } from "@audit/kit/field"
 import { SkeletonText } from "@audit/kit/skeleton"
 import { holds, permissionsQuery } from "@audit/web-core/admin"
@@ -22,6 +22,7 @@ import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import { createSignal, createUniqueId, For, Show, type JSX } from "solid-js"
 import { applyChange } from "../settings/frame.tsx"
+import { signInName } from "../settings/sign-in-name.ts"
 
 const keys = {
   effective: (userId: string) => ["admin", "member", userId, "permissions"] as const,
@@ -55,6 +56,8 @@ const linkedBy = (link: IdentityLink) => {
       return t`During an upgrade`
     case "cli":
       return t`On the server`
+    case "reset":
+      return t`With a password reset`
   }
 }
 
@@ -109,6 +112,25 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
   }))
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.links(userId()) })
   const [adding, setAdding] = createSignal(false)
+  const [removing, setRemoving] = createSignal<IdentityLink>()
+  // The server refuses to remove an account's last sign-in that works: deactivating shuts out.
+  const removable = (entry: IdentityLink) =>
+    (links.data ?? []).some((other) => other.id !== entry.id && other.confirmedAt !== null)
+  const remove = (entry: IdentityLink) =>
+    applyChange(
+      () =>
+        proved((headers) =>
+          callApi(
+            (api) =>
+              api.identityLinks.unlink({
+                params: { userId: userId(), linkId: entry.id as never },
+              }),
+            undefined,
+            headers,
+          ),
+        ).then(refresh),
+      t`Sign-in removed`,
+    )
   const [provider, setProvider] = createSignal("")
   const [issuer, setIssuer] = createSignal("")
   const [subject, setSubject] = createSignal("")
@@ -156,7 +178,7 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
                   <li class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
                     <span class="flex min-w-0 flex-col">
                       <span class="flex items-center gap-2">
-                        <span class="font-medium text-fg-strong">{entry.provider}</span>
+                        <span class="font-medium text-fg-strong">{signInName(entry.provider)}</span>
                         <Show when={entry.confirmedAt === null}>
                           <Badge tone="warning">{t`Not confirmed`}</Badge>
                         </Show>
@@ -192,29 +214,24 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
                           {t`Confirm`}
                         </Button>
                       </Show>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        class="text-danger"
-                        onClick={() =>
-                          void applyChange(
-                            () =>
-                              proved((headers) =>
-                                callApi(
-                                  (api) =>
-                                    api.identityLinks.unlink({
-                                      params: { userId: userId(), linkId: entry.id as never },
-                                    }),
-                                  undefined,
-                                  headers,
-                                ),
-                              ).then(refresh),
-                            t`Sign-in removed`,
-                          )
+                      <Show
+                        when={removable(entry)}
+                        fallback={
+                          <span class="text-fg-subtle">
+                            {t`Their only sign-in. To shut them out, deactivate them.`}
+                          </span>
                         }
                       >
-                        {t`Remove`}
-                      </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          class="text-danger"
+                          aria-label={t`Remove ${signInName(entry.provider)}`}
+                          onClick={() => setRemoving(entry)}
+                        >
+                          {t`Remove`}
+                        </Button>
+                      </Show>
                     </span>
                   </li>
                 )}
@@ -223,6 +240,26 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
           </Show>
         )}
       </Show>
+      <ConfirmDialog
+        open={removing() !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(undefined)
+        }}
+        title={t`Remove this sign-in?`}
+        description={(() => {
+          const name = props.member.displayName
+          const provider = removing()?.provider ?? ""
+          return provider === "builtin"
+            ? t`${name} can no longer sign in with their email and password. Their password, passkeys and second factor are deleted, and their sessions end.`
+            : t`${name} can no longer sign in through ${provider}, and their sessions end.`
+        })()}
+        confirmLabel={t`Remove sign-in`}
+        danger
+        onConfirm={async () => {
+          const entry = removing()
+          if (entry !== undefined) await remove(entry)
+        }}
+      />
       <Show
         when={adding()}
         fallback={
@@ -348,18 +385,19 @@ const OnBehalf = (props: { userId: UserId }) => {
   )
 }
 
-const MemberAccess = (props: { member: Member; onClose: () => void }) => {
+const MemberAccess = (props: { member: Member; open: boolean; onClose: () => void }) => {
   const session = useQuery(() => ({ ...sessionQuery, enabled: false }))
   const me = () => session.data ?? undefined
   const userId = () => props.member.userId as UserId
   return (
     <Dialog
-      open
+      open={props.open}
       onOpenChange={(open) => {
         if (!open) props.onClose()
       }}
       title={t`Access and sign-in of ${props.member.displayName}`}
       size="lg"
+      startOnTitle
     >
       <div class="flex flex-col gap-6">
         <Show when={holds(me(), "roles.manage")}>

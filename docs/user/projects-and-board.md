@@ -84,8 +84,9 @@ then use the arrow keys. Screen readers announce each step.
 - Save a filter as a **saved view** (name up to 80 characters), rename it or delete it later. The
   board and the list share their saved views.
 - Select several tasks (`Ctrl/⌘`+click, `Shift`+click for a run, or `X` on a focused task) to move
-  them, assign them, add a label to them, or delete them; a deletion can be undone for a few
-  seconds.
+  them, assign them, add a label to them, or delete them; a deletion can be undone for ten seconds
+  (`F8` reaches the notice and its **Undo** from the keyboard; the time stops while it is pointed at
+  or focused).
 - A card's menu (`Shift`+`F10`) has **Labels** to put a label on the card or take it off; `L` on a
   focused card opens its labels at once. **Delete** is always last in the menu.
 - After a task is deleted, from its menu or the bulk bar, the keyboard focus moves to the task now

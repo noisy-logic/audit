@@ -16,13 +16,12 @@
 }
 
 /*
- * A short window (200 to 400 % zoom, a phone on its side): the page scrolls, not the board alone,
- * so its header and column strip scroll away; the board is as tall as the main area shows.
+ * A short window (200 to 400 % zoom, a phone on its side): the page scrolls, bars and all, not the
+ * board or a conversation alone, so their headers scroll away; they are as tall as the window.
  */
 @media (max-height: 32rem) {
-  #main {
-    container: main / size;
-    --board-short: 100cqh;
+  :root {
+    --board-short: 100dvh;
   }
 }
 

@@ -23,7 +23,6 @@ export const AdminProjectsPage = () => {
       <SettingsScreen
         title={t`Projects`}
         description={t`All projects of the workspace. Restricted ones you are not in show only that they exist.`}
-        wide
       >
         <SettingsSection
           title={t`All projects`}

@@ -36,6 +36,20 @@ test("a notification arrives live, opens beside the list, and is read", async ({
     const name = `${project.slug}#${task.number} ${title}`
     await expect(row(inbox, name)).toBeVisible({ timeout: 15_000 })
     await expect(row(inbox, name)).toContainText("unread")
+    // The title is shown first; the project and the number are in the quiet line under it.
+    const item = row(inbox, name).locator("xpath=ancestor::li[1]")
+    await expect(item).toContainText(`${project.name} #${task.number}`)
+    // A real link: Ctrl+click opens it in a tab of its own and leaves the row unread.
+    await expect(row(inbox, name)).toHaveAttribute(
+      "href",
+      new RegExp(`^/p/${project.slug}/t/${task.number}`),
+    )
+    const [tab] = await Promise.all([
+      someone.context.waitForEvent("page"),
+      row(inbox, name).click({ modifiers: ["ControlOrMeta"] }),
+    ])
+    await tab.close()
+    await expect(row(inbox, name)).toContainText("unread")
 
     // Opened, it shows beside the list and is read.
     await row(inbox, name).click()

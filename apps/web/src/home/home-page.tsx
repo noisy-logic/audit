@@ -173,7 +173,7 @@ export const HomePage = (props: { me: () => Me }) => {
             </Section>
 
             <Section
-              title={t`Waiting for you`}
+              title={t`Mentions and replies`}
               count={waiting().length > 0 ? waiting().length : undefined}
               countLabel={plural(waiting().length, {
                 one: "# unread item",
@@ -186,7 +186,7 @@ export const HomePage = (props: { me: () => Me }) => {
                   when={waiting().length > 0}
                   fallback={<Quiet>{t`No mentions or replies waiting`}</Quiet>}
                 >
-                  <ul aria-label={t`Waiting for you`}>
+                  <ul aria-label={t`Mentions and replies`}>
                     <For each={waiting().slice(0, ROWS)}>
                       {(group) => (
                         <WaitingRow

@@ -1,5 +1,6 @@
 import { Dialog } from "@audit/kit/dialog"
 import { kbd } from "@audit/kit/recipes.ts"
+import { TOAST_KEY } from "@audit/kit/toast"
 import { modKey } from "@audit/web-core/platform"
 import { setShortcutsHelpOpen } from "@audit/web-core/shortcuts/help-store"
 import { t } from "@lingui/core/macro"
@@ -27,6 +28,7 @@ export const ShortcutsHelp = (props: { places: Accessor<ReadonlyArray<ShortcutLi
         { keys: ["/"], label: t`Search` },
         { keys: [mod, "\\"], label: t`Collapse or expand the sidebar` },
         { keys: ["?"], label: t`Show this list` },
+        { keys: [TOAST_KEY], label: t`Go to the notifications (Undo)` },
       ],
     },
     { title: t`Go to`, lines: props.places() },

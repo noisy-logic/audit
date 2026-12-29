@@ -1133,7 +1133,9 @@ test("the Chat entry's count follows messages and read marks live, outside chat"
     const before = await unread()
     await page.goto("/my-tasks")
     await following
-    const chat = page.getByRole("navigation").getByRole("link", { name: /^Chat/ })
+    const chat = page
+      .getByRole("navigation")
+      .getByRole("link", { name: /^Chat( ?, [0-9+]+ unread)?$/ })
     let last: Message | undefined
     for (const text of ["First unread", "Second unread"])
       last = await api<Message>(

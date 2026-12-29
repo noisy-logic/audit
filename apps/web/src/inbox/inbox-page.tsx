@@ -15,7 +15,7 @@ import {
   setNotificationsRead,
 } from "@audit/web-core/inbox-actions"
 import type { InboxView } from "@audit/web-core/inbox-views"
-import { membersQuery, notificationsQuery } from "@audit/web-core/queries"
+import { membersQuery, notificationsQuery, projectsQuery } from "@audit/web-core/queries"
 import { toast } from "@audit/web-core/toast"
 import { plural, t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -51,6 +51,7 @@ export const InboxPage = (props: {
   const inbox = useQuery(() => notificationsQuery(archived()))
   const open = useQuery(() => ({ ...notificationsQuery(false), enabled: archived() }))
   const members = useQuery(() => membersQuery)
+  const projects = useQuery(() => projectsQuery)
   const wide = createMedia(WIDE)
   const phone = createMedia("(max-width: 39.99rem)")
 
@@ -59,6 +60,9 @@ export const InboxPage = (props: {
 
   const names = createMemo(
     () => new Map((members.data ?? []).map((member) => [member.userId, member.displayName])),
+  )
+  const projectNames = createMemo(
+    () => new Map((projects.data ?? []).map((project) => [project.id as string, project.name])),
   )
   const groups = createMemo(() =>
     groupByItem((inbox.data ?? []).filter((notification) => inView(notification, view()))),
@@ -292,6 +296,7 @@ export const InboxPage = (props: {
                             active={(key) => activeKey() === key || props.search().item === key}
                             tabbable={activeIndex() === index}
                             actor={(id) => names().get(id)}
+                            project={(id) => projectNames().get(id) ?? undefined}
                             href={hrefOf}
                             onFocus={setActiveKey}
                             onOpen={openItem}
@@ -329,6 +334,7 @@ const RowBody = (props: {
   active: (key: string) => boolean
   tabbable: boolean
   actor: (userId: NonNullable<Notification["actorId"]>) => string | undefined
+  project: (projectId: string) => string | undefined
   href: (group: InboxGroup) => string | undefined
   onFocus: (key: string) => void
   onOpen: (group: InboxGroup) => void
@@ -352,6 +358,7 @@ const RowBody = (props: {
           active={props.active(current().key)}
           tabbable={props.tabbable}
           actor={props.actor}
+          project={props.project}
           href={props.href(current().group)}
           onFocus={() => props.onFocus(current().key)}
           onOpen={() => props.onOpen(current().group)}

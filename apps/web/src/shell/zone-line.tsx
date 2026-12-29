@@ -33,21 +33,36 @@ const ZoneLine = (props: { readonly zone: string }) => {
   }
   return (
     <Show when={!answered()}>
+      {/* One line at every width, ending in its answers: on a phone or at 400 % zoom it leaves
+          the page its room. The whole story (both clocks) is the line's tooltip. */}
       <section
         aria-label={t`Time zone`}
-        class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline px-4 py-1.5 text-sm text-fg-subtle"
+        class="flex items-center gap-2 border-b border-hairline py-1 ps-4 pe-3 text-sm text-fg-subtle md:ps-8 lg:ps-10"
       >
-        <p class="min-w-0 flex-1">
-          {t`Times are shown in ${zoneName(props.zone)} (${formatTime(now, props.zone)}), your profile's time zone. This device is in ${zoneName(device)} (${formatTime(now, device)}).`}
+        <p
+          class="min-w-0 truncate"
+          title={t`Times are shown in ${zoneName(props.zone)} (${formatTime(now, props.zone)}), your profile's time zone. This device is in ${zoneName(device)} (${formatTime(now, device)}).`}
+        >
+          {t`Times in ${zoneName(props.zone)}. Use ${zoneName(device)}?`}
         </p>
-        <div class="flex gap-2">
-          <Button size="sm" variant="ghost" onClick={keep} disabled={busy()}>
-            {t`Keep ${zoneName(props.zone)}`}
-          </Button>
-          <Button size="sm" loading={busy()} onClick={() => void switchZone()}>
-            {t`Use ${zoneName(device)}`}
-          </Button>
-        </div>
+        {/* Named in full, starting with the word shown, so speaking "Yes" still presses it. */}
+        <Button
+          size="sm"
+          loading={busy()}
+          aria-label={t`Yes, use ${zoneName(device)}`}
+          onClick={() => void switchZone()}
+        >
+          {t`Yes`}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={t`No, keep ${zoneName(props.zone)}`}
+          onClick={keep}
+          disabled={busy()}
+        >
+          {t`No`}
+        </Button>
       </section>
     </Show>
   )

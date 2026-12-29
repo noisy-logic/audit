@@ -42,7 +42,7 @@ import {
   type JSX,
 } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
-import { EntryBadge } from "./entry-badge.tsx"
+import { badgeLabel, badgeText, EntryBadge } from "./entry-badge.tsx"
 import { navIcon } from "./nav.ts"
 import { WorkspaceMark } from "./workspace-mark.tsx"
 
@@ -107,7 +107,8 @@ const EntryGroups = (props: {
                             icon={navIcon(entry.icon)}
                             href={entryPath(entry, props.projectSlug)}
                             current={isEntryActive(entry, props.pathname, props.projectSlug)}
-                            badge={count() > 0 ? count() : undefined}
+                            badge={count() > 0 ? badgeText(count()) : undefined}
+                            badgeLabel={badgeLabel(entry, count())}
                           />
                         }
                       >

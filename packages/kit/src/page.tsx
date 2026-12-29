@@ -131,7 +131,9 @@ export const PageHeader = (props: PageHeaderProps) => {
             class={cx(
               compact() ? page.compactTitle : page.title,
               "min-w-0 break-words outline-none",
-              compact() && "truncate",
+              // As wide as its text, never wider than its track: a shorter title then measures
+              // less after a longer one (switching from a long project name to "QA").
+              compact() && "max-w-full justify-self-start truncate",
             )}
             tabIndex={-1}
             data-route-focus=""
@@ -220,6 +222,38 @@ export type BreadcrumbsProps = {
   label?: string
 }
 
+/**
+ * One step of the trail: a link, or the page open now, marked `aria-current="page"` rather than
+ * drawn as a link that does nothing.
+ */
+const Crumb = (props: {
+  current: boolean
+  href: string | undefined
+  class: string
+  title?: string
+  children: JSX.Element
+}) => (
+  <Show
+    when={!props.current && props.href}
+    fallback={
+      <span
+        aria-current={props.current ? "page" : undefined}
+        data-current={props.current ? "" : undefined}
+        class={props.class}
+        title={props.title}
+      >
+        {props.children}
+      </span>
+    }
+  >
+    {(href) => (
+      <a href={href()} class={props.class} title={props.title}>
+        {props.children}
+      </a>
+    )}
+  </Show>
+)
+
 /** "Type / Object ⌃⌄ ☆" for the top bar. */
 export const Breadcrumbs = (props: BreadcrumbsProps) => {
   const strings = useStrings()
@@ -231,7 +265,7 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
     >
       <ol class="flex min-w-0 items-center gap-1.5 text-base">
         <li class="flex shrink-0 items-center">
-          <Base.Link
+          <Crumb
             href={props.type.href}
             current={props.object === undefined}
             class="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-fg-subtle hover:text-fg data-current:text-fg-strong data-current:font-medium pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center"
@@ -241,23 +275,21 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
             <span class={props.object && props.type.icon ? "max-sm:sr-only" : undefined}>
               {props.type.label}
             </span>
-          </Base.Link>
+          </Crumb>
         </li>
         <Show when={props.object}>
           <li class="flex shrink-0 items-center text-fg-placeholder" aria-hidden="true">
             <Base.Separator />
           </li>
           <li class="flex min-w-0 items-center gap-0.5">
-            <Base.Link
+            <Crumb
               current={props.page === undefined && props.after === undefined}
-              href={
-                props.page === undefined && props.after === undefined ? undefined : props.objectHref
-              }
+              href={props.objectHref}
               class="flex min-w-0 gap-1 rounded-md px-1 font-medium text-fg-strong"
               title={props.object}
             >
               <Name name={props.object ?? ""} />
-            </Base.Link>
+            </Crumb>
             <Show when={props.siblings}>
               {(siblings) => (
                 <Switcher
@@ -292,13 +324,13 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
               <Base.Separator />
             </li>
             <li class="flex shrink-0 items-center max-sm:hidden">
-              <Base.Link
+              <Crumb
                 current={props.pageHref === undefined}
                 href={props.pageHref}
                 class="rounded-md px-1 text-fg-subtle hover:text-fg data-current:text-fg-strong"
               >
                 {props.page}
-              </Base.Link>
+              </Crumb>
             </li>
             {props.after}
           </Show>
