@@ -417,7 +417,10 @@ export const BoardCard = (props: BoardCardProps) => {
             </span>
           </Show>
           <Show when={props.people?.length}>
-            <AvatarGroup people={props.people ?? []} max={3} size="xs" />
+            {/* Only pictures: a tap beside the "…" is its own, not lost on them. */}
+            <span class="flex pointer-coarse:pointer-events-none">
+              <AvatarGroup people={props.people ?? []} max={3} size="xs" />
+            </span>
           </Show>
         </span>
       </div>

@@ -236,6 +236,10 @@ export const TaskDetailView = (props: TaskDetailProps) => {
         <DateField
           label={t`Due date`}
           size="row"
+          // The date in words is as wide as its text (wider with a reader's own text spacing):
+          // where the row has no room for it, it takes a line of its own under its label instead
+          // of being cut ("January 20, 2").
+          class="[&_[data-slot=field]]:min-w-min [&_input]:min-w-fit [&_input]:field-sizing-content"
           placeholder={t`No due date`}
           display={(day) => formatLongDay(fromDayString(day))}
           readOnly={!editable()}
@@ -730,18 +734,26 @@ const TagsField = (props: {
       <div
         data-slot="field"
         data-readonly={props.readOnly ? "" : undefined}
-        class={cx(field("row"), "h-auto min-h-8.5 flex-wrap gap-1 py-1")}
+        class={cx(
+          field("row"),
+          // On touch screens each "Remove" is a 44 px target on a line as tall, clear of the next.
+          "h-auto min-h-8.5 flex-wrap gap-1 py-1 pointer-coarse:gap-x-4 pointer-coarse:py-0",
+        )}
       >
         <For each={props.tags}>
           {(tag) => (
-            <Badge class="gap-0.5 pe-1" title={`#${tag}`}>
+            <Badge class="gap-0.5 pe-1 pointer-coarse:my-3" title={`#${tag}`}>
               <span dir="auto" class="min-w-0 truncate">
                 #{tag}
               </span>
               <Show when={!props.readOnly}>
                 <button
                   type="button"
-                  class={cx(iconButton("ghost", "xs"), "size-4 rounded-full")}
+                  class={cx(
+                    iconButton("ghost", "xs"),
+                    // Small in its chip on touch screens too; the tap target is an invisible 44 px.
+                    "size-4 rounded-full pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
+                  )}
                   aria-label={t`Remove ${tag}`}
                   onClick={() => props.onChange(props.tags.filter((other) => other !== tag))}
                 >
@@ -758,7 +770,7 @@ const TagsField = (props: {
             value={text()}
             placeholder={props.tags.length === 0 ? t`Add a tag` : t`Add`}
             dir="auto"
-            class={cx(fieldInput, "h-6.5 min-w-24 flex-1 text-base")}
+            class={cx(fieldInput, "h-6.5 min-w-24 flex-1 text-base pointer-coarse:h-11")}
             onInput={(event) => setText(event.currentTarget.value)}
             onKeyDown={(event) => {
               if ((event.key === "Enter" || event.key === ",") && text().trim() !== "") {
@@ -898,7 +910,7 @@ const Subtasks = (props: {
           <div
             class={cx(
               quietField,
-              "flex h-8.5 items-center gap-2 px-1 text-fg-subtle focus-within:text-fg",
+              "flex h-8.5 items-center gap-2 px-1 text-fg-subtle focus-within:text-fg pointer-coarse:h-11",
             )}
           >
             <Plus size={16} aria-hidden="true" class="shrink-0" />

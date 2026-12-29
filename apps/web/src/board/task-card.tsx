@@ -72,10 +72,11 @@ export const TaskCardView = (props: TaskCardViewProps) => {
   }
   const tabIndex = () => (props.active ? 0 : -1)
   const name = () => props.name ?? shortTaskRef(props.task.number)
-  // Small on touch screens too, so the card stays compact; the tap target is an invisible 44 px.
+  // Small on touch screens too, so the card stays compact; the tap target is an invisible 44 px,
+  // above the avatars beside it.
   const control = cx(
     iconButton("ghost", "xs"),
-    "pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
+    "pointer-coarse:z-10 pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
   )
   return (
     <div

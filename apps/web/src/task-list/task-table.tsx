@@ -227,7 +227,7 @@ export const TaskTable = (props: {
           <div
             role="row"
             aria-rowindex={1}
-            class={cx(grid, "h-10 border-b border-line text-sm text-fg-subtle")}
+            class={cx(grid, "h-10 border-b border-line text-sm text-fg-subtle pointer-coarse:h-11")}
           >
             <div role="columnheader" class={cx("px-2", mid)}>
               <span class="sr-only">{t`Selected`}</span>
@@ -339,7 +339,7 @@ export const TaskTable = (props: {
                                     aria-checked={isSelected(id())}
                                     aria-label={t`Select ${nameOf(shown())}`}
                                     class={cx(
-                                      "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:size-5 touch-hit",
+                                      "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:z-10 pointer-coarse:size-5 touch-hit",
                                       isSelected(id())
                                         ? "bg-checked ring-checked"
                                         : "bg-surface ring-control",
@@ -356,7 +356,8 @@ export const TaskTable = (props: {
                                   </button>
                                 </Show>
                               </div>
-                              <div role="cell" class={cx(cell, "flex flex-col")}>
+                              {/* No clipping here: the title link fills the row on touch screens, the "…" is 44 px. */}
+                              <div role="cell" class="flex min-w-0 flex-col px-2">
                                 <div class="flex min-w-0 items-center gap-2">
                                   {/* A link: Ctrl+click and a middle click open the task in a tab. */}
                                   <a
@@ -365,7 +366,7 @@ export const TaskTable = (props: {
                                     tabIndex={isTabStop(id()) ? 0 : -1}
                                     aria-current={isOpen(props.keyOf(shown())) ? "true" : undefined}
                                     dir="auto"
-                                    class="min-w-0 truncate rounded-sm text-start font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus touch-hit @max-[40rem]:line-clamp-2 @max-[40rem]:whitespace-normal @max-[40rem]:wrap-break-word"
+                                    class="min-w-0 truncate rounded-sm text-start font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:before:absolute pointer-coarse:before:inset-0 @max-[40rem]:line-clamp-2 @max-[40rem]:whitespace-normal @max-[40rem]:wrap-break-word"
                                     onFocus={() => props.selection.setActive(id())}
                                     onKeyDown={(event) => props.menu.titleKey(event, id())}
                                     onClick={(event) => {
@@ -387,7 +388,8 @@ export const TaskTable = (props: {
                                     aria-expanded={props.menu.hasMenu(id())}
                                     class={cx(
                                       iconButton("ghost", "xs"),
-                                      "ms-auto shrink-0 pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
+                                      // Its own 20 px in the row, a 44 px target on touch screens, above the title's.
+                                      "ms-auto shrink-0 pointer-coarse:z-10 pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
                                       // As the select box: up on hover and focus, always on touch screens.
                                       !props.menu.hasMenu(id()) &&
                                         "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
