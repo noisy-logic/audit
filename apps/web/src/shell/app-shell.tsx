@@ -33,7 +33,9 @@ import FolderPlus from "lucide-solid/icons/folder-plus"
 import Keyboard from "lucide-solid/icons/keyboard"
 import LogOut from "lucide-solid/icons/log-out"
 import PanelLeft from "lucide-solid/icons/panel-left"
+import Settings from "lucide-solid/icons/settings"
 import SunMoon from "lucide-solid/icons/sun-moon"
+import UserPlus from "lucide-solid/icons/user-plus"
 import {
   createEffect,
   createMemo,
@@ -242,6 +244,20 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
                   icon: FolderPlus,
                   onSelect: () => void navigate({ to: "/projects", search: { new: true } }),
                 },
+                ...(access().admin
+                  ? [
+                      {
+                        label: t`Invite people`,
+                        icon: UserPlus,
+                        onSelect: () => void navigate({ to: "/admin/invites" }),
+                      },
+                      {
+                        label: t`Workspace settings`,
+                        icon: Settings,
+                        onSelect: () => void navigate({ to: "/admin/workspace" }),
+                      },
+                    ]
+                  : []),
                 {
                   label: t`Keyboard shortcuts`,
                   icon: Keyboard,

@@ -3,7 +3,13 @@ import { mkdtemp, mkdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
-import { lazyLibrariesInShell, measureCatalogs, measureShell, shellAssets } from "./check-bundle.ts"
+import {
+  lazyLibrariesInShell,
+  measureCatalogs,
+  measurePages,
+  measureShell,
+  shellAssets,
+} from "./check-bundle.ts"
 
 const html = `<!doctype html><html><head>
 <script src="/theme-init.js"></script>
@@ -105,4 +111,43 @@ describe("app shell budget", () => {
       await rm(dist, { recursive: true, force: true })
     }
   })
+})
+
+test("a page weighs all scripts it runs before it shows, not what it loads later", async () => {
+  const dist = await mkdtemp(join(tmpdir(), "audit-bundle-"))
+  try {
+    await mkdir(join(dist, "assets"))
+    const files: Record<string, string> = {
+      "index.html": html,
+      "assets/index-a.js": `import{a}from"./vendor-b.js";console.log(a)`,
+      "assets/vendor-b.js": "export const a = 1",
+      "assets/_app-f.js": `import"./vendor-b.js";import{m}from"./menu-m.js";m()`,
+      "assets/menu-m.js": "export const m = () => {}",
+      "assets/_app.board-x.js": `import{e}from"./editor-e.js";const later=()=>import("./later-l.js");e(later)`,
+      "assets/editor-e.js": "export const e = 'an editor that came along'",
+      "assets/later-l.js": "never counted".repeat(1000),
+    }
+    for (const [path, content] of Object.entries(files)) await Bun.write(join(dist, path), content)
+    const size = (...names: ReadonlyArray<string>) =>
+      names.reduce(
+        (sum, name) => sum + gzipSync(files[`assets/${name}.js`] ?? "", { level: 9 }).byteLength,
+        0,
+      )
+    const budget = 1
+    const weights = await measurePages(dist, [
+      { page: "Board", chunk: "_app.board-", framed: true, budget },
+      { page: "Bare", chunk: "_app.board-", framed: false, budget },
+      { page: "Gone", chunk: "_app.gone-", framed: true, budget },
+    ])
+    expect(weights.map(({ page, files }) => [page, files])).toEqual([
+      ["Board", 6],
+      ["Bare", 4],
+      ["Gone", null],
+    ])
+    expect(weights[0]?.gzipBytes).toBe(
+      size("index-a", "vendor-b", "_app-f", "menu-m", "_app.board-x", "editor-e"),
+    )
+  } finally {
+    await rm(dist, { recursive: true, force: true })
+  }
 })

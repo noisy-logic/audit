@@ -1,8 +1,8 @@
 /**
  * A component's settings page (`/admin/x/<id>` for the workspace, `/settings/x/<id>` for the
- * person): the panel its web module draws (`settings` in `ComponentWeb`). The form the host draws
- * from the manifest's settings fields comes above it (`SchemaSettingsForm` of the admin screens).
- * A component that is off, or has nothing to set in this scope, has no such settings.
+ * person): the form the host draws from the manifest's settings fields, then the panel the
+ * component's web module draws (`settings` in `ComponentWeb`), when it declares one. A component
+ * that is off, or has nothing to set in this scope, has no such settings.
  */
 import type { SettingsPanelProps } from "@audit/component-sdk/web"
 import { EmptyState } from "@audit/kit/empty"
@@ -11,6 +11,7 @@ import { page } from "@audit/kit/recipes.ts"
 import { t } from "@lingui/core/macro"
 import { Show } from "solid-js"
 import { usePageTitle } from "../shell/page-title.ts"
+import { SchemaSettingsForm } from "../store/schema-form.tsx"
 import { ComponentSlot, nameOf, useComponentState } from "./component-slot.tsx"
 
 /** The panel alone, for a page that draws its own frame (a project's settings). */
@@ -33,6 +34,13 @@ export const ComponentSettingsPage = (props: {
 }) => {
   const current = useComponentState(() => props.componentId)
   const name = () => nameOf(current().state, props.componentId)
+  /** The component's web module draws a panel for this scope. */
+  const panel = () => {
+    const { state } = current()
+    // A component that failed to load is listed: its slot says so and offers to try again.
+    if (state.status === "off") return current().listed
+    return state.component.contributes.settings?.panels?.includes(props.scope) === true
+  }
   const has = () => {
     const { state } = current()
     if (state.status === "off") return !current().listed
@@ -54,8 +62,15 @@ export const ComponentSettingsPage = (props: {
         }
       >
         <PageHeader title={t`${name()} settings`} />
-        <div class="mt-6">
-          <ComponentSettingsPanel componentId={props.componentId} scope={props.scope} />
+        <div class="mt-6 flex flex-col gap-8">
+          <SchemaSettingsForm
+            componentId={props.componentId}
+            scope={props.scope}
+            title={t`General`}
+          />
+          <Show when={panel()}>
+            <ComponentSettingsPanel componentId={props.componentId} scope={props.scope} />
+          </Show>
         </div>
       </Show>
     </div>

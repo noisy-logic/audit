@@ -4,9 +4,9 @@
   "name": "Graph",
   "version": "1.0.0",
   "description": {
-    "en": "A map of how docs, tasks, people, tags and other components' items link to each other: the whole workspace, a project, or a doc's neighbourhood, with filters and saved layouts. Each person sees only what they may read.",
-    "es": "Un mapa de cómo se enlazan documentos, tareas, personas, etiquetas y elementos de otros componentes: todo el espacio de trabajo, un proyecto o el entorno de un documento, con filtros y diseños guardados. Cada persona ve solo lo que puede leer.",
-    "pt-BR": "Um mapa de como documentos, tarefas, pessoas, tags e itens de outros componentes se ligam: o espaço de trabalho inteiro, um projeto ou a vizinhança de um documento, com filtros e layouts salvos. Cada pessoa vê só o que pode ler."
+    "en": "A map of how docs, tasks, people and tags link to each other. Each person sees only what they may read.",
+    "es": "Un mapa de cómo se enlazan documentos, tareas, personas y etiquetas. Cada persona ve solo lo que puede leer.",
+    "pt-BR": "Um mapa de como documentos, tarefas, pessoas e tags se ligam. Cada pessoa vê só o que pode ler."
   },
   "author": "audit",
   "license": "Apache-2.0",

@@ -306,6 +306,16 @@ export const BUILT_IN_ENTRIES: ReadonlyArray<NavEntry> = [
     places: everywhere,
   },
   {
+    id: "admin-roles",
+    group: "admin-people",
+    label: () => t`Roles`,
+    icon: "key-round",
+    path: "/admin/roles",
+    role: "admin",
+    keywords: ["permissions"],
+    places: everywhere,
+  },
+  {
     id: "admin-access",
     group: "admin-people",
     label: () => t`Access review`,

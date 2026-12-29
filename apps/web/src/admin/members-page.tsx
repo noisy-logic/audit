@@ -1,0 +1,199 @@
+import type { Member } from "@audit/domain/identity/schema"
+import { Badge } from "@audit/kit/badge"
+import { Button } from "@audit/kit/button"
+import { Dialog } from "@audit/kit/dialog"
+import { Input } from "@audit/kit/field"
+import { SettingsRow, SettingsSection } from "@audit/kit/settings"
+import { DataTable } from "@audit/kit/table"
+import { entityActions } from "@audit/web-core/actions/entity"
+import { holds, pendingSignupsQuery } from "@audit/web-core/admin"
+import { callApi } from "@audit/web-core/api"
+import { formatDate } from "@audit/web-core/format"
+import { membersQuery, sessionQuery } from "@audit/web-core/queries"
+import { t } from "@lingui/core/macro"
+import { useQuery, useQueryClient } from "@tanstack/solid-query"
+import { useNavigate } from "@tanstack/solid-router"
+import { createMemo, createSignal, For, Show } from "solid-js"
+import { actionEntries } from "../actions/entity-menu.tsx"
+import { Allowed, applyChange, SettingsScreen } from "../settings/frame.tsx"
+import { roleName, LinkField } from "./people-shared.tsx"
+
+/** Members and guests, with each one's actions; sign-ups waiting for approval above them. */
+export const AdminMembersPage = () => {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const session = useQuery(() => sessionQuery)
+  const members = useQuery(() => membersQuery)
+  const signups = useQuery(() => ({
+    ...pendingSignupsQuery,
+    enabled: holds(session.data ?? undefined, "members.manage"),
+  }))
+  const [search, setSearch] = createSignal("")
+  const [link, setLink] = createSignal<string>()
+
+  const rows = createMemo(() => {
+    const words = search().trim().toLowerCase()
+    return (members.data ?? []).filter(
+      (member) =>
+        words === "" ||
+        member.displayName.toLowerCase().includes(words) ||
+        member.email.toLowerCase().includes(words),
+    )
+  })
+
+  const menu = (member: Member) =>
+    actionEntries(
+      entityActions(
+        { queryClient, navigate: (href) => void navigate({ href }) },
+        { kind: "member", member, onResetLink: setLink },
+        { me: session.data ?? undefined },
+      ),
+      (action) => action.run !== undefined || action.href !== undefined,
+    )
+
+  const decide = (id: string, approve: boolean) =>
+    void applyChange(
+      async () => {
+        if (approve) {
+          const approved = await callApi((api) =>
+            api.admin.approveSignup({ params: { id: id as never } }),
+          )
+          setLink(approved.url)
+        } else await callApi((api) => api.admin.rejectSignup({ params: { id: id as never } }))
+        await queryClient.invalidateQueries({ queryKey: pendingSignupsQuery.queryKey })
+      },
+      approve ? t`Sign-up approved` : t`Sign-up rejected`,
+    )
+
+  return (
+    <Allowed when={holds(session.data ?? undefined, "members.manage")} title={t`Members`}>
+      <SettingsScreen
+        title={t`Members`}
+        description={t`Everyone in the workspace, their role and how they sign in.`}
+        wide
+      >
+        <Show when={(signups.data ?? []).length > 0}>
+          <SettingsSection
+            title={t`Waiting for approval`}
+            description={t`People who asked to join from an allowed domain.`}
+          >
+            <For each={signups.data}>
+              {(signup) => (
+                <SettingsRow
+                  label={<span dir="auto">{signup.name ?? signup.email}</span>}
+                  description={`${signup.email} · ${formatDate(signup.requestedAt)}`}
+                >
+                  <Button size="sm" onClick={() => decide(signup.id, false)}>
+                    {t`Reject`}
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={() => decide(signup.id, true)}>
+                    {t`Approve`}
+                  </Button>
+                </SettingsRow>
+              )}
+            </For>
+          </SettingsSection>
+        </Show>
+        <SettingsSection
+          title={t`People`}
+          description={t`Change a role, sign someone out or deactivate them from their row's menu.`}
+          action={
+            <Input
+              type="search"
+              size="sm"
+              aria-label={t`Search members`}
+              placeholder={t`Search members`}
+              value={search()}
+              onInput={(event) => setSearch(event.currentTarget.value)}
+            />
+          }
+        >
+          <DataTable
+            label={t`Members`}
+            rows={members.isPending ? undefined : rows()}
+            rowId={(member) => member.userId}
+            rowLabel={(member) => member.displayName}
+            phone="stack"
+            rowMenu={menu}
+            columns={[
+              {
+                id: "name",
+                header: t`Name`,
+                cell: (member) => (
+                  <span class="flex min-w-0 flex-col">
+                    <span class="truncate font-medium text-fg-strong" dir="auto">
+                      {member.displayName}
+                    </span>
+                    <span class="truncate text-sm text-fg-subtle">{member.email}</span>
+                  </span>
+                ),
+              },
+              {
+                id: "role",
+                header: t`Role`,
+                width: "w-28",
+                cell: (member) => (
+                  <Badge tone={roleTone(member.role)}>{roleName(member.role)}</Badge>
+                ),
+              },
+              {
+                id: "2fa",
+                header: t`Two-factor`,
+                width: "w-28",
+                phone: "labelled",
+                from: "lg",
+                cell: (member) => (member.twoFactorEnabled ? t`On` : t`Off`),
+              },
+              {
+                id: "status",
+                header: t`Status`,
+                width: "w-32",
+                phone: "labelled",
+                cell: (member) =>
+                  member.deactivatedAt === null ? (
+                    member.lastSeenAt === null ? (
+                      <span class="whitespace-nowrap">{t`Never signed in`}</span>
+                    ) : (
+                      <span class="whitespace-nowrap">{formatDate(member.lastSeenAt)}</span>
+                    )
+                  ) : (
+                    <Badge tone="warning">{t`Deactivated`}</Badge>
+                  ),
+              },
+            ]}
+          />
+        </SettingsSection>
+        <LinkDialog
+          url={link()}
+          title={t`Share this link`}
+          description={t`Send it to the person yourself. It works once and expires.`}
+          onClose={() => setLink(undefined)}
+        />
+      </SettingsScreen>
+    </Allowed>
+  )
+}
+
+const roleTone = (role: Member["role"]) =>
+  role === "owner" || role === "admin" ? ("info" as const) : ("neutral" as const)
+
+/** A one-time link to hand over (an invite, a password reset), with a copy button. */
+const LinkDialog = (props: {
+  url: string | undefined
+  title: string
+  description: string
+  onClose: () => void
+}) => (
+  <Dialog
+    open={props.url !== undefined}
+    onOpenChange={(open) => {
+      if (!open) props.onClose()
+    }}
+    title={props.title}
+    description={props.description}
+    size="md"
+    footer={<Button onClick={props.onClose}>{t`Done`}</Button>}
+  >
+    <LinkField url={props.url ?? ""} label={t`Link`} />
+  </Dialog>
+)

@@ -9,7 +9,7 @@
  * the inner ring of a layered panel. Edges: `line` outlines a card, control or popup, `hairline`
  * divides inside a surface, `control` outlines a field and keeps 3:1 against every surface
  * (WCAG 1.4.11; Kumo's lighter field ring does not). `--accent` is the workspace accent, set at
- * runtime through `--workspace-accent`.
+ * runtime through `--workspace-accent`; until a workspace says otherwise it is the app's indigo.
  *
  * The grey lightness values, sizes, radii, shadows and curves are adapted from Kumo (MIT); see
  * NOTICE.
@@ -49,7 +49,7 @@
   --accent-preset-amber: oklch(0.75 0.15 85);
 
   /* Any workspace accent is darkened until white text on it reaches 4.5:1. */
-  --accent: oklch(from var(--workspace-accent, oklch(0.49 0.19 264)) min(l, 0.53) c h);
+  --accent: oklch(from var(--workspace-accent, #4f46e5) min(l, 0.53) c h);
   --accent-fg: oklch(0.985 0 0);
   /* Primary buttons under the pointer: darker, so white text keeps its contrast. */
   --accent-hover: color-mix(in oklab, var(--accent), oklch(0 0 0) 12%);
@@ -128,12 +128,10 @@
   --fg-placeholder: oklch(0.66 0 0);
 
   /* A mid accent: white text at 4.5:1, still 3:1 against the dark page; links stay lighter. */
-  --accent: oklch(
-    from var(--workspace-accent, oklch(0.49 0.19 264)) clamp(0.48, l, 0.53) min(c, 0.2) h
-  );
+  --accent: oklch(from var(--workspace-accent, #4f46e5) clamp(0.48, l, 0.53) min(c, 0.2) h);
   --accent-fg: oklch(0.985 0 0);
   --accent-hover: color-mix(in oklab, var(--accent), oklch(0 0 0) 18%);
-  --link: oklch(from var(--workspace-accent, oklch(0.49 0.19 264)) max(l, 0.76) min(c, 0.15) h);
+  --link: oklch(from var(--workspace-accent, #4f46e5) max(l, 0.76) min(c, 0.15) h);
   /* Lighter than the dark accent: 3:1 and more on the page and inside a highlighted item. */
   --focus: oklch(from var(--accent) max(l, 0.64) c h);
   --checked: oklch(0.97 0 0);

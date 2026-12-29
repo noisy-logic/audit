@@ -9,6 +9,9 @@
  * downloads one catalog, their own language. Sizes are gzip level 9, the copy the server sends a
  * browser without brotli (the build writes both; brotli is smaller still).
  *
+ * The shell alone would miss code that a page pulls in, so a few pages have a budget of their own:
+ * all the scripts a browser runs before the page shows, the shell and the app's frame included.
+ *
  * Run `bun run build:web` first. `--json` prints the measurement for tooling.
  */
 import { Glob } from "bun"
@@ -16,10 +19,28 @@ import { join } from "node:path"
 import { gzipSync } from "node:zlib"
 
 /** The budget for the shell without translations, in gzipped bytes. */
-export const SHELL_BUDGET = 280 * 1024
+export const SHELL_BUDGET = 240 * 1024
 
 /** The budget for each language's catalog, in gzipped bytes. */
 export const CATALOG_BUDGET = 45 * 1024
+
+/**
+ * Pages with a budget for all their scripts, by the start of their chunk's file name; `framed`
+ * pages load the app's frame as well. An editor in one of them shows at once: it is 95 KB and more.
+ */
+export const PAGE_BUDGETS: ReadonlyArray<{
+  readonly page: string
+  readonly chunk: string
+  readonly framed: boolean
+  readonly budget: number
+}> = [
+  { page: "Sign-in", chunk: "sign-in-", framed: false, budget: 260 * 1024 },
+  { page: "Projects", chunk: "_app.projects.index-", framed: true, budget: 345 * 1024 },
+  { page: "Board", chunk: "_app.p._slug.board-", framed: true, budget: 410 * 1024 },
+]
+
+/** The chunk of the app's frame: sidebar, top bar, palette. */
+const FRAME_CHUNK = "_app-"
 
 const ASSET_REFERENCE =
   /<(?:script[^>]*\ssrc|link[^>]*\srel="(?:modulepreload|stylesheet)"[^>]*\shref)="([^"]+)"/g
@@ -51,6 +72,62 @@ export const measureShell = async (dist: string): Promise<ReadonlyArray<ShellAss
     assets.push({ path, gzipBytes: gzipSize(await file.bytes()) })
   }
   return assets
+}
+
+const STATIC_IMPORT = /(?:\bfrom|\bimport)\s*["']\.\/([^"']+\.js)["']/g
+
+export interface PageWeight {
+  readonly page: string
+  readonly budget: number
+  /** How many script files the page needs, and their gzipped size; `null`: its chunk is gone. */
+  readonly files: number | null
+  readonly gzipBytes: number
+}
+
+/** The scripts each page of `pages` runs before it shows: its own, the shell's and the frame's. */
+export const measurePages = async (
+  dist: string,
+  pages = PAGE_BUDGETS,
+): Promise<ReadonlyArray<PageWeight>> => {
+  const names = await Array.fromAsync(new Glob("*.js").scan(join(dist, "assets")))
+  const known = new Set(names)
+  const sizes = new Map<string, { readonly gzipBytes: number; readonly imports: string[] }>()
+  const read = async (name: string) => {
+    const cached = sizes.get(name)
+    if (cached !== undefined) return cached
+    const bytes = await Bun.file(join(dist, "assets", name)).bytes()
+    const imports = [...new TextDecoder().decode(bytes).matchAll(STATIC_IMPORT)].flatMap((match) =>
+      match[1] !== undefined && known.has(match[1]) ? [match[1]] : [],
+    )
+    const read = { gzipBytes: gzipSize(bytes), imports }
+    sizes.set(name, read)
+    return read
+  }
+  const html = await Bun.file(join(dist, "index.html")).text()
+  const shell = shellAssets(html).flatMap((path) => {
+    const name = path.replace(/^\/assets\//, "")
+    return known.has(name) ? [name] : []
+  })
+  const weights: PageWeight[] = []
+  for (const { page, chunk, framed, budget } of pages) {
+    const own = names.filter((name) => name.startsWith(chunk))
+    const seen = new Set<string>()
+    const waiting = [
+      ...shell,
+      ...own,
+      ...(framed ? names.filter((name) => name.startsWith(FRAME_CHUNK)) : []),
+    ]
+    let gzipBytes = 0
+    for (let name = waiting.pop(); name !== undefined; name = waiting.pop()) {
+      if (seen.has(name)) continue
+      seen.add(name)
+      const script = await read(name)
+      gzipBytes += script.gzipBytes
+      waiting.push(...script.imports)
+    }
+    weights.push({ page, budget, files: own.length === 0 ? null : seen.size, gzipBytes })
+  }
+  return weights
 }
 
 /** Measures the catalogs of a built `dist` directory, one per language. */
@@ -102,8 +179,9 @@ if (import.meta.main) {
   const assets = await measureShell(dist)
   const total = assets.reduce((sum, asset) => sum + asset.gzipBytes, 0)
   const catalogs = await measureCatalogs(dist)
+  const pages = await measurePages(dist)
   if (process.argv.includes("--json")) {
-    console.log(JSON.stringify({ total, budget: SHELL_BUDGET, assets, catalogs }))
+    console.log(JSON.stringify({ total, budget: SHELL_BUDGET, assets, catalogs, pages }))
   } else {
     for (const asset of assets.toSorted((a, b) => b.gzipBytes - a.gzipBytes)) {
       console.log(`${kb(asset.gzipBytes).padStart(10)}  ${asset.path}`)
@@ -111,6 +189,11 @@ if (import.meta.main) {
     console.log(`${kb(total).padStart(10)}  app shell, gzipped (budget ${kb(SHELL_BUDGET)})`)
     for (const { path, gzipBytes } of catalogs) {
       console.log(`${kb(gzipBytes).padStart(10)}  ${path} (budget ${kb(CATALOG_BUDGET)})`)
+    }
+    for (const { page, files, gzipBytes, budget } of pages) {
+      console.log(
+        `${kb(gzipBytes).padStart(10)}  ${page}, all scripts in ${files ?? 0} files (budget ${kb(budget)})`,
+      )
     }
   }
   const leaked = await lazyLibrariesInShell(dist, assets)
@@ -130,7 +213,21 @@ if (import.meta.main) {
   }
   // A catalog in the shell, or renamed, would escape its budget.
   if (catalogs.length === 0) console.error("No assets/locale-*.js file: the catalogs moved.")
-  if (total > SHELL_BUDGET || leaked.length > 0 || heavy.length > 0 || catalogs.length === 0) {
+  const slow = pages.filter((page) => page.files === null || page.gzipBytes > page.budget)
+  for (const { page, files, gzipBytes, budget } of slow) {
+    console.error(
+      files === null
+        ? `${page} has no chunk of its own any more: the page moved.`
+        : `${page} is ${kb(gzipBytes - budget)} over its ${kb(budget)} budget.`,
+    )
+  }
+  if (
+    total > SHELL_BUDGET ||
+    leaked.length > 0 ||
+    heavy.length > 0 ||
+    slow.length > 0 ||
+    catalogs.length === 0
+  ) {
     process.exit(1)
   }
 }

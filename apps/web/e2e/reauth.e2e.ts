@@ -1,14 +1,19 @@
 /**
- * "Confirm it is you" in the browser, started from a real screen: turning a component on or off on
- * the admin's Components page needs a fresh proof. Pending (`pending.ts`) until that page exists;
- * the dialog's every answer against real servers is covered meanwhile by
- * `test/reauth-dialog.test.tsx`. The names here are the ones the page is to have.
+ * "Confirm it is you" in the browser, started from a real screen: turning a component on on the
+ * the admin's Components page needs a fresh proof.
  */
 import { expect, type Page, test } from "@playwright/test"
-import { OWNER } from "./helpers.ts"
+import { turnOnBundled } from "./components-shared.ts"
+import { BASE_URL, OWNER } from "./helpers.ts"
 
 /** The probe test component's switch on the Components page, and whether it is on now. */
 const probeSwitch = async (page: Page) => {
+  // Off to start with: turning it on is what asks for a proof (turning off does not).
+  await turnOnBundled(page.request, "probe")
+  await page.request.fetch("/api/admin/components/probe/disable", {
+    method: "POST",
+    headers: { origin: BASE_URL },
+  })
   await page.goto("/admin/components")
   await expect(page.getByRole("heading", { name: "Components", level: 1 })).toBeVisible()
   const toggle = page.getByRole("switch", { name: "Probe" })
@@ -19,10 +24,12 @@ test("a wrong password is said at the field, which keeps focus and text; the rig
   page,
 }) => {
   const { toggle, on } = await probeSwitch(page)
-  await toggle.click()
+  // From the keyboard: the switch's track covers its input.
+  await toggle.focus()
+  await toggle.press("Space")
   const dialog = page.getByRole("dialog", { name: "Confirm it is you" })
   await expect(dialog).toBeVisible()
-  const password = dialog.getByLabel("Password", { exact: true })
+  const password = dialog.getByRole("textbox", { name: "Password", exact: true })
   await expect(password).toBeFocused()
 
   await password.fill("not the password")
@@ -41,7 +48,9 @@ test("a wrong password is said at the field, which keeps focus and text; the rig
 
 test("cancelling changes nothing and gives focus back", async ({ page }) => {
   const { toggle, on } = await probeSwitch(page)
-  await toggle.click()
+  // From the keyboard: the switch's track covers its input.
+  await toggle.focus()
+  await toggle.press("Space")
   const dialog = page.getByRole("dialog", { name: "Confirm it is you" })
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click()
   await expect(dialog).toBeHidden()
@@ -51,9 +60,13 @@ test("cancelling changes nothing and gives focus back", async ({ page }) => {
 
 test("a code printed on the server confirms too", async ({ page }) => {
   const { toggle } = await probeSwitch(page)
-  await toggle.click()
+  // From the keyboard: the switch's track covers its input.
+  await toggle.focus()
+  await toggle.press("Space")
   const dialog = page.getByRole("dialog", { name: "Confirm it is you" })
-  await dialog.getByRole("radio", { name: "Server code" }).click()
+  // The segment's label, which the radio's styled track covers.
+  await dialog.getByText("Server code", { exact: true }).first().click()
+  await expect(dialog.getByRole("radio", { name: "Server code" })).toBeChecked()
   await expect(dialog.getByText("Run audit auth reauth-code on the server")).toBeVisible()
-  await expect(dialog.getByLabel("Server code", { exact: true })).toBeVisible()
+  await expect(dialog.getByRole("textbox", { name: "Server code", exact: true })).toBeVisible()
 })

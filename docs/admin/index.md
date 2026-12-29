@@ -56,7 +56,7 @@ them to everyone in it, so only someone with `roles.manage` who holds those role
 
 ## Roles
 
-Workspace rights are permissions; roles are sets of them. See
+**Admin → Roles** lists the roles and who holds them. Workspace rights are permissions; roles are sets of them. See
 [Permissions and roles](../security.md#permissions-and-roles) for the full model. Requires
 `roles.manage`, which owners and admins have.
 
@@ -112,6 +112,10 @@ which owners and admins have. Changes made here are recorded in the audit trail.
 - **Breached-password check**: on or off. When on, the password check refuses passwords found in
   known breaches, and fails closed if the check service cannot be reached.
 - **Minimum password length**: shown read-only (10).
+- **Sign-in provider** (the owner only): choose a provider, fill in and save its settings, check the
+  connection, run the report of who would match before switching, link your own account, and switch.
+  Linking accounts by verified email is your choice per provider. If a provider locks you out,
+  recovery works only from the server (`audit auth recover`). See [Sign-in](sign-in.md).
 
 ## Email
 
@@ -120,7 +124,10 @@ When SMTP is not configured, email notifications are unavailable.
 
 ## Storage
 
-Shows storage usage and lets you clean up orphaned files (files with no owning record).
+Shows storage usage and lets you clean up orphaned files (files with no owning record). Under
+**Export** it downloads a full NDJSON export of the workspace (`POST /api/admin/export`) and every
+doc you can read as a vault `.zip` (`POST /api/vault/export`); a vault is imported from a project's
+docs.
 
 ## Retention
 
@@ -143,7 +150,7 @@ Message purging keeps pinned messages; replies to purged messages become tombsto
 - **Rebalance boards**: re-sequences task positions on every board.
 - **Compact docs**: merges stored document updates to reduce size.
 - **Reindex search**: rebuilds full-text search entries.
-- **Export**: downloads a full NDJSON export of the workspace (`POST /api/admin/export`).
+- **System health**: whether the server and its database answer (`/readyz`).
 
 ## AI
 

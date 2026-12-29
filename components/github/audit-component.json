@@ -4,9 +4,9 @@
   "name": "GitHub",
   "version": "0.1.0",
   "description": {
-    "en": "Cards for GitHub issues, pull requests and repositories wherever their address is written. Read-only on GitHub; a private card shows only to people whose own GitHub account sees it.",
-    "es": "Tarjetas de issues, pull requests y repositorios de GitHub dondequiera que se escriba su dirección. Solo lectura en GitHub; una tarjeta privada solo se muestra a quien la ve con su propia cuenta de GitHub.",
-    "pt-BR": "Cartões de issues, pull requests e repositórios do GitHub onde quer que o endereço seja escrito. Somente leitura no GitHub; um cartão privado só aparece para quem o vê com a própria conta do GitHub."
+    "en": "Shows GitHub issues, pull requests and repositories as cards, and keeps tasks in step with them. Read-only on GitHub.",
+    "es": "Muestra issues, pull requests y repositorios de GitHub como tarjetas y mantiene las tareas al día con ellos. Solo lectura en GitHub.",
+    "pt-BR": "Mostra issues, pull requests e repositórios do GitHub como cartões e mantém as tarefas em dia com eles. Somente leitura no GitHub."
   },
   "author": "audit",
   "license": "Apache-2.0",

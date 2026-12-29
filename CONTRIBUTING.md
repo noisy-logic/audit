@@ -24,7 +24,7 @@ bun run lint
 bun run fmt:check
 bun test
 bun run test:web-coverage   # web tests again, failing below the web-core coverage floor
-bun run build:web && bun run check:bundle   # the app shell stays under 280 KB gzipped, each language under 45 KB
+bun run build:web && bun run check:bundle   # budgets for the app shell, each language and a few pages
 ```
 
 ## Conventions

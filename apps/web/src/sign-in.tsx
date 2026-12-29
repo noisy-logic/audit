@@ -4,6 +4,8 @@
  * setup and joining by invite. One narrow column at the same height on every page, under the
  * workspace's name and mark, so nothing moves from page to page or when an error shows.
  */
+import type { ComponentId } from "@audit/domain/components/manifest"
+import { SetupComponentOffer } from "./store/setup-offer.tsx"
 import type { SecondFactorMethod, SignInMethod } from "@audit/domain/auth/schema"
 import { Banner } from "@audit/kit/banner"
 import { Button, LinkButton } from "@audit/kit/button"
@@ -811,12 +813,14 @@ const PasswordField = (props: { error?: string; label?: string }) => {
 export const SetupPage = (props: { token?: string }) => {
   const [pending, setPending] = createSignal(false)
   const [failure, setFailure] = createSignal<{ field: string; message: string }>()
+  const [components, setComponents] = createSignal<ReadonlySet<string>>(new Set())
   const errorFor = (field: string) => (failure()?.field === field ? failure()?.message : undefined)
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
     const form = event.currentTarget as HTMLFormElement
     const input = {
+      components: [...components()] as Array<ComponentId>,
       token: text(form, "token"),
       workspaceName: text(form, "workspaceName"),
       name: text(form, "name"),
@@ -873,6 +877,7 @@ export const SetupPage = (props: { token?: string }) => {
           <Input name="email" type="email" autocomplete="email" required />
         </Field>
         <PasswordField error={errorFor("password")} />
+        <SetupComponentOffer chosen={components()} onChange={setComponents} />
         <Show when={failure()?.field === "form"}>
           <FieldError>{failure()?.message}</FieldError>
         </Show>

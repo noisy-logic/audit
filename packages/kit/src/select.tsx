@@ -157,6 +157,8 @@ export const Select = (props: SelectProps) => {
 export type ComboboxProps = Common & {
   value?: string
   onChange?: (value: string | undefined) => void
+  /** The typed text, for options a server searches; they are still filtered by label here. */
+  onInputChange?: (text: string) => void
 }
 
 /** Pick one value from a long list by typing to filter it. */
@@ -173,6 +175,7 @@ export const Combobox = (props: ComboboxProps) => {
       optionDisabled="disabled"
       value={selected()}
       onChange={(option) => props.onChange?.(option?.value)}
+      onInputChange={(text) => props.onInputChange?.(text)}
       placeholder={props.placeholder}
       disabled={props.disabled}
       readOnly={props.readOnly}

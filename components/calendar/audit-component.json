@@ -4,9 +4,9 @@
   "name": "Calendar",
   "version": "1.0.0",
   "description": {
-    "en": "Calendars for people, teams and projects: events that repeat, invitations, reminders, links to tasks and docs, and an iCal feed.",
-    "es": "Calendarios para personas, equipos y proyectos: eventos que se repiten, invitaciones, recordatorios, enlaces a tareas y documentos, y un feed iCal.",
-    "pt-BR": "Calendários para pessoas, equipes e projetos: eventos recorrentes, convites, lembretes, links para tarefas e documentos e um feed iCal."
+    "en": "Calendars for people, teams and projects, with repeating events, invitations, reminders and an iCal feed.",
+    "es": "Calendarios para personas, equipos y proyectos, con eventos que se repiten, invitaciones, recordatorios y un feed iCal.",
+    "pt-BR": "Calendários para pessoas, equipes e projetos, com eventos recorrentes, convites, lembretes e um feed iCal."
   },
   "author": "audit",
   "license": "Apache-2.0",

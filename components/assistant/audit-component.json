@@ -4,9 +4,9 @@
   "name": "Assistant",
   "version": "1.0.0",
   "description": {
-    "en": "An AI assistant over the workspace's providers: answers from what each person may read, tools other components offer, changes the person accepts first, semantic search and weekly digests.",
-    "es": "Un asistente de IA sobre los proveedores del espacio de trabajo: responde con lo que cada persona puede leer, usa herramientas de otros componentes, propone cambios que la persona acepta antes, búsqueda semántica y resúmenes semanales.",
-    "pt-BR": "Um assistente de IA sobre os provedores do espaço de trabalho: responde com o que cada pessoa pode ler, usa ferramentas de outros componentes, propõe mudanças que a pessoa aceita antes, busca semântica e resumos semanais."
+    "en": "Ask an AI about anything you may read here, with your own AI provider. It proposes changes; you accept them.",
+    "es": "Pregunta a una IA sobre todo lo que puedes leer aquí, con tu propio proveedor de IA. Propone cambios y tú los aceptas.",
+    "pt-BR": "Pergunte a uma IA sobre tudo o que você pode ler aqui, com seu próprio provedor de IA. Ela propõe mudanças e você aceita."
   },
   "author": "audit",
   "license": "Apache-2.0",
