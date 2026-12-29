@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test"
+import { beforeEach, describe, expect, test } from "bun:test"
+import { toaster } from "@kobalte/core/toast"
 import { within } from "@testing-library/dom"
 import { Breadcrumbs } from "../src/page.tsx"
 import { Popover } from "../src/popover.tsx"
@@ -131,6 +132,9 @@ describe("Breadcrumbs", () => {
 })
 
 describe("Toast", () => {
+  // The toasts of another file's tests stay in the one toaster there is.
+  beforeEach(() => void toaster.clear())
+
   test("appears in the labelled region with its action and a close button", async () => {
     let undone = false
     const { screen, user } = render(() => <Toaster />)
