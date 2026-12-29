@@ -44,7 +44,7 @@ const ZoneLine = (props: { readonly zone: string }) => {
       {/* One line at every width, ending in its answers: on a phone or at 400 % zoom it leaves
           the page its room. The whole story (both clocks) is the line's tooltip. */}
       <section
-        ref={line}
+        ref={(element) => (line = element)}
         aria-label={t`Time zone`}
         class="flex items-center gap-2 border-b border-hairline py-1 ps-4 pe-3 text-sm text-fg-subtle md:ps-8 lg:ps-10"
       >

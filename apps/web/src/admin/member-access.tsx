@@ -194,7 +194,7 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
             fallback={<p class="text-sm text-fg-subtle">{t`No sign-in is linked.`}</p>}
           >
             <ul
-              ref={rows}
+              ref={(element) => (rows = element)}
               aria-label={t`Sign-ins`}
               class="@container flex flex-col divide-y divide-hairline"
             >
@@ -298,7 +298,12 @@ const SignIns = (props: { member: Member; owner: boolean }) => {
       <Show
         when={adding()}
         fallback={
-          <Button ref={linkButton} size="sm" class="self-start" onClick={open}>
+          <Button
+            ref={(element: HTMLButtonElement) => (linkButton = element)}
+            size="sm"
+            class="self-start"
+            onClick={open}
+          >
             {t`Link a sign-in`}
           </Button>
         }
