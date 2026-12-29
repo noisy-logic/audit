@@ -391,3 +391,25 @@ test("after a delete from the bulk bar the focus is on the row now in their plac
   await expect(row(page, where, "Bulk second")).toHaveCount(0)
   await expect(page.getByRole("link", { name: "Bulk third", exact: true })).toBeFocused()
 })
+
+test("a filtered list's count leaves out a task deleted while Undo is on offer", async ({
+  page,
+}) => {
+  const where = await project(page.request, "List count")
+  for (const title of ["Counted one", "Counted two", "Other"])
+    await task(page.request, where, title)
+  await page.goto(`/p/${where.slug}/list?sort=number`)
+  await page.getByRole("searchbox", { name: "Search this list" }).fill("Counted one")
+  await expect(row(page, where, "Counted two")).toHaveCount(0)
+  await expect(page.getByText(/^Showing 1 of \d+$/)).toBeVisible()
+  const all = Number((await page.getByText(/^Showing 1 of \d+$/).innerText()).split(" ").at(-1))
+  await row(page, where, "Counted one")
+    .getByRole("button", { name: /^Actions for / })
+    .click()
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
+  await expect(row(page, where, "Counted one")).toHaveCount(0)
+  // At once, while Undo is still offered: the count follows what is shown.
+  await expect(page.getByText(`Showing 0 of ${all - 1}`, { exact: true })).toBeVisible({
+    timeout: 3000,
+  })
+})

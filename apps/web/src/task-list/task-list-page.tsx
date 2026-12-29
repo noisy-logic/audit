@@ -238,7 +238,8 @@ const ListScreen = (
     // The project without filters: its board's columns, counted.
     all: () =>
       filtered() && columns.isSuccess
-        ? columns.data.columns.reduce((sum, column) => sum + column.taskCount, 0)
+        ? columns.data.columns.reduce((sum, column) => sum + column.taskCount, 0) -
+          rows.waitingCount()
         : rows.total(),
     members,
     labels,

@@ -32,8 +32,10 @@ export interface RowGroup {
 /** A sorted, paged list of tasks: its rows as the cache holds them, and the lane they make. */
 export interface TaskRows extends LaneData {
   readonly rows: Accessor<ReadonlyArray<TaskCard>>
-  /** Every task matching the filters, loaded or not. */
+  /** Every task matching the filters, loaded or not, less those waiting for their delete. */
   readonly total: Accessor<number>
+  /** Loaded tasks deleted with Undo still on offer: shown nowhere, counted nowhere. */
+  readonly waitingCount: Accessor<number>
   /** The rows of the current filters and sort are in (not the last ones, kept meanwhile). */
   readonly ready: Accessor<boolean>
   readonly failed: Accessor<boolean>
@@ -88,17 +90,21 @@ export const useTaskRows = (
 
   const data = createMemo(() => result().data)
   const waiting = fromStore(waitingDeletes)
-  const rows = createMemo(() => {
-    const all = listRows(data())
+  const loaded = createMemo(() => listRows(data()))
+  const shownRows = createMemo(() => {
     const hidden = waiting()
-    const shown = hidden.size === 0 ? all : all.filter((task) => !hidden.has(task.id))
+    return hidden.size === 0 ? loaded() : loaded().filter((task) => !hidden.has(task.id))
+  })
+  const waitingCount = () => loaded().length - shownRows().length
+  const rows = createMemo(() => {
+    const shown = shownRows()
     const group = groupOf?.()
     if (group === undefined) return shown
     const ranks = new Map(shown.map((task) => [task.id, group(task).rank]))
     // Stable: within a group the rows keep the list's order.
     return shown.toSorted((a, b) => ranks.get(a.id)! - ranks.get(b.id)!)
   })
-  const total = () => data()?.pages[0]?.total ?? 0
+  const total = () => Math.max(0, (data()?.pages[0]?.total ?? 0) - waitingCount())
   const lanes = createMemo(() => ({ [ROWS]: rows().map((task): string => task.id) }))
   const tasks = createMemo(() => new Map(rows().map((task) => [task.id as string, task])))
   const column = createMemo((): BoardColumn => ({
@@ -115,6 +121,7 @@ export const useTaskRows = (
   return {
     rows,
     total,
+    waitingCount,
     ready: () => data() !== undefined && !result().isPlaceholderData,
     failed: () => result().isError && data() === undefined,
     refetch: () => void observer.refetch(),
