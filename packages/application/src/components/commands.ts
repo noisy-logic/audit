@@ -6,6 +6,7 @@
  * - update: deactivate the old version, migrate, store and activate the new one. A failed migration
  *   rolls back and the old version runs again; a new version that fails to start after its
  *   migrations ran is left disabled with the error, since the old code may not fit the new schema.
+ *   One the owner turned off is updated and stays off.
  * - enable (migrate, enable, activate), disable, uninstall (code goes, data stays) and purge
  *   (schema and secrets go, confirmed by typing the id).
  *
@@ -498,7 +499,9 @@ const installPackage = (
       return yield* describe(id)
     }
 
-    // An update: the old version stops while the new one's migrations run.
+    // An update: the old version stops while the new one's migrations run. One the owner turned
+    // off stays off; one a fault turned off (its error says so) gets another try.
+    const turnedOff = existing.status === "disabled" && existing.lastError === null
     const wasRunning = (yield* runtime.active()).some((component) => component.id === id)
     yield* runtime.deactivate(id)
     const migration = yield* Effect.result(
@@ -528,7 +531,7 @@ const installPackage = (
         permissions,
         added,
       },
-      store.savePackage(row, "enabled").pipe(
+      store.savePackage(row, turnedOff ? "disabled" : "enabled").pipe(
         Effect.andThen(
           events.catchUp(
             id,
@@ -537,6 +540,7 @@ const installPackage = (
         ),
       ),
     )
+    if (turnedOff) return yield* describe(id)
     const running = yield* activateOrMark(
       yield* installed(id),
       // The old code may not fit the migrated schema, so neither version runs.

@@ -693,6 +693,26 @@ describe("updates and failures", () => {
     expect((await api.get(`/components/probe/${probeSha}/web.js`, memberCookie)).status).toBe(404)
   })
 
+  test("a component the owner turned off stays off through an update, and runs the new version once on", async () => {
+    expect((await api.confirmed("/api/admin/components/probe/disable", ownerCookie)).ok).toBe(true)
+    const file = await buildProbe(bundled, {
+      manifest: { version: "2.1.0" },
+      files: { "migrations/0002_tags.sql": v2Migration },
+    })
+    const response = await install(file)
+    expect(response.status).toBe(200)
+    expect(await json(response)).toMatchObject({
+      version: "2.1.0",
+      status: "disabled",
+      active: false,
+    })
+    expect((await api.get("/api/components/probe/info", memberCookie)).status).toBe(404)
+    expect((await api.confirmed("/api/admin/components/probe/enable", ownerCookie)).ok).toBe(true)
+    expect(await json(await api.get("/api/components/probe/info", memberCookie))).toMatchObject({
+      version: "2.1.0",
+    })
+  })
+
   test("going back to an older version is refused", async () => {
     const response = await install(probeV1)
     expect(response.status).toBe(422)
@@ -711,12 +731,12 @@ describe("updates and failures", () => {
     expect(response.status).toBe(422)
     expect((await json(response)).message).toContain("0003_broken.sql")
     expect(await installedOf("probe")).toMatchObject({
-      version: "2.0.0",
+      version: "2.1.0",
       status: "enabled",
       active: true,
     })
     expect(await json(await api.get("/api/components/probe/info", memberCookie))).toMatchObject({
-      version: "2.0.0",
+      version: "2.1.0",
     })
     const tables = await probeSql<{ count: number }>(
       "select count(*)::int as count from information_schema.tables where table_schema = 'component_probe' and table_name = 'fine'",
