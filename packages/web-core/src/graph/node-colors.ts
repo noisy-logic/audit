@@ -8,5 +8,6 @@ export const NODE_COLORS: Record<GraphNodeType, string> = {
   user: "#ec4899",
   channel: "#0ea5e9",
   file: "#a1a1aa",
+  folder: "#78716c",
   tag: "#8b5cf6",
 }

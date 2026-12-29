@@ -226,6 +226,25 @@ describe("paired brackets", () => {
     editor.destroy()
   })
 
+  test("[[engineering#34]] and [[engineering/Onboarding]] typed in full are links by name", async () => {
+    const { editor } = makeEditor("<p></p>")
+    editor.commands.setTextSelection(1)
+    await typeInto(editor, "[[engineering#34")
+    await typeInto(editor, "]] and [[engineering/Guides/Onboarding")
+    await typeInto(editor, "]]")
+    const links: unknown[] = []
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "wikilink") links.push([node.attrs.title, node.attrs.anchor])
+    })
+    // The server decides when it stores them: the task when `engineering` is a project the writer
+    // may see, else the heading `34`; the doc at that path in the project.
+    expect(links).toEqual([
+      ["engineering", "34"],
+      ["engineering/Guides/Onboarding", null],
+    ])
+    editor.destroy()
+  })
+
   test("Backspace after an abandoned [[ removes its ]] too", async () => {
     const { editor } = makeEditor("<p></p>")
     editor.commands.setTextSelection(1)

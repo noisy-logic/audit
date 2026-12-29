@@ -5,6 +5,7 @@
  */
 import { CurrentActor } from "@audit/domain/actor"
 import { DocTitle, ResolvedDocLink, type DocAnchor } from "@audit/domain/docs/schema"
+import { ValidationError } from "@audit/domain/errors"
 import { DocId } from "@audit/domain/ids"
 import type { JsonNode } from "@audit/editor/json"
 import { isJsonNode } from "@audit/editor/json"
@@ -17,7 +18,14 @@ import { currentUser } from "../current-user.ts"
 import { ReferenceStore } from "../references.ts"
 import { emit, nothingChanged, record } from "../trail.ts"
 import { insertNewDoc } from "./commands.ts"
-import { answersTo, compareCloseness, headingAnchor, lookupTitles, syncDocLinks } from "./links.ts"
+import {
+  answersTo,
+  compareCloseness,
+  headingAnchor,
+  lookupTitles,
+  resolveLinks,
+  syncDocLinks,
+} from "./links.ts"
 import { LiveDocuments } from "./live-documents.ts"
 import { DocsReads, DocsStore, type DocRow, type TitledDocRow } from "./ports.ts"
 import { loadDoc } from "./read.ts"
@@ -109,6 +117,31 @@ const resolveDocLinkCommand = Command.make("doc.link.resolve", {
     Effect.gen(function* () {
       const authz = yield* Authz
       const source = yield* loadDoc(input.docId)
+      // A name several items answer as well (two docs, or two folders, beside each other) is not
+      // guessed: the person is told to name it longer.
+      const probe = yield* resolveLinks(
+        {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                {
+                  type: "wikilink",
+                  attrs: { targetType: "doc", targetId: null, anchor: null, title: input.title },
+                },
+              ],
+            },
+          ],
+        },
+        { parentId: source.parentId, projectId: source.projectId },
+      )
+      if (probe.ambiguous.length > 0) {
+        return yield* new ValidationError({
+          message: `Several things are called “${input.title}”. Write the link longer, with the folder or the project it is in first (Folder/${input.title}, project/${input.title}), or choose it in the [[ menu.`,
+          field: "title",
+        })
+      }
       const existing = yield* findTitled(source, input.title)
       let target: { readonly id: DocId; readonly title: string }
       if (existing === undefined) {

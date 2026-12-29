@@ -294,8 +294,20 @@ export const MathBlock = Node.create({
   },
 })
 
-/** What a wikilink or embed can point at. */
-export const WIKILINK_TARGETS = ["doc", "task", "user", "channel", "event", "file"] as const
+/**
+ * What a wikilink or embed can point at. A folder and a project are written with a `/` after
+ * their name (`[[engineering/Guides/]]`, `[[engineering/]]`), as their folders are in a vault.
+ */
+export const WIKILINK_TARGETS = [
+  "doc",
+  "task",
+  "user",
+  "channel",
+  "event",
+  "file",
+  "folder",
+  "project",
+] as const
 export type WikilinkTarget = (typeof WIKILINK_TARGETS)[number]
 
 /**

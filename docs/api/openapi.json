@@ -58501,7 +58501,16 @@
                           },
                           "type": {
                             "type": "string",
-                            "enum": ["doc", "task", "event", "user", "channel", "file", "tag"]
+                            "enum": [
+                              "doc",
+                              "task",
+                              "event",
+                              "user",
+                              "channel",
+                              "file",
+                              "folder",
+                              "tag"
+                            ]
                           },
                           "title": {
                             "type": "string"

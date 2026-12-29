@@ -785,7 +785,10 @@ const postMessageRun = (input: Schema.Schema.Type<typeof PostMessageInput>, chan
     const channel = yield* channelRow(channelId)
     yield* requireWritable(channel)
     yield* ensureMember(channel, userId)
-    const body = yield* storedRichDoc(input.body, "body", "message")
+    const body = yield* storedRichDoc(input.body, "body", "message", undefined, {
+      parentId: channel.id,
+      projectId: channel.projectId,
+    })
     const bodyText = messageText(body)
     if (bodyText === null) return yield* invalid("Message is empty", "body")
     let root: MessageRow | null = null
@@ -944,7 +947,10 @@ export const editMessage = Command.make("message.edit", {
       const lock = yield* lockEntity(entityOf(input.messageId), "message")
       yield* checkVersion(lock, input.version, { message: input.messageId })
       const previous = yield* messageStore.findMessageContent(input.messageId)
-      const body = yield* storedRichDoc(input.body, "body", "message", previous?.body)
+      const body = yield* storedRichDoc(input.body, "body", "message", previous?.body, {
+        parentId: channel.id,
+        projectId: channel.projectId,
+      })
       const bodyText = messageText(body)
       if (bodyText === null) return yield* invalid("Message is empty", "body")
       yield* messageStore.updateMessageBody(input.messageId, body, bodyText, new Date())

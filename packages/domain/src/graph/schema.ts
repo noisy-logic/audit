@@ -11,16 +11,22 @@ export const GraphNodeType = Schema.Literals([
   "user",
   "channel",
   "file",
+  "folder",
   "tag",
 ])
 export type GraphNodeType = typeof GraphNodeType.Type
 
-/** Node types a graph shows when the query names none. */
+/**
+ * Node types a graph shows when the query names none. Folders and files show once something links
+ * to them.
+ */
 export const DEFAULT_GRAPH_TYPES: ReadonlyArray<GraphNodeType> = [
   "doc",
   "task",
   "event",
   "user",
+  "folder",
+  "file",
   "tag",
 ]
 

@@ -318,7 +318,7 @@ export const maskedTexts = (values: ReadonlyArray<unknown>) => maskRichTexts(val
  * titles of links they could not see put back from `previous`, the text it replaces.
  */
 export const storedText = (value: unknown, previous: unknown) =>
-  storedRichDoc(value, "text", "doc", previous ?? undefined)
+  storedRichDoc(value, "text", "doc", previous ?? undefined, { parentId: null, projectId: null })
 
 /** The component's own items among `ids`, deleted ones too, as it reads its items back. */
 export const itemDetailsOf = (componentId: string, ids: ReadonlyArray<string>) =>

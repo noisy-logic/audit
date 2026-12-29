@@ -126,27 +126,22 @@ const coreItemResolver = (db: Database): ItemResolver => ({
       ),
   named: (type, names) => {
     const lower = textList(names)
+    // Tasks are named by their ref, through `ProjectReads.findVisibleRefs`.
     const query =
-      type === "task"
-        ? sql`select e.id, p.slug || '-' || t.number as name, e.title
-            from tasks t
-            join entities e on e.id = t.id
-            join projects p on p.id = t.project_id
-            where lower(p.slug || '-' || t.number) in (${lower}) and e.deleted_at is null`
-        : type === "user"
-          ? sql`select e.id, e.title as name, e.title
+      type === "user"
+        ? sql`select e.id, e.title as name, e.title
             from entities e
             join workspace_members wm on wm.user_id = e.id
             join user_profiles up on up.user_id = e.id
             where e.type = 'user' and lower(e.title) in (${lower})
               and up.deactivated_at is null and e.deleted_at is null`
-          : type === "channel"
-            ? sql`select e.id, e.title as name, e.title
+        : type === "channel"
+          ? sql`select e.id, e.title as name, e.title
             from entities e
             join channels ch on ch.id = e.id
             where ch.kind not in ('dm', 'group_dm') and lower(e.title) in (${lower})
               and e.deleted_at is null`
-            : null
+          : null
     if (query === null) return Effect.succeed([])
     return db.execute<{ id: string; name: string; title: string }>(query).pipe(
       Effect.map((result) =>

@@ -208,25 +208,11 @@ describe("doc links and anchors", () => {
         alias: null,
         title: "Plan C",
       },
-      {
-        type: "wikilink",
-        targetType: "task",
-        targetId: null,
-        anchor: null,
-        alias: null,
-        title: "ENG-1",
-      },
-      {
-        type: "wikilink",
-        targetType: "task",
-        targetId: null,
-        anchor: null,
-        alias: null,
-        title: "ENG-2",
-      },
     ])
     const state = await runAs(database, owner.actor)(loadDocState(docId))
     const stored = JSON.stringify(state.content)
+    // A task is named only while one answers: as a v2.1.0 export's task links, they are text.
+    expect(stored).toContain("Task ENG-1 and ENG-2.")
     expect(stored).toContain("@Someone")
     expect(stored).not.toContain(secretDoc)
     expect(stored).not.toContain(secretTask.id)

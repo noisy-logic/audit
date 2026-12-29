@@ -6,6 +6,7 @@
  * (`finder`), is bounded by a fixed limit, or uses a table built in one pass (bracket pairs, code
  * span closers). Emphasis uses a delimiter stack per character, so matching is amortised O(1).
  */
+import { taskRefAt } from "@audit/domain/projects/refs"
 import type { JsonNode } from "./json.ts"
 import { FOOTNOTE_ID, isTagPath } from "./sanitize.ts"
 import { schema } from "./schema.ts"
@@ -39,10 +40,10 @@ const AUTOLINK = /<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*)>/y
 export const AUTOLINK_HREF = /^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*$/
 const BREAK_TAG = /<br\s*\/?>/y
 const BARE_URL = /https?:\/\//y
-/** A task key such as `ENG-142`: a wikilink to a task. */
-export const TASK_KEY = /^[A-Z][A-Z0-9]{0,9}-\d{1,9}$/
 /** A file name with an extension other than `.md`: a wikilink or embed to a file. */
 export const FILE_NAME = /\.(?!md$)[A-Za-z0-9]{1,8}$/i
+/** Types written with a `/` after their name, as folders: `[[engineering/Guides/]]`. */
+const FOLDER_FORM: Readonly<Record<string, true>> = { folder: true, project: true }
 /** The empty comment that separates constructs without showing anything. */
 export const BOUNDARY = "<!---->"
 
@@ -270,11 +271,26 @@ export const parseTarget = (
   } else if (type === "channel" || (type === undefined && target.startsWith("~"))) {
     targetType = "channel"
     title = unescapeRaw(target.startsWith("~") ? target.slice(1) : target)
+  } else if (type === "task" && exact?.anchor === null) {
+    // A stored task link shows its ref or its title whole; the id says which task it is.
+    title = unescapeRaw(target)
+    targetType = type
   } else {
     // `[[#Heading]]` and `[[#^id]]` (no title) link to a heading or block of the same doc.
+    // `[[engineering#34]]` is read the same way: whether `engineering` is a project the writer may
+    // see, which makes it a task, is the server's to answer when the link is stored.
     title = ""
     visibleAnchor(target)
-    targetType = type ?? (TASK_KEY.test(title) ? "task" : FILE_NAME.test(title) ? "file" : "doc")
+    // `[[Guides/]]` names a folder (or `[[engineering/]]` a project, which the server tells).
+    const [name] = splitRaw(target, "#")
+    const slashed =
+      (type === undefined || FOLDER_FORM[type] === true) &&
+      anchor === null &&
+      name.length > 1 &&
+      name.endsWith("/") &&
+      !isEscaped(name, name.length - 1)
+    if (slashed) title = title.slice(0, -1)
+    targetType = type ?? (slashed ? "folder" : FILE_NAME.test(title) ? "file" : "doc")
   }
   if (exact !== null) anchor = exact.anchor
   if (title.length === 0 && anchor === null) return null
@@ -441,6 +457,10 @@ const tokenize = ({ source, links }: Scanner): Token[] => {
       case "$":
         return math(i)
       case "#": {
+        if (links) {
+          const ref = taskRef(i)
+          if (ref !== null) return ref
+        }
         if (!(prev === undefined || boundary === i || !TAG_BLOCKER.test(prev))) return null
         let end = i + 1
         while (end < source.length && end - i <= 200 && TAG_CHAR.test(source[end]!)) end += 1
@@ -479,6 +499,41 @@ const tokenize = ({ source, links }: Scanner): Token[] => {
       }
       default:
         return null
+    }
+  }
+
+  /**
+   * `engineering#34` or `#34` in running text whose `#` is at `i`: a task link the server resolves
+   * when the text is stored, or turns back into text (`resolveLinks`). It may start after a comment
+   * or an emphasis delimiter too; a lossless comment right after it carries the task's id.
+   */
+  const taskRef = (i: number): { token: Token; end: number; trim: number } | null => {
+    const ref = taskRefAt(
+      source,
+      i,
+      last,
+      (at) => at === boundary || /[*_~=]/.test(source[at - 1] ?? ""),
+    )
+    if (ref === null) return null
+    const comment = auditComment(source, ref.end)
+    const exact = comment === null ? null : parseTargetPayload(comment.payload)
+    const carried = exact?.targetType === "task" ? exact : null
+    return {
+      token: {
+        kind: "node",
+        node: {
+          type: "wikilink",
+          attrs: {
+            targetType: "task",
+            targetId: carried?.targetId ?? null,
+            anchor: null,
+            title: source.slice(ref.start, ref.end),
+            alias: null,
+          },
+        },
+      },
+      end: carried === null ? ref.end : comment!.end,
+      trim: i - ref.start,
     }
   }
 
@@ -752,7 +807,7 @@ export interface InlineWriter {
 type Piece =
   | { kind: "text"; raw: string }
   | { kind: "syntax"; value: string; flank?: "open" | "close" }
-  | { kind: "atom"; value: string; atom: "tag" | "math" | "footnote" | "other" }
+  | { kind: "atom"; value: string; atom: "tag" | "math" | "footnote" | "ref" | "other" }
   | { kind: "break"; value: string; newline: boolean }
 
 const DELIMITERS: Readonly<Record<string, readonly [string, string, boolean]>> = {
@@ -792,6 +847,44 @@ const codeSpan = (text: string): string => {
   return `${fence}${pad}${text}${pad}${fence}`
 }
 
+/** Whether `text` is a task ref and nothing else: `engineering#34`, or `#34`. */
+const isBareRef = (text: string): boolean => {
+  const ref = taskRefAt(text, text.lastIndexOf("#"))
+  return ref !== null && ref.start === 0 && ref.end === text.length
+}
+
+/** What may stand right before a ref written bare; anything else gets a `BOUNDARY` first. */
+const REF_OPENS = /[\s([{<"'“‘«*_~=]/u
+/** What may not follow a ref's number; a `BOUNDARY` goes between. */
+const REF_CLOSES = /[\p{L}\p{N}\p{M}_\-/#]/u
+
+/**
+ * A task link or mention without its own text as Markdown writes it, bare (`engineering#34`): its
+ * ref as `resolveTitle` gives it, or the ref it was written as while it is unresolved. Lossless
+ * adds the task's id. `null` when it has its own text or no ref to show (a hidden task).
+ */
+const bareTaskRef = (node: JsonNode, writer: InlineWriter): string | null => {
+  const attrs = node.attrs ?? {}
+  const mention = node.type === "mention"
+  if (!mention && (node.type !== "wikilink" || attrs.targetType !== "task")) return null
+  if (mention && attrs.type !== "task") return null
+  if (!mention && typeof attrs.alias === "string" && attrs.alias.length > 0) return null
+  if (!mention && typeof attrs.anchor === "string") return null
+  const targetId = mention
+    ? typeof attrs.id === "string" && attrs.id.length > 0
+      ? attrs.id
+      : null
+    : typeof attrs.targetId === "string"
+      ? attrs.targetId
+      : null
+  // Lossless keeps a mention as written (`[@label](audit:task/…)`), its own form.
+  if (mention && writer.lossless) return null
+  const stored = String((mention ? attrs.label : attrs.title) ?? "")
+  const shown = writer.lossless ? stored : writer.resolveTitle("task", targetId, stored)
+  if (!isBareRef(shown)) return null
+  return writer.lossless && targetId !== null ? `${shown}<!--audit:task:${targetId}-->` : shown
+}
+
 /** The Markdown of a wikilink or embed target, `[[…]]` plus the lossless comment. */
 export const writeTarget = (node: JsonNode, writer: InlineWriter, withAlias: boolean): string => {
   const attrs = node.attrs ?? {}
@@ -811,9 +904,15 @@ export const writeTarget = (node: JsonNode, writer: InlineWriter, withAlias: boo
   let visible: string
   if (targetType === "user") visible = `@${escapeRaw(title)}`
   else if (targetType === "channel") visible = `~${escapeRaw(title)}`
-  else {
+  else if (targetType === "task" && anchor === null && isBareRef(title)) {
+    // `[[engineering#34|text]]`, `![[engineering#34]]`: the `#` is the ref's own.
+    visible = title
+  } else {
     // A leading `@` or `~` would read as a person or a channel.
     visible = `${/^[@~]/.test(title) ? "\\" : ""}${escapeRaw(title)}`
+    // A folder or a project ends in `/`; any other title ending so escapes it.
+    if (FOLDER_FORM[targetType] === true) visible += "/"
+    else if (visible.endsWith("/")) visible = `${visible.slice(0, -1)}\\/`
     if (anchor !== null) {
       const shown = anchor.startsWith("^")
         ? anchor
@@ -831,6 +930,8 @@ export const writeTarget = (node: JsonNode, writer: InlineWriter, withAlias: boo
 
 const atomPiece = (node: JsonNode, writer: InlineWriter): Piece => {
   const attrs = node.attrs ?? {}
+  const ref = bareTaskRef(node, writer)
+  if (ref !== null) return { kind: "atom", value: ref, atom: "ref" }
   switch (node.type) {
     case "wikilink":
       return { kind: "atom", value: writeTarget(node, writer, true), atom: "other" }
@@ -923,7 +1024,7 @@ const pieces = (nodes: ReadonlyArray<JsonNode>, writer: InlineWriter): Piece[] =
   for (const node of nodes) {
     if (node.type === "text" && (node.text ?? "").length === 0) continue
     let item = node
-    if (node.type === "mention" && !writer.lossless) {
+    if (node.type === "mention" && !writer.lossless && bareTaskRef(node, writer) === null) {
       const label =
         typeof node.attrs?.label === "string" ? node.attrs.label : String(node.attrs?.id ?? "")
       item = { type: "text", text: `@${label}` }
@@ -1046,16 +1147,22 @@ export const writeInline = (nodes: ReadonlyArray<JsonNode>, writer: InlineWriter
   let written = ""
   let afterTag = false
   let afterMath = false
+  let afterRef = false
   const emit = (value: string, flank?: "open" | "close") => {
     if (value.length > 0) {
       const first = value[0]!
-      if ((afterTag && TAG_CHAR.test(first)) || (afterMath && /\d/.test(first))) {
+      if (
+        (afterTag && TAG_CHAR.test(first)) ||
+        (afterMath && /\d/.test(first)) ||
+        (afterRef && REF_CLOSES.test(first))
+      ) {
         chunks.push({ value: BOUNDARY })
         written += BOUNDARY
       }
     }
     afterTag = false
     afterMath = false
+    afterRef = false
     chunks.push(flank === undefined ? { value } : { value, flank })
     written += value
   }
@@ -1076,16 +1183,16 @@ export const writeInline = (nodes: ReadonlyArray<JsonNode>, writer: InlineWriter
       }
       case "atom": {
         const before = written[written.length - 1]
-        const prefix =
-          piece.atom === "tag" &&
+        const blocked =
           before !== undefined &&
           before !== "\n" &&
-          TAG_BLOCKER.test(before)
-            ? BOUNDARY
-            : ""
-        emit(`${prefix}${piece.value}`)
+          (piece.atom === "tag"
+            ? TAG_BLOCKER.test(before)
+            : piece.atom === "ref" && !REF_OPENS.test(before))
+        emit(`${blocked ? BOUNDARY : ""}${piece.value}`)
         afterTag = piece.atom === "tag"
         afterMath = piece.atom === "math"
+        afterRef = piece.atom === "ref"
         if (
           piece.atom === "footnote" &&
           nextPiece?.kind === "text" &&
@@ -1154,12 +1261,19 @@ const inlineSignature = (nodes: ReadonlyArray<JsonNode>, writer: InlineWriter | 
     if (node.type === "text") {
       text = node.text ?? ""
       marks = node.marks ?? []
-    } else if (node.type === "mention" && writer !== null && !writer.lossless) {
+    } else if (
+      node.type === "mention" &&
+      writer !== null &&
+      !writer.lossless &&
+      bareTaskRef(node, writer) === null
+    ) {
       const label = node.attrs?.label
       text = `@${typeof label === "string" ? label : String(node.attrs?.id ?? "")}`
     }
     if (text === undefined) {
-      out.push(`atom:${node.type ?? ""}`)
+      // A task mention written bare reads back as a task link.
+      const ref = node.type === "mention" && writer !== null && bareTaskRef(node, writer) !== null
+      out.push(`atom:${ref ? "wikilink" : (node.type ?? "")}`)
       key = null
       continue
     }

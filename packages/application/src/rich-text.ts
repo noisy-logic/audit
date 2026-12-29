@@ -12,6 +12,7 @@ import {
   sanitizeRichDoc,
 } from "@audit/editor/sanitize"
 import { Effect } from "effect"
+import { type Placement, resolveLinks } from "./docs/links.ts"
 import { restoreHiddenTitles } from "./references.ts"
 
 export const cleanRichDoc = (input: unknown, field: string, kind: RichDocKind) =>
@@ -27,15 +28,22 @@ export const cleanRichDoc = (input: unknown, field: string, kind: RichDocKind) =
 /**
  * Rich text a person wrote, as it is stored: the titles of targets hidden from them restored, and
  * the aliases those links had in `previous`, the stored text they edited (`restoreHiddenTitles`:
- * they read them masked), then cleaned.
+ * they read them masked), then cleaned. Links added since `previous` (`engineering#34`, `#34` in
+ * the project of `placement`, `[[Title]]`) are resolved for the writer, as a doc's are when it is
+ * saved (`resolveLinks`).
  */
 export const storedRichDoc = (
   input: unknown,
   field: string,
   kind: RichDocKind,
-  previous?: unknown,
+  previous: unknown,
+  placement: Placement,
 ) =>
-  restoreHiddenTitles(input, previous).pipe(Effect.flatMap((raw) => cleanRichDoc(raw, field, kind)))
+  Effect.gen(function* () {
+    const cleaned = yield* cleanRichDoc(yield* restoreHiddenTitles(input, previous), field, kind)
+    return (yield* resolveLinks(cleaned, placement, isJsonNode(previous) ? previous : undefined))
+      .json
+  })
 
 /**
  * A clean doc (or message body, `kind`) from Markdown. Markdown longer than the stored JSON may be

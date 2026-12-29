@@ -122,9 +122,13 @@ document header shows **Source** next to **Edit** and **Read**, per tab.
 
 ## Links between documents
 
-Type `[[` to link a document, task, person, channel or event. `[[Doc#` lists that document's
+Type `[[` to link a document, folder, task, person, channel or event. `[[Doc#` lists that document's
 headings and `[[Doc#^` its blocks; `[[#` and `[[#^` list the headings and blocks of the document
 you are in, `[[@` people and `[[~` channels. `|` sets the text the link shows: `[[Roadmap|the plan]]`.
+After a project's name (`[[engineering/`) the menu lists only that project, its files too, below a
+row for the project itself: Enter on that row links the project, Tab or `/` completes its name.
+Which link a typed name makes when docs, folders, files and events share it is set out in
+[Markdown dialect](./markdown.md#projects-and-tasks).
 
 Links show the target's current title (and `Title › Heading` for a heading), so renaming a
 document or a heading never breaks them. Hovering a document link previews the linked section.
@@ -149,7 +153,9 @@ keeps the document's real title.
 A link may name the folders above a note, as in Obsidian: `[[Plans/Roadmap]]` links the note
 "Roadmap" in a folder "Plans" when several notes share that name. A link without a path picks the
 note in the same folder first, then in the same project, then the one with the shortest path.
-Folders you cannot see never match.
+Folders you cannot see never match. A link to a name several things answer equally stays dimmed,
+and opening it says so: write it longer, with the folder or the project first, or pick it from the
+`[[` menu.
 
 ## Tags
 
@@ -306,8 +312,11 @@ entry on the new folder with the counts.
 downloads a `.zip` holding only the folders, notes and files you can read: each folder a
 directory, empty ones included, each note a Markdown file in its folder, attachments under
 `attachments/`, front matter with its aliases and properties, and links rewritten to the vault's
-notes. _Portable_ is for Obsidian; _lossless_ adds `audit.id` (and `audit.title` when the file
-name differs) so importing it back gives the same docs.
+notes. A link to a file is its name in `attachments/`. Obsidian has no link to a folder, so a
+folder's link is written as its path with a `/` after it (`[[Guides/]]`): Obsidian shows it as a
+link to nothing, and importing the vault makes it a link to that folder again. _Portable_ is for
+Obsidian; _lossless_ adds `audit.id` (and `audit.title` when the file name differs) so importing it
+back gives the same docs.
 
 The round trip is exact: a lossless export imported back gives the same folders, notes, order,
 links and content, and a vault imported then exported gives back its own folders and notes. The

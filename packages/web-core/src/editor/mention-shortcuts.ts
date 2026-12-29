@@ -1,29 +1,32 @@
 import { Extension, InputRule, type Editor } from "@tiptap/core"
 import { Plugin } from "@tiptap/pm/state"
-import { callApi } from "../api.ts"
-import type { MentionItem, MentionType } from "./mention-picker.ts"
+import { readSlug, taskRef, taskRefAt } from "@audit/domain/projects/refs"
+import type { MentionType } from "./mention-picker.ts"
 
-/** A task key such as `ENG-142`, not part of a longer word, followed by space or punctuation. */
-const TASK_KEY_RULE = /(?<![A-Za-z0-9-])([A-Z][A-Z0-9]{1,9}-\d+)[\s.,;:!?)]$/
+/** A `#` and a task number, then a character that ends a ref (space or closing punctuation). */
+const TYPED_REF = /#[1-9][0-9]{0,8}[\s.,;:!?)\]}"'”’»]$/u
 
+/** What a pasted app URL on this origin names: a task by its ref, or a doc or channel by id. */
 type InternalLink =
   | { readonly _tag: "entity"; readonly type: MentionType; readonly id: string }
-  | { readonly _tag: "task"; readonly key: string }
+  | { readonly _tag: "task"; readonly ref: string }
 
 /** Reads an app URL on this origin: task, doc, or channel. Other pages are not mentionable. */
-const internalLink = (text: string): InternalLink | null => {
+export const internalLink = (text: string, origin: string): InternalLink | null => {
   let url: URL
   try {
-    url = new URL(text, window.location.origin)
+    url = new URL(text, origin)
   } catch {
     return null
   }
-  if (url.origin !== window.location.origin) return null
+  if (url.origin !== origin) return null
   const parts = url.pathname.split("/").filter((part) => part !== "")
   const [first, project, marker, number] = parts
   if (first === "p" && marker === "t" && parts.length === 4 && number !== undefined) {
-    if (project === undefined || !/^[A-Z][A-Z0-9]{1,9}$/.test(project)) return null
-    return /^\d+$/.test(number) ? { _tag: "task", key: `${project}-${number}` } : null
+    const slug = project === undefined ? null : readSlug(decodeURIComponent(project))
+    return slug !== null && /^[1-9][0-9]{0,8}$/.test(number)
+      ? { _tag: "task", ref: taskRef(slug, Number(number)) }
+      : null
   }
   const id = parts.at(-1)
   const kind = parts.at(-2)
@@ -33,90 +36,64 @@ const internalLink = (text: string): InternalLink | null => {
   return null
 }
 
-/** Resolves a task key through quick find; only the exact `/p/<KEY>/t/<n>` hit counts. */
-const resolveTask = async (key: string): Promise<MentionItem | null> => {
-  const [project, number] = key.split("-")
-  const hits = await callApi((api) => api.search.quick({ query: { q: key } }))
-  const exact = hits.find((hit) => hit.type === "task" && hit.url === `/p/${project}/t/${number}`)
-  return exact === undefined ? null : { id: exact.entityId, type: "task", label: exact.title }
-}
+/** A task link the server resolves when the text is stored, or turns back into its text. */
+const taskLink = (title: string) => ({
+  type: "wikilink",
+  attrs: { targetType: "task", targetId: null, anchor: null, alias: null, title },
+})
 
 /**
- * Swaps the typed text `from..to` for a mention, but only if the text is still the one resolved:
- * the user may have kept typing while the lookup ran.
- */
-const replaceWithMention = (
-  editor: Editor,
-  from: number,
-  to: number,
-  expected: string,
-  item: MentionItem,
-) => {
-  if (editor.state.doc.textBetween(from, to, "\n") !== expected) return
-  editor
-    .chain()
-    .insertContentAt(
-      { from, to },
-      {
-        type: "mention",
-        attrs: { id: item.id, type: item.type, label: item.label },
-      },
-    )
-    .run()
-}
-
-/**
- * Task keys become task mentions once followed by space or punctuation, and pasted app URLs become
- * mention chips. Both lookups are asynchronous, so the text stays until the answer arrives.
+ * `engineering#34` and `#34` typed in running text become task links once followed by a space or
+ * punctuation, by the rules Markdown reads them with (`taskRefAt`); which task, if any, the
+ * server answers when the text is stored, for the writer. Pasting an app URL makes a task link
+ * (`/p/engineering/t/34`) or a doc or channel chip.
  */
 export const MentionShortcuts = Extension.create({
   name: "mentionShortcuts",
 
   addInputRules() {
-    const editor = this.editor
     return [
       new InputRule({
-        find: TASK_KEY_RULE,
-        handler: ({ range, match }) => {
-          const key = match[1]
-          if (key === undefined) return
-          const from = range.from
-          const to = from + key.length
-          void resolveTask(key).then((item) => {
-            if (item !== null) replaceWithMention(editor, from, to, key, item)
-          })
+        find: TYPED_REF,
+        handler: ({ state, range }) => {
+          const { wikilink } = state.schema.nodes
+          if (wikilink === undefined) return null
+          const start = state.doc.resolve(range.from).start()
+          // One character per inline leaf, so offsets in `text` are positions from `start`; the
+          // character typed ends it.
+          const text = state.doc.textBetween(start, range.to, "\n", "\uFFFC")
+          const ref = taskRefAt(text.slice(0, -1), range.from - start)
+          if (ref === null || ref.end !== text.length - 1) return null
+          state.tr.replaceWith(
+            start + ref.start,
+            start + ref.end,
+            wikilink.create(taskLink(text.slice(ref.start, ref.end)).attrs),
+          )
         },
       }),
     ]
   },
 
   addProseMirrorPlugins() {
-    const editor = this.editor
+    const editor: Editor = this.editor
     return [
       new Plugin({
         props: {
           handlePaste: (_view, event) => {
             const text = event.clipboardData?.getData("text/plain").trim() ?? ""
-            const link = internalLink(text)
+            const link = internalLink(text, window.location.origin)
             if (link === null) return false
             event.preventDefault()
-            if (link._tag === "entity") {
-              editor
-                .chain()
-                .focus()
-                .insertContent([
-                  { type: "mention", attrs: { id: link.id, type: link.type, label: "" } },
-                  { type: "text", text: " " },
-                ])
-                .run()
-              return true
-            }
-            editor.chain().focus().insertContent(link.key).run()
-            const to = editor.state.selection.from
-            const from = to - link.key.length
-            void resolveTask(link.key).then((item) => {
-              if (item !== null) replaceWithMention(editor, from, to, link.key, item)
-            })
+            editor
+              .chain()
+              .focus()
+              .insertContent([
+                link._tag === "task"
+                  ? taskLink(link.ref)
+                  : { type: "mention", attrs: { id: link.id, type: link.type, label: "" } },
+                { type: "text", text: " " },
+              ])
+              .run()
             return true
           },
         },

@@ -502,7 +502,10 @@ export const createTask = Command.make("task.create", {
 
       const position = yield* placeInColumn(columnId as ColumnId, undefined, null)
       const description = input.description
-        ? yield* storedRichDoc(input.description, "description", "doc")
+        ? yield* storedRichDoc(input.description, "description", "doc", undefined, {
+            parentId: board.projectId,
+            projectId: board.projectId,
+          })
         : input.description
       const id = (yield* createEntity({
         type: "task",
@@ -615,6 +618,7 @@ export const updateTask = Command.make("task.update", {
             "description",
             "doc",
             yield* (yield* TaskReads).findDescription(input.taskId),
+            { parentId: state.projectId, projectId: state.projectId },
           )
         : input.description
       // The description's `#tags` and the tag field are one set; removing a tag in the field
@@ -1026,7 +1030,10 @@ export const createComment = Command.make("comment.create", {
         const onTask = yield* store.commentOnTask(input.parentCommentId, input.taskId)
         if (!onTask) return yield* invalid("Parent comment must be on this task", "parentCommentId")
       }
-      const body = yield* storedRichDoc(input.body, "body", "message")
+      const body = yield* storedRichDoc(input.body, "body", "message", undefined, {
+        parentId: state.projectId,
+        projectId: state.projectId,
+      })
       const id = (yield* createEntity({
         type: "comment",
         title: "",
@@ -1112,6 +1119,7 @@ export const updateComment = Command.make("comment.update", {
               "body",
               "message",
               (yield* store.findComment(input.commentId))?.body,
+              { parentId: state.projectId, projectId: state.projectId },
             )
       if (body !== undefined) {
         yield* store.updateComment(input.commentId, {

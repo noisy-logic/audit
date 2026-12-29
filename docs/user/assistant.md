@@ -72,10 +72,12 @@ Two tools can be approved automatically if you turn them on in your assistant se
 
 The assistant writes its replies, task descriptions, messages and document edits in the
 [Markdown dialect](./markdown.md), linking items as `[[Doc title]]`, `[[Doc title#Heading]]`,
-`[[ENG-142]]`, `[[@Person]]` or `[[~channel]]`. The server resolves each name among what you can
-see (docs: same folder first, then the project, then the workspace), so a link always points at a
-real item. A name that matches nothing you can see, or several equally close items, stays an
-unresolved link; an id the model wrote itself is kept only when you can see that item. Approving a
+`[[engineering/Doc title]]`, `[[@Person]]` or `[[~channel]]`, and a task by its ref written plain
+(`engineering#142`). The server resolves each name among what you can see (docs: same folder
+first, then the project, then the workspace), so a link always points at a real item. A name that
+matches nothing you can see, or several equally close items, stays an unresolved link, and a ref
+to a task you cannot see stays text; an id the model wrote itself is kept only when you can see
+that item. Search results it cites name a task by its ref too. Approving a
 document edit checks the links again with your permissions.
 
 ## One-shot actions

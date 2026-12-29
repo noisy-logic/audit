@@ -29,6 +29,8 @@ export interface PickerTrigger<Item> {
   readonly query: string
   readonly rect: DOMRect | null
   readonly insert: (item: Item) => void
+  /** Replaces the text typed after the trigger, keeping the picker open (`engineering/`). */
+  readonly complete: (query: string) => void
 }
 
 export type MentionTrigger = PickerTrigger<MentionItem>
@@ -120,6 +122,16 @@ export const createPickerExtension = <Item>(config: PickerConfig<Item>): PickerE
                 query: props.query,
                 rect: props.clientRect?.() ?? null,
                 insert: (item) => props.command(item),
+                complete: (query) => {
+                  props.editor
+                    .chain()
+                    .focus()
+                    .insertContentAt(
+                      { from: props.range.from + config.char.length, to: props.range.to },
+                      query,
+                    )
+                    .run()
+                },
               })
             }
             return {

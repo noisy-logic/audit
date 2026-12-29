@@ -86,13 +86,13 @@ export interface BacklinkSource {
 }
 
 /**
- * An entity a written `[[ENG-142]]`, `[[@name]]`, `[[~channel]]` or an item's title may point at,
+ * An entity a written `[[@name]]`, `[[~channel]]` or an item's title may point at,
  * besides docs: whatever type's resolver answers to names (`ItemResolver.named`).
  */
 export interface NamedTarget {
   readonly id: EntityId
   readonly type: EntityType
-  /** What the link names it by: the task key, or the person's, channel's or item's name. */
+  /** What the link names it by: the person's, channel's or item's name. */
   readonly name: string
   /** The entity's title, which the link stores as its last known title. */
   readonly title: string
@@ -514,9 +514,9 @@ export const backlinks = (entityId: EntityId) =>
 export const externalBacklinks = (key: string) => groupBacklinks({ targetKey: key })
 
 /**
- * Live entities `viewer` can see that wikilinks name: tasks by key (`ENG-142`), people, channels
- * (not DMs) and the items of other types by name, compared ignoring case. Each type's resolver finds the
- * candidates; one visibility check keeps the ones `viewer` may see.
+ * Live entities `viewer` can see that wikilinks name: people, channels (not DMs) and the items of
+ * other types by name, compared ignoring case (tasks go by ref, `ProjectReads.findVisibleRefs`).
+ * Each type's resolver finds the candidates; one visibility check keeps the ones `viewer` may see.
  */
 export const findNamedTargets = (
   viewer: Actor,

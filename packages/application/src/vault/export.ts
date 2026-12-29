@@ -9,7 +9,7 @@ import { CurrentActor } from "@audit/domain/actor"
 import { type MarkdownMode, WORKSPACE_SPACE_ID } from "@audit/domain/docs/schema"
 import { VAULT_MAX_EXPORT_BYTES } from "@audit/domain/docs/vault"
 import { NotFound, ValidationError } from "@audit/domain/errors"
-import type { DocId, EntityId, FileId, FolderId } from "@audit/domain/ids"
+import type { DocId, EntityId, FileId, FolderId, ProjectId } from "@audit/domain/ids"
 import { type FrontMatterValue, writeFrontMatter } from "@audit/editor/frontmatter"
 import { childrenOf, isJsonNode, type JsonNode, stringAttr } from "@audit/editor/json"
 import { extractAnchors, extractLinks } from "@audit/editor/links"
@@ -38,6 +38,8 @@ const MEGABYTE = 1024 * 1024
 /** What a vault export is of: the folders and docs it holds and the name of its top folder. */
 interface VaultScope {
   readonly name: string
+  /** The projects whose trees it holds, each a folder named by its slug: the whole workspace. */
+  readonly projects: ReadonlyArray<{ readonly id: string; readonly slug: string }>
   /** Every live folder in scope the requester can read. */
   readonly folders: ReadonlyArray<FolderRow>
   /** Every live doc in scope the requester can read. */
@@ -46,8 +48,9 @@ interface VaultScope {
 
 /**
  * The folders and docs a vault of `rootId` holds: what is inside a folder, one doc, a project's
- * tree, the space's tree, or (without `rootId`) the space and every project the actor can see. A
- * root they cannot read is not found.
+ * tree (its top folder named by its slug), the space's tree, or (without `rootId`) the space and
+ * every project the actor can see, each in a folder named by its slug. A root they cannot read is
+ * not found.
  */
 const vaultScope = (rootId: EntityId | undefined) =>
   Effect.gen(function* () {
@@ -55,18 +58,26 @@ const vaultScope = (rootId: EntityId | undefined) =>
     const reads = yield* DocsReads
     const actor = yield* CurrentActor
     if (rootId === undefined) {
-      const projects = yield* (yield* ProjectReads).listVisibleProjectIds(actor)
+      const projectReads = yield* ProjectReads
+      const projectIds = yield* projectReads.listVisibleProjectIds(actor)
       const folders = [...(yield* reads.listSpaceFolders(actor))]
       const docs = [...(yield* reads.listSpaceDocs(actor))]
-      for (const projectId of projects) {
+      for (const projectId of projectIds) {
         folders.push(...(yield* reads.listProjectFolders(actor, projectId)))
         docs.push(...(yield* reads.listProjectDocs(actor, projectId)))
       }
-      return { name: "Workspace", folders, docs } satisfies VaultScope
+      const projects = projectIds.length === 0 ? [] : yield* projectReads.listProjects(projectIds)
+      return {
+        name: "Workspace",
+        projects: projects.map((project) => ({ id: project.id, slug: project.slug })),
+        folders,
+        docs,
+      } satisfies VaultScope
     }
     if (rootId === WORKSPACE_SPACE_ID) {
       return {
         name: "Space",
+        projects: [],
         folders: yield* reads.listSpaceFolders(actor),
         docs: yield* reads.listSpaceDocs(actor),
       } satisfies VaultScope
@@ -78,18 +89,23 @@ const vaultScope = (rootId: EntityId | undefined) =>
     if (folder !== undefined) {
       return {
         name: folder.title,
+        projects: [],
         folders: yield* reads.listFolderFolders(actor, folder.id),
         docs: yield* reads.listFolderDocs(actor, folder.id),
       } satisfies VaultScope
     }
     const doc = yield* reads.findDoc(rootId as DocId)
-    if (doc !== undefined) return { name: doc.title, folders: [], docs: [doc] } satisfies VaultScope
+    if (doc !== undefined) {
+      return { name: doc.title, projects: [], folders: [], docs: [doc] } satisfies VaultScope
+    }
     const ref = (yield* resolveEntities([rootId]))[rootId]
     if (ref?.type !== "project") return yield* new NotFound({ entity: "entity", id: rootId })
+    const [project] = yield* (yield* ProjectReads).listProjects([rootId as ProjectId])
     return {
-      name: ref.title ?? "Project",
-      folders: yield* reads.listProjectFolders(actor, rootId as never),
-      docs: yield* reads.listProjectDocs(actor, rootId as never),
+      name: project?.slug ?? "project",
+      projects: [],
+      folders: yield* reads.listProjectFolders(actor, rootId as ProjectId),
+      docs: yield* reads.listProjectDocs(actor, rootId as ProjectId),
     } satisfies VaultScope
   })
 
@@ -160,17 +176,29 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
     // The tree, as Obsidian holds it: each folder a folder (empty ones too), each doc a note in
     // its folder, in position order. What sits in a folder the requester cannot read goes to the
     // top. A folder and a note may share a name, as in Obsidian; two notes or two folders may not.
-    type Item = { readonly folder: FolderRow } | { readonly doc: DocRow }
-    const inScope = new Set<string>(scope.folders.map((folder) => folder.id))
+    // A project's folder comes first, so its slug is its name and nothing in the space takes it.
+    type Item =
+      | { readonly folder: FolderRow }
+      | { readonly doc: DocRow }
+      | { readonly project: { readonly id: string; readonly slug: string } }
+    const inScope = new Set<string>([
+      ...scope.projects.map((project) => project.id),
+      ...scope.folders.map((folder) => folder.id),
+    ])
     const inside = new Map<string, Item[]>()
-    const topLevel: Item[] = []
+    const topLevel: Item[] = scope.projects.map((project) => ({ project }))
     const add = (parentId: string, item: Item) => {
       if (!inScope.has(parentId)) topLevel.push(item)
       else inside.set(parentId, [...(inside.get(parentId) ?? []), item])
     }
     for (const folder of scope.folders) add(folder.parentId, { folder })
     for (const doc of scope.docs) add(doc.parentId, { doc })
-    const rowOf = (item: Item) => ("folder" in item ? item.folder : item.doc)
+    const rowOf = (item: Item) =>
+      "folder" in item
+        ? item.folder
+        : "doc" in item
+          ? item.doc
+          : { id: item.project.id, position: "" }
     const byPosition = (a: Item, b: Item) => {
       const left = rowOf(a)
       const right = rowOf(b)
@@ -183,12 +211,19 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
             : 1
     }
     const placed: Placed[] = []
-    const folderPaths: string[] = []
+    /** Each folder's path from the top folder, by id. */
+    const folderPaths = new Map<string, string>()
     const lay = (items: ReadonlyArray<Item>, folder: string, taken: Set<string>): void => {
       for (const item of items.toSorted(byPosition)) {
+        if ("project" in item) {
+          const path = joinPath(folder, uniqueName(item.project.slug, "", taken))
+          folderPaths.set(item.project.id, path)
+          lay(inside.get(item.project.id) ?? [], path, new Set())
+          continue
+        }
         if ("folder" in item) {
           const path = joinPath(folder, uniqueName(vaultName(item.folder.title), "", taken))
-          folderPaths.push(path)
+          folderPaths.set(item.folder.id, path)
           lay(inside.get(item.folder.id) ?? [], path, new Set())
           continue
         }
@@ -225,19 +260,13 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
       attachments.set(id, { name, path: `${ATTACHMENTS}/${name}`, blob })
     }
 
-    // Link paths: a note's name when no other note shares it, else its path, as Obsidian writes.
-    const nameCount = new Map<string, number>()
-    for (const doc of placed) {
-      const key = doc.path.slice(doc.path.lastIndexOf("/") + 1).toLowerCase()
-      nameCount.set(key, (nameCount.get(key) ?? 0) + 1)
-    }
+    // Link paths: a note's real path in the vault, which Obsidian resolves wherever the link is
+    // and which a project's docs share with their long names (`engineering/Guides/Onboarding`).
     const linkPath = new Map<string, string>()
     const headingText = new Map<string, ReadonlyMap<string, string>>()
     const linkedBlocks = new Map<string, Set<string>>()
     for (const doc of placed) {
-      const file = doc.path.slice(doc.path.lastIndexOf("/") + 1)
-      const unique = nameCount.get(file.toLowerCase()) === 1
-      linkPath.set(doc.row.id, (unique ? file : doc.path).replace(/\.md$/, ""))
+      linkPath.set(doc.row.id, doc.path.replace(/\.md$/, ""))
       const json = contents.get(doc.row.id)!
       headingText.set(
         doc.row.id,
@@ -257,7 +286,7 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
     }
 
     const encoder = new TextEncoder()
-    const entries: ZipFile[] = folderPaths.map((path) => ({
+    const entries: ZipFile[] = [...folderPaths.values()].map((path) => ({
       path: `${top}/${path}/`,
       content: new Uint8Array(0),
       compress: false,
@@ -295,6 +324,12 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
               ? node
               : { ...node, attrs: { ...node.attrs, title: file.name } }
           }
+          // Obsidian links no folder: a folder's link is its path in the vault written as a
+          // folder's (`[[Guides/]]`), which the import reads back as that folder.
+          if (type === "folder") {
+            const path = folderPaths.get(id)
+            return path === undefined ? node : { ...node, attrs: { ...node.attrs, title: path } }
+          }
           const path = type === "doc" && id !== doc.row.id ? linkPath.get(id) : undefined
           if (path === undefined) return node
           const title = placed.find((other) => other.row.id === id)!.row.title
@@ -330,7 +365,9 @@ export const prepareVaultExport = (rootId: EntityId | undefined, mode: MarkdownM
           : {
               resolveTitle: (target: LinkTarget) =>
                 target.targetId !== null &&
-                (linkPath.has(target.targetId) || attachments.has(target.targetId))
+                (linkPath.has(target.targetId) ||
+                  attachments.has(target.targetId) ||
+                  (target.targetType === "folder" && folderPaths.has(target.targetId)))
                   ? undefined
                   : live.resolveTitle(target),
               resolveAnchor: (target: LinkTarget & { readonly anchor: string }) =>

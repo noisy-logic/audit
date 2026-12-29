@@ -63,6 +63,21 @@ export interface TitledDocRow extends DocRow {
   readonly folders: ReadonlyArray<string>
 }
 
+/**
+ * A live folder or file found by its name, placed as a doc would be: a file attached to a doc sits
+ * where that doc does.
+ */
+export interface TitledPlaceRow {
+  readonly id: EntityId
+  readonly type: "folder" | "file"
+  readonly title: string
+  /** The folder holding it (a file's: the doc's), or its project or the space. */
+  readonly parentId: EntityId
+  readonly projectId: ProjectId | null
+  /** The titles of the folders it is in, outermost first. */
+  readonly folders: ReadonlyArray<string>
+}
+
 /** A live folder with its entity fields, as stored. */
 export interface FolderRow {
   readonly id: FolderId
@@ -425,6 +440,14 @@ export interface DocsReadsShape {
     viewer: Actor,
     titles: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlyArray<TitledDocRow>>
+  /**
+   * Live folders, and live files of a live item, that `viewer` may see whose name is one of
+   * `titles`, ignoring case.
+   */
+  readonly listVisiblePlacesTitled: (
+    viewer: Actor,
+    titles: ReadonlyArray<string>,
+  ) => Effect.Effect<ReadonlyArray<TitledPlaceRow>>
 }
 
 export class DocsReads extends Context.Service<DocsReads, DocsReadsShape>()(

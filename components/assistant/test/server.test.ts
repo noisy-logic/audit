@@ -498,7 +498,7 @@ describe("the task and doc tools, on core", () => {
 
   test("a stored answer has its wikilinks resolved for the person it answers", async () => {
     const { conversationId } = await turn(server.ownerCookie, {
-      text: "Start with [[Runbook]].",
+      text: "Start with [[ops#1]] and [[Runbook]].",
     })
     const view = await json<{
       messages: ReadonlyArray<{
@@ -511,6 +511,7 @@ describe("the task and doc tools, on core", () => {
     const targets = Object.fromEntries(
       extractLinks(markdownToJson(text)).map((link) => [link.title, link.targetId]),
     )
+    expect(targets["ops#1"]).toBe(ship)
     expect(targets["Runbook"]).toBe(notesId)
   })
 

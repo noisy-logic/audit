@@ -53,7 +53,8 @@ const snippetOf = (block: JsonNode, own?: string): string =>
 
 /**
  * Every distinct wikilink and embed in a document, in document order. A link is identified by its
- * kind, its target (the id, or the title while unresolved) and its anchor. Links to the doc itself
+ * kind, its target (the id, or the type and title while unresolved: `[[Guides]]` and `[[Guides/]]`
+ * are two) and its anchor. Links to the doc itself
  * (`[[#^id]]`, no id and no title) are left out: they name no other entity.
  */
 export const extractLinks = (json: unknown): DocLink[] => {
@@ -63,7 +64,7 @@ export const extractLinks = (json: unknown): DocLink[] => {
     if (isLinkType(node.type)) {
       const target = linkTargetOf(node)
       if (target.targetId === null && target.title.length === 0) return
-      const key = `${node.type}\u0000${target.targetId ?? `\u0000${target.title}`}\u0000${target.anchor ?? ""}`
+      const key = `${node.type}\u0000${target.targetId ?? `\u0000${target.targetType}\u0000${target.title}`}\u0000${target.anchor ?? ""}`
       if (!found.has(key)) {
         found.set(key, {
           kind: node.type,
@@ -179,6 +180,45 @@ export const mapLinks = (
     return mapped.every((child, index) => child === children[index])
       ? node
       : { ...node, content: mapped }
+  }
+  return map(json)
+}
+
+/**
+ * The document with every unresolved task link turned into the text it shows: its alias, else what
+ * was written (`engineering#34`). A ref names a task only while one answers to it; what nothing
+ * answers to, or what the writer may not see, is plain text. Returns `json` itself when there is
+ * none.
+ */
+export const unlinkUnresolvedTasks = (json: JsonNode): JsonNode => {
+  const map = (node: JsonNode): JsonNode => {
+    if (node.type === "wikilink") {
+      const target = linkTargetOf(node)
+      if (target.targetType !== "task" || target.targetId !== null) return node
+      const alias = nullableString(node, "alias")
+      return { type: "text", text: alias ?? target.title }
+    }
+    const children = childrenOf(node)
+    if (children.length === 0) return node
+    const mapped = children.map(map)
+    if (mapped.every((child, index) => child === children[index])) return node
+    // Text next to text of the same marks is one node, as the editor keeps it.
+    const content: JsonNode[] = []
+    for (const child of mapped) {
+      const previous = content.at(-1)
+      if (child.type === "text" && (child.text ?? "") === "") continue
+      if (
+        child.type === "text" &&
+        previous?.type === "text" &&
+        JSON.stringify(previous.marks ?? []) === JSON.stringify(child.marks ?? [])
+      ) {
+        content[content.length - 1] = {
+          ...previous,
+          text: `${previous.text ?? ""}${child.text ?? ""}`,
+        }
+      } else content.push(child)
+    }
+    return { ...node, content }
   }
   return map(json)
 }

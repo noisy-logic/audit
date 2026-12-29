@@ -2,14 +2,16 @@
 
 ## Projects
 
-A project has a name (up to 120 characters) and a visibility: `workspace` (everyone in the
-workspace can see it) or `restricted` (only people with a role on it). Projects are `active`,
-`archived`, or `deleted`.
+A project has a name (up to 120 characters), an **address** made from it, and a visibility:
+`workspace` (everyone in the workspace can see it) or `restricted` (only people with a role on it).
+Projects are `active`, `archived`, or `deleted`.
 
-Its **address** comes from its name: `Engineering` is at `/p/engineering`, `São Paulo` at
-`/p/sao-paulo`. Letters of other scripts stay as they are; everything else becomes `-`. When two
-projects would have the same address, the newer one gets `-2`, `-3` and so on. Renaming a project
-changes its address; the old address still leads there until another project takes that name.
+The address is the name in lower case, Latin letters without accents (`São Paulo` →
+`sao-paulo`), letters and digits of other scripts as they are, everything else one `-`; at most 60
+characters, and unique: a second Engineering is `engineering-2`. The New project dialog shows it
+while you type. Renaming a project changes its address; the old one still leads there until another
+project takes the name. Someone who may only know that a restricted project exists sees "Private
+project", never its name or address.
 
 Each new project starts with one board named **Board** with the columns Backlog, To do, In
 progress and Done.
@@ -23,9 +25,11 @@ A column may have a **WIP limit** (1–999). Going over it shows a warning. It n
 
 ## Tasks
 
-- Name: the project's address and the number, for example `engineering#42`, written `#42` inside
-  its own project. Numbers are per project. Someone who may read a task but not see its project
-  sees only `#42`, in a **Private project**, and opens the task by its id.
+- Name: `<project>#<number>`, for example `engineering#42`, as on GitHub; inside its own project
+  just `#42`. Numbers are per project. Write either in any text to link the task (see
+  [Markdown](./markdown.md#projects-and-tasks)); docs and other items of a project are named by a
+  path, `engineering/Runbook`. Someone who may read a task but not see its project sees only `#42`,
+  in a **Private project**, and opens the task by its id.
 - Title: 1–300 characters.
 - Description, start and due dates, estimate (whole number 0–1000), priority (`none`, `low`,
   `medium`, `high`, `urgent`), labels, assignees.

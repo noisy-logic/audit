@@ -19,6 +19,7 @@ import {
 import { isSafeHref } from "@audit/editor/href"
 import { MarkdownPaste } from "./markdown-clipboard.ts"
 import { MarkdownShortcuts } from "./markdown-shortcuts.ts"
+import { MentionShortcuts } from "./mention-shortcuts.ts"
 import { mathNodes } from "./math-nodes.ts"
 import { MermaidPreview } from "./mermaid-preview.ts"
 
@@ -75,7 +76,7 @@ const withView = <T extends AnyExtension>(
 
 /**
  * Input rules the chat composer keeps: inline formatting, links, lists, quotes, code and task
- * keys (`ENG-142`). Headings and dividers stay out of quick messages (they still render when
+ * refs (`engineering#34`). Headings and dividers stay out of quick messages (they still render when
  * pasted).
  */
 export const CHAT_INPUT_RULES = [
@@ -127,6 +128,7 @@ export const createEditorExtensions = (host: EditorHost = {}) => {
     embed,
     MarkdownPaste,
     MarkdownShortcuts,
+    MentionShortcuts,
     MermaidPreview,
     ...(host.componentBlocks === undefined ? [] : [host.componentBlocks]),
   ]

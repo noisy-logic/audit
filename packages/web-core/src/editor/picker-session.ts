@@ -15,6 +15,8 @@ import {
   closeLinkAsTyped,
   mentionTabStep,
   pickerKey,
+  projectCompletion,
+  projectLink,
   type WikilinkRow,
 } from "./picker-rows.ts"
 
@@ -122,12 +124,20 @@ export const wikilinkKey = (
     closeLinkAsTyped(state.view)
     return true
   }
+  // Tab or `/` on a project's row completes its name; Enter links the project (`chooseWikilinkRow`).
+  const row = state.rows[state.active]
+  const completion = row?.kind === "project" ? projectCompletion(event.key, row.project) : null
+  if (completion !== null) {
+    session.trigger.get()?.complete(completion)
+    return true
+  }
   return rowKey(event, session.index, state.active, state.rows, choose)
 }
 
 /**
- * Inserts a `[[` row: a target as it is, "Create doc" once `createDoc` made the doc. The insert
- * uses the trigger open by then: the person may have kept typing meanwhile.
+ * Inserts a `[[` row: a target as it is, a project as a link to it, "Create doc" once `createDoc`
+ * made the doc. The insert uses the trigger open by then: the person may have kept typing
+ * meanwhile.
  */
 export const chooseWikilinkRow = (
   session: PickerSession<WikilinkItem>,
@@ -137,6 +147,10 @@ export const chooseWikilinkRow = (
 ): void => {
   if (row.kind === "target") {
     session.trigger.get()?.insert(row.item)
+    return
+  }
+  if (row.kind === "project") {
+    session.trigger.get()?.insert(projectLink(row.project, alias))
     return
   }
   createDoc(row.title).then(

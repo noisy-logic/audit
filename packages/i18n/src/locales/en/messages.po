@@ -4563,10 +4563,9 @@ msgstr "Fold {label}"
 #~ msgid "Fold or unfold the section at the cursor"
 #~ msgstr "Fold or unfold the section at the cursor"
 
-#: ../../apps/web/src/components/graph/global-graph.tsx
-#: ../../apps/web/src/components/search/entity-type.tsx
-#~ msgid "Folder"
-#~ msgstr "Folder"
+#: ../web-core/src/graph/canvas.ts
+msgid "Folder"
+msgstr "Folder"
 
 #: ../../apps/web/src/components/docs/vault-import-dialog.tsx
 #~ msgid "Folders"

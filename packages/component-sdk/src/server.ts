@@ -952,8 +952,9 @@ export interface RichTextService {
   readonly store: (as: Acting, text: unknown, previous?: unknown) => Promise<unknown>
   /**
    * Markdown (at most 200,000 characters) with its `[[wikilinks]]` resolved for the person among
-   * what they may read: `[[Doc title]]`, `[[Doc title#Heading]]`, `[[ENG-142]]`, `[[@Name]]`,
-   * `[[~channel]]`. Ids written into it that they may not see are dropped and the link stays
+   * what they may read: `[[Doc title]]`, `[[Doc title#Heading]]`, `[[engineering/Doc title]]`,
+   * `engineering#142` (a task, written plain), `[[@Name]]`, `[[~channel]]`. Ids written into it
+   * that they may not see are dropped and the link stays
    * unresolved. The answer is lossless Markdown whose link comments carry the targets, or the text
    * itself when nothing resolved: what an answer to that person is stored as. Text that tasks,
    * comments, messages and docs get through these services resolves its links the same way.

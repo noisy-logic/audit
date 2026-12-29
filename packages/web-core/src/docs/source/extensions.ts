@@ -25,6 +25,8 @@ import { jsonToMarkdown } from "@audit/editor/markdown"
 import { docSwitchQuery, quickFindQuery, searchResultsQuery } from "../../search.ts"
 import { parseWikilinkQuery } from "../wikilink-query.ts"
 import { anchorsQuery } from "../queries.ts"
+import { projectAtQuery } from "../../queries.ts"
+import { scopedFilter } from "../../editor/picker-rows.ts"
 import type { JsonNode } from "@audit/editor/json"
 
 /** `<!--audit:…-->` comments carrying ids, and the empty `<!---->` separator. */
@@ -183,9 +185,11 @@ const LINKABLE: Record<string, true> = {
   user: true,
   channel: true,
   event: true,
+  folder: true,
 }
-const isLinkable = (type: string): type is Exclude<WikilinkTarget, "file"> =>
-  LINKABLE[type] === true
+/** Files too once the query names a project (`[[engineering/budget.xlsx`). */
+const isLinkable = (type: string, files = false): type is WikilinkTarget =>
+  LINKABLE[type] === true || (files && type === "file")
 
 export interface WikilinkCompletionOptions {
   readonly queryClient: QueryClient
@@ -205,7 +209,13 @@ export const wikilinkCompletion =
     const typed = context.matchBefore(/!?\[\[[^\]\n]*/)
     if (typed === null) return null
     const open = typed.text.indexOf("[[") + 2
-    const parsed = parseWikilinkQuery(typed.text.slice(open))
+    const query = parseWikilinkQuery(typed.text.slice(open))
+    // `[[engineering/` and `[[engineering#` ask only that project, once it is found.
+    const project =
+      query.kind === "project"
+        ? await queryClient.fetchQuery(projectAtQuery(query.scope.slug)).catch(() => null)
+        : null
+    const parsed = query.kind === "project" && project === null ? query.otherwise : query
     const closing = context.state.sliceDoc(context.pos, context.pos + 2) === "]]" ? 2 : 0
     const option = (
       label: string,
@@ -225,6 +235,40 @@ export const wikilinkCompletion =
         })
       },
     })
+    if (parsed.kind === "project") {
+      const hits = (
+        await queryClient.fetchQuery(
+          searchResultsQuery(scopedFilter(parsed.scope, project!.projectId)),
+        )
+      ).hits
+      return {
+        from: typed.from + open,
+        filter: false,
+        options: [
+          // The project itself, `[[engineering/]]`.
+          option(project!.slug, "project", {
+            targetType: "project",
+            targetId: project!.projectId,
+            anchor: null,
+            alias: parsed.alias,
+            title: project!.slug,
+          }),
+          ...hits.flatMap((hit) =>
+            isLinkable(hit.type, true)
+              ? [
+                  option(hit.title, hit.type, {
+                    targetType: hit.type,
+                    targetId: hit.entityId,
+                    anchor: null,
+                    alias: parsed.alias,
+                    title: hit.title,
+                  }),
+                ]
+              : [],
+          ),
+        ],
+      }
+    }
     if (parsed.kind !== "anchor") {
       // `[[@` and `[[~` search one type, as the picker does: people or channels.
       const hits =
