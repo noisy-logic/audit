@@ -10606,7 +10606,7 @@ msgstr "Open tasks"
 #~ msgstr "Open tasks assigned to you, from every project you can see, show up here."
 
 #. placeholder {0}: board.name
-#: ../../apps/web/src/board/board-switch.tsx
+#: ../../apps/web/src/board/board-page.tsx
 msgid "Open the board {0}"
 msgstr "Open the board {0}"
 

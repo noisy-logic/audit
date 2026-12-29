@@ -10473,7 +10473,7 @@ msgstr ""
 #~ msgstr ""
 
 #. placeholder {0}: board.name
-#: ../../apps/web/src/board/board-switch.tsx
+#: ../../apps/web/src/board/board-page.tsx
 msgid "Open the board {0}"
 msgstr ""
 
