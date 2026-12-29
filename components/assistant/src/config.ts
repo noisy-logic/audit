@@ -221,6 +221,40 @@ const checkBaseUrl = (kind: ProviderKind, raw: string | undefined) => {
   return value
 }
 
+const codeOf = (error: unknown): unknown =>
+  typeof error === "object" && error !== null && "code" in error ? error.code : undefined
+
+/**
+ * Why the server will not let the assistant reach `baseUrl`, said so the admin can act: a private
+ * address needs its host and port listed in `COMPONENT_PRIVATE_HOSTS`. `null` when it may be
+ * reached (or fails for a reason only a call shows). A private address passes the policy only when
+ * listed, which the component cannot read: a listed one gets as far as the connection.
+ */
+export const privateRefusal = async (
+  net: ServerHost["net"],
+  baseUrl: string,
+): Promise<string | null> => {
+  if (baseUrl === "" || !URL.canParse(baseUrl)) return null
+  const url = new URL(baseUrl)
+  const hostname = url.hostname.replace(/^\[|\]$/g, "")
+  try {
+    await net.resolvePublic(hostname)
+    return null
+  } catch (error) {
+    if (codeOf(error) !== "not_public") return null
+  }
+  try {
+    const response = await net.fetch(baseUrl, { timeoutMs: 3000, maxBytes: 1024 })
+    await response.body?.cancel()
+    return null
+  } catch (error) {
+    const code = codeOf(error)
+    if (code !== "not_public" && code !== "refused") return null
+  }
+  const port = url.port || (url.protocol === "http:" ? "80" : "443")
+  return `${url.host} is a private address, and the server does not let the assistant reach it. To allow it, add assistant=${hostname}:${port} to COMPONENT_PRIVATE_HOSTS in the server's environment and restart the server.`
+}
+
 export const createConfig = (host: ServerHost): Config => {
   const providerRow = async (providerId: string) => {
     if (!isUuid(providerId)) return undefined
@@ -318,6 +352,7 @@ export const createConfig = (host: ServerHost): Config => {
         input.embeddingDimensions ?? 0,
       ],
     )
+    await checkReach(id, baseUrl)
     const row = await providerRow(id)
     if (row === undefined) throw notFound()
     return viewOf(row)
@@ -356,6 +391,7 @@ export const createConfig = (host: ServerHost): Config => {
         patch.embeddingDimensions ?? row.embedding_dimensions,
       ],
     )
+    await checkReach(providerId, baseUrl)
     const updated = await providerRow(providerId)
     if (updated === undefined) throw notFound()
     return viewOf(updated)
@@ -373,6 +409,12 @@ export const createConfig = (host: ServerHost): Config => {
        where id = $1`,
       [providerId, ok ? "ok" : "failed", error],
     )
+  }
+
+  /** A provider the server will not let it reach is saved, marked failed with the reason. */
+  const checkReach = async (providerId: string, baseUrl: string) => {
+    const refusal = await privateRefusal(host.net, baseUrl)
+    if (refusal !== null) await recordTest(providerId, false, refusal)
   }
 
   const providerConfig = async (providerId: string): Promise<ProviderConfig | null> => {

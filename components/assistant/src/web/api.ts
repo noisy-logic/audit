@@ -47,7 +47,13 @@ export const keys = {
 }
 
 /** What went wrong, in the terms the person can act on. */
-export type FailureKind = "offline" | "budget" | "provider" | "unavailable" | "other"
+export type FailureKind =
+  | "offline"
+  | "budget"
+  | "provider"
+  | "unavailable"
+  | "unreachable"
+  | "other"
 
 export interface Failure {
   readonly kind: FailureKind
@@ -66,6 +72,9 @@ export const failureOf = (error: unknown): Failure => {
         ? error.message
         : String(error)
   if (/budget/i.test(detail)) return { kind: "budget", detail }
+  // `UNREACHABLE` in `models.ts`: the reason after it is for the admin's connection test.
+  if (detail.startsWith("The assistant cannot reach its provider"))
+    return { kind: "unreachable", detail }
   if (detail.startsWith("The provider refused") || detail === "The model call failed")
     return { kind: "provider", detail }
   if (error instanceof ComponentApiError && error.status === 409)

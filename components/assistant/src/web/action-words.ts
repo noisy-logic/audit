@@ -20,6 +20,8 @@ const en = {
   failedProvider:
     "The AI provider refused the request. Try again; if it goes on, ask an admin to test the provider.",
   failedUnavailable: "AI is not available for you right now. An admin can tell you why.",
+  failedUnreachable:
+    "The assistant cannot reach its provider. An admin can check it in Admin, Assistant.",
   failedOther: "Something went wrong. Try again in a moment.",
   drafting: "Drafting a reply…",
   draftEmpty: "There is nothing to reply to yet.",
@@ -58,6 +60,8 @@ const es: Readonly<Record<Word, string>> = {
     "El proveedor de IA rechazó la solicitud. Vuelve a intentarlo; si sigue pasando, pide a un administrador que pruebe el proveedor.",
   failedUnavailable:
     "La IA no está disponible para ti en este momento. Un administrador puede decirte por qué.",
+  failedUnreachable:
+    "El asistente no puede comunicarse con su proveedor. Un administrador puede revisarlo en Administración, Asistente.",
   failedOther: "Algo salió mal. Vuelve a intentarlo en un momento.",
   drafting: "Redactando una respuesta…",
   draftEmpty: "Todavía no hay nada a lo que responder.",
@@ -94,6 +98,8 @@ const pt: Readonly<Record<Word, string>> = {
     "O provedor de IA recusou o pedido. Tente de novo; se continuar, peça a um administrador para testar o provedor.",
   failedUnavailable:
     "A IA não está disponível para você agora. Um administrador pode dizer por quê.",
+  failedUnreachable:
+    "O assistente não consegue falar com o provedor. Um administrador pode verificar em Administração, Assistente.",
   failedOther: "Algo deu errado. Tente de novo em instantes.",
   drafting: "Rascunhando uma resposta…",
   draftEmpty: "Ainda não há nada a responder.",

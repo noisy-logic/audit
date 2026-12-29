@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { api, enableAssistant, unique } from "./helpers.ts"
+import { api, ASSISTANT_API, enableAssistant, unique } from "./helpers.ts"
 import { startMockOpenAi } from "./support/mock-openai.ts"
 
 interface ProjectDetail {
@@ -67,8 +67,26 @@ test("the assistant proposes a task and approving it adds the task to the board"
     if (!(await conversations.isChecked())) await conversations.press("Space")
     await page.getByRole("button", { name: /^Default provider/ }).click()
     await page.getByRole("option", { name: providerName, exact: true }).click()
-    await page.getByRole("button", { name: "Save", exact: true }).click()
-    await expect(page.getByText("AI settings saved", { exact: true })).toBeVisible()
+    // Each switch and picker applies at once.
+    await expect(page.getByText("AI settings saved", { exact: true }).first()).toBeVisible()
+    const providers = await api<ReadonlyArray<{ id: string; name: string }>>(
+      page.request,
+      "GET",
+      `${ASSISTANT_API}/admin/providers`,
+    )
+    const providerId = providers.find((provider) => provider.name === providerName)?.id
+    await expect
+      .poll(
+        async () =>
+          (
+            await api<{ defaultProviderId: string | null }>(
+              page.request,
+              "GET",
+              `${ASSISTANT_API}/admin/settings`,
+            )
+          ).defaultProviderId,
+      )
+      .toBe(providerId)
 
     // Ask the assistant on the project board.
     await page.goto(`/p/${project.slug}/board`)
@@ -77,7 +95,7 @@ test("the assistant proposes a task and approving it adds the task to the board"
     await composer.fill(`Create a task called "${title}"`)
     await composer.press("Enter")
 
-    await expect(page.getByText("The assistant replied.", { exact: true })).toBeVisible()
+    await expect(page.getByText("Assistant: I proposed the task.", { exact: true })).toBeAttached()
     const proposal = page.getByRole("region", { name: "Create task", exact: true })
     await expect(proposal).toBeVisible()
     await expect(proposal).toContainText(title)

@@ -13,7 +13,7 @@ import { type Conversation, type Failure, failureOf, keys, type Message, refusal
 export interface Answer {
   /** The answer's Markdown, with its generated blocks, as it has arrived. */
   readonly text: string
-  /** Names of the tools it called, in order. */
+  /** Names of the tools it read with, in order; a proposal is not a read, and shows on its own. */
   readonly tools: ReadonlyArray<string>
   readonly proposals: ReadonlyArray<string>
   readonly status: "streaming" | "done" | "stopped" | "failed"
@@ -51,6 +51,26 @@ let local = 0
 const textOf = (message: Message) =>
   message.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("")
 
+/**
+ * The start of an answer as a screen reader hears it once the answer is complete: its first
+ * sentence of text, at most 150 characters, without Markdown or generated blocks; "" if it has none.
+ */
+export const gistOf = (markdown: string): string => {
+  const text = markdown
+    .replaceAll(/```[\s\S]*?(```|$)/g, " ")
+    .replaceAll(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replaceAll(/^\s{0,3}(#{1,6}|[-*+>]|\d+[.)])\s+/gm, "")
+    .replaceAll(/[*_`~|]/g, "")
+    .replaceAll(/\s+/g, " ")
+    .trim()
+  const sentence = /^.+?[.!?](?=\s|$)/.exec(text)?.[0] ?? text
+  return sentence.length > 150 ? `${sentence.slice(0, 149).trimEnd()}…` : sentence
+}
+
+/** A tool's result that is no proposal: the answer read something. */
+const isRead = (output: unknown) =>
+  !(typeof output === "object" && output !== null && "proposalId" in output)
+
 /** Stored messages as turns: each question, then everything the assistant did until the next. */
 export const turnsOf = (messages: ReadonlyArray<Message>): Array<Turn> => {
   const turns: Array<Turn> = []
@@ -68,7 +88,9 @@ export const turnsOf = (messages: ReadonlyArray<Message>): Array<Turn> => {
       status: "done",
       failure: null,
     }
-    const tools = message.parts.flatMap((part) => (part.type === "tool-call" ? [part.name] : []))
+    const tools = message.parts.flatMap((part) =>
+      part.type === "tool-result" && isRead(part.output) ? [part.name] : [],
+    )
     const proposals = message.parts.flatMap((part) =>
       part.type === "proposal" ? [part.proposalId] : [],
     )
@@ -160,7 +182,7 @@ const follow = async (
   response: Response,
   index: number,
   context: WebContext,
-  replied: string,
+  replied: (gist: string) => string,
 ): Promise<void> => {
   const reader = response.body?.getReader()
   if (reader === undefined) return
@@ -178,7 +200,8 @@ const follow = async (
         )
       case "delta":
         return setAnswer(index, (answer) => ({ ...answer, text: answer.text + String(event.text) }))
-      case "tool_call":
+      case "tool_result":
+        if (!isRead(event.output)) return
         return setAnswer(index, (answer) => ({
           ...answer,
           tools: [...answer.tools, String(event.name)],
@@ -191,7 +214,7 @@ const follow = async (
         }))
       case "done":
         ended = true
-        announce(replied)
+        announce(replied(gistOf(state.turns[index]?.answer?.text ?? "")))
         return setAnswer(index, (answer) => ({ ...answer, status: "done" }))
       case "error":
         ended = true
@@ -231,8 +254,8 @@ export interface SendOptions {
   readonly text: string
   /** What the person has open and kept in the context. */
   readonly open: ReadonlyArray<OpenItem>
-  /** Said to screen readers once the answer is complete. */
-  readonly replied: string
+  /** Said to screen readers once the answer is complete, from the start of its text. */
+  readonly replied: (gist: string) => string
 }
 
 const streaming = () => state.turns.some((turn) => turn.answer?.status === "streaming")
@@ -341,8 +364,8 @@ export interface ActionRun {
   readonly request: (signal: AbortSignal) => Promise<ActionAnswer>
   /** The answer when the action had nothing to say. */
   readonly empty: string
-  /** Said to screen readers once the answer is there. */
-  readonly replied: string
+  /** Said to screen readers once the answer is there, from the start of its text. */
+  readonly replied: (gist: string) => string
 }
 
 /** One-shot actions shown as turns, by turn id: Retry runs the action again. */
@@ -356,10 +379,11 @@ const answerAction = async (run: ActionRun, index: number) => {
     const answer = await run.request(signal)
     if (answer.proposals.length > 0)
       void run.context.queryClient.invalidateQueries({ queryKey: keys.proposals })
-    announce(run.replied)
+    const text = answer.text?.trim() || (answer.proposals.length > 0 ? "" : run.empty)
+    announce(run.replied(gistOf(text)))
     setAnswer(index, (previous) => ({
       ...previous,
-      text: answer.text?.trim() || (answer.proposals.length > 0 ? "" : run.empty),
+      text,
       proposals: answer.proposals,
       status: "done",
     }))

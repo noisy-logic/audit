@@ -612,10 +612,6 @@
   grid-column: 1 / -1;
 }
 
-.ai-save {
-  justify-content: flex-end;
-}
-
 .ai-provider-name {
   display: inline-flex;
   flex-wrap: wrap;

@@ -30,6 +30,7 @@ const FAILURES = {
   budget: "failedBudget",
   provider: "failedProvider",
   unavailable: "failedUnavailable",
+  unreachable: "failedUnreachable",
   other: "failedOther",
 } as const satisfies Readonly<Record<string, ActionWord>>
 
@@ -150,7 +151,10 @@ const inPanel = (
     question,
     request: (signal) => post(context, body, signal),
     empty: wordsOf(context)("nothingFound"),
-    replied: translator(context)("replied"),
+    replied: (gist) => {
+      const t = translator(context)
+      return gist === "" ? t("replied") : t("repliedWith", { answer: gist })
+    },
   })
 }
 

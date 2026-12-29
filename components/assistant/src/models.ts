@@ -29,6 +29,9 @@ const OPENROUTER_REFERRER = "https://github.com/audit"
 /** A model call that cannot be made or failed; its message is safe to show. */
 export class ModelUnavailable extends Error {}
 
+/** How a failure to reach the provider at all begins; the browser tells it apart by it. */
+export const UNREACHABLE = "The assistant cannot reach its provider"
+
 const fieldOf = (value: unknown, field: string): unknown =>
   typeof value === "object" && value !== null && field in value
     ? (Reflect.get(value, field) as unknown)
@@ -42,6 +45,18 @@ const failureMessage = (error: unknown): string => {
   const reason = fieldOf(error, "reason")
   if (fieldOf(error, "_tag") === "AiError" && reason !== undefined) {
     const tag = String(fieldOf(reason, "_tag") ?? "AiError")
+    if (tag === "NetworkError") {
+      // The deepest cause says why: the server's address policy, or the connection itself.
+      let cause: unknown = fieldOf(reason, "cause")
+      let why: unknown
+      for (let depth = 0; depth < 6 && cause !== undefined; depth += 1) {
+        why = fieldOf(cause, "message") ?? why
+        cause = fieldOf(cause, "cause") ?? fieldOf(fieldOf(cause, "reason"), "cause")
+      }
+      return typeof why === "string" && why !== ""
+        ? `${UNREACHABLE}: ${why.slice(0, 300)}`
+        : UNREACHABLE
+    }
     const kind = fieldOf(reason, "kind")
     const status = fieldOf(fieldOf(fieldOf(reason, "http"), "response"), "status")
     return `The provider refused the call: ${tag}${typeof kind === "string" ? ` (${kind})` : ""}${typeof status === "number" ? `, HTTP ${status}` : ""}`

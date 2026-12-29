@@ -233,7 +233,7 @@ export const createUpkeep = (deps: {
         preview: {
           summary: `Update a paragraph of "${doc.title}"`,
           fields: [
-            { label: "Document", value: doc.title },
+            { label: "Doc", value: doc.title },
             { label: "Reason", value: finding.reason },
           ],
           diff: {

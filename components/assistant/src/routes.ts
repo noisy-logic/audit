@@ -13,6 +13,7 @@ import type { Chat } from "./chat.ts"
 import {
   type Config,
   PreferencesInput,
+  privateRefusal,
   ProviderInput,
   ProviderPatch,
   SettingsInput,
@@ -249,6 +250,11 @@ export const assistantRoutes = (deps: RouteDeps) => {
   configure("POST", "/admin/providers/:providerId/test", async ({ params, user }) => {
     const provider = await config.providerConfig(params.providerId ?? "")
     if (provider === null) return json({ error: { code: "not_found", message: "Not found" } }, 404)
+    const refusal = await privateRefusal(host.net, provider.baseUrl ?? "")
+    if (refusal !== null) {
+      await config.recordTest(provider.id, false, refusal)
+      return json({ ok: false, message: refusal, latencyMs: 0 })
+    }
     const started = performance.now()
     const usage = await access.reserve({
       userId: user.id,

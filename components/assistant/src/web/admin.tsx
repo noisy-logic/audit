@@ -389,31 +389,61 @@ const Admin = (_props: SettingsPanelProps) => {
     },
     generativeUi: true,
   })
-  const [loaded, setLoaded] = createSignal(false)
+  /** The settings as the server last stored them; every save starts from it. */
+  const [stored, setStored] = createSignal<Draft | null>(null)
+  const loaded = () => stored() !== null
   createEffect(() => {
     const data = settings().data
     if (data === undefined || loaded()) return
     setForm(reconcile(draftOf(data)))
-    setLoaded(true)
+    setStored(draftOf(data))
   })
   const [saving, setSaving] = createSignal(false)
   const refreshProviders = () => {
     void context.queryClient.invalidateQueries({ queryKey: keys.providers })
     void context.queryClient.invalidateQueries({ queryKey: keys.availability })
   }
+  /** Saves run one after another, each on what the one before stored. */
+  let queue = Promise.resolve()
+  /** Stores `patch` over what is stored; refused, the fields it changed go back. */
+  const store = (patch: Partial<Draft>) => {
+    queue = queue.then(async () => {
+      const base = stored()
+      if (base === null) return
+      try {
+        const saved = await context.api.json<Settings>("PUT", "/admin/settings", {
+          ...base,
+          ...patch,
+        })
+        setStored(draftOf(saved))
+        context.toast({ title: t("aiSettingsSaved"), tone: "success" })
+        void context.queryClient.invalidateQueries({ queryKey: keys.availability })
+      } catch (error) {
+        setForm(
+          Object.fromEntries(Object.keys(patch).map((key) => [key, base[key as keyof Draft]])),
+        )
+        context.toast({
+          title: t("settingsNotSaved"),
+          description: errorText(error),
+          tone: "error",
+        })
+      }
+    })
+    return queue
+  }
+  // A switch, a picker or a box applies at once and says so; the numbers wait for their Save.
+  const apply = (patch: Partial<Draft>) => {
+    setForm(patch)
+    void store(patch)
+  }
   const save = async (event: SubmitEvent) => {
     event.preventDefault()
     setSaving(true)
-    try {
-      const saved = await context.api.json<Settings>("PUT", "/admin/settings", form)
-      setForm(reconcile(draftOf(saved)))
-      context.toast({ title: t("aiSettingsSaved"), tone: "success" })
-      void context.queryClient.invalidateQueries({ queryKey: keys.availability })
-    } catch (error) {
-      context.toast({ title: t("settingsNotSaved"), description: errorText(error), tone: "error" })
-    } finally {
-      setSaving(false)
-    }
+    await store({
+      monthlyTokenBudget: form.monthlyTokenBudget,
+      conversationRetentionDays: form.conversationRetentionDays,
+    })
+    setSaving(false)
   }
   const list = () => providers().data ?? []
   const working = () => list().some((provider) => provider.status !== "failed")
@@ -438,81 +468,87 @@ const Admin = (_props: SettingsPanelProps) => {
           <ProviderForm onDone={refreshProviders} />
         </SettingsRow>
       </SettingsSection>
-      <form class="ai-settings" onSubmit={(event) => void save(event)}>
-        <SettingsSection title={t("aiSection")} description={t("aiSectionDescription")}>
-          <SettingsRow label={t("aiEnabled")} description={t("aiEnabledHelp")}>
-            <Toggle
-              label={t("aiEnabled")}
-              hideLabel
-              checked={form.enabled}
-              disabled={!loaded()}
-              onChange={(checked) => setForm("enabled", checked)}
-            />
-          </SettingsRow>
-          <SettingsRow label={t("defaultProvider")} description={t("defaultProviderHelp")}>
-            <Select
-              label={t("defaultProvider")}
-              hideLabel
-              options={providerOptions("noProvider")}
-              value={form.defaultProviderId ?? ""}
-              onChange={(value) => setForm("defaultProviderId", value === "" ? null : value)}
-            />
-          </SettingsRow>
-          <SettingsRow label={t("embeddingProvider")} description={t("embeddingProviderHelp")}>
-            <Select
-              label={t("embeddingProvider")}
-              hideLabel
-              options={providerOptions("noEmbedding")}
-              value={form.embeddingProviderId ?? ""}
-              onChange={(value) => setForm("embeddingProviderId", value === "" ? null : value)}
-            />
-          </SettingsRow>
-        </SettingsSection>
-        <SettingsSection title={t("whoMayUse")} description={t("whoMayUseDescription")}>
-          <For each={ROLES}>
-            {(role) => (
-              <SettingsRow label={t(`role_${role}`)}>
-                <Checkbox
-                  label={t(`role_${role}`)}
-                  hideLabel
-                  checked={form.allowedRoles.includes(role)}
-                  onChange={(checked) =>
-                    setForm(
-                      "allowedRoles",
-                      checked
-                        ? [...form.allowedRoles, role]
-                        : form.allowedRoles.filter((candidate) => candidate !== role),
-                    )
-                  }
-                />
-              </SettingsRow>
-            )}
-          </For>
-        </SettingsSection>
-        <SettingsSection title={t("features")} description={t("featuresDescription")}>
-          <For each={FEATURES}>
-            {(feature) => (
-              <SettingsRow label={t(feature.label)} description={t(feature.help)}>
-                <Toggle
-                  label={t(feature.label)}
-                  hideLabel
-                  checked={form.features[feature.key]}
-                  onChange={(checked) => setForm("features", { [feature.key]: checked })}
-                />
-              </SettingsRow>
-            )}
-          </For>
-        </SettingsSection>
-        <SettingsSection title={t("answers")} description={t("answersAdminDescription")}>
-          <SettingsRow label={t("generatedAnswers")} description={t("generatedAnswersAdminHelp")}>
-            <Toggle
-              label={t("generatedAnswers")}
-              hideLabel
-              checked={form.generativeUi}
-              onChange={(checked) => setForm("generativeUi", checked)}
-            />
-          </SettingsRow>
-        </SettingsSection>
+      <SettingsSection title={t("aiSection")} description={t("aiSectionDescription")}>
+        <SettingsRow label={t("aiEnabled")} description={t("aiEnabledHelp")}>
+          <Toggle
+            label={t("aiEnabled")}
+            hideLabel
+            checked={form.enabled}
+            disabled={!loaded()}
+            onChange={(checked) => apply({ enabled: checked })}
+          />
+        </SettingsRow>
+        <SettingsRow label={t("defaultProvider")} description={t("defaultProviderHelp")}>
+          <Select
+            label={t("defaultProvider")}
+            hideLabel
+            options={providerOptions("noProvider")}
+            value={form.defaultProviderId ?? ""}
+            disabled={!loaded()}
+            onChange={(value) => apply({ defaultProviderId: value === "" ? null : value })}
+          />
+        </SettingsRow>
+        <SettingsRow label={t("embeddingProvider")} description={t("embeddingProviderHelp")}>
+          <Select
+            label={t("embeddingProvider")}
+            hideLabel
+            options={providerOptions("noEmbedding")}
+            value={form.embeddingProviderId ?? ""}
+            disabled={!loaded()}
+            onChange={(value) => apply({ embeddingProviderId: value === "" ? null : value })}
+          />
+        </SettingsRow>
+      </SettingsSection>
+      <SettingsSection title={t("whoMayUse")} description={t("whoMayUseDescription")}>
+        <For each={ROLES}>
+          {(role) => (
+            <SettingsRow label={t(`role_${role}`)}>
+              <Checkbox
+                label={t(`role_${role}`)}
+                hideLabel
+                checked={form.allowedRoles.includes(role)}
+                disabled={!loaded()}
+                onChange={(checked) =>
+                  apply({
+                    allowedRoles: checked
+                      ? [...form.allowedRoles, role]
+                      : form.allowedRoles.filter((candidate) => candidate !== role),
+                  })
+                }
+              />
+            </SettingsRow>
+          )}
+        </For>
+      </SettingsSection>
+      <SettingsSection title={t("features")} description={t("featuresDescription")}>
+        <For each={FEATURES}>
+          {(feature) => (
+            <SettingsRow label={t(feature.label)} description={t(feature.help)}>
+              <Toggle
+                label={t(feature.label)}
+                hideLabel
+                checked={form.features[feature.key]}
+                disabled={!loaded()}
+                onChange={(checked) =>
+                  apply({ features: { ...form.features, [feature.key]: checked } })
+                }
+              />
+            </SettingsRow>
+          )}
+        </For>
+      </SettingsSection>
+      <SettingsSection title={t("answers")} description={t("answersAdminDescription")}>
+        <SettingsRow label={t("generatedAnswers")} description={t("generatedAnswersAdminHelp")}>
+          <Toggle
+            label={t("generatedAnswers")}
+            hideLabel
+            checked={form.generativeUi}
+            disabled={!loaded()}
+            onChange={(checked) => apply({ generativeUi: checked })}
+          />
+        </SettingsRow>
+      </SettingsSection>
+      <form onSubmit={(event) => void save(event)}>
         <SettingsSection title={t("budget")} description={t("budgetDescription")}>
           {/* A number names itself, with its help under it, as the workspace's own limits do. */}
           <div class="px-4 py-3">
@@ -547,12 +583,12 @@ const Admin = (_props: SettingsPanelProps) => {
               }
             />
           </div>
+          <div class="px-4 pt-1 pb-3">
+            <Button type="submit" variant="primary" loading={saving()} disabled={!loaded()}>
+              {t("save")}
+            </Button>
+          </div>
         </SettingsSection>
-        <div class="ai-form-actions ai-save">
-          <Button type="submit" variant="primary" loading={saving()} disabled={!loaded()}>
-            {t("save")}
-          </Button>
-        </div>
       </form>
       <SettingsSection title={t("usage")} description={t("usageDescription")}>
         <div class="px-4 py-3">
