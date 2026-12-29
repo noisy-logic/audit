@@ -10,6 +10,7 @@ import { registerRealtimeFeature } from "./cache.ts"
 import { notePosition } from "./position.ts"
 // Loaded after dom.ts: the realtime module reads `window` when it is evaluated.
 const { startRealtime } = await import("./connection.ts")
+const { subscribeScopes } = await import("./scopes.ts")
 
 // The chat part keeps the channel list live: a connection that cannot resume refetches it.
 const removeChat = registerRealtimeFeature(chatRealtime)
@@ -156,3 +157,26 @@ test("after a server restart, an attempt that ends before its Hello still leaves
   ])
   await refetched
 }, 20_000)
+
+test("a page that read its data before it followed its scope is told what happened in between", async () => {
+  stop()
+  const queryClient = new QueryClient()
+  queryClient.setQueryData(chatKeys.channels, [])
+  boot = "boot-9"
+  // The board was read at 40; right after, someone moved a card of it: the server stands at 41.
+  notePosition("boot-9:40")
+  seq = 41
+  subscriptions.length = 0
+  subscribed = Promise.withResolvers<void>()
+  // The app starts with the workspace alone: the board's events are not its own yet.
+  stop = startRealtime(queryClient, protocol)
+  await subscribed.promise
+  await Bun.sleep(50)
+
+  // The board is drawn and follows its project.
+  subscribed = Promise.withResolvers<void>()
+  const release = subscribeScopes(["project:01a2bed4-66e1-7676-b9a5-e05cc251b9dd"])
+  await subscribed.promise
+  expect(subscriptions.at(-1)?.resume).toEqual({ connectionId: "boot-9", lastSeq: 40 })
+  release()
+}, 15_000)
