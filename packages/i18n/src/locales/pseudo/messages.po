@@ -6421,6 +6421,16 @@ msgstr ""
 msgid "How {0} is named, who is in it and how its board is laid out."
 msgstr ""
 
+#. placeholder {0}: name()
+#: ../../apps/web/src/components/component-settings.tsx
+msgid "How {0} works for you."
+msgstr ""
+
+#. placeholder {0}: name()
+#: ../../apps/web/src/components/component-settings.tsx
+msgid "How {0} works in the workspace."
+msgstr ""
+
 #: ../../apps/web/src/store/schema-form.tsx
 msgid "How it works for you."
 msgstr ""
@@ -12446,6 +12456,7 @@ msgstr ""
 #: ../../apps/web/src/docs/daily-notes-setting.tsx
 #: ../../apps/web/src/docs/doc-review.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
+#: ../../apps/web/src/store/schema-form.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
 msgstr ""
@@ -14935,6 +14946,10 @@ msgstr ""
 
 #: ../../apps/web/src/settings/frame.tsx
 msgid "This could not load"
+msgstr ""
+
+#: ../../apps/web/src/components/overlay.ts
+msgid "This could not open."
 msgstr ""
 
 #: ../../apps/web/src/docs/daily-note-panel.tsx

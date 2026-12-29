@@ -6498,6 +6498,16 @@ msgstr "Manutenção"
 msgid "How {0} is named, who is in it and how its board is laid out."
 msgstr "Como {0} se chama, quem faz parte e como o quadro está organizado."
 
+#. placeholder {0}: name()
+#: ../../apps/web/src/components/component-settings.tsx
+msgid "How {0} works for you."
+msgstr "Como {0} funciona para você."
+
+#. placeholder {0}: name()
+#: ../../apps/web/src/components/component-settings.tsx
+msgid "How {0} works in the workspace."
+msgstr "Como {0} funciona no espaço de trabalho."
+
 #: ../../apps/web/src/store/schema-form.tsx
 msgid "How it works for you."
 msgstr "Como funciona para você."
@@ -12592,6 +12602,7 @@ msgstr "Salvar visualização"
 #: ../../apps/web/src/docs/daily-notes-setting.tsx
 #: ../../apps/web/src/docs/doc-review.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
+#: ../../apps/web/src/store/schema-form.tsx
 #: ../web-core/src/actions/chat.ts
 msgid "Saved"
 msgstr "Salvas"
@@ -15098,6 +15109,10 @@ msgstr "Esta conversa não carregou"
 #: ../../apps/web/src/settings/frame.tsx
 msgid "This could not load"
 msgstr "Não foi possível carregar"
+
+#: ../../apps/web/src/components/overlay.ts
+msgid "This could not open."
+msgstr "Não foi possível abrir."
 
 #: ../../apps/web/src/docs/daily-note-panel.tsx
 msgid "This day"
