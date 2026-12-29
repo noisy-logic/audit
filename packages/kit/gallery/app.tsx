@@ -18,6 +18,7 @@ import Sun from "lucide-solid/icons/sun"
 import Table from "lucide-solid/icons/table"
 import TextCursorInput from "lucide-solid/icons/text-cursor-input"
 import { createSignal, For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js"
+import { applyAccent } from "../src/accent.ts"
 import { IconButton } from "../src/button.tsx"
 import { SegmentedControl } from "../src/choice.tsx"
 import { CommandPalette } from "../src/command.tsx"
@@ -288,15 +289,26 @@ export const App = () => {
 
 const accents = ["blue", "violet", "green", "teal", "red", "amber"]
 
-const applyAccent = (accent: string) =>
-  document.documentElement.style.setProperty("--workspace-accent", `var(--accent-preset-${accent})`)
+/** A preset's colour as `#rrggbb`, the form a workspace keeps its accent in. */
+const presetHex = (accent: string): string => {
+  const canvas = document.createElement("canvas")
+  canvas.width = canvas.height = 1
+  const paint = canvas.getContext("2d")
+  if (paint === null) return ""
+  paint.fillStyle = getComputedStyle(document.documentElement)
+    .getPropertyValue(`--accent-preset-${accent}`)
+    .trim()
+  paint.fillRect(0, 0, 1, 1)
+  const [r = 0, g = 0, b = 0] = paint.getImageData(0, 0, 1, 1).data
+  return `#${[r, g, b].map((value) => value.toString(16).padStart(2, "0")).join("")}`
+}
 
 /** Tries the look with other workspace accents (also `?accent=green`). */
 const AccentMenu = () => {
   const [accent, setAccent] = createSignal(
     new URLSearchParams(location.search).get("accent") ?? "blue",
   )
-  applyAccent(accent())
+  applyAccent(presetHex(accent()))
   return (
     <div class="ms-auto max-sm:hidden">
       <KitMenu
@@ -307,7 +319,7 @@ const AccentMenu = () => {
             value: accent(),
             onChange: (next) => {
               setAccent(next)
-              applyAccent(next)
+              applyAccent(presetHex(next))
             },
             options: accents.map((value) => ({
               value,

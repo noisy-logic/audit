@@ -52,11 +52,17 @@
   --accent-preset-red: oklch(0.55 0.2 25);
   --accent-preset-amber: oklch(0.75 0.15 85);
 
-  /* Any workspace accent is darkened until white text on it reaches 4.5:1. */
-  --accent: oklch(from var(--workspace-accent, #4f46e5) min(l, 0.53) c h);
-  --accent-fg: oklch(0.985 0 0);
-  /* Primary buttons under the pointer: darker, so white text keeps its contrast. */
-  --accent-hover: color-mix(in oklab, var(--accent), oklch(0 0 0) 12%);
+  /* The workspace accent as `accent.ts` works it out for each theme (`--workspace-accent-*`):
+     3:1 on the page, white or black text on it at 4.5:1, a hover further from the text. Until a
+     workspace says otherwise, the app's indigo. */
+  --on-accent-white: oklch(0.985 0 0);
+  --on-accent-black: oklch(0.145 0 0);
+  --accent: var(--workspace-accent-fill, #4f46e5);
+  --accent-fg: var(--workspace-accent-fg, var(--on-accent-white));
+  --accent-hover: var(
+    --workspace-accent-hover,
+    color-mix(in oklab, var(--accent), oklch(0 0 0) 12%)
+  );
   --link: oklch(from var(--accent) min(l, 0.5) c h);
   --focus: var(--accent);
   --checked: oklch(0.145 0 0);
@@ -131,10 +137,13 @@
   --fg-subtle: oklch(0.74 0 0);
   --fg-placeholder: oklch(0.66 0 0);
 
-  /* A mid accent: white text at 4.5:1, still 3:1 against the dark page; links stay lighter. */
-  --accent: oklch(from var(--workspace-accent, #4f46e5) clamp(0.48, l, 0.53) min(c, 0.2) h);
-  --accent-fg: oklch(0.985 0 0);
-  --accent-hover: color-mix(in oklab, var(--accent), oklch(0 0 0) 18%);
+  /* 3:1 against the dark page, its text at 4.5:1 (`accent.ts`); links stay lighter. */
+  --accent: var(--workspace-accent-fill-dark, #4f46e5);
+  --accent-fg: var(--workspace-accent-fg-dark, var(--on-accent-white));
+  --accent-hover: var(
+    --workspace-accent-hover-dark,
+    color-mix(in oklab, var(--accent), oklch(0 0 0) 18%)
+  );
   --link: oklch(from var(--workspace-accent, #4f46e5) max(l, 0.76) min(c, 0.15) h);
   /* Lighter than the dark accent: 3:1 and more on the page and inside a highlighted item. */
   --focus: oklch(from var(--accent) max(l, 0.64) c h);

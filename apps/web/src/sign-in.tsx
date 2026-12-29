@@ -28,7 +28,7 @@ import {
   type SignInState,
 } from "@audit/web-core/sign-in-flow"
 import { clearPendingSignOut, pendingSignOut } from "@audit/web-core/sign-out"
-import { applyAccent } from "@audit/web-core/theme"
+import { applyAccent } from "@audit/kit/accent.ts"
 import { plural, t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import KeyRound from "lucide-solid/icons/key-round"
