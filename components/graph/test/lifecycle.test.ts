@@ -198,8 +198,8 @@ test("two servers starting at once on an upgraded workspace adopt it once, on", 
   const servers = await Promise.all([spawnServer(fresh.config), spawnServer(fresh.config)])
   try {
     expect(
-      await fresh.superuser`select id, status from public.components where id = 'graph'`,
-    ).toEqual([{ id: "graph", status: "enabled" }])
+      await fresh.superuser`select id, status, last_error from public.components where id = 'graph'`,
+    ).toEqual([{ id: "graph", status: "enabled", last_error: null }])
     const adopted = await fresh.superuser`
       select count(*)::int as n from public.trail_events where action = 'component.adopted'
         and meta -> 'details' ->> 'componentId' = 'graph'`
