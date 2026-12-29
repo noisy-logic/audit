@@ -671,6 +671,12 @@ msgstr "{0} tarefas ficam onde estão: os projetos delas não têm uma coluna {n
 #. placeholder {0}: roleLabel(through().role)
 #. placeholder {1}: principalLabel(through())
 #: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "{0} through the team {1}: this role adds nothing"
+msgstr "{0} pela equipe {1}: este papel não acrescenta nada"
+
+#. placeholder {0}: roleLabel(through().role)
+#. placeholder {1}: principalLabel(through())
+#: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "{0} through the workspace role {1}: this role adds nothing"
 msgstr "{0} pelo papel do espaço de trabalho {1}: este papel não acrescenta nada"
 
@@ -4916,7 +4922,7 @@ msgstr "Os docs abrem como Markdown, com as marcas de formatação visíveis."
 
 #: ../../apps/web/src/docs/empty-pane.tsx
 msgid "Docs written here will show in Docs."
-msgstr "Os documentos escritos aqui v�o aparecer em Documentos."
+msgstr "Os documentos escritos aqui vão aparecer em Documentos."
 
 #: ../../apps/web/src/routes/_app.graph.tsx
 #~ msgid "Docs, tasks and events across the workspace, and what they link to."
@@ -5907,7 +5913,7 @@ msgstr "Encontrar uma pessoa"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Find a task by title or #number"
-msgstr "Encontre uma tarefa pelo t�tulo ou #n�mero"
+msgstr "Encontre uma tarefa pelo título ou #número"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 #~ msgid "Find a task by title or key"
@@ -8273,7 +8279,7 @@ msgstr "Mais ações para {0}"
 
 #: ../../apps/web/src/docs/explorer-toolbar.tsx
 msgid "More doc actions"
-msgstr "Mais a��es de documentos"
+msgstr "Mais ações de documentos"
 
 #: ../../apps/web/src/docs/explorer-toolbar.tsx
 #~ msgid "More file actions"
@@ -9599,7 +9605,7 @@ msgstr "Não é uma data, então continua {saved}. Digite uma data como {example
 
 #: ../web-core/src/tasks/update.ts
 msgid "Not assigned: that person cannot see this task. Share its project or board with them first."
-msgstr "N�o atribu�do: essa pessoa n�o pode ver esta tarefa. Compartilhe antes o projeto ou o quadro com ela."
+msgstr "Não atribuído: essa pessoa não pode ver esta tarefa. Compartilhe antes o projeto ou o quadro com ela."
 
 #: ../../apps/web/src/components/component-slot.tsx
 msgid "Not available offline."
@@ -16440,7 +16446,7 @@ msgstr "Escreva uma resposta; @ menciona alguém"
 
 #: ../../apps/web/src/docs/empty-pane.tsx
 msgid "Write the first one: notes, plans, meeting minutes."
-msgstr "Escreva o primeiro: notas, planos, atas de reuni�o."
+msgstr "Escreva o primeiro: notas, planos, atas de reunião."
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Write your first doc"
@@ -16490,7 +16496,7 @@ msgstr "Você está em dia."
 
 #: ../../apps/web/src/chat/channel-list.tsx
 msgid "You are in no channel yet."
-msgstr "Voc� ainda n�o est� em nenhum canal."
+msgstr "Você ainda não está em nenhum canal."
 
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #~ msgid "You are not following any threads yet."

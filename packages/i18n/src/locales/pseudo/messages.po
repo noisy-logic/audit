@@ -665,6 +665,12 @@ msgstr ""
 #. placeholder {0}: roleLabel(through().role)
 #. placeholder {1}: principalLabel(through())
 #: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "{0} through the team {1}: this role adds nothing"
+msgstr ""
+
+#. placeholder {0}: roleLabel(through().role)
+#. placeholder {1}: principalLabel(through())
+#: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "{0} through the workspace role {1}: this role adds nothing"
 msgstr ""
 

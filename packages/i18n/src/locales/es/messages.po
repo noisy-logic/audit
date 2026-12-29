@@ -671,6 +671,12 @@ msgstr "{0} tareas se quedan donde están: sus proyectos no tienen una columna {
 #. placeholder {0}: roleLabel(through().role)
 #. placeholder {1}: principalLabel(through())
 #: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "{0} through the team {1}: this role adds nothing"
+msgstr "{0} por el equipo {1}: este rol no añade nada"
+
+#. placeholder {0}: roleLabel(through().role)
+#. placeholder {1}: principalLabel(through())
+#: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "{0} through the workspace role {1}: this role adds nothing"
 msgstr "{0} por el rol del espacio de trabajo {1}: este rol no añade nada"
 
@@ -4916,7 +4922,7 @@ msgstr "Los documentos se abren como Markdown, con las marcas de formato visible
 
 #: ../../apps/web/src/docs/empty-pane.tsx
 msgid "Docs written here will show in Docs."
-msgstr "Los documentos que se escriban aqu� aparecer�n en Documentos."
+msgstr "Los documentos que se escriban aquí aparecerán en Documentos."
 
 #: ../../apps/web/src/routes/_app.graph.tsx
 #~ msgid "Docs, tasks and events across the workspace, and what they link to."
@@ -5907,7 +5913,7 @@ msgstr "Buscar una persona"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Find a task by title or #number"
-msgstr "Busca una tarea por t�tulo o #n�mero"
+msgstr "Busca una tarea por título o #número"
 
 #: ../../apps/web/src/tasks/task-detail.tsx
 #~ msgid "Find a task by title or key"
@@ -8273,7 +8279,7 @@ msgstr "Más acciones para {0}"
 
 #: ../../apps/web/src/docs/explorer-toolbar.tsx
 msgid "More doc actions"
-msgstr "M�s acciones de documentos"
+msgstr "Más acciones de documentos"
 
 #: ../../apps/web/src/docs/explorer-toolbar.tsx
 #~ msgid "More file actions"
@@ -16490,7 +16496,7 @@ msgstr "Estás al día."
 
 #: ../../apps/web/src/chat/channel-list.tsx
 msgid "You are in no channel yet."
-msgstr "Todav�a no est�s en ning�n canal."
+msgstr "Todavía no estás en ningún canal."
 
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #~ msgid "You are not following any threads yet."
