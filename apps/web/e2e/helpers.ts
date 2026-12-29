@@ -92,6 +92,9 @@ export const enableCalendar = (request: APIRequestContext) => turnOn(request, "c
 /** The bundled assistant's routes. */
 export const ASSISTANT_API = "/api/components/assistant"
 
+/** Turns the bundled Mail on as the owner (`turnOn`). */
+export const enableMail = (request: APIRequestContext) => turnOn(request, "mail")
+
 /** Turns the bundled graph on as the owner (`turnOn`). */
 export const enableGraph = (request: APIRequestContext) => turnOn(request, "graph")
 

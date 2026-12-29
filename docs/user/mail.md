@@ -36,7 +36,8 @@ kept encrypted on the workspace's server and only sent to your mail servers.
 
 ### Your account's settings
 
-Under **Accounts** you can change, for each account:
+Under **Accounts** (also reached from **Settings → Mail**, which sets how the list reads) you can
+change, for each account:
 
 - your name as people see it, and a signature added under new messages and replies;
 - whether pictures from the internet load always or only when you ask;
@@ -47,13 +48,14 @@ from the workspace. Nothing changes in your mailbox at your provider, and you ca
 
 ## Reading
 
-The left pane lists your folders with their unread counts, **All inboxes** when you have more than
-one account, and **Drafts and outbox**. Under each account you see when it was last checked, or why
-it cannot connect.
+The left pane lists your folders with their unread counts: Inbox, Drafts, Sent, Archive, Spam and
+Trash, then your own. Above them are **All inboxes** when you have more than one account, and
+**Outbox**: messages written here that have not left yet. An account's **Drafts** is the folder on
+your mail server. Under each account you see when it was last checked, or why it cannot connect.
 
 The list shows conversations (or single messages, under **View options**), with unread, starred and
-attachment marks. New mail appears as it arrives; if you have scrolled down, the list stays where it
-is and a button at the top says how many new messages came.
+attachment marks. New mail appears as it arrives. The address keeps the account, the folder, the open
+conversation and the search, so Back, a reload or a link you share lands on the same place.
 
 Open a message to read it beside the list, or in its place (**View options → Reading pane → Off**).
 On a phone, Mail shows one pane at a time. In a conversation, older messages are folded; click one to
@@ -93,23 +95,25 @@ Type in **Search mail** and press Enter. These operators narrow the search:
 | `after:2026-01-31`, `before:2026-12-01` | on or after a day, before a day                        |
 | `"exact words"`                         | these words together                                   |
 
-Mail also appears in the app's search; a result opens the message in its conversation.
+Mail also appears in the app's palette (`Ctrl+K`): type a few words and your own mail is listed under
+**Mail**; a result opens the message in its conversation. Nobody else's mail is ever searched.
 
 ## Writing
 
-**Compose** (or `c`) opens a window at the bottom of the page; **Open as a page** gives it the whole
-page, which is how it always opens on a phone. Reply, reply all and forward start from the message
-you are reading; a forward carries its attachments.
+**New message** (or `c`) opens a window at the bottom of the page; **Open as a page** gives it the
+whole page, which is how it always opens on a phone. Reply, reply all and forward start from the
+message you are reading; a forward carries its attachments.
 
 - Recipients are suggested from people you have written with. Paste several addresses at once,
   separated by commas.
-- Messages are plain text.
+- Messages are plain text: the app's editor writes the app's own document, which other mail
+  programs cannot read, so Mail keeps to text every client shows the same.
 - Your draft is saved as you type; the composer says **Saved**, or that it is trying again. Mail
   warns you before you leave the page with changes not yet saved.
 - Attachments show their upload progress. A message can carry 25 MB of attachments in all.
 - After **Send** you have ten seconds to **Undo**; the message then opens again.
 
-If a message cannot be sent, it waits in **Drafts and outbox**:
+If a message cannot be sent, it waits in **Outbox**:
 
 - **Not sent**: Mail tried several times. Open it to see why, fix the recipients or the account, and
   send it again.
@@ -121,12 +125,15 @@ You are notified about both, and about recipients your server refused.
 
 ## Keyboard
 
-Shortcuts work while the list or a message has focus, never while you type. Press `?` to see them.
+Anywhere in the app, `g m` opens Mail, and the palette has **New mail message** and **Go to Mail**.
+
+In Mail, shortcuts work while the list or a message has focus, never while you type. Press `?` to
+see them.
 
 | Key   | Does                   |
 | ----- | ---------------------- |
-| `j`   | next message           |
-| `k`   | previous message       |
+| `j`   | next message (or `↓`)  |
+| `k`   | previous message (`↑`) |
 | `o`   | open                   |
 | `e`   | archive                |
 | `#`   | delete                 |

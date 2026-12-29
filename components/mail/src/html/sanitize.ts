@@ -355,8 +355,9 @@ export const sanitizeMailHtml = (
   return { body, css, remoteImages, blockedImages, textFallback: false }
 }
 
+/** The app's typeface and size (the page lends the font, see `web/frame.ts`), black on white. */
 const BASE_CSS =
-  "html{color-scheme:light}body{margin:0;padding:16px;font:14px/1.5 system-ui,sans-serif;" +
+  "html{color-scheme:light}body{margin:0;padding:16px;font:14px/1.5 'Inter Variable',ui-sans-serif,system-ui,sans-serif;" +
   "color:#1f2328;background:#fff;overflow-wrap:anywhere}img{max-width:100%;height:auto}" +
   "pre{white-space:pre-wrap}blockquote{margin:0 0 0 8px;padding-left:8px;border-left:2px solid #d0d7de}"
 

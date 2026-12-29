@@ -2,10 +2,18 @@
  * The page's model: list rows and their heights, folders, the outbox order, accounts, keyboard
  * shortcuts and search operators, and failures in plain words.
  */
+import type { MenuEntry } from "@audit/kit/menu"
 import { ApiError, type ListRow, request, rowOfThread } from "./api.ts"
 import type { MailHost } from "./host.ts"
 import type { TextKey, Translate } from "./i18n.ts"
-import type { Discovery, Draft, DraftState, Folder, Thread } from "./types.ts"
+import type { Discovery, Draft, DraftState, Folder, FolderRole, Thread } from "./types.ts"
+
+/** What the reading pane shows: a conversation (scrolled to `focusId`) or a single message. */
+export interface Opened {
+  readonly kind: "thread" | "message"
+  readonly id: string
+  readonly focusId: string | null
+}
 
 /** What the list shows. */
 export type MailView =
@@ -41,9 +49,66 @@ export const rowFromThread = (thread: Thread, focusId: string | null): ListRow |
 export const folderName = (folder: Folder, t: Translate): string =>
   folder.role === null ? folder.name : t(`role_${folder.role}` satisfies TextKey)
 
+/** Where a folder with a role stands; the person's own folders follow, in their path's order. */
+const ROLE_ORDER: Readonly<Record<FolderRole, number>> = {
+  inbox: 0,
+  drafts: 1,
+  sent: 2,
+  archive: 3,
+  junk: 4,
+  trash: 5,
+  all: 6,
+  flagged: 7,
+}
+
+const OWN_FOLDERS = 8
+
+/** The character between a folder's parent's path and its name, if it has a parent. */
+const separatorOf = (folder: Folder): string | undefined =>
+  folder.path[folder.path.length - folder.name.length - 1]
+
+/**
+ * An account's folders as the folder column lists them: Inbox, Drafts, Sent, Archive, Spam,
+ * Trash (then a server's All mail and Starred), then the person's own; a subfolder follows its
+ * parent, under Inbox too. Folders that hold no mail are left out.
+ */
+export const folderOrder = (folders: ReadonlyArray<Folder>): ReadonlyArray<Folder> => {
+  const withRole = folders.filter((folder) => folder.role !== null)
+  const rank = (folder: Folder): number => {
+    if (folder.role !== null) return ROLE_ORDER[folder.role]
+    const separator = separatorOf(folder)
+    const parent = withRole.find(
+      (role) => folder.path.startsWith(role.path) && folder.path[role.path.length] === separator,
+    )
+    return parent?.role === null || parent?.role === undefined
+      ? OWN_FOLDERS
+      : ROLE_ORDER[parent.role]
+  }
+  return folders
+    .filter((folder) => folder.selectable)
+    .map((folder) => ({ folder, rank: rank(folder) }))
+    .toSorted(
+      (a, b) =>
+        a.rank - b.rank ||
+        (a.folder.path < b.folder.path ? -1 : a.folder.path > b.folder.path ? 1 : 0),
+    )
+    .map((entry) => entry.folder)
+}
+
+/** The folders a message can move to, as menu entries, in the folder column's order. */
+export const moveEntries = (
+  folders: ReadonlyArray<Folder>,
+  from: string,
+  t: Translate,
+  run: (folderId: string) => void,
+): ReadonlyArray<MenuEntry> =>
+  folderOrder(folders)
+    .filter((folder) => folder.id !== from)
+    .map((folder) => ({ label: folderName(folder, t), onSelect: () => run(folder.id) }))
+
 /** How deep a folder sits under others, from its path and name (at most 4). */
 export const folderDepth = (folder: Folder): number => {
-  const separator = folder.path[folder.path.length - folder.name.length - 1]
+  const separator = separatorOf(folder)
   return separator === undefined ? 0 : Math.min(4, folder.path.split(separator).length - 1)
 }
 

@@ -60,18 +60,28 @@ yet. So:
 
 ## The pages
 
-The app's interface is being rebuilt, and Mail has no pages until the new one draws them: the
-package ships its server half only, so the routes, sync, sending, search and notifications work.
-What the pages need besides drawing is kept as plain modules in `src/web`, written against a
-small host (`host.ts`: Mail's routes, the reader's language, notices and live updates): the API
-client and its queries, starting and undoing a message (`compose-flow.ts`), the composer's rules
-(`composer.ts`), message actions (`actions.ts`), live updates and view preferences
-(`live.ts`), the message frame (`frame.ts`), recipient fields (`recipients.ts`), the list
-model (`model.ts`), formatting and the English, Spanish and Portuguese texts.
+Mail adds a navigation entry with the unread count of every inbox (`badges` in `src/web.tsx`), the
+palette commands "New mail message" and "Go to Mail" (`g m`), a settings panel for the person and
+four pages, drawn in Solid with the app's kit (`src/web/pages.tsx`): the mail page (`/x/mail`,
+folders, list and reading pane, `screen.tsx`), a conversation by link (`/thread/<id>`, where
+notifications and search lead; it opens on the mail page), a message being written
+(`/compose/<id>`) and the accounts (`/accounts`), where a first visit starts. The mail page keeps
+the account, folder, conversation and search in its address (`?folder=…&thread=…&q=…`). Each page
+and the Spanish and Portuguese texts load only when first used; the entry is under 1 KB.
+
+The drawing sits on plain modules written against a small host (`host.ts`: Mail's routes, the
+reader's language, notices and live updates): the API client and its queries, starting and undoing
+a message (`compose-flow.ts`), the composer's rules (`composer.ts`), message actions
+(`actions.ts`), live updates and view preferences (`live.ts`: a new message patches a list from
+its first page, never fetching again the pages scrolled through), the message frame (`frame.ts`),
+recipient fields (`recipients.ts`), the list model (`model.ts`), formatting and the English, Spanish
+and Portuguese texts. The list is virtual with fixed row heights, so thousands of conversations
+scroll without measuring.
 
 - **Plain text.** Messages are written as plain text. The server sends a draft's `html` as it is
   given, replies quote the original as text, and a plain message reads the same in every client, so
-  the composer offers no formatting.
+  the composer offers no formatting. The app's rich text editor (`context.richText`) is not used:
+  it yields the app's own document, which no mail server or client reads.
 - **Message bodies** are only shown in an `<iframe sandbox>` loaded from
   `/messages/:id/document`, never `srcdoc` or HTML put into the page. The route grants
   `allow-same-origin` only to a same-origin frame request, and scripts stay off by both the sandbox

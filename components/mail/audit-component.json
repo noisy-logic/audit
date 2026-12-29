@@ -11,17 +11,126 @@
   "author": "audit",
   "license": "Apache-2.0",
   "icon": "mail",
-  "engines": { "audit": ">=2.1.0 <4" },
+  "engines": {
+    "audit": ">=2.1.0 <4"
+  },
   "server": "dist/server.js",
   "migrations": "migrations",
   "permissions": ["network", "secrets", "notifications"],
   "contributes": {
-    "search": { "title": { "en": "Mail", "es": "Correo", "pt-BR": "E-mail" } },
-    "jobs": [{ "name": "send" }, { "name": "sync" }],
-    "events": { "subscribe": [{ "type": "MembersChanged" }] },
+    "navigation": [
+      {
+        "page": "/",
+        "label": {
+          "en": "Mail",
+          "es": "Correo",
+          "pt-BR": "E-mail"
+        },
+        "icon": "mail",
+        "badge": true,
+        "group": "workspace",
+        "after": "chat"
+      }
+    ],
+    "pages": [
+      {
+        "path": "/",
+        "title": {
+          "en": "Mail",
+          "es": "Correo",
+          "pt-BR": "E-mail"
+        },
+        "layout": "full"
+      },
+      {
+        "path": "/thread/:threadId",
+        "title": {
+          "en": "Conversation",
+          "es": "Conversación",
+          "pt-BR": "Conversa"
+        },
+        "layout": "full"
+      },
+      {
+        "path": "/compose/:draftId",
+        "title": {
+          "en": "New message",
+          "es": "Mensaje nuevo",
+          "pt-BR": "Nova mensagem"
+        },
+        "layout": "full"
+      },
+      {
+        "path": "/accounts",
+        "title": {
+          "en": "Mail accounts",
+          "es": "Cuentas de correo",
+          "pt-BR": "Contas de e-mail"
+        }
+      }
+    ],
+    "settings": {
+      "panels": ["user"]
+    },
+    "commands": [
+      {
+        "id": "compose",
+        "title": {
+          "en": "New mail message",
+          "es": "Nuevo mensaje de correo",
+          "pt-BR": "Nova mensagem de e-mail"
+        },
+        "keywords": ["mail", "email", "compose", "write"]
+      },
+      {
+        "id": "open-mail",
+        "title": {
+          "en": "Go to Mail",
+          "es": "Ir a Correo",
+          "pt-BR": "Ir para E-mail"
+        },
+        "keywords": ["mail", "email", "inbox"]
+      }
+    ],
+    "shortcuts": [
+      {
+        "command": "open-mail",
+        "keys": "g m"
+      }
+    ],
+    "search": {
+      "title": {
+        "en": "Mail",
+        "es": "Correo",
+        "pt-BR": "E-mail"
+      }
+    },
+    "jobs": [
+      {
+        "name": "send"
+      },
+      {
+        "name": "sync"
+      }
+    ],
+    "events": {
+      "subscribe": [
+        {
+          "type": "MembersChanged"
+        }
+      ]
+    },
     "personalData": [
-      { "table": "accounts", "column": "user_id" },
-      { "table": "sender_images", "column": "user_id" }
+      {
+        "table": "accounts",
+        "column": "user_id"
+      },
+      {
+        "table": "sender_images",
+        "column": "user_id"
+      }
     ]
-  }
+  },
+  "web": "web.js",
+  "style": "style.css"
 }

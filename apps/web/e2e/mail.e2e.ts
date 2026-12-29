@@ -1,8 +1,9 @@
 /**
- * Mail end to end: the owner installs the Mail component, connects an account on loopback IMAP and
+ * Mail end to end: the owner installs the Mail component through the API, connects an account on loopback IMAP and
  * SMTP servers this spec starts (`support/mail-servers.ts`, in a Bun process), reads, replies with an attachment (checked as the SMTP server got
- * it), stars, moves, searches, sees a send whose fate is unknown explained, and removes the
- * account. Axe checks each page in light and dark and at phone width.
+ * it), stars, moves, searches, sees a send whose fate is unknown explained, signs out leaving
+ * nothing of the mail behind, and removes the account. Axe checks each page in light and dark and
+ * at phone width.
  *
  * The host refuses mail servers on loopback by design. `bun run e2e` builds this run's Mail package
  * with the test seam of `components/mail/test/server.test.ts` (see `buildMail` in scripts/e2e.ts):
@@ -16,7 +17,7 @@ import { expect, test, type Page } from "@playwright/test"
 import { type ChildProcess, spawn } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
-import { OWNER } from "./helpers.ts"
+import { enableMail, OWNER, signIn } from "./helpers.ts"
 
 const SHOTS = process.env.E2E_SHOTS_DIR ?? ""
 const PORTS_FILE = process.env.E2E_MAIL_PORTS_FILE ?? ""
@@ -103,21 +104,13 @@ test.afterAll(() => {
 })
 
 test("the owner installs Mail", async ({ page }) => {
-  await page.goto("/admin/components")
-  const bundle = page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: "Mail", exact: true }) })
-  await bundle.getByRole("button", { name: "Install" }).click()
-  const dialog = page.getByRole("dialog", { name: "Install Mail 0.1.0" })
-  await dialog.getByLabel("Your password").fill(OWNER.password)
-  await dialog.getByRole("button", { name: "Install" }).click()
-  await expect(dialog).toBeHidden()
+  await enableMail(page.request)
+  await page.goto("/x/mail")
+  // Its navigation entry comes with it.
   await expect(
     page
-      .getByRole("table", { name: "Installed components" })
-      .getByRole("row")
-      .filter({ has: page.getByRole("cell", { name: "Mail", exact: true }) })
-      .getByText("Running"),
+      .getByRole("navigation", { name: "Primary", exact: true })
+      .getByRole("link", { name: /^Mail/ }),
   ).toBeVisible()
 })
 
@@ -167,6 +160,17 @@ test("reads a conversation and replies with an attachment", async ({ page }) => 
   await row(page, "Hello pineapple").getByRole("button").nth(0).click()
   const body = page.frameLocator('iframe[title="Message text"]')
   await expect(body.getByText("First draft of the pineapple plan")).toBeVisible()
+  // A message that names no font reads in the app's typeface, which its frame cannot load itself.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const doc = document.querySelector<HTMLIFrameElement>(
+          'iframe[title="Message text"]',
+        )?.contentDocument
+        return doc?.fonts.check('14px "Inter Variable"') === true && doc.fonts.size > 0
+      }),
+    )
+    .toBe(true)
   await shoot(page, "list-with-message")
   await expectAccessible(page)
 
@@ -286,7 +290,7 @@ test("stars, moves and searches", async ({ page }) => {
 test("a send whose fate is unknown is explained", async ({ page }) => {
   await page.goto("/x/mail")
   await expect(row(page, "Hello pineapple")).toBeVisible({ timeout: 30_000 })
-  await page.getByRole("button", { name: "Compose" }).click()
+  await page.getByRole("button", { name: "New message", exact: true }).click()
   const composer = page.getByRole("region", { name: "New message window" })
   await composer.getByRole("combobox", { name: "To" }).fill("carol@example.org")
   await composer.getByRole("combobox", { name: "To" }).press("Enter")
@@ -298,13 +302,99 @@ test("a send whose fate is unknown is explained", async ({ page }) => {
 
   await page
     .getByRole("navigation", { name: "Folders" })
-    .getByRole("button", { name: /Drafts and outbox/ })
+    .getByRole("button", { name: /^Outbox/ })
     .click()
   const entry = page.getByRole("button", { name: /Signed contract/ })
   await expect(entry.getByText("Check Sent")).toBeVisible({ timeout: 60_000 })
   await entry.click()
   await expect(page.getByText("This message may or may not have been sent")).toBeVisible()
   await shoot(page, "send-unknown")
+})
+
+test("signing out leaves nothing of the mail for the next person at this browser", async ({
+  browser,
+}) => {
+  // A session of its own: signing out ends only it, not the one the other specs share.
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const page = await context.newPage()
+  try {
+    await signIn(page, OWNER.email, OWNER.password)
+    await page.goto("/x/mail")
+    await row(page, "Q1 roadmap review").getByRole("button").nth(0).click()
+    await expect(
+      page.frameLocator('iframe[title="Message text"]').getByText("Adding to Lucía's notes"),
+    ).toBeVisible({ timeout: 30_000 })
+    await expect(page).toHaveTitle(/^Inbox/)
+    // What the mail page asked the server for: lists, the conversation, the message's document.
+    const asked = await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .filter((url) => url.includes("/api/components/mail/")),
+    )
+    expect(asked.some((url) => url.includes("/document"))).toBe(true)
+
+    await page.getByRole("button", { name: `Account: ${OWNER.name}`, exact: true }).click()
+    await page.getByRole("menuitem", { name: "Sign out", exact: true }).click()
+    await expect(page).toHaveURL(/\/(login|sign-in)$/)
+    const left = await page.evaluate(async (urls) => {
+      const cached: Array<string> = []
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name)
+        for (const request of await cache.keys()) cached.push(request.url)
+      }
+      // A copy in the browser's HTTP cache answers `only-if-cached`; without one the fetch fails.
+      const kept: Array<string> = []
+      for (const url of urls) {
+        const answer = await fetch(url, { cache: "only-if-cached", mode: "same-origin" }).catch(
+          () => null,
+        )
+        if (answer?.ok === true) kept.push(url)
+      }
+      // Every record of every database (the service worker keeps when it cached its files).
+      const records: Array<string> = []
+      for (const { name } of await indexedDB.databases()) {
+        if (name === undefined) continue
+        const opened = indexedDB.open(name)
+        const database = await new Promise<IDBDatabase>((resolve, reject) => {
+          opened.addEventListener("success", () => resolve(opened.result))
+          opened.addEventListener("error", () => reject(opened.error))
+        })
+        for (const store of database.objectStoreNames) {
+          const all = database.transaction(store).objectStore(store).getAll()
+          records.push(
+            JSON.stringify(
+              await new Promise((resolve) =>
+                all.addEventListener("success", () => resolve(all.result)),
+              ),
+            ),
+          )
+        }
+        database.close()
+      }
+      return {
+        title: document.title,
+        storage: JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }),
+        records: records.join("\n"),
+        cached,
+        kept,
+      }
+    }, asked)
+    expect(left.title).not.toMatch(/Inbox|roadmap|Mail/i)
+    expect(left.storage).not.toMatch(/pineapple|alice@mail\.test|Lucía|roadmap/i)
+    expect(left.records).not.toMatch(/\/api\/|pineapple|alice@mail\.test|Lucía|roadmap/i)
+    expect(left.cached.filter((url) => url.includes("/api/"))).toEqual([])
+    expect(left.kept).toEqual([])
+
+    // Back does not bring the mail page back: the browser keeps no copy of it, and the app asks
+    // for a session first.
+    await page.goBack()
+    await expect(page).toHaveURL(/\/(login|sign-in)/)
+    await expect(page.getByText(/roadmap|pineapple/i)).toHaveCount(0)
+    await expect(page).not.toHaveTitle(/Inbox|roadmap/i)
+  } finally {
+    await context.close()
+  }
 })
 
 test("the account is removed after a plain explanation", async ({ page }) => {

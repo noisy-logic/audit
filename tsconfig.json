@@ -39,6 +39,7 @@
     // The components' browser modules: checked with packages/web-core.
     "components/mail/src/web",
     "components/mail/test/web",
+    "components/mail/src/web.tsx",
     "components/calendar/src/web",
     "components/calendar/src/web.tsx",
     "components/calendar/test/web",
