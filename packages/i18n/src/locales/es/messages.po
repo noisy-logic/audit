@@ -5911,6 +5911,10 @@ msgstr "Buscar una carpeta"
 msgid "Find a person"
 msgstr "Buscar una persona"
 
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "Find a person or team"
+msgstr "Busca una persona o un equipo"
+
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Find a task by title or #number"
 msgstr "Busca una tarea por título o #número"

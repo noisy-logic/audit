@@ -5915,6 +5915,10 @@ msgstr "Find a folder"
 msgid "Find a person"
 msgstr "Find a person"
 
+#: ../../apps/web/src/settings/project-settings-page.tsx
+msgid "Find a person or team"
+msgstr "Find a person or team"
+
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Find a task by title or #number"
 msgstr "Find a task by title or #number"

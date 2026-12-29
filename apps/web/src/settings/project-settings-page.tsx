@@ -430,6 +430,7 @@ const PeopleSection = () => {
       <div class="flex flex-wrap items-end gap-2 px-4 py-3">
         <Combobox
           label={t`Add a person or team`}
+          placeholder={t`Find a person or team`}
           // A line of its own on a phone, where Role and Add leave it no room.
           class="min-w-0 basis-full sm:max-w-72 sm:flex-1 sm:basis-0"
           value={who()}
