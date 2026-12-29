@@ -270,6 +270,17 @@ test("stars, moves and searches", async ({ page }) => {
     row(page, "Quarterly report").getByRole("button", { name: "Star", exact: true }),
   ).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 })
 
+  // On a phone, Select all shows only once a row is picked.
+  await page.setViewportSize({ width: 375, height: 800 })
+  const selectAll = page.getByRole("checkbox", { name: "Select all", exact: true })
+  await expect(selectAll).toHaveCount(0)
+  await row(page, "Lunch on Thursday?").getByRole("checkbox").click()
+  await expect(selectAll).toBeVisible()
+  await shoot(page, "list-selecting")
+  await row(page, "Lunch on Thursday?").getByRole("checkbox").click()
+  await expect(selectAll).toHaveCount(0)
+  await page.setViewportSize({ width: 1440, height: 900 })
+
   await row(page, "Lunch on Thursday?").getByRole("checkbox").click()
   const selection = page.getByRole("toolbar", { name: "Actions on selected messages" })
   await selection.getByRole("button", { name: "Move to…" }).click()
