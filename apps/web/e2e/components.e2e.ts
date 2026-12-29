@@ -456,9 +456,10 @@ test("a component draws the app's actions on its own item, and offers text under
     .getByRole("button", { name: "More actions", exact: true })
     .click()
   await page.getByRole("menuitem", { name: "Probe shout", exact: true }).click()
-  await expect(offer.getByRole("alert")).toHaveText("The probe failed on purpose. Try again.")
-  await offer.getByRole("button", { name: "Discard", exact: true }).click()
-  await expect(offer).toHaveCount(0)
+  const refused = page.getByRole("region", { name: "Probe shout: no result", exact: true })
+  await expect(refused.getByRole("alert")).toHaveText("The probe failed on purpose. Try again.")
+  await refused.getByRole("button", { name: "Discard", exact: true }).click()
+  await expect(refused).toHaveCount(0)
   await expect(comment).toContainText("fail loudly")
 })
 
