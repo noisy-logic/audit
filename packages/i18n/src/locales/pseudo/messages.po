@@ -2375,6 +2375,10 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/admin/audit-page.tsx
+msgid "Any action"
+msgstr ""
+
+#: ../../apps/web/src/admin/audit-page.tsx
 msgid "Any day"
 msgstr ""
 
@@ -3973,6 +3977,7 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/admin/audit-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/settings/privacy-page.tsx
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Component"
@@ -7067,6 +7072,7 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/admin/invites-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 msgid "Invite"
 msgstr ""
 

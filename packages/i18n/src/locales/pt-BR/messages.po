@@ -2409,6 +2409,10 @@ msgstr "e abra o link exibido em até 15 minutos."
 #~ msgstr "Qualquer tipo de coluna"
 
 #: ../../apps/web/src/admin/audit-page.tsx
+msgid "Any action"
+msgstr "Qualquer ação"
+
+#: ../../apps/web/src/admin/audit-page.tsx
 msgid "Any day"
 msgstr "Qualquer dia"
 
@@ -4033,6 +4037,7 @@ msgstr "Complete as configurações: {label} não as aceita como estão."
 #~ msgstr "Conclusão"
 
 #: ../../apps/web/src/admin/audit-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/settings/privacy-page.tsx
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Component"
@@ -7148,6 +7153,7 @@ msgstr "Integridade"
 #~ msgstr "Convites"
 
 #: ../../apps/web/src/admin/invites-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 msgid "Invite"
 msgstr "Convite"
 
