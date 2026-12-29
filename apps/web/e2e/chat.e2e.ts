@@ -1162,3 +1162,48 @@ test("the Chat entry's count follows messages and read marks live, outside chat"
     await member.context.close()
   }
 })
+
+test("sending in a channel opened at its unread messages goes to the end and leaves nothing new", async ({
+  page,
+  browser,
+}) => {
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: unique("answered").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  const member = await anotherMember(page, browser)
+  try {
+    const me = await api<{ userId: string }>(member.context.request, "GET", "/api/me")
+    await api(page.request, "POST", `/api/chat/channels/${channel.id}/members`, {
+      userIds: [me.userId],
+    })
+    const seen = await api<Message>(
+      page.request,
+      "POST",
+      `/api/chat/channels/${channel.id}/messages`,
+      {
+        body: paragraph("Before the unread ones"),
+      },
+    )
+    await api(page.request, "POST", `/api/chat/channels/${channel.id}/read`, { messageId: seen.id })
+    for (let index = 1; index <= 30; index++)
+      await api(member.context.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
+        body: paragraph(`Unread ${index}`),
+      })
+
+    await page.goto(`/c/${channel.id}`)
+    // Opened at the "New" line, far above the newest message.
+    await expect(page.getByRole("separator", { name: "New messages" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Jump to newest" })).toBeVisible()
+
+    const answer = unique("My answer")
+    await page.getByRole("textbox", { name: /^Message / }).click()
+    await page.keyboard.type(answer)
+    await page.keyboard.press("Enter")
+    await expect(page.getByRole("article").filter({ hasText: answer })).toBeInViewport()
+    await expect(page.getByRole("separator", { name: "New messages" })).toHaveCount(0)
+    await expect(page.getByRole("button", { name: /^(\d+ new|Jump to newest)$/ })).toHaveCount(0)
+  } finally {
+    await member.context.close()
+  }
+})
