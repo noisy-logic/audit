@@ -2,7 +2,17 @@ import { ContextMenu as ContextBase } from "@kobalte/core/context-menu"
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
 import Check from "lucide-solid/icons/check"
 import ChevronRight from "lucide-solid/icons/chevron-right"
-import { createSignal, Index, Match, onCleanup, Show, Switch, type JSX } from "solid-js"
+import {
+  createMemo,
+  createSignal,
+  For,
+  Index,
+  Match,
+  onCleanup,
+  Show,
+  Switch,
+  type JSX,
+} from "solid-js"
 import type { Icon } from "./button.tsx"
 import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
@@ -78,133 +88,182 @@ const kind = <K extends "group" | "checkbox" | "radio" | "submenu">(entry: MenuE
 const action = (entry: MenuEntry) =>
   entry.type === undefined || entry.type === "item" ? entry : undefined
 
-// Entries are rebuilt whenever the state they show changes (a check, a radio value); `Index` keeps
-// each item's element, so the item the keyboard is on keeps its focus.
+const nameOf = (entry: MenuEntry) =>
+  entry.type === "separator" || entry.type === "radio"
+    ? entry.type
+    : `${entry.type ?? "item"}:${entry.label}`
+
+/**
+ * Gives each entry the id of the element that shows it, across the lists an open menu goes
+ * through: the same entry keeps its element wherever it stands now, and one that changed its name
+ * in place ("Watch", "Unwatch") does too.
+ */
+const createRowIds = () => {
+  let rows: ReadonlyArray<{ readonly name: string; readonly id: number }> = []
+  let made = 0
+  return (entries: ReadonlyArray<MenuEntry>): ReadonlyArray<number> => {
+    const before = rows
+    const free = Map.groupBy(before, (row) => row.name)
+    const found = entries.map((entry) => free.get(nameOf(entry))?.shift()?.id)
+    const taken = new Set(found)
+    let last = -1
+    rows = entries.map((entry, index) => {
+      let id = found[index]
+      if (id === undefined) {
+        const inPlace = before[last + 1]
+        id = inPlace === undefined || taken.has(inPlace.id) ? made++ : inPlace.id
+        taken.add(id)
+      }
+      const at = before.findIndex((row) => row.id === id)
+      if (at !== -1) last = at
+      return { name: nameOf(entry), id }
+    })
+    return rows.map((row) => row.id)
+  }
+}
+
+// Entries are rebuilt whenever the state they show changes (a check, a radio value), and an open
+// menu gains some (a component's code arrives): each keeps its element, so the entry the keyboard
+// is on keeps its focus and Enter never runs the one that took its place.
 const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?: boolean }) => {
   const P = props.parts
+  const idsOf = createRowIds()
+  const rows = createMemo(() => {
+    const ids = idsOf(props.entries)
+    return new Map(props.entries.map((entry, index) => [ids[index]!, entry]))
+  })
   // Items without an icon line up with the labels of items that have one.
   const indent = () => props.slot ?? hasSlot(props.entries)
   return (
-    <Index each={props.entries}>
-      {(entry) => (
-        <Switch>
-          <Match when={entry().type === "separator"}>
-            <P.Separator class={separator} />
-          </Match>
-          <Match when={kind(entry(), "group")}>
-            {(group) => (
-              <P.Group>
-                <P.GroupLabel class={groupLabel}>{group().label}</P.GroupLabel>
-                <Entries parts={P} entries={group().entries} slot={indent()} />
-              </P.Group>
-            )}
-          </Match>
-          <Match when={kind(entry(), "checkbox")}>
-            {(box) => (
-              <P.CheckboxItem
-                class={item}
-                checked={box().checked}
-                onChange={(checked: boolean) => box().onChange(checked)}
-                disabled={box().disabled}
-                closeOnSelect={false}
-                onKeyDown={claimActingKey}
-              >
-                <span class={slot}>
-                  <P.ItemIndicator class={slot}>
-                    <Check size={16} aria-hidden="true" />
-                  </P.ItemIndicator>
-                </span>
-                <Show when={box().color}>
-                  {(color) => (
-                    <span
-                      class="size-2.5 shrink-0 rounded-full ring-1 ring-line forced-colors:hidden"
-                      style={{ "background-color": color() }}
-                      aria-hidden="true"
-                    />
-                  )}
-                </Show>
-                <span class="min-w-0 flex-1 truncate">{box().label}</span>
-              </P.CheckboxItem>
-            )}
-          </Match>
-          <Match when={kind(entry(), "radio")}>
-            {(radio) => (
-              <P.RadioGroup
-                value={radio().value}
-                onChange={(value: string) => radio().onChange(value)}
-              >
-                <Index each={radio().options}>
-                  {(option) => (
-                    <P.RadioItem
-                      class={item}
-                      value={option().value}
-                      closeOnSelect={radio().closeOnSelect === true}
-                      onKeyDown={claimActingKey}
-                    >
-                      <span class={slot}>
-                        <P.ItemIndicator class="size-1.5 rounded-full bg-current" />
-                      </span>
-                      <span class="min-w-0 flex-1 truncate">{option().label}</span>
-                    </P.RadioItem>
-                  )}
-                </Index>
-              </P.RadioGroup>
-            )}
-          </Match>
-          <Match when={kind(entry(), "submenu")}>
-            {(sub) => (
-              <P.Sub overlap gutter={4}>
-                <P.SubTrigger class={cx(item, "data-expanded:bg-tint")}>
-                  <Show when={sub().icon} fallback={indent() && <span class="size-4 shrink-0" />}>
+    <For each={[...rows().keys()]}>
+      {(id) => {
+        // An entry that left is read once more before its element goes.
+        const entry = createMemo((shown: MenuEntry) => rows().get(id) ?? shown, rows().get(id)!)
+        return (
+          <Switch>
+            <Match when={entry().type === "separator"}>
+              <P.Separator class={separator} />
+            </Match>
+            <Match when={kind(entry(), "group")}>
+              {(group) => (
+                <P.Group>
+                  <P.GroupLabel class={groupLabel}>{group().label}</P.GroupLabel>
+                  <Entries parts={P} entries={group().entries} slot={indent()} />
+                </P.Group>
+              )}
+            </Match>
+            <Match when={kind(entry(), "checkbox")}>
+              {(box) => (
+                <P.CheckboxItem
+                  class={item}
+                  checked={box().checked}
+                  onChange={(checked: boolean) => box().onChange(checked)}
+                  disabled={box().disabled}
+                  closeOnSelect={false}
+                  onKeyDown={claimActingKey}
+                >
+                  <span class={slot}>
+                    <P.ItemIndicator class={slot}>
+                      <Check size={16} aria-hidden="true" />
+                    </P.ItemIndicator>
+                  </span>
+                  <Show when={box().color}>
+                    {(color) => (
+                      <span
+                        class="size-2.5 shrink-0 rounded-full ring-1 ring-line forced-colors:hidden"
+                        style={{ "background-color": color() }}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </Show>
+                  <span class="min-w-0 flex-1 truncate">{box().label}</span>
+                </P.CheckboxItem>
+              )}
+            </Match>
+            <Match when={kind(entry(), "radio")}>
+              {(radio) => (
+                <P.RadioGroup
+                  value={radio().value}
+                  onChange={(value: string) => radio().onChange(value)}
+                >
+                  <Index each={radio().options}>
+                    {(option) => (
+                      <P.RadioItem
+                        class={item}
+                        value={option().value}
+                        closeOnSelect={radio().closeOnSelect === true}
+                        onKeyDown={claimActingKey}
+                      >
+                        <span class={slot}>
+                          <P.ItemIndicator class="size-1.5 rounded-full bg-current" />
+                        </span>
+                        <span class="min-w-0 flex-1 truncate">{option().label}</span>
+                      </P.RadioItem>
+                    )}
+                  </Index>
+                </P.RadioGroup>
+              )}
+            </Match>
+            <Match when={kind(entry(), "submenu")}>
+              {(sub) => (
+                <P.Sub overlap gutter={4}>
+                  <P.SubTrigger class={cx(item, "data-expanded:bg-tint")}>
+                    <Show when={sub().icon} fallback={indent() && <span class="size-4 shrink-0" />}>
+                      {(icon) => {
+                        const Glyph = icon()
+                        return (
+                          <Glyph size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+                        )
+                      }}
+                    </Show>
+                    <span class="min-w-0 flex-1 truncate">{sub().label}</span>
+                    <Show when={sub().shortcut}>
+                      <kbd class={cx(shortcut, "font-sans")}>{sub().shortcut}</kbd>
+                    </Show>
+                    <ChevronRight size={16} aria-hidden="true" class="ms-auto opacity-40" />
+                  </P.SubTrigger>
+                  <P.Portal>
+                    <P.SubContent {...passEscapeWhenClosed()} class={popup}>
+                      <Entries parts={P} entries={sub().entries} />
+                    </P.SubContent>
+                  </P.Portal>
+                </P.Sub>
+              )}
+            </Match>
+            <Match when={action(entry())}>
+              {(action) => (
+                <P.Item
+                  class={cx(item, action().danger && "text-danger data-highlighted:bg-danger-tint")}
+                  disabled={action().disabled}
+                  onSelect={() => action().onSelect()}
+                  onKeyDown={claimActingKey}
+                >
+                  <Show
+                    when={action().icon}
+                    fallback={indent() && <span class="size-4 shrink-0" />}
+                  >
                     {(icon) => {
                       const Glyph = icon()
-                      return <Glyph size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+                      return (
+                        <Glyph
+                          size={16}
+                          aria-hidden="true"
+                          class={cx("shrink-0", !action().danger && "text-fg-subtle")}
+                        />
+                      )
                     }}
                   </Show>
-                  <span class="min-w-0 flex-1 truncate">{sub().label}</span>
-                  <Show when={sub().shortcut}>
-                    <kbd class={cx(shortcut, "font-sans")}>{sub().shortcut}</kbd>
+                  <span class="min-w-0 flex-1 truncate">{action().label}</span>
+                  <Show when={action().shortcut}>
+                    <kbd class={cx(shortcut, "font-sans")}>{action().shortcut}</kbd>
                   </Show>
-                  <ChevronRight size={16} aria-hidden="true" class="ms-auto opacity-40" />
-                </P.SubTrigger>
-                <P.Portal>
-                  <P.SubContent {...passEscapeWhenClosed()} class={popup}>
-                    <Entries parts={P} entries={sub().entries} />
-                  </P.SubContent>
-                </P.Portal>
-              </P.Sub>
-            )}
-          </Match>
-          <Match when={action(entry())}>
-            {(action) => (
-              <P.Item
-                class={cx(item, action().danger && "text-danger data-highlighted:bg-danger-tint")}
-                disabled={action().disabled}
-                onSelect={() => action().onSelect()}
-                onKeyDown={claimActingKey}
-              >
-                <Show when={action().icon} fallback={indent() && <span class="size-4 shrink-0" />}>
-                  {(icon) => {
-                    const Glyph = icon()
-                    return (
-                      <Glyph
-                        size={16}
-                        aria-hidden="true"
-                        class={cx("shrink-0", !action().danger && "text-fg-subtle")}
-                      />
-                    )
-                  }}
-                </Show>
-                <span class="min-w-0 flex-1 truncate">{action().label}</span>
-                <Show when={action().shortcut}>
-                  <kbd class={cx(shortcut, "font-sans")}>{action().shortcut}</kbd>
-                </Show>
-              </P.Item>
-            )}
-          </Match>
-        </Switch>
-      )}
-    </Index>
+                </P.Item>
+              )}
+            </Match>
+          </Switch>
+        )
+      }}
+    </For>
   )
 }
 
