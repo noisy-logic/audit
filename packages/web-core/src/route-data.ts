@@ -19,6 +19,15 @@ import {
 } from "./queries.ts"
 import { quickFindQuery } from "./search.ts"
 import { tagTreeQuery } from "./tags/queries.ts"
+import {
+  type ListSort,
+  type MyTasksSearch,
+  myTasksFilterOf,
+  myTasksListQuery,
+  myTasksViewQuery,
+  projectTaskListQuery,
+  readMyTasksLayout,
+} from "./tasks/mine.ts"
 
 /** Settles when every read has, whatever each answered. */
 const settled = (reads: ReadonlyArray<Promise<unknown>>): Promise<void> =>
@@ -86,6 +95,55 @@ export const loadBoard = (
     ...own,
     // The project scope the board renders in.
     queryClient.ensureQueryData({ ...projectsQuery, retry: false }),
+    queryClient.ensureQueryData({ ...membersQuery, retry: false }),
+    queryClient.ensureQueryData({ ...tagTreeQuery, retry: false }),
+  ])
+}
+
+/**
+ * My tasks for the person signed in, in the layout the address names (else the one they last
+ * chose), with the people, projects and tags its filters offer.
+ */
+export const loadMyTasks = async (
+  queryClient: QueryClient,
+  search: MyTasksSearch,
+  order: ListSort,
+): Promise<void> => {
+  const me = (await queryClient.ensureQueryData(sessionQuery).catch(() => null))?.userId
+  const filter = myTasksFilterOf(search, me)
+  const layout = search.layout ?? readMyTasksLayout()
+  return settled([
+    layout === "board"
+      ? queryClient.ensureQueryData({ ...myTasksViewQuery(filter), retry: false })
+      : queryClient.ensureInfiniteQueryData({ ...myTasksListQuery(filter, order), retry: false }),
+    queryClient.ensureQueryData({ ...projectsQuery, retry: false }),
+    queryClient.ensureQueryData({ ...membersQuery, retry: false }),
+    queryClient.ensureQueryData({ ...tagTreeQuery, retry: false }),
+  ])
+}
+
+/** The task list of the project at `address`, with what its filters and saved views offer. */
+export const loadTaskList = async (
+  queryClient: QueryClient,
+  address: string,
+  filters: ListTasksQuery,
+  order: ListSort,
+): Promise<void> => {
+  const projects = await queryClient
+    .ensureQueryData({ ...projectsQuery, retry: false })
+    .catch(() => [])
+  const project = projects.find((candidate) => candidate.slug === readSlug(address))
+  return settled([
+    ...(project === undefined
+      ? []
+      : [
+          queryClient.ensureInfiniteQueryData({
+            ...projectTaskListQuery(project.id, filters, order),
+            retry: false,
+          }),
+          queryClient.ensureQueryData({ ...labelsQuery(project.id), retry: false }),
+          queryClient.ensureQueryData({ ...savedFiltersQuery(project.id), retry: false }),
+        ]),
     queryClient.ensureQueryData({ ...membersQuery, retry: false }),
     queryClient.ensureQueryData({ ...tagTreeQuery, retry: false }),
   ])

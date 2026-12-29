@@ -11,6 +11,7 @@ import { createVirtualRows } from "@audit/kit/virtualizer.ts"
 import { defaultRangeExtractor, type Range } from "@tanstack/solid-virtual"
 import Plus from "lucide-solid/icons/plus"
 import {
+  batch,
   createEffect,
   createMemo,
   createSignal,
@@ -24,8 +25,13 @@ import type { BoardDrag } from "./drag.ts"
 
 type Column = BoardView["columns"][number]
 
-/** A card's height before it is measured: a one-line title and its facts. */
-const ESTIMATE = 66
+/**
+ * A card's height before it is measured: a one-line title and its facts. Too low and a jump down
+ * a long column draws cards its measures then push out of view, and draws others in their place.
+ */
+const ESTIMATE = 78
+/** The project line above the title, on boards where projects mix. */
+const CONTEXT_LINE = 18
 /** Space between cards, kept inside each item so the list measures it. */
 const GAP = 6
 /** Cards left before the end of what is loaded when the next page is asked for. */
@@ -58,6 +64,10 @@ export interface ColumnViewProps {
   readonly onQuickAddEscape: () => void
   readonly onLoadMore: () => void
   readonly loadingMore: boolean
+  /** Its cards name their project above the title. */
+  readonly withContext: boolean
+  /** Which cards the column holds, when not all of them. */
+  readonly note?: string
 }
 
 /**
@@ -91,14 +101,14 @@ export const ColumnView = (props: ColumnViewProps) => {
       return ids().length
     },
     getScrollElement: () => attachedScroller() ?? null,
-    estimateSize: () => ESTIMATE + GAP,
+    estimateSize: () => ESTIMATE + (props.withContext ? CONTEXT_LINE : 0) + GAP,
     get getItemKey() {
       return keyOf()
     },
     get rangeExtractor() {
       return rangeExtractor()
     },
-    overscan: 6,
+    overscan: 3,
   })
   const virtualizer = virtual.instance
   /**
@@ -114,14 +124,18 @@ export const ColumnView = (props: ColumnViewProps) => {
   // way reads a row's index from the DOM, which still holds the last order while a new one
   // comes in: a height then went to the card that took that place. Until its first entry, a row
   // has its cached or estimated height; nothing is read from the layout on the way.
-  const rows = new ResizeObserver((entries) => {
-    for (const entry of entries) {
-      const id = (entry.target as HTMLElement).dataset["rowFor"]
-      const index = id === undefined ? -1 : placeOf(id)
-      const size = entry.borderBoxSize[0]?.blockSize
-      if (index >= 0 && size !== undefined) virtualizer.resizeItem(index, Math.round(size))
-    }
-  })
+  // One batch for the whole entry list: each height the virtualizer takes says it changed, and
+  // the rows are drawn again once for all of them, not once each.
+  const rows = new ResizeObserver((entries) =>
+    batch(() => {
+      for (const entry of entries) {
+        const id = (entry.target as HTMLElement).dataset["rowFor"]
+        const index = id === undefined ? -1 : placeOf(id)
+        const size = entry.borderBoxSize[0]?.blockSize
+        if (index >= 0 && size !== undefined) virtualizer.resizeItem(index, Math.round(size))
+      }
+    }),
+  )
   onCleanup(() => rows.disconnect())
 
   // A phone shows one column at a time: only the one in view and those beside it draw their
@@ -220,6 +234,7 @@ export const ColumnView = (props: ColumnViewProps) => {
         collapsed={props.collapsed}
         onCollapsedChange={props.onCollapsedChange}
         entries={props.entries}
+        note={props.note}
         class="h-full max-h-full"
         scrollRef={(element) => {
           scroller = element

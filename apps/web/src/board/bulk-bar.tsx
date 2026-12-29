@@ -1,27 +1,29 @@
-import type { BoardId, TaskId, UserId } from "@audit/domain/ids"
+import type { TaskId, UserId } from "@audit/domain/ids"
 import { Button, IconButton } from "@audit/kit/button"
 import { Menu } from "@audit/kit/menu"
 import { announce } from "@audit/web-core/announce"
-import { deleteTasksLater } from "@audit/web-core/board/delete-later"
 import { modKey } from "@audit/web-core/platform"
 import { plural, t } from "@lingui/core/macro"
-import { useQueryClient } from "@tanstack/solid-query"
 import Trash2 from "lucide-solid/icons/trash"
 import X from "lucide-solid/icons/x"
 import { Show } from "solid-js"
 import type { BoardData } from "./board-data.ts"
-import type { BoardReorder } from "./board-reorder.ts"
 import type { BoardSelection } from "./board-selection.ts"
 
-/** What can be done to the selected cards at once: move, assign, delete (with Undo). */
+/**
+ * What can be done to the selected cards at once: move, assign, delete (with Undo). The board
+ * moves them to a column, My tasks to a column category.
+ */
 export const BulkBar = (props: {
-  boardId: BoardId
-  data: BoardData
-  selection: BoardSelection
-  reorder: BoardReorder
+  data: Pick<BoardData, "members" | "memberNames" | "taskName" | "tasks" | "bulk">
+  selection: Pick<BoardSelection, "selected" | "clear">
+  /** Where "Move to" offers to move them. */
+  targets: ReadonlyArray<{ readonly id: string; readonly name: string }>
+  onMove: (target: string) => void
+  /** Deletes them with Undo, the first one named in the notice. */
+  onDelete: (ids: ReadonlyArray<TaskId>, label: string) => void
   editable: boolean
 }) => {
-  const queryClient = useQueryClient()
   const count = () => props.selection.selected().size
   const assign = (userId: string) => {
     const ids = [...props.selection.selected()] as Array<TaskId>
@@ -42,8 +44,7 @@ export const BulkBar = (props: {
     [...props.selection.selected()].every((id) => props.data.tasks().get(id)?.canDelete === true)
   const remove = () => {
     const ids = [...props.selection.selected()] as Array<TaskId>
-    const first = props.data.tasks().get(ids[0] ?? "")
-    deleteTasksLater(queryClient, props.boardId, ids, props.data.taskName(first?.id ?? ""))
+    props.onDelete(ids, props.data.taskName(ids[0] ?? ""))
     props.selection.clear()
   }
   // A toolbar's keys: the arrows move between its buttons (the far end wraps), Home and End go
@@ -87,9 +88,9 @@ export const BulkBar = (props: {
         <Show when={props.editable}>
           <Menu
             placement="top-start"
-            entries={props.data.columns().map((column) => ({
-              label: column.name,
-              onSelect: () => props.reorder.moveSelected(column.id),
+            entries={props.targets.map((target) => ({
+              label: target.name,
+              onSelect: () => props.onMove(target.id),
             }))}
             trigger={(trigger) => (
               <Button {...trigger} size="sm" variant="ghost">

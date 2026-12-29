@@ -1,6 +1,7 @@
 import { shortTaskRef } from "@audit/domain/projects/refs"
 import type { TaskCard } from "@audit/domain/tasks/schema"
 import { BoardCard } from "@audit/kit/board"
+import { iconCopies } from "@audit/kit/icon-copy.ts"
 import { cx, iconButton } from "@audit/kit/recipes.ts"
 import { t } from "@lingui/core/macro"
 import Ellipsis from "lucide-solid/icons/ellipsis"
@@ -9,8 +10,16 @@ import Check from "lucide-solid/icons/check"
 import { Show } from "solid-js"
 import { dueLabel } from "./dates.ts"
 
+// On every card: copied, not built anew for each card.
+const gripIcon = iconCopies(GripVertical, 14)
+const menuIcon = iconCopies(Ellipsis, 14)
+
 export interface TaskCardViewProps {
   readonly task: TaskCard
+  /** The card's name: `#34` on its board (the default), `engineering#34` where projects mix. */
+  readonly name?: string
+  /** A line above the title: its project's name where projects mix. */
+  readonly context?: string
   /** The card's outer element. */
   readonly ref?: (element: HTMLDivElement) => void
   /** Names of the assignees, by user id. */
@@ -60,6 +69,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
     ]
   }
   const tabIndex = () => (props.active ? 0 : -1)
+  const name = () => props.name ?? shortTaskRef(props.task.number)
   // Small on touch screens too, so the card stays compact; the tap target is an invisible 44 px.
   const control = cx(
     iconButton("ghost", "xs"),
@@ -84,6 +94,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
       onContextMenu={() => props.onMenuOpen()}
     >
       <BoardCard
+        // Short also where projects are mixed: the project's name is on the card's first line.
         taskRef={shortTaskRef(props.task.number)}
         title={props.task.title}
         selected={props.selected || props.open}
@@ -92,9 +103,14 @@ export const TaskCardView = (props: TaskCardViewProps) => {
         people={props.people(props.task.assignees)}
         comments={props.task.commentCount}
         parent={
-          props.task.parentNumber === null
-            ? undefined
-            : t`Subtask of ${shortTaskRef(props.task.parentNumber)}`
+          [
+            props.context,
+            props.task.parentNumber === null
+              ? undefined
+              : t`Subtask of ${shortTaskRef(props.task.parentNumber)}`,
+          ]
+            .filter((part) => part !== undefined)
+            .join(" · ") || undefined
         }
         subtasks={
           props.task.subtaskCount > 0
@@ -121,13 +137,13 @@ export const TaskCardView = (props: TaskCardViewProps) => {
               data-grip=""
               data-grip-for={props.task.id}
               tabIndex={tabIndex()}
-              aria-label={t`Drag ${shortTaskRef(props.task.number)}`}
+              aria-label={t`Drag ${name()}`}
               aria-roledescription={t`draggable card`}
               class={cx(control, "sr-only focus-visible:not-sr-only")}
               onKeyDown={(event) => props.onGripKey(event)}
               onBlur={() => props.onGripBlur()}
             >
-              <GripVertical size={14} aria-hidden="true" />
+              {gripIcon()}
             </button>
           </Show>
         }
@@ -138,7 +154,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
             data-control=""
             tabIndex={tabIndex()}
             aria-checked={props.selected}
-            aria-label={t`Select ${shortTaskRef(props.task.number)}`}
+            aria-label={t`Select ${name()}`}
             class={cx(
               "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:size-5 touch-hit",
               props.selected ? "bg-checked ring-checked" : "bg-surface ring-control",
@@ -155,7 +171,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
             type="button"
             data-control=""
             tabIndex={tabIndex()}
-            aria-label={t`Actions for ${shortTaskRef(props.task.number)}`}
+            aria-label={t`Actions for ${name()}`}
             aria-haspopup="menu"
             aria-expanded={props.menuOpen}
             class={control}
@@ -165,7 +181,7 @@ export const TaskCardView = (props: TaskCardViewProps) => {
               props.onMenu(event.currentTarget, event.detail === 0)
             }}
           >
-            <Ellipsis size={14} aria-hidden="true" />
+            {menuIcon()}
           </button>
         }
       />

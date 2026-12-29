@@ -1,13 +1,18 @@
+import type { Member } from "@audit/domain/identity/schema"
+import type { TaskId } from "@audit/domain/ids"
+import { shortTaskRef } from "@audit/domain/projects/refs"
+import type { Label, ProjectSummary } from "@audit/domain/projects/schema"
+import type { BoardView, TaskCard } from "@audit/domain/tasks/schema"
 import { LinkButton } from "@audit/kit/button"
 import { createMedia, PHONE } from "@audit/kit/media.ts"
 import { SidePanel } from "@audit/kit/sheet"
-import { shortTaskRef } from "@audit/domain/projects/refs"
 import { cardStep, locate } from "@audit/web-core/board/model"
-import { taskHref } from "@audit/web-core/entity-links"
+import { taskHref, taskPageHref } from "@audit/web-core/entity-links"
+import { labelsQuery, projectsQuery, taskDetailQuery } from "@audit/web-core/queries"
 import { isStrayTyping, registerShortcut } from "@audit/web-core/shortcuts/keys"
 import { t } from "@lingui/core/macro"
 import ArrowUpRight from "lucide-solid/icons/arrow-up-right"
-import type { TaskCard } from "@audit/domain/tasks/schema"
+import { useQuery } from "@tanstack/solid-query"
 import {
   createEffect,
   createMemo,
@@ -20,18 +25,35 @@ import {
   type Accessor,
   type JSX,
 } from "solid-js"
+import { projectRights } from "../projects/project-context.tsx"
 import { useSidebarRail } from "../shell/sidebar-rail.ts"
 import { TaskDetailView } from "../tasks/task-detail.tsx"
 import { TaskLoader, TaskSkeleton } from "../tasks/task-loader.tsx"
-import type { BoardData, BoardScope } from "./board-data.ts"
-import type { UpdateSearch } from "./board-search.ts"
-import { scrollMotion, type BoardSelection } from "./board-selection.ts"
+import { scrollMotion, type BoardSelection, type LaneData } from "./board-selection.ts"
+import { boardColumnsQuery } from "./columns-query.ts"
 
 /** The task panel's width on this device. */
 const PANEL_WIDTH_KEY = "audit.taskPanel.width"
 const PANEL_WIDTH = 440
 /** Longer than any browser takes to scroll the board back smoothly. */
 const SCROLL_BACK_MS = 800
+
+/** How the address names the open task: its number on a board, its id where projects mix. */
+export type TaskKey = string | number
+
+/** Which task the panel shows, as the address names it, and how it is drawn. */
+export interface PanelTasks {
+  readonly open: Accessor<TaskKey | undefined>
+  readonly comment: Accessor<string | undefined>
+  /** Opens a task (`undefined`: closes the panel), replacing the history entry when `replace`. */
+  readonly go: (key: TaskKey | undefined, replace?: boolean) => void
+  readonly keyOf: (task: TaskCard) => TaskKey
+  /** The panel's title: the task's name, its card when the page shows it. */
+  readonly name: (key: TaskKey, card: TaskCard | undefined) => string
+  readonly href: (key: TaskKey, card: TaskCard | undefined) => string
+  /** The task's fields; `onTitle` hears its title once it is loaded. */
+  readonly body: (key: TaskKey, onTitle: (title: string) => void) => JSX.Element
+}
 
 /** The side panel with the open task, and the room the board makes for it. */
 export interface BoardPanel {
@@ -44,16 +66,14 @@ export interface BoardPanel {
 }
 
 export const createBoardPanel = (options: {
-  readonly scope: BoardScope
-  readonly update: UpdateSearch
-  readonly data: BoardData
+  readonly tasks: PanelTasks
+  readonly data: LaneData
   readonly selection: BoardSelection
-  readonly writable: Accessor<boolean>
   /** Names the open task for the tab, `undefined` when none is. */
   readonly onTitle: (title: string | undefined) => void
 }): BoardPanel => {
-  const { scope, data, selection } = options
-  const open = () => scope.search().task !== undefined
+  const { tasks: shown, data, selection } = options
+  const open = () => shown.open() !== undefined
   // From 1280 px the board makes room for the panel instead of going under it.
   const phone = createMedia(PHONE)
   const wide = createMedia("(min-width: 80rem)")
@@ -62,10 +82,10 @@ export const createBoardPanel = (options: {
   )
   // The task the panel shows: the last one opened, kept while the panel slides out, so it does
   // not empty itself on the way.
-  const [panelTask, setPanelTask] = createSignal(scope.search().task)
+  const [panelTask, setPanelTask] = createSignal(shown.open())
   createEffect(() => {
-    const number = scope.search().task
-    if (number !== undefined) setPanelTask(number)
+    const key = shown.open()
+    if (key !== undefined) setPanelTask(key)
   })
   /**
    * Each opening of the panel, and each task it moves to while open, is a turn. The task's fields,
@@ -94,20 +114,22 @@ export const createBoardPanel = (options: {
       { defer: true },
     ),
   )
-  // Inside its own project a task is named by its number alone.
-  const shownRef = () => shortTaskRef(panelTask() ?? 0)
-  // The card is found by its number once; after that, by its id while it keeps that number.
+  // The card is found by its key once; after that, by its id while it keeps that key.
   let lastShown: TaskCard | undefined
   const shownCard = createMemo(() => {
-    const number = panelTask()
-    if (number === undefined) return undefined
+    const key = panelTask()
+    if (key === undefined) return undefined
     const tasks = data.tasks()
     const known = lastShown === undefined ? undefined : tasks.get(lastShown.id)
-    if (known?.number === number) return (lastShown = known)
+    if (known !== undefined && shown.keyOf(known) === key) return (lastShown = known)
     lastShown = undefined
-    for (const task of tasks.values()) if (task.number === number) return (lastShown = task)
+    for (const task of tasks.values()) if (shown.keyOf(task) === key) return (lastShown = task)
     return undefined
   })
+  const shownRef = () => {
+    const key = panelTask()
+    return key === undefined ? "" : shown.name(key, shownCard())
+  }
   const openId = () => (open() ? shownCard()?.id : undefined)
   /** The title of the task the panel loaded, for a task the board does not show (filtered out). */
   const [loadedTitle, setLoadedTitle] = createSignal("")
@@ -273,7 +295,7 @@ export const createBoardPanel = (options: {
         const task = next === undefined ? undefined : data.tasks().get(next)
         if (task === undefined) return
         event.preventDefault()
-        options.update({ task: task.number, comment: undefined }, true)
+        shown.go(shown.keyOf(task), true)
       },
     })
     onCleanup(stop)
@@ -283,10 +305,10 @@ export const createBoardPanel = (options: {
     <SidePanel
       open={open()}
       onOpenChange={(next) => {
-        if (!next) options.update({ task: undefined, comment: undefined })
+        if (!next) shown.go(undefined)
       }}
       // A comment link focuses that comment once it is drawn, not the panel's first control.
-      focusOnOpen={scope.search().comment === undefined}
+      focusOnOpen={shown.comment() === undefined}
       width={width()}
       onWidthChange={(next) => {
         setWidth(next)
@@ -312,7 +334,7 @@ export const createBoardPanel = (options: {
           variant="ghost"
           size="sm"
           icon={ArrowUpRight}
-          href={taskHref(scope.project.slug!, panelTask() ?? 0)}
+          href={shown.href(panelTask() ?? 0, shownCard())}
         >
           {t`Open as page`}
         </LinkButton>
@@ -330,23 +352,7 @@ export const createBoardPanel = (options: {
             </Show>
           }
         >
-          {(number) => (
-            <TaskLoader project={scope.project} number={number}>
-              {(task) => {
-                createEffect(() => setLoadedTitle(task().title))
-                return (
-                  <TaskDetailView
-                    task={task()}
-                    projectWritable={options.writable()}
-                    members={data.members.data ?? []}
-                    labels={data.labels.data ?? []}
-                    columns={data.columns()}
-                    comment={scope.search().comment}
-                  />
-                )
-              }}
-            </TaskLoader>
-          )}
+          {(key) => shown.body(key, setLoadedTitle)}
         </Show>
       </Suspense>
     </SidePanel>
@@ -358,4 +364,107 @@ export const createBoardPanel = (options: {
     cover: () => (open() && !wide() && !phone() ? width() + 16 : undefined),
     phone,
   }
+}
+
+/** Inside one project: the address names the open task by its number (`?task=34`). */
+export const numberedTasks = (options: {
+  readonly project: ProjectSummary
+  readonly search: Accessor<{ readonly task?: number; readonly comment?: string }>
+  readonly go: (task: number | undefined, replace?: boolean) => void
+  readonly writable: Accessor<boolean>
+  readonly members: Accessor<ReadonlyArray<Member>>
+  readonly labels: Accessor<ReadonlyArray<Label>>
+  readonly columns: Accessor<BoardView["columns"]>
+}): PanelTasks => ({
+  open: () => options.search().task,
+  comment: () => options.search().comment,
+  go: (key, replace) => options.go(key === undefined ? undefined : Number(key), replace),
+  keyOf: (task) => task.number,
+  // Inside its own project a task is named by its number alone.
+  name: (key) => shortTaskRef(Number(key)),
+  href: (key) => taskHref(options.project.slug!, Number(key)),
+  body: (key, onTitle) => (
+    <TaskLoader project={options.project} number={Number(key)}>
+      {(task) => {
+        createEffect(() => onTitle(task().title))
+        return (
+          <TaskDetailView
+            task={task()}
+            projectWritable={options.writable()}
+            members={options.members()}
+            labels={options.labels()}
+            columns={options.columns()}
+            comment={options.search().comment}
+          />
+        )
+      }}
+    </TaskLoader>
+  ),
+})
+
+/**
+ * Where projects mix (My tasks): the address names the open task by its id (`?task=<id>`), and
+ * the panel loads its project's labels and its board's columns itself.
+ */
+export const tasksById = (options: {
+  readonly search: Accessor<{ readonly task?: string; readonly comment?: string }>
+  readonly go: (task: string | undefined, replace?: boolean) => void
+  readonly members: Accessor<ReadonlyArray<Member>>
+}): PanelTasks => ({
+  open: () => options.search().task,
+  comment: () => options.search().comment,
+  go: (key, replace) => options.go(key === undefined ? undefined : String(key), replace),
+  keyOf: (task) => task.id,
+  name: (_key, card) => card?.ref ?? (card === undefined ? "" : shortTaskRef(card.number)),
+  href: (key, card) => (card === undefined ? `/t/${key}` : taskPageHref(card)),
+  body: (key, onTitle) => (
+    <TaskById
+      taskId={String(key) as TaskId}
+      comment={options.search().comment}
+      members={options.members()}
+      onTitle={onTitle}
+    />
+  ),
+})
+
+/** A task loaded by its id with its project's labels and its board's columns. */
+const TaskById = (props: {
+  taskId: TaskId
+  comment: string | undefined
+  members: ReadonlyArray<Member>
+  onTitle: (title: string) => void
+}) => {
+  const task = useQuery(() => taskDetailQuery(props.taskId))
+  const projects = useQuery(() => projectsQuery)
+  const project = createMemo(() =>
+    projects.data?.find((candidate) => candidate.id === task.data?.projectId),
+  )
+  const labels = useQuery(() => ({
+    ...labelsQuery(task.data?.projectId ?? ("" as never)),
+    enabled: task.data !== undefined,
+    retry: false,
+  }))
+  const columns = useQuery(() => ({
+    ...boardColumnsQuery(task.data?.boardId ?? ("" as never)),
+    enabled: task.data !== undefined,
+    retry: false,
+  }))
+  createEffect(() => {
+    const title = task.data?.title
+    if (title !== undefined) props.onTitle(title)
+  })
+  return (
+    <Show when={task.data} fallback={<TaskSkeleton />}>
+      {(shown) => (
+        <TaskDetailView
+          task={shown()}
+          projectWritable={project() === undefined ? false : projectRights(project()!).write}
+          members={props.members}
+          labels={labels.data ?? []}
+          columns={columns.data?.columns ?? []}
+          comment={props.comment}
+        />
+      )}
+    </Show>
+  )
 }

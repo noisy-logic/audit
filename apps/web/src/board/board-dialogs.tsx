@@ -1,4 +1,4 @@
-import type { ColumnId } from "@audit/domain/ids"
+import type { ColumnId, ProjectId } from "@audit/domain/ids"
 import type { ListTasksQuery, SavedFilter, TaskCard } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/kit/button"
 import { ConfirmDialog, Dialog } from "@audit/kit/dialog"
@@ -56,50 +56,15 @@ export const createBoardDialogs = (options: {
 }): BoardDialogs => {
   const { scope, data } = options
   const queryClient = useQueryClient()
-
-  const [savingView, setSavingView] = createSignal(false)
-  const saveView = async (name: string) => {
-    const saved = await callApi((api) =>
-      api.tasks.createSavedFilter({
-        params: { projectId: scope.project.id },
-        payload: { name, filter: data.filters() },
-      }),
-    )
-    await queryClient.invalidateQueries({ queryKey: keys.savedFilters(scope.project.id) })
-    options.update({ view: saved.id }, true)
-  }
-  // The view named in the address; else (no view named, or one deleted since) a view whose
-  // filters are exactly the ones shown, so the same filters are never offered for saving twice.
-  const currentView = createMemo(() => {
-    const views = data.savedViews.data ?? []
-    const named = views.find((candidate) => candidate.id === scope.search().view)
-    if (named !== undefined || !data.filtered()) return named
-    const shown = filterKey(data.filters())
-    return views.find((candidate) => filterKey(candidate.filter) === shown)
+  const views = createViewDialogs({
+    projectId: () => scope.project.id,
+    view: () => scope.search().view,
+    filters: data.filters,
+    filtered: data.filtered,
+    savedViews: () => data.savedViews.data ?? [],
+    update: options.update,
+    clear: options.clear,
   })
-  const [viewEdit, setViewEdit] = createSignal<"rename" | "delete">()
-  const renameView = async (name: string) => {
-    const old = currentView()
-    if (old === undefined) return
-    await callApi((api) =>
-      api.tasks.renameSavedFilter({ params: { filterId: old.id }, payload: { name } }),
-    )
-    await queryClient.invalidateQueries({ queryKey: keys.savedFilters(scope.project.id) })
-    announce(t`Renamed the view to ${name}.`)
-  }
-  const deleteView = async () => {
-    const old = currentView()
-    if (old === undefined) return
-    try {
-      await callApi((api) => api.tasks.deleteSavedFilter({ params: { filterId: old.id } }))
-    } catch {
-      toast({ tone: "error", title: t`Could not delete the view.` })
-      return
-    }
-    await queryClient.invalidateQueries({ queryKey: keys.savedFilters(scope.project.id) })
-    options.clear()
-    announce(t`Deleted the view ${old.name}.`)
-  }
 
   const [columnEdit, setColumnEdit] = createSignal<(ColumnEdit & { id?: string }) | undefined>()
   const refreshBoard = () => queryClient.invalidateQueries({ queryKey: ["board", scope.boardId] })
@@ -200,6 +165,83 @@ export const createBoardDialogs = (options: {
         onClose={() => setColumnEdit(undefined)}
         onSave={saveColumn}
       />
+      {views.element}
+    </>
+  )
+
+  return {
+    element,
+    currentView: views.currentView,
+    saveView: views.saveView,
+    editView: views.editView,
+    newColumn: () => setColumnEdit({ kind: "new" }),
+    columnMenu,
+    showAdded,
+  }
+}
+
+/** Saving the filters shown as a view of the project, renaming and deleting the view shown. */
+export type ViewDialogs = Pick<BoardDialogs, "element" | "currentView" | "saveView" | "editView">
+
+export const createViewDialogs = (options: {
+  readonly projectId: Accessor<ProjectId>
+  /** The saved view the address names. */
+  readonly view: Accessor<string | undefined>
+  readonly filters: Accessor<ListTasksQuery>
+  readonly filtered: Accessor<boolean>
+  readonly savedViews: Accessor<ReadonlyArray<SavedFilter>>
+  readonly update: (patch: { view: string }, replace?: boolean) => void
+  /** Goes back to the page without filters or view. */
+  readonly clear: () => void
+}): ViewDialogs => {
+  const queryClient = useQueryClient()
+  const [savingView, setSavingView] = createSignal(false)
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: keys.savedFilters(options.projectId()) })
+  const saveView = async (name: string) => {
+    const saved = await callApi((api) =>
+      api.tasks.createSavedFilter({
+        params: { projectId: options.projectId() },
+        payload: { name, filter: options.filters() },
+      }),
+    )
+    await refresh()
+    options.update({ view: saved.id }, true)
+  }
+  // The view named in the address; else (no view named, or one deleted since) a view whose
+  // filters are exactly the ones shown, so the same filters are never offered for saving twice.
+  const currentView = createMemo(() => {
+    const views = options.savedViews()
+    const named = views.find((candidate) => candidate.id === options.view())
+    if (named !== undefined || !options.filtered()) return named
+    const shown = filterKey(options.filters())
+    return views.find((candidate) => filterKey(candidate.filter) === shown)
+  })
+  const [viewEdit, setViewEdit] = createSignal<"rename" | "delete">()
+  const renameView = async (name: string) => {
+    const old = currentView()
+    if (old === undefined) return
+    await callApi((api) =>
+      api.tasks.renameSavedFilter({ params: { filterId: old.id }, payload: { name } }),
+    )
+    await refresh()
+    announce(t`Renamed the view to ${name}.`)
+  }
+  const deleteView = async () => {
+    const old = currentView()
+    if (old === undefined) return
+    try {
+      await callApi((api) => api.tasks.deleteSavedFilter({ params: { filterId: old.id } }))
+    } catch {
+      toast({ tone: "error", title: t`Could not delete the view.` })
+      return
+    }
+    await refresh()
+    options.clear()
+    announce(t`Deleted the view ${old.name}.`)
+  }
+  const element = (
+    <>
       <SaveViewDialog open={savingView()} onOpenChange={setSavingView} onSave={saveView} />
       <SaveViewDialog
         open={viewEdit() === "rename"}
@@ -218,16 +260,7 @@ export const createBoardDialogs = (options: {
       />
     </>
   )
-
-  return {
-    element,
-    currentView,
-    saveView: () => setSavingView(true),
-    editView: setViewEdit,
-    newColumn: () => setColumnEdit({ kind: "new" }),
-    columnMenu,
-    showAdded,
-  }
+  return { element, currentView, saveView: () => setSavingView(true), editView: setViewEdit }
 }
 
 /** Filters as one comparable string: keys in order, unset ones left out. */

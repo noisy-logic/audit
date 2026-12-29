@@ -40,6 +40,7 @@ export const filterConditions = (filter: TaskFilter) =>
       ...(tags.length === 0 ? {} : { tags }),
       ...(filter.priority === undefined ? {} : { priority: filter.priority }),
       ...(filter.category === undefined ? {} : { category: filter.category }),
+      ...(filter.due === "none" ? { noDue: true as const } : {}),
       ...(after.length === 0 ? {} : { dueAfter: yield* latest("dueAfter", after) }),
       ...(before.length === 0 ? {} : { dueBefore: yield* earliest("dueBefore", before) }),
       ...(words.length === 0 ? {} : { words }),

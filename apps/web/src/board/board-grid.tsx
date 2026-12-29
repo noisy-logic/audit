@@ -1,4 +1,4 @@
-import type { ColumnId, TaskId } from "@audit/domain/ids"
+import type { TaskId } from "@audit/domain/ids"
 import type { TaskCard } from "@audit/domain/tasks/schema"
 import { Board } from "@audit/kit/board"
 import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
@@ -17,30 +17,58 @@ import { createMemo, createSelector, createSignal, For, onCleanup, Show } from "
 import { actionEntries } from "../actions/entity-menu.tsx"
 import { ColumnView } from "./board-column.tsx"
 import type { BoardColumn, BoardData } from "./board-data.ts"
-import type { BoardDialogs } from "./board-dialogs.tsx"
 import type { BoardKeyboard } from "./board-keyboard.ts"
+import type { TaskKey } from "./board-panel.tsx"
 import type { BoardReorder } from "./board-reorder.ts"
-import type { BoardSearch, UpdateSearch } from "./board-search.ts"
 import type { BoardSelection } from "./board-selection.ts"
 import { TaskCardView } from "./task-card.tsx"
+
+/** What the columns and cards read: the board's, or My tasks' by category. */
+export type GridData = Pick<
+  BoardData,
+  | "session"
+  | "members"
+  | "tasks"
+  | "columns"
+  | "column"
+  | "lanes"
+  | "taskName"
+  | "memberNames"
+  | "labelNames"
+  | "filtered"
+  | "loading"
+  | "loadNext"
+>
 
 /**
  * The columns side by side, each with its cards, menu and quick add, then "Add column". A card
  * opens its task on click, selects with Ctrl/⌘ or Shift, and carries the task's menu.
  */
 export const BoardGrid = (props: {
-  search: BoardSearch
-  update: UpdateSearch
-  data: BoardData
+  data: GridData
+  /** The open task as the address names it, and how a card is named there. */
+  openKey: TaskKey | undefined
+  keyOf: (task: TaskCard) => TaskKey
+  onOpen: (task: TaskCard) => void
+  /** Where projects mix (My tasks): each card's project, and its full name (`engineering#34`). */
+  projectName?: (task: TaskCard) => string | undefined
+  /** Lays the board out at less than full strength while another answer is on its way. */
+  dim: boolean
   selection: BoardSelection
-  reorder: BoardReorder
+  reorder: Pick<BoardReorder, "drag" | "moveTo"> & Partial<Pick<BoardReorder, "menu">>
   keyboard: BoardKeyboard
-  dialogs: BoardDialogs
+  /** A column's own menu entries; none when the person may not manage columns. */
+  columnMenu?: (column: BoardColumn, index: number) => ReadonlyArray<MenuEntry>
+  /** "Add column", for who may manage columns. */
+  onNewColumn?: () => void
+  /** Which cards a column holds, when not all of them. */
+  columnNote?: (column: BoardColumn) => string | undefined
+  /** Each column's quick add; none where cards are not added in a column. */
+  onQuickAdd?: (title: string, columnId: string) => Promise<unknown>
   editable: boolean
   /** May write, online or not: the quick add fields stay, holding what is typed offline. */
   writable: boolean
   online: boolean
-  manageable: boolean
 }) => {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -53,7 +81,6 @@ export const BoardGrid = (props: {
     void queryClient
       .prefetchQuery(taskDetailQuery(id as TaskId))
       .then(() => setMenuTick((tick) => tick + 1))
-  const openTask = (number: number) => props.update({ task: number, comment: undefined })
   const taskMenu = (task: TaskCard): ReadonlyArray<MenuEntry> => {
     menuTick()
     const editable = props.editable
@@ -64,13 +91,17 @@ export const BoardGrid = (props: {
           navigate: (href) => {
             // Once the menu let go: while it is open it holds focus, and would take it back from
             // the panel.
-            if (href === taskPageHref(task)) afterMenu = () => openTask(task.number)
+            if (href === taskPageHref(task)) afterMenu = () => props.onOpen(task)
             else void navigate({ href })
           },
         },
         // No `columns`: "Move to" is the board's own (below), which moves at once, says so and
         // keeps focus on the card.
-        { kind: "task", task, within: task.projectSlug },
+        {
+          kind: "task",
+          task,
+          within: props.projectName === undefined ? task.projectSlug : undefined,
+        },
         {
           me: data().session.data ?? undefined,
           task: {
@@ -117,7 +148,7 @@ export const BoardGrid = (props: {
           },
           { type: "separator" as const },
           moveEntry(task),
-          props.reorder.menu(id),
+          ...(props.reorder.menu === undefined ? [] : [props.reorder.menu(id)]),
           ...taskMenu(task),
         ]
       : taskMenu(task)
@@ -131,7 +162,7 @@ export const BoardGrid = (props: {
     (id: string, selected) => selected.has(id),
   )
   const selecting = createMemo(() => selection().selected().size > 0)
-  const isOpen = createSelector(() => props.search.task)
+  const isOpen = createSelector(() => props.openKey)
   const isCarried = createSelector(
     () => drag().state()?.ids,
     (id: string, ids) => ids?.includes(id) === true,
@@ -157,7 +188,9 @@ export const BoardGrid = (props: {
               active={isTabStop(id)}
               selected={isSelected(id)}
               selecting={selecting()}
-              open={isOpen(shown().number)}
+              open={isOpen(props.keyOf(shown()))}
+              name={props.projectName === undefined ? undefined : (shown().ref ?? undefined)}
+              context={props.projectName?.(shown())}
               carried={isCarried(id)}
               editable={props.editable}
               menuOpen={hasMenu(id)}
@@ -170,7 +203,7 @@ export const BoardGrid = (props: {
                 if (props.editable && (event.ctrlKey || event.metaKey))
                   selection().toggle(id, !isSelected(id))
                 else if (props.editable && event.shiftKey) selection().selectRun(id)
-                else openTask(shown().number)
+                else props.onOpen(shown())
               }}
               onFocus={() => selection().setActive(id)}
               onTitleKey={(event) => props.keyboard.titleKey(event, id)}
@@ -221,7 +254,7 @@ export const BoardGrid = (props: {
         class={cx(
           // A short window: as tall as the main area shows, so a column fills it once scrolled to.
           "min-h-0 flex-1 px-4 py-4 md:px-8 lg:px-10 short:h-(--board-short) short:flex-none short:py-1",
-          data().view.isPlaceholderData && "opacity-60",
+          props.dim && "opacity-60",
         )}
       >
         {/* Keyed by id: a column keeps its element (and the focus in it) when the board changes. */}
@@ -236,30 +269,25 @@ export const BoardGrid = (props: {
               <ColumnView
                 column={column()}
                 ids={data().lanes()[columnId] ?? []}
+                withContext={props.projectName !== undefined}
+                note={props.columnNote?.(column())}
                 keep={selection().tabStop()}
                 collapsed={selection().collapsed().has(columnId)}
                 onCollapsedChange={(value) => selection().setCollapsed(columnId, value)}
                 entries={[
-                  ...(props.manageable
-                    ? [
-                        ...props.dialogs.columnMenu(column(), index()),
-                        { type: "separator" as const },
-                      ]
-                    : []),
+                  ...(props.columnMenu === undefined
+                    ? []
+                    : [...props.columnMenu(column(), index()), { type: "separator" as const }]),
                   { label: t`Collapse`, onSelect: () => selection().setCollapsed(columnId, true) },
                 ]}
-                editable={props.writable}
+                editable={props.writable && props.onQuickAdd !== undefined}
                 online={props.online}
                 filtered={data().filtered()}
                 drag={drag()}
                 exposeReveal={(reveal) => selection().reveals.set(columnId, reveal)}
                 quickAddRef={(element) => selection().quickAdds.set(columnId, element)}
                 onQuickAddEscape={() => props.keyboard.quickAddEscape()}
-                onQuickAdd={(title) =>
-                  data()
-                    .create({ title, columnId: columnId as ColumnId })
-                    .then(props.dialogs.showAdded)
-                }
+                onQuickAdd={(title) => props.onQuickAdd?.(title, columnId) ?? Promise.resolve()}
                 loadingMore={data().loading().has(columnId)}
                 onLoadMore={() => void data().loadNext(columnId)}
                 card={card}
@@ -267,11 +295,11 @@ export const BoardGrid = (props: {
             )
           }}
         </For>
-        <Show when={props.manageable}>
+        <Show when={props.onNewColumn}>
           <button
             type="button"
             class="flex h-10 w-64 shrink-0 items-center gap-2 rounded-lg border border-dashed border-line px-3 text-sm font-medium text-fg-subtle hover:bg-tint hover:text-fg pointer-coarse:min-h-11"
-            onClick={() => props.dialogs.newColumn()}
+            onClick={() => props.onNewColumn?.()}
           >
             <Plus size={16} aria-hidden="true" />
             {t`Add column`}

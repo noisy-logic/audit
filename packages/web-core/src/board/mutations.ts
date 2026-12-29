@@ -270,6 +270,7 @@ export const bulkActionMutation = (queryClient: QueryClient, boardId: BoardId | 
         }),
         queryClient.invalidateQueries({ queryKey: ["tasks"] }),
         queryClient.invalidateQueries({ queryKey: keys.mine }),
+        queryClient.invalidateQueries({ queryKey: ["task-list"] }),
       ])
     },
     onError: () => {

@@ -6,6 +6,7 @@ import { syncBoardCard } from "../board/card-sync.ts"
 import { keys } from "../queries.ts"
 import type { RealtimeFeature } from "../realtime/cache.ts"
 import { linkedEntityKeys } from "../realtime/linked.ts"
+import { syncMyTask, syncProjectListRow } from "./mine.ts"
 import { taskViewKeys } from "./queries.ts"
 
 type TaskChangedEvent = Extract<DomainEvent, { _tag: "TaskChanged" }>
@@ -98,6 +99,16 @@ const patchBoardViews = (queryClient: QueryClient, event: TaskChangedEvent) => {
     )
 }
 
+/** My tasks and the project's task lists: the one task, asked under each set of filters. */
+const patchTaskLists = (queryClient: QueryClient, event: TaskChangedEvent) => {
+  if (event.entityId === null) return
+  const taskId = event.entityId as TaskId
+  const version = event.version ?? undefined
+  void syncMyTask(queryClient, taskId, version)
+  if (event.projectId !== null && event.boardId !== null)
+    void syncProjectListRow(queryClient, event.projectId, event.boardId, taskId, version)
+}
+
 /** Boards, task lists, task details and the features' views of tasks (`taskViewKeys`). */
 export const tasksRealtime: RealtimeFeature = {
   events: {
@@ -108,16 +119,19 @@ export const tasksRealtime: RealtimeFeature = {
         ["tasks"],
         ...taskViewKeys(),
         ["mine"],
+        ["task-list"],
         ...(event.kind === "label_changed" ? [["labels"]] : []),
       ],
     },
     TaskChanged: {
-      // Board views are patched when possible; everything else refetches.
-      apply: patchBoardViews,
+      // Board views, My tasks and task lists are patched; everything else refetches.
+      apply: (queryClient, event) => {
+        patchBoardViews(queryClient, event)
+        patchTaskLists(queryClient, event)
+      },
       invalidate: (event) => [
         ["tasks"],
         ...taskViewKeys(),
-        ["mine"],
         ["task", event.entityId],
         // The project's open task count changes when a task is added, removed, opened or closed.
         ...(event.kind === "updated" || event.projectId === null
@@ -138,6 +152,7 @@ export const tasksRealtime: RealtimeFeature = {
       ["task"],
       ...taskViewKeys(),
       ["mine"],
+      ["task-list"],
       ["labels"],
       ["saved-filters"],
     ]

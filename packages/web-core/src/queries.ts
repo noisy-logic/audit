@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions } from "./query.ts"
+import { queryOptions } from "./query.ts"
 import { Option, Schema } from "effect"
 import { Me } from "@audit/domain/identity/schema"
 import type { BoardId, ColumnId, ProjectId, TaskId, TeamId } from "@audit/domain/ids"
@@ -316,26 +316,6 @@ export const taskListQuery = (projectId: ProjectId, query: ListTasksQuery) =>
     queryKey: keys.tasks(projectId, query),
     queryFn: () => callApi((api) => api.tasks.list({ params: { projectId }, query })),
   })
-
-/** Every loaded page of a list query; `fetchNextPage` loads the next one. */
-export const taskListPagesQuery = (projectId: ProjectId, query: ListTasksQuery) =>
-  infiniteQueryOptions({
-    queryKey: [...keys.tasks(projectId, query), "pages"] as const,
-    queryFn: ({ pageParam }) =>
-      callApi((api) =>
-        api.tasks.list({
-          params: { projectId },
-          query: pageParam === null ? query : { ...query, cursor: pageParam },
-        }),
-      ),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
-  })
-
-export const myTasksQuery = queryOptions({
-  queryKey: keys.mine,
-  queryFn: () => callApi((api) => api.tasks.mine()),
-})
 
 export const taskDetailQuery = (taskId: TaskId) =>
   queryOptions({

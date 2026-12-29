@@ -81,4 +81,6 @@ export const invalidateTasks = (queryClient: QueryClient): Promise<unknown> =>
     queryClient.invalidateQueries({ queryKey: ["tasks"] }),
     queryClient.invalidateQueries({ queryKey: ["board"] }),
     queryClient.invalidateQueries({ queryKey: ["task"] }),
+    queryClient.invalidateQueries({ queryKey: ["mine"] }),
+    queryClient.invalidateQueries({ queryKey: ["task-list"] }),
   ])

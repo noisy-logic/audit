@@ -50,10 +50,10 @@ export const PageHeader = (props: PageHeaderProps) => {
   // Compact, the title gives way to the toolbar down to 112 px, or its whole width when shorter
   // (a fixed minimum would leave a gap after a short name), and no further. Measured again when
   // the title changes and once the fonts are in.
+  const [titleKeeps, setTitleKeeps] = createSignal(0)
   const keepTitle = () => {
     if (heading === undefined || !compact()) return
-    heading.style.minWidth = "0"
-    heading.style.minWidth = `${Math.min(TITLE_KEEPS, heading.scrollWidth)}px`
+    setTitleKeeps(Math.min(TITLE_KEEPS, heading.scrollWidth))
   }
   createEffect(
     on(
@@ -74,12 +74,20 @@ export const PageHeader = (props: PageHeaderProps) => {
       >
         <div
           class={cx(
-            "flex items-baseline",
+            "items-baseline",
             // Short of room, the title truncates, down to 112 px of its own (the count beside it
-            // stays whole), before the toolbar gives up anything.
-            compact() ? "min-w-min shrink-99 gap-2" : "min-w-0 gap-2.5",
+            // stays whole), before the toolbar gives up anything. A grid, because only a track
+            // counts with that minimum: a flex box would count with the title's whole width.
+            compact()
+              ? "grid min-w-min shrink-99 auto-cols-max grid-flow-col gap-2"
+              : "flex min-w-0 gap-2.5",
             props.phoneTitle === false && "max-md:sr-only max-md:min-w-0",
           )}
+          style={{
+            "grid-template-columns": compact()
+              ? `${props.icon === undefined ? "" : "max-content "}minmax(${titleKeeps()}px, max-content)`
+              : undefined,
+          }}
         >
           <Show when={props.icon}>
             {(icon) => {

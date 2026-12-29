@@ -5,9 +5,8 @@ import { registerBoardShortcuts } from "@audit/web-core/board/shortcuts"
 import { t } from "@lingui/core/macro"
 import { createEffect, on, onCleanup, onMount, type Accessor } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
-import type { BoardData } from "./board-data.ts"
 import type { BoardReorder } from "./board-reorder.ts"
-import type { BoardSelection } from "./board-selection.ts"
+import type { BoardSelection, LaneData } from "./board-selection.ts"
 
 /** The board's keys, and the focus that stays on the board when a card moves away under it. */
 export interface BoardKeyboard {
@@ -26,9 +25,9 @@ export interface BoardKeyboard {
 }
 
 export const createBoardKeyboard = (options: {
-  readonly data: BoardData
+  readonly data: LaneData
   readonly selection: BoardSelection
-  readonly reorder: BoardReorder
+  readonly reorder: Pick<BoardReorder, "moving">
   readonly editable: Accessor<boolean>
   readonly newTask: () => void
 }): BoardKeyboard => {
@@ -41,7 +40,7 @@ export const createBoardKeyboard = (options: {
     const step = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]
     if (step.includes(event.key)) {
       event.preventDefault()
-      selection.focusCard(cardStep(data.lanes(), selection.collapsed(), id, event.key))
+      selection.stepTo(cardStep(data.lanes(), selection.collapsed(), id, event.key))
     } else if (event.key === "c" && options.editable()) {
       event.preventDefault()
       addedFrom = id
@@ -135,6 +134,8 @@ export const createBoardKeyboard = (options: {
     // After the redraw, and after a menu or notice that is closing handed focus back to what is
     // gone: while focus is still in one of those, it is not settled yet.
     const settle = () => {
+      // The page that moved the card is placing focus itself (a keyboard drop on its grip).
+      if (selection.focusing()) return
       const active = document.activeElement
       if (active !== null && active !== document.body) {
         if (active.closest("[role=menu], [role=region]") !== null && frames++ < 60)
