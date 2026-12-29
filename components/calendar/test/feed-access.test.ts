@@ -38,8 +38,10 @@ const setCalendar = async (state: "enable" | "disable") => {
   expect(response.status).toBe(200)
 }
 
-/** `key` removes their built-in sign-in, through the app. */
+/** `key` removes their built-in sign-in, through the app; another one stays, as the last must. */
 const removeBuiltin = async (key: string) => {
+  await db.superuser`insert into identity_links (provider, issuer, subject, user_id, linked_by)
+    values ('fake', 'https://idp.fake.example', ${`s-other-${key}`}, ${people[key]!.userId}, 'admin')`
   const [link] = await db.superuser`
     select id from identity_links where user_id = ${people[key]!.userId} and provider = 'builtin'`
   const response = await browsers[key]!.send("DELETE", `/api/auth/identities/${link?.id}`)
