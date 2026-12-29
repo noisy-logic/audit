@@ -60,6 +60,7 @@ import { markdownDoc } from "../rich-text.ts"
 import { loadDoc, loadFolder, positionAmong, toNode } from "./read.ts"
 import { type DocPatch, DocsReads, DocsStore } from "./ports.ts"
 import { snapshotDoc, toVersion } from "./versions.ts"
+import { LiveDocuments } from "./live-documents.ts"
 import type { DocChanged } from "@audit/domain/events"
 import { newId } from "../shared/ids.ts"
 
@@ -703,6 +704,12 @@ export const createDocVersion = Command.make("doc.version.create", {
   input: Schema.Struct({ docId: DocId, ...CreateVersionInput.fields }),
   output: DocVersion,
   authorize: onDoc("doc.update"),
+  // Before the transaction: the live edits are stored in one of their own, then snapshotted.
+  prepare: (input) =>
+    Effect.gen(function* () {
+      const live = yield* LiveDocuments
+      yield* live.flush(input.docId)
+    }),
   run: (input) =>
     Effect.gen(function* () {
       const userId = yield* currentUser("doc.version.create")

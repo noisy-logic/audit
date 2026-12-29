@@ -1,5 +1,12 @@
-import { expect, test, type CDPSession, type Page } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { api, unique } from "./helpers.ts"
+import {
+  KEY_BUDGET_MS,
+  SLOWDOWN,
+  focusPlainField,
+  percentile,
+  typingCost,
+} from "./support/typing-cost.ts"
 
 // Playwright's trace copies the whole page after every key it presses, on the page's own thread:
 // in a 2,000-word text that was most of what a keystroke measured.
@@ -20,16 +27,6 @@ interface CreatedTask {
   readonly id: string
   readonly number: number
   readonly version: number
-}
-
-/** How much slower than this machine the phone the budget is for is. */
-const SLOWDOWN = 4
-/** The most a keystroke may cost on that phone, in ms. */
-const KEY_BUDGET_MS = 50
-
-const percentile = (values: ReadonlyArray<number>, p: number) => {
-  const sorted = values.toSorted((a, b) => a - b)
-  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0
 }
 
 /** A description of `count` words in paragraphs of 50 under a heading every ten. */
@@ -60,71 +57,9 @@ const longDescription = (count: number) => ({
   ]).flat(),
 })
 
-/** The text of `longDescription(count)`, one paragraph a line, for a plain contenteditable. */
-const plainText = (count: number) =>
-  longDescription(count)
-    .content.map((block) => block.content.map((child) => child.text).join(""))
-    .join("\n")
-
-/** A fast typist's pace: ten keys a second. Keys sent back to back would measure a queue instead. */
-const KEY_INTERVAL_MS = 100
-
-/** A trace event of the timeline: `tdur` is the thread's own CPU time, in µs. */
-interface TraceEvent {
-  readonly name: string
-  readonly ph: string
-  readonly pid: number
-  readonly tid: number
-  readonly ts: number
-  readonly tdur?: number
-  readonly args?: { readonly data?: { readonly type?: string } }
-}
-
-/**
- * Types `text` at a person's pace and returns, for each key, the CPU time the page's main thread
- * spent from that key to the next (handling it, then style, layout and paint), in ms. CPU time,
- * not the clock: a busy machine takes the thread away more often but does not make its work
- * longer, so the number holds on a loaded machine.
- */
-const typingCost = async (page: Page, cdp: CDPSession, text: string): Promise<number[]> => {
-  const events: TraceEvent[] = []
-  const collect = (data: { value: ReadonlyArray<Record<string, unknown>> }) =>
-    events.push(...(data.value as unknown as ReadonlyArray<TraceEvent>))
-  cdp.on("Tracing.dataCollected", collect)
-  const complete = Promise.withResolvers<void>()
-  cdp.once("Tracing.tracingComplete", () => complete.resolve())
-  await cdp.send("Tracing.start", {
-    categories: "devtools.timeline,disabled-by-default-devtools.timeline",
-    transferMode: "ReportEvents",
-  })
-  for (const char of text) {
-    await page.keyboard.type(char)
-    await page.waitForTimeout(KEY_INTERVAL_MS)
-  }
-  await cdp.send("Tracing.end")
-  await complete.promise
-  cdp.off("Tracing.dataCollected", collect)
-  const keys = events
-    .filter((event) => event.name === "EventDispatch" && event.args?.data?.type === "keydown")
-    .toSorted((a, b) => a.ts - b.ts)
-  const main = keys[0]
-  if (main === undefined) return []
-  const tasks = events.filter(
-    (event) =>
-      event.name === "RunTask" &&
-      event.ph === "X" &&
-      event.pid === main.pid &&
-      event.tid === main.tid,
-  )
-  return keys.map((key, index) => {
-    const end = keys[index + 1]?.ts ?? key.ts + KEY_INTERVAL_MS * 1000
-    return (
-      tasks
-        .filter((task) => task.ts >= key.ts - 1000 && task.ts < end - 1000)
-        .reduce((sum, task) => sum + (task.tdur ?? 0), 0) / 1000
-    )
-  })
-}
+/** The paragraphs of `longDescription(count)`, for a plain contenteditable. */
+const plainBlocks = (count: number) =>
+  longDescription(count).content.map((block) => block.content.map((child) => child.text).join(""))
 
 const openTask = async (page: Page, words: number) => {
   const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
@@ -169,17 +104,7 @@ test("reading a task loads no editor; a key in a 2,000-word description costs un
   const typed = " typed while measuring the description editor"
   const editorCost = await typingCost(page, cdp, typed)
   // The same keys in a plain contenteditable holding the same text: what the browser alone costs.
-  await page.evaluate((text) => {
-    const plain = document.createElement("div")
-    plain.contentEditable = "true"
-    plain.setAttribute("aria-label", "Plain text")
-    for (const block of text.split("\n"))
-      plain.append(Object.assign(document.createElement("p"), { textContent: block }))
-    document.body.append(plain)
-    plain.focus()
-    const third = plain.children[2] ?? plain
-    window.getSelection()?.collapse(third, third.childNodes.length)
-  }, plainText(2000))
+  await focusPlainField(page, plainBlocks(2000), 2)
   const plainCost = await typingCost(page, cdp, typed)
   const slow = (values: ReadonlyArray<number>, p: number) => percentile(values, p) * SLOWDOWN
   // What the browser and the page around spend on the same keys anyway is not the editor's.

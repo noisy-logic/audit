@@ -96,7 +96,8 @@ Edit the syntax as text with the keyboard:
 Source mode edits a document as plain Markdown in a code editor, with syntax highlighting, `[[`
 completion for links and, if you turn them on, Vim keys. It is off until an admin turns it on for
 the workspace (**Admin → Workspace → Editor**) and you opt in (**Settings → Editor**); then the
-document header shows **Source** next to **Edit** and **Read**, per tab.
+**View** menu in the status bar under the document offers **Source** next to **Edit** and **Read**,
+per tab.
 
 - The text is the lossless form of the [Markdown dialect](./markdown.md), so the document comes
   back exactly as it was. The `<!--audit:…-->` comments that carry link ids are hidden, and the
@@ -206,12 +207,16 @@ holds anything. Folders and notes share one order inside their folder.
   Every sort except your own order lists folders first, as Obsidian does; time sorts keep folders
   by name.
 - Which folders are open is remembered per person and per project in this browser, across reloads.
-  **Reveal active note** opens the folders above the note you are reading and selects it;
+  **Reveal the open document** opens the folders above the note you are reading and selects it;
   **Collapse all** closes every folder.
-- A folder's menu: **New note**, **New folder**, **Rename**, **Make a copy** (the folder and what
-  you can see inside it, named "Title 1"), **Move to…**, **Who can see it**, **Import vault here…**,
-  **Export** as a vault, **Copy link** and **Delete**. A folder link opens the explorer on that
-  folder (`/docs?folder=<id>`, or `/p/<address>/docs?folder=<id>` in a project).
+- The explorer's header has **New document**, **New folder**, **Change sort order**, **Collapse
+  all** and **More file actions**: a new document from a template, in another project or as
+  today's daily note, **Reveal the open document**, and **Import vault…** and **Export**.
+- Right-click a row, or press its **…** button, for its menu: **Open in new tab** and **Open to the
+  side** for a note, **New document** and **New folder** inside a folder, **Rename**, **Move to…**
+  (search any folder by its path), **Export** as a vault, and **Delete**. With several rows
+  selected, **Move to…** and **Delete** act on all of them. A folder link opens the explorer on
+  that folder (`/docs?folder=<id>`, or `/p/<address>/docs?folder=<id>` in a project).
 - **Delete** moves the note, or the folder with everything inside it, to the trash, and the notice
   offers **Undo**, which brings it all back where it was. Deleting a folder takes only what you can
   see; anything inside it you cannot see moves up to the nearest folder that stays, so a delete
@@ -238,6 +243,19 @@ view, between rows means into that folder). A folder cannot go into itself or in
 it. Holding a drag over a closed folder opens it; dragging near the top or bottom edge scrolls the
 list.
 
+### Who can see a note
+
+A note follows the access of its folder and project until it is **restricted**. Then only people
+given access to the note itself, and the workspace's owners and admins, can open it; access to its
+folder or project no longer reaches it. Someone who cannot open it sees **Restricted item** in
+links and "You can't open this document" at its address, never its title.
+
+People who manage a note turn **Restricted** on and off under **Properties → Access**, below the
+note's title, which says in words who can open it. A restricted note shows a lock and
+**Restricted** beside **Properties** even when they are folded. Owners and admins can also press
+**Show who can open it** to list each person with their role, as the access review does; that look
+is recorded in the trail.
+
 ### Moving and who can see it
 
 A folder's restriction and grants apply to everything inside it, as a project's do. Moving a note
@@ -260,8 +278,12 @@ how it refers to it (for example "links, embeds") and the count per section.
 
 ## Comments
 
-Select text and add a comment. Comments stay attached to that text as it changes. Replies are
-threaded. You can resolve, reopen, edit or delete comments.
+Select text and press `Ctrl Alt M` (or **Comment on the selection** above the note) to comment on
+it, or write in the **Comments** tab of the side pane to comment on the whole note. Open comments
+are highlighted in the text, also in reading view; a click on a highlight opens its comment, and a
+click on a comment's quote shows its text. Comments stay attached to that text as it changes; a
+comment whose text was deleted stays and says so. Replies are threaded. You can resolve, reopen,
+edit or delete comments. Comments and replies others write arrive while the note is open.
 
 ## Versions
 
@@ -271,8 +293,11 @@ Versions are numbered per document, with three kinds:
 - **named**: created explicitly with a label (1–120 characters).
 - **restore**: written when you restore an older version.
 
-Saving content alone does not create a version. Open the versions panel to compare a version with
-the current text (line diff) and to restore it.
+Saving content alone does not create a version. The **History** tab of the side pane lists the
+versions with who saved them and when, and names a new one. A version opens with its changes since
+the one before (added lines marked +, removed lines −) or its whole text. **Restore this version**
+asks first, and saves the text as it is now as a version, **Before restoring a version**, so you
+can go back.
 
 ## Freshness review
 

@@ -61,7 +61,10 @@ test("a heading section embedded in another doc shows edits made in the target",
     const sourceEditor = other.locator(".ProseMirror").first()
     await sourceEditor.click()
     await other.keyboard.type(`![[${target.title}#Pla`)
-    await other.getByRole("listbox", { name: "Link" }).getByRole("option", { name: /Plan/ }).click()
+    await other
+      .getByRole("listbox", { name: "Embed" })
+      .getByRole("option", { name: /Plan/ })
+      .click()
 
     const embed = sourceEditor.locator("[data-embed]").first()
     await expect(embed).toContainText("First draft")

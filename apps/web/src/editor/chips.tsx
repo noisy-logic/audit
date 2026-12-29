@@ -14,6 +14,7 @@ import { Popover } from "@audit/kit/popover"
 import { callApi } from "@audit/web-core/api"
 import { anchorsQuery, entityRefQuery } from "@audit/web-core/docs/queries"
 import { docAnchorHref, entityHref } from "@audit/web-core/entity-links"
+import { linkedEntityScope, subscribeScopes } from "@audit/web-core/realtime/scopes"
 import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
@@ -29,7 +30,18 @@ import Lock from "lucide-solid/icons/lock"
 import MessageSquare from "lucide-solid/icons/message-square"
 import Paperclip from "lucide-solid/icons/paperclip"
 import Users from "lucide-solid/icons/users"
-import { createContext, createSignal, Match, Show, Switch, useContext, type JSX } from "solid-js"
+import {
+  createContext,
+  createEffect,
+  createMemo,
+  createSignal,
+  Match,
+  onCleanup,
+  Show,
+  Switch,
+  useContext,
+  type JSX,
+} from "solid-js"
 import { Dynamic } from "solid-js/web"
 import { hasScreen } from "../shell/nav.ts"
 import { Previewed, type PreviewTarget } from "./link-preview.tsx"
@@ -120,6 +132,20 @@ const AppLink = (props: {
   return <Previewed target={props.preview ?? null} within={scope.within} link={link} />
 }
 
+/**
+ * Keeps the target of a chip in a note current while it shows: the connection follows its scope,
+ * since task and channel renames reach only their own subscribers.
+ */
+const followLinked = (ref: () => EntityRef | null | undefined) => {
+  const scope = useContext(RichTextScopeContext)
+  // A memo: a refetched target keeps its scope and must not restart the connection.
+  const followed = createMemo(() => linkedEntityScope(ref(), scope.docId !== null))
+  createEffect(() => {
+    const live = followed()
+    if (live !== null) onCleanup(subscribeScopes([live]))
+  })
+}
+
 const Restricted = () => (
   <span class={DIMMED} data-link-chip="" data-restricted="">
     <Lock size={12} aria-hidden="true" class="self-center" />
@@ -184,6 +210,7 @@ export const MentionChip = (props: {
     ...entityRefQuery(props.id as EntityId),
     enabled: props.id !== "",
   }))
+  followLinked(() => (ref.isPending ? undefined : ref.data))
   return (
     <Switch fallback={<Restricted />}>
       <Match when={ref.isPending}>
@@ -296,6 +323,7 @@ const ResolvedWikilink = (props: { readonly attrs: WikilinkAttrs }) => {
     !ref.isPending && ref.data !== undefined && ref.data !== null && !ref.data.restricted
       ? ref.data
       : undefined
+  followLinked(live)
   const isDoc = () => (live()?.type ?? props.attrs.targetType) === "doc"
   const anchorText = useAnchorText(
     () => (live() !== undefined && isDoc() ? props.attrs.targetId : null),
@@ -303,7 +331,10 @@ const ResolvedWikilink = (props: { readonly attrs: WikilinkAttrs }) => {
   )
   const label = (target: EntityRef) => {
     if (props.attrs.alias !== null) return props.attrs.alias
-    const name = taskRefOf(target, scope.within) ?? refTitle(target)
+    // A task as its mention shows it: its reference beside its title.
+    const name = [taskRefOf(target, scope.within), refTitle(target)]
+      .filter((part) => part !== null && part !== "")
+      .join(" ")
     const anchor = anchorText()
     return anchor === null ? name : `${name} › ${anchor}`
   }

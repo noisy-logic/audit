@@ -5,15 +5,18 @@
  */
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands"
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown"
-import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language"
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
 import { Annotation, EditorState, type Extension, Transaction } from "@codemirror/state"
 import { EditorView, keymap } from "@codemirror/view"
+import { tags } from "@lezer/highlight"
 import { t } from "@lingui/core/macro"
 import type { QueryClient } from "@tanstack/query-core"
 import type * as Y from "yjs"
 import type { DocId } from "@audit/domain/ids"
 import { SourceSync, type SourceSyncState } from "@audit/editor/source-sync"
+import { ydocNode } from "@audit/editor/source"
 import { ydocToJson } from "@audit/editor/ydoc"
+import { docStats, type TextStats } from "../stats.ts"
 import { setUnsavedSource, unsavedSourceOf } from "../tabs.ts"
 import type { TextSurface } from "../text-surface.ts"
 import { sourceExtensions } from "./extensions.ts"
@@ -21,6 +24,31 @@ import { takeSourceSnapshot } from "./snapshot.ts"
 import { sourceSurface } from "./surface.ts"
 
 export type { SourceSyncState }
+
+/**
+ * The Markdown's colours in the app's tokens, so they hold 4.5:1 in both themes, as the code
+ * blocks of the rich text do. Headings are bold, never underlined: CodeMirror's default style
+ * underlines them, which reads as a link.
+ */
+const sourceHighlight = HighlightStyle.define([
+  { tag: tags.heading, fontWeight: "600", color: "var(--color-fg-strong)" },
+  { tag: tags.strong, fontWeight: "600" },
+  { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.strikethrough, textDecoration: "line-through" },
+  { tag: [tags.link, tags.url], color: "var(--color-link)" },
+  {
+    tag: [tags.processingInstruction, tags.meta, tags.comment, tags.quote, tags.contentSeparator],
+    color: "var(--color-fg-subtle)",
+  },
+  {
+    tag: [tags.keyword, tags.modifier, tags.controlKeyword, tags.operatorKeyword],
+    color: "var(--color-accent)",
+  },
+  { tag: [tags.string, tags.regexp, tags.inserted], color: "var(--color-success)" },
+  { tag: [tags.number, tags.bool, tags.atom, tags.literal], color: "var(--color-warning)" },
+  { tag: [tags.typeName, tags.className, tags.namespace], color: "var(--color-info)" },
+  { tag: [tags.tagName, tags.deleted, tags.invalid], color: "var(--color-danger)" },
+])
 
 /** Marks the view changes that came from the document rather than from the person. */
 const fromDoc = Annotation.define<true>()
@@ -39,6 +67,8 @@ export interface SourceSessionOptions {
   readonly onState: (state: SourceSyncState) => void
   /** The editor as the header's surface (Copy as Markdown, components' text actions); `null` once it is gone. */
   readonly onSurface?: (surface: TextSurface | null) => void
+  /** The doc's words and characters, as the editor counts them, again after each change. */
+  readonly onStats?: (stats: TextStats) => void
 }
 
 export interface SourceSession {
@@ -56,10 +86,20 @@ export interface SourceSession {
  * come back; edits that cannot be saved are kept outside the editor until written or discarded.
  */
 export const startSourceSession = (options: SourceSessionOptions): SourceSession => {
-  const { parent, docId, ydoc, writable, queryClient, onState, onSurface } = options
+  const { parent, docId, ydoc, writable, queryClient, onState, onSurface, onStats } = options
   let view: EditorView | null = null
   let sync: SourceSync | null = null
   let destroyed = false
+  // Counted from the shared document, not the Markdown, so the marks and block ids are not words.
+  let statsTimer: ReturnType<typeof setTimeout> | undefined
+  const countLater = () => {
+    clearTimeout(statsTimer)
+    statsTimer = setTimeout(() => onStats?.(docStats(ydocNode(ydoc))), 200)
+  }
+  if (onStats !== undefined) {
+    onStats(docStats(ydocNode(ydoc)))
+    ydoc.on("update", countLater)
+  }
 
   const start = (vim: Extension) => {
     if (destroyed) return
@@ -100,7 +140,7 @@ export const startSourceSession = (options: SourceSessionOptions): SourceSession
           history(),
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           markdown({ base: markdownLanguage }),
-          syntaxHighlighting(defaultHighlightStyle),
+          syntaxHighlighting(sourceHighlight),
           sourceExtensions({
             queryClient,
             docId,
@@ -139,6 +179,8 @@ export const startSourceSession = (options: SourceSessionOptions): SourceSession
     },
     destroy: () => {
       destroyed = true
+      clearTimeout(statsTimer)
+      ydoc.off("update", countLater)
       onSurface?.(null)
       sync?.destroy()
       view?.destroy()

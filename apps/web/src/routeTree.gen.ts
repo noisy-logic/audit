@@ -18,9 +18,11 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppSplatRouteImport } from './routes/_app.$'
+import { Route as AppDocsRouteImport } from './routes/_app.docs'
 import { Route as AppInboxRouteImport } from './routes/_app.inbox'
 import { Route as AppMyTasksRouteImport } from './routes/_app.my-tasks'
 import { Route as AppSearchRouteImport } from './routes/_app.search'
+import { Route as AppTagsRouteImport } from './routes/_app.tags'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as AppAdminIndexRouteImport } from './routes/_app.admin.index'
 import { Route as AppAdminAccessRouteImport } from './routes/_app.admin.access'
@@ -38,6 +40,8 @@ import { Route as AppAdminSecurityRouteImport } from './routes/_app.admin.securi
 import { Route as AppAdminStorageRouteImport } from './routes/_app.admin.storage'
 import { Route as AppAdminTeamsRouteImport } from './routes/_app.admin.teams'
 import { Route as AppAdminWorkspaceRouteImport } from './routes/_app.admin.workspace'
+import { Route as AppDocsIndexRouteImport } from './routes/_app.docs.index'
+import { Route as AppDocsDocIdRouteImport } from './routes/_app.docs.$docId'
 import { Route as AppPSlugRouteImport } from './routes/_app.p.$slug'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app.projects.index'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app.settings.index'
@@ -49,10 +53,13 @@ import { Route as AppSettingsSecurityRouteImport } from './routes/_app.settings.
 import { Route as AppTTaskIdRouteImport } from './routes/_app.t.$taskId'
 import { Route as AppAdminXComponentRouteImport } from './routes/_app.admin.x.$component'
 import { Route as AppPSlugBoardRouteImport } from './routes/_app.p.$slug.board'
+import { Route as AppPSlugDocsRouteImport } from './routes/_app.p.$slug.docs'
 import { Route as AppPSlugListRouteImport } from './routes/_app.p.$slug.list'
 import { Route as AppPSlugSettingsRouteImport } from './routes/_app.p.$slug.settings'
 import { Route as AppSettingsXComponentRouteImport } from './routes/_app.settings.x.$component'
 import { Route as AppXComponentSplatRouteImport } from './routes/_app.x.$component.$'
+import { Route as AppPSlugDocsIndexRouteImport } from './routes/_app.p.$slug.docs.index'
+import { Route as AppPSlugDocsDocIdRouteImport } from './routes/_app.p.$slug.docs.$docId'
 import { Route as AppPSlugTNumberRouteImport } from './routes/_app.p.$slug.t.$number'
 import { Route as AppPSlugXComponentViewRouteImport } from './routes/_app.p.$slug.x.$component.$view'
 
@@ -100,6 +107,11 @@ const AppSplatRoute = AppSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDocsRoute = AppDocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppInboxRoute = AppInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
@@ -113,6 +125,11 @@ const AppMyTasksRoute = AppMyTasksRouteImport.update({
 const AppSearchRoute = AppSearchRouteImport.update({
   id: '/search',
   path: '/search',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTagsRoute = AppTagsRouteImport.update({
+  id: '/tags',
+  path: '/tags',
   getParentRoute: () => AppRoute,
 } as any)
 const JoinTokenRoute = JoinTokenRouteImport.update({
@@ -200,6 +217,16 @@ const AppAdminWorkspaceRoute = AppAdminWorkspaceRouteImport.update({
   path: '/admin/workspace',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDocsIndexRoute = AppDocsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppDocsRoute,
+} as any)
+const AppDocsDocIdRoute = AppDocsDocIdRouteImport.update({
+  id: '/$docId',
+  path: '/$docId',
+  getParentRoute: () => AppDocsRoute,
+} as any)
 const AppPSlugRoute = AppPSlugRouteImport.update({
   id: '/p/$slug',
   path: '/p/$slug',
@@ -256,6 +283,11 @@ const AppPSlugBoardRoute = AppPSlugBoardRouteImport.update({
   path: '/board',
   getParentRoute: () => AppPSlugRoute,
 } as any)
+const AppPSlugDocsRoute = AppPSlugDocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
+  getParentRoute: () => AppPSlugRoute,
+} as any)
 const AppPSlugListRoute = AppPSlugListRouteImport.update({
   id: '/list',
   path: '/list',
@@ -275,6 +307,16 @@ const AppXComponentSplatRoute = AppXComponentSplatRouteImport.update({
   id: '/x/$component/$',
   path: '/x/$component/$',
   getParentRoute: () => AppRoute,
+} as any)
+const AppPSlugDocsIndexRoute = AppPSlugDocsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppPSlugDocsRoute,
+} as any)
+const AppPSlugDocsDocIdRoute = AppPSlugDocsDocIdRouteImport.update({
+  id: '/$docId',
+  path: '/$docId',
+  getParentRoute: () => AppPSlugDocsRoute,
 } as any)
 const AppPSlugTNumberRoute = AppPSlugTNumberRouteImport.update({
   id: '/t/$number',
@@ -296,9 +338,11 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/signup': typeof SignupRoute
   '/$': typeof AppSplatRoute
+  '/docs': typeof AppDocsRouteWithChildren
   '/inbox': typeof AppInboxRoute
   '/my-tasks': typeof AppMyTasksRoute
   '/search': typeof AppSearchRoute
+  '/tags': typeof AppTagsRoute
   '/join/$token': typeof JoinTokenRoute
   '/admin/access': typeof AppAdminAccessRoute
   '/admin/audit': typeof AppAdminAuditRoute
@@ -315,6 +359,7 @@ export interface FileRoutesByFullPath {
   '/admin/storage': typeof AppAdminStorageRoute
   '/admin/teams': typeof AppAdminTeamsRoute
   '/admin/workspace': typeof AppAdminWorkspaceRoute
+  '/docs/$docId': typeof AppDocsDocIdRoute
   '/p/$slug': typeof AppPSlugRouteWithChildren
   '/settings/editor': typeof AppSettingsEditorRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
@@ -323,15 +368,19 @@ export interface FileRoutesByFullPath {
   '/settings/security': typeof AppSettingsSecurityRoute
   '/t/$taskId': typeof AppTTaskIdRoute
   '/admin/': typeof AppAdminIndexRoute
+  '/docs/': typeof AppDocsIndexRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/admin/x/$component': typeof AppAdminXComponentRoute
   '/p/$slug/board': typeof AppPSlugBoardRoute
+  '/p/$slug/docs': typeof AppPSlugDocsRouteWithChildren
   '/p/$slug/list': typeof AppPSlugListRoute
   '/p/$slug/settings': typeof AppPSlugSettingsRoute
   '/settings/x/$component': typeof AppSettingsXComponentRoute
   '/x/$component/$': typeof AppXComponentSplatRoute
+  '/p/$slug/docs/$docId': typeof AppPSlugDocsDocIdRoute
   '/p/$slug/t/$number': typeof AppPSlugTNumberRoute
+  '/p/$slug/docs/': typeof AppPSlugDocsIndexRoute
   '/p/$slug/x/$component/$view': typeof AppPSlugXComponentViewRoute
 }
 export interface FileRoutesByTo {
@@ -345,6 +394,7 @@ export interface FileRoutesByTo {
   '/inbox': typeof AppInboxRoute
   '/my-tasks': typeof AppMyTasksRoute
   '/search': typeof AppSearchRoute
+  '/tags': typeof AppTagsRoute
   '/join/$token': typeof JoinTokenRoute
   '/': typeof AppIndexRoute
   '/admin/access': typeof AppAdminAccessRoute
@@ -362,6 +412,7 @@ export interface FileRoutesByTo {
   '/admin/storage': typeof AppAdminStorageRoute
   '/admin/teams': typeof AppAdminTeamsRoute
   '/admin/workspace': typeof AppAdminWorkspaceRoute
+  '/docs/$docId': typeof AppDocsDocIdRoute
   '/p/$slug': typeof AppPSlugRouteWithChildren
   '/settings/editor': typeof AppSettingsEditorRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
@@ -370,6 +421,7 @@ export interface FileRoutesByTo {
   '/settings/security': typeof AppSettingsSecurityRoute
   '/t/$taskId': typeof AppTTaskIdRoute
   '/admin': typeof AppAdminIndexRoute
+  '/docs': typeof AppDocsIndexRoute
   '/projects': typeof AppProjectsIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/admin/x/$component': typeof AppAdminXComponentRoute
@@ -378,7 +430,9 @@ export interface FileRoutesByTo {
   '/p/$slug/settings': typeof AppPSlugSettingsRoute
   '/settings/x/$component': typeof AppSettingsXComponentRoute
   '/x/$component/$': typeof AppXComponentSplatRoute
+  '/p/$slug/docs/$docId': typeof AppPSlugDocsDocIdRoute
   '/p/$slug/t/$number': typeof AppPSlugTNumberRoute
+  '/p/$slug/docs': typeof AppPSlugDocsIndexRoute
   '/p/$slug/x/$component/$view': typeof AppPSlugXComponentViewRoute
 }
 export interface FileRoutesById {
@@ -391,9 +445,11 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/signup': typeof SignupRoute
   '/_app/$': typeof AppSplatRoute
+  '/_app/docs': typeof AppDocsRouteWithChildren
   '/_app/inbox': typeof AppInboxRoute
   '/_app/my-tasks': typeof AppMyTasksRoute
   '/_app/search': typeof AppSearchRoute
+  '/_app/tags': typeof AppTagsRoute
   '/join/$token': typeof JoinTokenRoute
   '/_app/': typeof AppIndexRoute
   '/_app/admin/access': typeof AppAdminAccessRoute
@@ -411,6 +467,7 @@ export interface FileRoutesById {
   '/_app/admin/storage': typeof AppAdminStorageRoute
   '/_app/admin/teams': typeof AppAdminTeamsRoute
   '/_app/admin/workspace': typeof AppAdminWorkspaceRoute
+  '/_app/docs/$docId': typeof AppDocsDocIdRoute
   '/_app/p/$slug': typeof AppPSlugRouteWithChildren
   '/_app/settings/editor': typeof AppSettingsEditorRoute
   '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
@@ -419,15 +476,19 @@ export interface FileRoutesById {
   '/_app/settings/security': typeof AppSettingsSecurityRoute
   '/_app/t/$taskId': typeof AppTTaskIdRoute
   '/_app/admin/': typeof AppAdminIndexRoute
+  '/_app/docs/': typeof AppDocsIndexRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/admin/x/$component': typeof AppAdminXComponentRoute
   '/_app/p/$slug/board': typeof AppPSlugBoardRoute
+  '/_app/p/$slug/docs': typeof AppPSlugDocsRouteWithChildren
   '/_app/p/$slug/list': typeof AppPSlugListRoute
   '/_app/p/$slug/settings': typeof AppPSlugSettingsRoute
   '/_app/settings/x/$component': typeof AppSettingsXComponentRoute
   '/_app/x/$component/$': typeof AppXComponentSplatRoute
+  '/_app/p/$slug/docs/$docId': typeof AppPSlugDocsDocIdRoute
   '/_app/p/$slug/t/$number': typeof AppPSlugTNumberRoute
+  '/_app/p/$slug/docs/': typeof AppPSlugDocsIndexRoute
   '/_app/p/$slug/x/$component/$view': typeof AppPSlugXComponentViewRoute
 }
 export interface FileRouteTypes {
@@ -441,9 +502,11 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/signup'
     | '/$'
+    | '/docs'
     | '/inbox'
     | '/my-tasks'
     | '/search'
+    | '/tags'
     | '/join/$token'
     | '/admin/access'
     | '/admin/audit'
@@ -460,6 +523,7 @@ export interface FileRouteTypes {
     | '/admin/storage'
     | '/admin/teams'
     | '/admin/workspace'
+    | '/docs/$docId'
     | '/p/$slug'
     | '/settings/editor'
     | '/settings/notifications'
@@ -468,15 +532,19 @@ export interface FileRouteTypes {
     | '/settings/security'
     | '/t/$taskId'
     | '/admin/'
+    | '/docs/'
     | '/projects/'
     | '/settings/'
     | '/admin/x/$component'
     | '/p/$slug/board'
+    | '/p/$slug/docs'
     | '/p/$slug/list'
     | '/p/$slug/settings'
     | '/settings/x/$component'
     | '/x/$component/$'
+    | '/p/$slug/docs/$docId'
     | '/p/$slug/t/$number'
+    | '/p/$slug/docs/'
     | '/p/$slug/x/$component/$view'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -490,6 +558,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/my-tasks'
     | '/search'
+    | '/tags'
     | '/join/$token'
     | '/'
     | '/admin/access'
@@ -507,6 +576,7 @@ export interface FileRouteTypes {
     | '/admin/storage'
     | '/admin/teams'
     | '/admin/workspace'
+    | '/docs/$docId'
     | '/p/$slug'
     | '/settings/editor'
     | '/settings/notifications'
@@ -515,6 +585,7 @@ export interface FileRouteTypes {
     | '/settings/security'
     | '/t/$taskId'
     | '/admin'
+    | '/docs'
     | '/projects'
     | '/settings'
     | '/admin/x/$component'
@@ -523,7 +594,9 @@ export interface FileRouteTypes {
     | '/p/$slug/settings'
     | '/settings/x/$component'
     | '/x/$component/$'
+    | '/p/$slug/docs/$docId'
     | '/p/$slug/t/$number'
+    | '/p/$slug/docs'
     | '/p/$slug/x/$component/$view'
   id:
     | '__root__'
@@ -535,9 +608,11 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/signup'
     | '/_app/$'
+    | '/_app/docs'
     | '/_app/inbox'
     | '/_app/my-tasks'
     | '/_app/search'
+    | '/_app/tags'
     | '/join/$token'
     | '/_app/'
     | '/_app/admin/access'
@@ -555,6 +630,7 @@ export interface FileRouteTypes {
     | '/_app/admin/storage'
     | '/_app/admin/teams'
     | '/_app/admin/workspace'
+    | '/_app/docs/$docId'
     | '/_app/p/$slug'
     | '/_app/settings/editor'
     | '/_app/settings/notifications'
@@ -563,15 +639,19 @@ export interface FileRouteTypes {
     | '/_app/settings/security'
     | '/_app/t/$taskId'
     | '/_app/admin/'
+    | '/_app/docs/'
     | '/_app/projects/'
     | '/_app/settings/'
     | '/_app/admin/x/$component'
     | '/_app/p/$slug/board'
+    | '/_app/p/$slug/docs'
     | '/_app/p/$slug/list'
     | '/_app/p/$slug/settings'
     | '/_app/settings/x/$component'
     | '/_app/x/$component/$'
+    | '/_app/p/$slug/docs/$docId'
     | '/_app/p/$slug/t/$number'
+    | '/_app/p/$slug/docs/'
     | '/_app/p/$slug/x/$component/$view'
   fileRoutesById: FileRoutesById
 }
@@ -651,6 +731,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppSplatRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/docs': {
+      id: '/_app/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof AppDocsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/inbox': {
       id: '/_app/inbox'
       path: '/inbox'
@@ -670,6 +757,13 @@ declare module '@tanstack/solid-router' {
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof AppSearchRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tags': {
+      id: '/_app/tags'
+      path: '/tags'
+      fullPath: '/tags'
+      preLoaderRoute: typeof AppTagsRouteImport
       parentRoute: typeof AppRoute
     }
     '/join/$token': {
@@ -791,6 +885,20 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppAdminWorkspaceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/docs/': {
+      id: '/_app/docs/'
+      path: '/'
+      fullPath: '/docs/'
+      preLoaderRoute: typeof AppDocsIndexRouteImport
+      parentRoute: typeof AppDocsRoute
+    }
+    '/_app/docs/$docId': {
+      id: '/_app/docs/$docId'
+      path: '/$docId'
+      fullPath: '/docs/$docId'
+      preLoaderRoute: typeof AppDocsDocIdRouteImport
+      parentRoute: typeof AppDocsRoute
+    }
     '/_app/p/$slug': {
       id: '/_app/p/$slug'
       path: '/p/$slug'
@@ -868,6 +976,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppPSlugBoardRouteImport
       parentRoute: typeof AppPSlugRoute
     }
+    '/_app/p/$slug/docs': {
+      id: '/_app/p/$slug/docs'
+      path: '/docs'
+      fullPath: '/p/$slug/docs'
+      preLoaderRoute: typeof AppPSlugDocsRouteImport
+      parentRoute: typeof AppPSlugRoute
+    }
     '/_app/p/$slug/list': {
       id: '/_app/p/$slug/list'
       path: '/list'
@@ -896,6 +1011,20 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppXComponentSplatRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/p/$slug/docs/': {
+      id: '/_app/p/$slug/docs/'
+      path: '/'
+      fullPath: '/p/$slug/docs/'
+      preLoaderRoute: typeof AppPSlugDocsIndexRouteImport
+      parentRoute: typeof AppPSlugDocsRoute
+    }
+    '/_app/p/$slug/docs/$docId': {
+      id: '/_app/p/$slug/docs/$docId'
+      path: '/$docId'
+      fullPath: '/p/$slug/docs/$docId'
+      preLoaderRoute: typeof AppPSlugDocsDocIdRouteImport
+      parentRoute: typeof AppPSlugDocsRoute
+    }
     '/_app/p/$slug/t/$number': {
       id: '/_app/p/$slug/t/$number'
       path: '/t/$number'
@@ -913,8 +1042,36 @@ declare module '@tanstack/solid-router' {
   }
 }
 
+interface AppDocsRouteChildren {
+  AppDocsDocIdRoute: typeof AppDocsDocIdRoute
+  AppDocsIndexRoute: typeof AppDocsIndexRoute
+}
+
+const AppDocsRouteChildren: AppDocsRouteChildren = {
+  AppDocsDocIdRoute: AppDocsDocIdRoute,
+  AppDocsIndexRoute: AppDocsIndexRoute,
+}
+
+const AppDocsRouteWithChildren =
+  AppDocsRoute._addFileChildren(AppDocsRouteChildren)
+
+interface AppPSlugDocsRouteChildren {
+  AppPSlugDocsDocIdRoute: typeof AppPSlugDocsDocIdRoute
+  AppPSlugDocsIndexRoute: typeof AppPSlugDocsIndexRoute
+}
+
+const AppPSlugDocsRouteChildren: AppPSlugDocsRouteChildren = {
+  AppPSlugDocsDocIdRoute: AppPSlugDocsDocIdRoute,
+  AppPSlugDocsIndexRoute: AppPSlugDocsIndexRoute,
+}
+
+const AppPSlugDocsRouteWithChildren = AppPSlugDocsRoute._addFileChildren(
+  AppPSlugDocsRouteChildren,
+)
+
 interface AppPSlugRouteChildren {
   AppPSlugBoardRoute: typeof AppPSlugBoardRoute
+  AppPSlugDocsRoute: typeof AppPSlugDocsRouteWithChildren
   AppPSlugListRoute: typeof AppPSlugListRoute
   AppPSlugSettingsRoute: typeof AppPSlugSettingsRoute
   AppPSlugTNumberRoute: typeof AppPSlugTNumberRoute
@@ -923,6 +1080,7 @@ interface AppPSlugRouteChildren {
 
 const AppPSlugRouteChildren: AppPSlugRouteChildren = {
   AppPSlugBoardRoute: AppPSlugBoardRoute,
+  AppPSlugDocsRoute: AppPSlugDocsRouteWithChildren,
   AppPSlugListRoute: AppPSlugListRoute,
   AppPSlugSettingsRoute: AppPSlugSettingsRoute,
   AppPSlugTNumberRoute: AppPSlugTNumberRoute,
@@ -935,9 +1093,11 @@ const AppPSlugRouteWithChildren = AppPSlugRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
+  AppDocsRoute: typeof AppDocsRouteWithChildren
   AppInboxRoute: typeof AppInboxRoute
   AppMyTasksRoute: typeof AppMyTasksRoute
   AppSearchRoute: typeof AppSearchRoute
+  AppTagsRoute: typeof AppTagsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAdminAccessRoute: typeof AppAdminAccessRoute
   AppAdminAuditRoute: typeof AppAdminAuditRoute
@@ -971,9 +1131,11 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
+  AppDocsRoute: AppDocsRouteWithChildren,
   AppInboxRoute: AppInboxRoute,
   AppMyTasksRoute: AppMyTasksRoute,
   AppSearchRoute: AppSearchRoute,
+  AppTagsRoute: AppTagsRoute,
   AppIndexRoute: AppIndexRoute,
   AppAdminAccessRoute: AppAdminAccessRoute,
   AppAdminAuditRoute: AppAdminAuditRoute,

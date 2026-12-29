@@ -69,6 +69,16 @@ const only = (id: string | null): TreeSelection => ({
   selected: id === null ? new Set() : new Set([id]),
 })
 
+/**
+ * Focus moved by a key, as in a multi-select tree: the selection stays as it is (Space and Shift
+ * change it), and the next Shift range starts here.
+ */
+const moved = (selection: TreeSelection, id: string | null): TreeSelection => ({
+  focus: id,
+  anchor: id,
+  selected: selection.selected,
+})
+
 /** The selected ids in the order the rows show them. */
 export const selectedInOrder = (
   rows: ReadonlyArray<TreeRow>,
@@ -142,8 +152,8 @@ const typeahead = createTypeahead()
 /**
  * What `input` does in the explorer, as WAI-ARIA's tree view: ↑/↓, Home and End move the focus
  * (with Shift, the selection follows as a range; with Ctrl/⌘, only the focus moves); → opens a
- * folder or steps into it, ← closes it or steps out to its folder; Space (with Ctrl/⌘) toggles
- * the focused row in the selection; Ctrl/⌘ A selects every row; Enter opens; F2 renames; Delete
+ * folder or steps into it, ← closes it or steps out to its folder; Space (with or without Ctrl/⌘)
+ * toggles the focused row in the selection; Ctrl/⌘ A selects every row; Enter opens; F2 renames; Delete
  * deletes; Alt and an arrow moves; any letter jumps to the next row starting with what was typed.
  * `undefined` for a key the explorer leaves alone.
  */
@@ -170,7 +180,7 @@ export const treeKey = (
       return { selection: { focus: id, anchor: range.anchor, selected: new Set(range.selected) } }
     }
     if (input.mod) return { selection: { ...selection, focus: id } }
-    return { selection: only(id) }
+    return { selection: moved(selection, id) }
   }
   if (row === undefined) return undefined
   const id = row.item.id
@@ -178,10 +188,10 @@ export const treeKey = (
     case "ArrowRight":
       if (!row.expandable) return { selection }
       if (!row.expanded) return { selection, command: { type: "expand", id } }
-      return { selection: only(ids[index + 1] ?? id) }
+      return { selection: moved(selection, ids[index + 1] ?? id) }
     case "ArrowLeft": {
       if (row.expanded) return { selection, command: { type: "collapse", id } }
-      return row.parent === ROOT ? { selection } : { selection: only(row.parent) }
+      return row.parent === ROOT ? { selection } : { selection: moved(selection, row.parent) }
     }
     case "Enter":
       return {
@@ -198,7 +208,6 @@ export const treeKey = (
       if (input.key === "Backspace" && !input.mod) return undefined
       return { selection, command: { type: "delete", ids: targets(rows, selection) } }
     case " ":
-      if (!input.mod) return undefined
       return { selection: toggled(selection, id) }
     case "a":
     case "A":
@@ -209,7 +218,7 @@ export const treeKey = (
   if (input.key.length !== 1 || input.mod || input.alt || input.key === " ") return undefined
   const names = rows.map((candidate) => candidate.item.node.title.toLocaleLowerCase())
   const found = typeahead.find(input.key, input.at, names, index)
-  return { selection: found === undefined ? selection : only(ids[found] ?? null) }
+  return { selection: found === undefined ? selection : moved(selection, ids[found] ?? null) }
 }
 
 const toggled = (selection: TreeSelection, id: string): TreeSelection => {

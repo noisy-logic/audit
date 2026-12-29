@@ -2,6 +2,7 @@ import { Tabs as Base } from "@kobalte/core/tabs"
 import { For, Show, type JSX } from "solid-js"
 import type { Icon } from "./button.tsx"
 import { cx, segmented, underline } from "./recipes.ts"
+import { Tooltip } from "./tooltip.tsx"
 
 export type TabItem = {
   value: string
@@ -20,6 +21,11 @@ export type TabsProps = {
   items: ReadonlyArray<TabItem>
   value?: string
   onChange?: (value: string) => void
+  /**
+   * For a narrow pane: a tab with an icon shows only the icon, its label becomes its name and a
+   * tooltip, so every tab keeps its place in the row.
+   */
+  iconsOnly?: boolean
   /** Content at the end of the tab row (the page's actions). */
   end?: JSX.Element
   class?: string
@@ -45,21 +51,34 @@ export const Tabs = (props: TabsProps) => {
           )}
         >
           <For each={props.items}>
-            {(tab) => (
-              <Base.Trigger
-                value={tab.value}
-                disabled={tab.disabled}
-                class={isSegmented() ? cx(segmented.item, "flex-none") : underline.item}
-              >
-                {tab.icon && <tab.icon size={16} aria-hidden="true" class="shrink-0" />}
-                {tab.label}
-                <Show when={tab.count !== undefined}>
-                  <span class="rounded-full bg-tint px-1.5 text-xs font-medium text-fg-subtle tabular-nums">
-                    {tab.count}
-                  </span>
+            {(tab) => {
+              const iconOnly = () => props.iconsOnly === true && tab.icon !== undefined
+              const trigger = (extra: object = {}) => (
+                <Base.Trigger
+                  {...extra}
+                  value={tab.value}
+                  disabled={tab.disabled}
+                  aria-label={iconOnly() ? tab.label : undefined}
+                  class={cx(
+                    isSegmented() ? cx(segmented.item, "flex-none") : underline.item,
+                    iconOnly() && "min-w-7",
+                  )}
+                >
+                  {tab.icon && <tab.icon size={16} aria-hidden="true" class="shrink-0" />}
+                  <Show when={!iconOnly()}>{tab.label}</Show>
+                  <Show when={tab.count !== undefined}>
+                    <span class="rounded-full bg-tint px-1.5 text-xs font-medium text-fg-subtle tabular-nums">
+                      {tab.count}
+                    </span>
+                  </Show>
+                </Base.Trigger>
+              )
+              return (
+                <Show when={iconOnly()} fallback={trigger()}>
+                  <Tooltip content={tab.label} placement="bottom" trigger={trigger} />
                 </Show>
-              </Base.Trigger>
-            )}
+              )
+            }}
           </For>
           <Show when={!isSegmented()}>
             <Base.Indicator class={underline.indicator} />

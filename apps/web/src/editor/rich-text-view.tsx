@@ -80,7 +80,15 @@ const Text = (props: { readonly node: JsonNode }) => {
   const styled = (index: number): JSX.Element => {
     const marks = props.node.marks ?? []
     if (index >= marks.length) return props.node.text ?? ""
-    const tag = MARK_TAGS[marks[index]?.type ?? ""]
+    const mark = marks[index]
+    // An open comment's highlight, drawn as the editor's (`editor/comments-anchor`).
+    if (mark?.type === "comment")
+      return (
+        <span class="rounded-sm bg-warning-tint" data-comment-id={String(mark.attrs?.["id"] ?? "")}>
+          {styled(index + 1)}
+        </span>
+      )
+    const tag = MARK_TAGS[mark?.type ?? ""]
     return tag === undefined ? (
       styled(index + 1)
     ) : (

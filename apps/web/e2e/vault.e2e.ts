@@ -29,7 +29,7 @@ test("a vault zip imports with a report, its links open their docs, and a folder
 
   // Import from the project's docs tree.
   await page.goto(`/p/${slug}/docs`)
-  await page.getByRole("button", { name: "Vault import and export" }).click()
+  await page.getByRole("button", { name: "More file actions" }).click()
   await page.getByRole("menuitem", { name: "Import vault…" }).click()
   const dialog = page.getByRole("dialog", { name: "Import vault" })
   await dialog
@@ -43,18 +43,21 @@ test("a vault zip imports with a report, its links open their docs, and a folder
   await expect(dialog.getByLabel("Attachments: 1")).toBeVisible()
   await expect(dialog.getByLabel("Unresolved links: 0")).toBeVisible()
 
-  // Open the imported root, then A, then B through A's link.
+  // Open the imported root (a folder now: docs nest only in folders), then A, then B through A's link.
   await dialog.getByRole("button", { name: "Open imported doc" }).click()
   await expect(dialog).toHaveCount(0)
   const tree = page.getByRole("tree", { name: "Documents" })
   await expect(tree.getByRole("treeitem", { name: vault, exact: true })).toHaveAttribute(
-    "aria-current",
-    "page",
+    "aria-selected",
+    "true",
   )
   await tree.getByRole("link", { name: "A", exact: true }).click()
   const editorA = page.locator(".ProseMirror").first()
   await expect(editorA).toContainText("See")
   await expect(editorA.locator("img")).toHaveCount(1)
+  // Live preview shows the caret's paragraph as source: the caret leaves the links' line first.
+  await editorA.click()
+  await page.keyboard.press("ControlOrMeta+End")
   await editorA.locator("a[data-link-chip]").filter({ hasText: /^B$/ }).first().click()
   await expect(tree.getByRole("treeitem", { name: "B", exact: true })).toHaveAttribute(
     "aria-current",

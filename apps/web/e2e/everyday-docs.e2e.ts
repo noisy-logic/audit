@@ -1,5 +1,6 @@
+/** Everyday docs flows: what cannot be opened, hidden links, new notes, the tree, the vault, tabs. */
 import { expect, test, type Page } from "@playwright/test"
-import { BASE_URL, api, anotherMember, newMember, unique } from "./helpers.ts"
+import { BASE_URL, api, anotherMember, chooseView, newMember, unique } from "./helpers.ts"
 import { readFile } from "node:fs/promises"
 import { storedZip, zipEntryNames } from "./support/zip.ts"
 
@@ -60,74 +61,41 @@ const collabSockets = (page: Page) => {
   return opened
 }
 
-test.describe("what cannot be opened says so once", () => {
-  test("a doc without access and a deleted doc", async ({ page, browser }) => {
-    const hidden = await api<Created>(page.request, "POST", "/api/docs", {
-      parentId: SPACE_ID,
-      title: unique("Flows hidden doc"),
-    })
-    await api(page.request, "POST", `/api/docs/${hidden.id}/restricted`, { restricted: true })
-    const gone = await api<Created>(page.request, "POST", "/api/docs", {
-      parentId: SPACE_ID,
-      title: unique("Flows deleted doc"),
-    })
-    const deleted = await page.request.post(`/api/docs/${gone.id}/delete`, {
-      data: {},
-      headers: { origin: BASE_URL },
-    })
-    expect(deleted.ok()).toBe(true)
-
-    const member = await anotherMember(page, browser)
-    try {
-      for (const doc of [hidden, gone]) {
-        const reads = countRequests(member.page, `/api/docs/${doc.id}`)
-        const sockets = collabSockets(member.page)
-        await member.page.goto(`/docs/${doc.id}`)
-        await expect(member.page.getByText("That item no longer exists.")).toHaveCount(0)
-        await expect(member.page.getByText("You can’t open this document")).toBeVisible()
-        await expect(
-          member.page.getByRole("navigation", { name: "Open documents" }).getByText("Untitled"),
-        ).toHaveCount(0)
-        await member.page.waitForTimeout(1500)
-        expect(reads).toHaveLength(1)
-        expect(sockets).toEqual([])
-        await expect(member.page.getByText(doc.title)).toHaveCount(0)
-      }
-    } finally {
-      await member.context.close()
-    }
+test("a doc without access and a deleted doc", async ({ page, browser }) => {
+  const hidden = await api<Created>(page.request, "POST", "/api/docs", {
+    parentId: SPACE_ID,
+    title: unique("Flows hidden doc"),
   })
-
-  // The event's part is in calendar.e2e.ts, with the calendar's screen.
-  test("a task and channel without access", async ({ page, browser }) => {
-    const hiddenProject = await project(page, "restricted")
-    const hiddenTask = await task(page, hiddenProject.id, unique("Flows hidden task"))
-    const channel = await api<{ id: string }>(page.request, "POST", "/api/chat/channels", {
-      name: unique("flows-hidden").toLowerCase().replaceAll(" ", "-"),
-      kind: "private",
-    })
-    const member = await newMember(page, browser, "Outsider")
-    const { page: guest } = member
-    try {
-      const taskReads = countRequests(guest, `/api/tasks/${hiddenTask.id}`)
-      await guest.goto(`/p/${hiddenProject.slug}/t/${hiddenTask.number}`)
-      await expect(guest.locator("main")).toContainText(/not found|cannot see/)
-      expect(await guest.locator("main").innerText()).not.toMatch(
-        /That item no longer exists[\s\S]*That item no longer exists/,
-      )
-      await expect(guest.getByText(hiddenTask.title)).toHaveCount(0)
-      await guest.waitForTimeout(1500)
-      expect(taskReads.length).toBeLessThanOrEqual(1)
-
-      const channelReads = countRequests(guest, `/api/chat/channels/${channel.id}`)
-      await guest.goto(`/c/${channel.id}`)
-      await expect(guest.getByText("You can’t open this conversation")).toHaveCount(1)
-      await guest.waitForTimeout(1500)
-      expect(channelReads).toHaveLength(1)
-    } finally {
-      await member.context.close()
-    }
+  await api(page.request, "POST", `/api/docs/${hidden.id}/restricted`, { restricted: true })
+  const gone = await api<Created>(page.request, "POST", "/api/docs", {
+    parentId: SPACE_ID,
+    title: unique("Flows deleted doc"),
   })
+  const deleted = await page.request.post(`/api/docs/${gone.id}/delete`, {
+    data: {},
+    headers: { origin: BASE_URL },
+  })
+  expect(deleted.ok()).toBe(true)
+
+  const member = await anotherMember(page, browser)
+  try {
+    for (const doc of [hidden, gone]) {
+      const reads = countRequests(member.page, `/api/docs/${doc.id}`)
+      const sockets = collabSockets(member.page)
+      await member.page.goto(`/docs/${doc.id}`)
+      await expect(member.page.getByText("That item no longer exists.")).toHaveCount(0)
+      await expect(member.page.getByText("You can’t open this document")).toBeVisible()
+      await expect(
+        member.page.getByRole("navigation", { name: "Open documents" }).getByText("Untitled"),
+      ).toHaveCount(0)
+      await member.page.waitForTimeout(1500)
+      expect(reads).toHaveLength(1)
+      expect(sockets).toEqual([])
+      await expect(member.page.getByText(doc.title)).toHaveCount(0)
+    }
+  } finally {
+    await member.context.close()
+  }
 })
 
 test("a member copies a doc's hidden links as Restricted item, and pasting back keeps them", async ({
@@ -179,45 +147,6 @@ test("a member copies a doc's hidden links as Restricted item, and pasting back 
   }
 })
 
-test("files dropped anywhere on a channel are attached, and a drop elsewhere stays in the app", async ({
-  page,
-}) => {
-  const channel = await api<{ id: string }>(page.request, "POST", "/api/chat/channels", {
-    name: unique("flows-drop").toLowerCase().replaceAll(" ", "-"),
-    kind: "public",
-  })
-  await page.goto(`/c/${channel.id}`)
-  const messages = page.getByRole("region", { name: /^Messages in / })
-  await expect(messages).toBeVisible()
-  const drag = async (selector: string, type: string) =>
-    page.evaluate(
-      ([target, kind]) => {
-        const data = new DataTransfer()
-        data.items.add(new File(["dropped body"], "dropped.txt", { type: "text/plain" }))
-        const element = document.querySelector(target ?? "") ?? document.body
-        const event = new DragEvent(kind ?? "drop", {
-          bubbles: true,
-          cancelable: true,
-          dataTransfer: data,
-        })
-        element.dispatchEvent(event)
-        return event.defaultPrevented
-      },
-      [selector, type],
-    )
-  const list = `section[aria-label^="Messages in "]`
-  expect(await drag(list, "dragenter")).toBe(false)
-  await drag(list, "dragover")
-  await expect(page.getByText("Drop files to attach them to your message")).toBeVisible()
-  expect(await drag(list, "drop")).toBe(true)
-  await expect(page.getByText("Drop files to attach them to your message")).toHaveCount(0)
-  await expect(page.getByRole("textbox", { name: /^Message / })).toContainText("dropped.txt")
-
-  // Outside the chat pane the browser never gets the file.
-  expect(await drag("nav", "drop")).toBe(true)
-  await expect(page).toHaveURL(new RegExp(`/c/${channel.id}`))
-})
-
 test("a key typed right after Enter in a new note's title goes to the note, on a slow device", async ({
   page,
 }) => {
@@ -244,21 +173,7 @@ test("a key typed right after Enter in a new note's title goes to the note, on a
   }
 })
 
-test.describe("everyday flows", () => {
-  test("c on the board quick-adds a card in the focused column", async ({ page }) => {
-    const created = await project(page)
-    await page.goto(`/p/${created.slug}/board`)
-    const todo = page.getByRole("region", { name: "To do", exact: true })
-    await expect(todo).toBeVisible()
-    await page.locator("body").press("c")
-    const input = page.locator(`input[aria-label^="Add a task to "]:focus`)
-    await expect(input).toHaveCount(1)
-    const title = unique("From the c key")
-    await input.fill(title)
-    await input.press("Enter")
-    await expect(page.getByRole("button", { name: title, exact: true })).toBeVisible()
-  })
-
+test.describe("docs everyday", () => {
   test("docs reorder by dragging between rows, and the order stays", async ({ page }) => {
     const created = await project(page)
     const titles = ["One", "Two", "Three"].map((name) => unique(`Order ${name}`))
@@ -277,15 +192,20 @@ test.describe("everyday flows", () => {
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 5 })
     await page.mouse.move(to.x + to.width / 2, to.y + 2, { steps: 10 })
     await page.mouse.up()
+    // The project's docs come as a tree of folders and docs.
     const order = async () =>
       (
-        await api<ReadonlyArray<{ id: string; parentId: string; title: string }>>(
-          page.request,
-          "GET",
-          `/api/projects/${created.id}/docs`,
-        )
-      )
+        await api<{
+          readonly docs: ReadonlyArray<{
+            id: string
+            parentId: string
+            title: string
+            position: string
+          }>
+        }>(page.request, "GET", `/api/projects/${created.id}/docs`)
+      ).docs
         .filter((doc) => doc.parentId === created.id)
+        .toSorted((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0))
         .map((doc) => doc.title)
     await expect.poll(order).toEqual([titles[2], titles[0], titles[1]])
     await page.reload()
@@ -297,7 +217,7 @@ test.describe("everyday flows", () => {
     const vault = unique("Round")
     await page.goto(`/p/${created.slug}/docs`)
     const importZip = async (zip: Buffer, name: string) => {
-      await page.getByRole("button", { name: "Vault import and export" }).click()
+      await page.getByRole("button", { name: "More file actions" }).click()
       await page.getByRole("menuitem", { name: "Import vault…" }).click()
       const dialog = page.getByRole("dialog", { name: "Import vault" })
       await dialog
@@ -328,6 +248,8 @@ test.describe("everyday flows", () => {
     await importZip(zip, `${vault} again`)
     await tree.getByRole("link", { name: "A", exact: true }).last().click()
     const editor = page.locator(".ProseMirror").first()
+    // Live preview shows the caret's line as Markdown, and A is one line: links are read.
+    await chooseView(page, "Read")
     await editor.locator("a[data-link-chip]").filter({ hasText: /^B$/ }).first().click()
     await expect(
       page.locator(".ProseMirror").first().getByRole("heading", { name: "Heading" }),
@@ -389,29 +311,4 @@ test.describe("everyday flows", () => {
     await expect(tabs.getByRole("link", { name: second.title })).toHaveCount(0)
     await expect(page).toHaveURL(new RegExp(first.id))
   })
-})
-
-test("a task's due date is picked from the app's own date picker, weeks from Monday, and cleared", async ({
-  page,
-}) => {
-  const created = await project(page)
-  const item = await task(page, created.id, unique("Dated task"))
-  await page.goto(`/p/${created.slug}/t/${item.number}`)
-  const due = page.getByRole("button", { name: "Due date", exact: true })
-  await expect(due).toHaveText("None")
-  await due.click()
-  const picker = page.getByRole("dialog", { name: "Choose a date" })
-  await expect(picker.getByRole("columnheader").first()).toHaveAttribute("abbr", "Monday")
-  await picker.getByRole("button", { pressed: false }).filter({ hasText: /^15$/ }).first().click()
-  await expect(due).toHaveText(/\b15\b/)
-  await expect
-    .poll(
-      async () =>
-        (await api<{ dueAt: string | null }>(page.request, "GET", `/api/tasks/${item.id}`)).dueAt,
-    )
-    .toMatch(/-15T/)
-  await due.click()
-  await picker.getByRole("button", { name: "Clear", exact: true }).click()
-  await expect(due).toHaveText("None")
-  await expect(due).toBeFocused()
 })

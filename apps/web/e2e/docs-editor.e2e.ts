@@ -1,0 +1,98 @@
+/**
+ * The docs tests that wait on the editor (feat/solid-editor): the `[[` picker in a project doc
+ * and the find field as a searchbox. Split from docs.e2e.ts so the workspace part runs.
+ */
+import { expect, test, type Page } from "@playwright/test"
+import { OWNER_STATE, api, unique } from "./helpers.ts"
+
+test.use({ storageState: OWNER_STATE })
+
+interface ProjectDetail {
+  readonly id: string
+  readonly slug: string
+}
+interface CreatedDoc {
+  readonly id: string
+  readonly title: string
+}
+
+/** A fresh project with a unique name, created by the signed-in owner of `page`. */
+const createProject = async (page: Page) => {
+  const project = await api<ProjectDetail>(page.request, "POST", "/api/projects", {
+    name: unique("Docs project"),
+  })
+  return { slug: project.slug, id: project.id }
+}
+
+const createDoc = async (page: Page, parentId: string, title: string) =>
+  api<CreatedDoc>(page.request, "POST", "/api/docs", { parentId, title })
+
+test("typing [[ links another doc, and the chip opens it", async ({ page }) => {
+  const project = await createProject(page)
+  const target = await createDoc(page, project.id, unique("Linked target"))
+  const source = await createDoc(page, project.id, unique("Linking source"))
+
+  await page.goto(`/p/${project.slug}/docs/${source.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toBeVisible()
+  await editor.click()
+  await page.keyboard.type("See [[Linked target")
+  await page
+    .getByRole("listbox", { name: "Link", exact: true })
+    .getByRole("option", { name: target.title })
+    .first()
+    .click()
+
+  // Live preview: the line holding the caret shows the link as its source; off it, as a chip.
+  await expect(editor).toContainText(`[[${target.title}]]`, { useInnerText: true })
+  await page.keyboard.press("Enter")
+  const chip = editor.locator("a[data-link-chip]", { hasText: target.title }).first()
+  await expect(chip).toBeVisible()
+  await chip.click()
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/docs/${target.id}$`))
+})
+
+test("opening a note from the tree or a tab focuses it, and docs shortcuts work from the page", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const first = await createDoc(page, project.id, unique("Focus one"))
+  const second = await createDoc(page, project.id, unique("Focus two"))
+
+  await page.goto(`/p/${project.slug}/docs/${first.id}`)
+  const tree = page.getByRole("tree", { name: "Documents", exact: true })
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+
+  // Enter on a tree row opens the note with focus in its text.
+  await tree.getByRole("treeitem", { name: second.title, exact: true }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new RegExp(second.id))
+  await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
+
+  // Enter on a tab does the same. Ctrl/⌘-click opens the first note in a tab of its own.
+  await tree
+    .getByRole("link", { name: first.title, exact: true })
+    .click({ modifiers: ["ControlOrMeta"] })
+  await expect(page).toHaveURL(new RegExp(first.id))
+  await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
+  const tabs = page.getByRole("navigation", { name: "Open documents" })
+  await tabs.getByRole("link", { name: second.title }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new RegExp(second.id))
+  await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
+
+  // Escape in the find bar returns to the note.
+  await page.keyboard.press("ControlOrMeta+f")
+  await expect(page.getByRole("searchbox", { name: "Find" })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
+
+  // From the page itself, Ctrl+E still switches to reading and back.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press("ControlOrMeta+e")
+  await expect(editor).toHaveAttribute("contenteditable", "false")
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press("ControlOrMeta+e")
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+})

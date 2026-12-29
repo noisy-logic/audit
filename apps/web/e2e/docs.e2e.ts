@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { OWNER_STATE, anotherMember, api, paragraph, unique } from "./helpers.ts"
+import { BASE_URL, OWNER_STATE, anotherMember, api, paragraph, unique } from "./helpers.ts"
 
 test.use({ storageState: OWNER_STATE })
 
@@ -22,6 +22,10 @@ const createProject = async (page: Page) => {
 
 const createDoc = async (page: Page, parentId: string, title: string) =>
   api<CreatedDoc>(page.request, "POST", "/api/docs", { parentId, title })
+
+/** A folder of the explorer, as in Obsidian: docs nest in folders, never in other docs. */
+const createFolder = async (page: Page, parentId: string, title: string) =>
+  api<CreatedDoc>(page.request, "POST", "/api/folders", { parentId, title })
 
 /** Opens the doc header "Actions for …" menu and returns the menu locator. */
 const openDocActions = async (page: Page, title: string) => {
@@ -126,31 +130,6 @@ test("an owner deletes a doc a member created inside a project", async ({ page, 
   await expect(page).not.toHaveURL(new RegExp(memberDocId))
 })
 
-test("typing [[ links another doc, and the chip opens it", async ({ page }) => {
-  const project = await createProject(page)
-  const target = await createDoc(page, project.id, unique("Linked target"))
-  const source = await createDoc(page, project.id, unique("Linking source"))
-
-  await page.goto(`/p/${project.slug}/docs/${source.id}`)
-  const editor = page.locator(".ProseMirror").first()
-  await expect(editor).toBeVisible()
-  await editor.click()
-  await page.keyboard.type("See [[Linked target")
-  await page
-    .getByRole("listbox", { name: "Link", exact: true })
-    .getByRole("option", { name: target.title })
-    .first()
-    .click()
-
-  // Live preview: the line holding the caret shows the link as its source; off it, as a chip.
-  await expect(editor).toContainText(`[[${target.title}]]`, { useInnerText: true })
-  await page.keyboard.press("Enter")
-  const chip = editor.locator("a[data-link-chip]", { hasText: target.title }).first()
-  await expect(chip).toBeVisible()
-  await chip.click()
-  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/docs/${target.id}$`))
-})
-
 test("a heading shows in the outline and clicking it scrolls to it", async ({ page }) => {
   const project = await createProject(page)
   const doc = await createDoc(page, project.id, unique("Outline doc"))
@@ -190,6 +169,55 @@ test("open to the side shows two editors, and close split leaves one", async ({ 
   await expect(page.locator(".ProseMirror")).toHaveCount(1)
 })
 
+for (const width of [1024, 375]) {
+  test(`below 1280 px the side pane opens over the doc and closes again at ${width} px, by mouse, keyboard and touch`, async ({
+    page,
+    browser,
+  }) => {
+    const project = await createProject(page)
+    const doc = await createDoc(page, project.id, unique("Narrow side"))
+    for (const input of ["mouse", "keyboard", "touch"] as const) {
+      const context = await browser.newContext({
+        storageState: OWNER_STATE,
+        viewport: { width, height: 800 },
+        hasTouch: input === "touch",
+      })
+      try {
+        const narrow = await context.newPage()
+        await narrow.goto(`/p/${project.slug}/docs/${doc.id}`)
+        await expect(narrow.locator(".ProseMirror").first()).toBeVisible()
+        const pane = narrow.getByRole("complementary", { name: "Side pane", exact: true })
+        await expect(pane).toBeHidden()
+        const show = narrow.getByRole("button", { name: "Show side pane", exact: true })
+
+        if (input === "mouse") await show.click()
+        else if (input === "touch") await show.tap()
+        else {
+          await show.focus()
+          await narrow.keyboard.press("Enter")
+          await expect(pane).toBeFocused()
+        }
+        await expect(pane).toBeInViewport()
+        await expect(pane.getByRole("tab", { name: "Outline", exact: true })).toBeVisible()
+
+        // The pane closes by the backdrop beside it, over the app's sidebar too, or by Escape,
+        // which gives focus back.
+        if (input === "mouse") await narrow.mouse.click(8, 400)
+        else if (input === "touch") await narrow.touchscreen.tap(8, 400)
+        else {
+          await pane.getByRole("tab", { name: "Outline", exact: true }).focus()
+          await narrow.keyboard.press("Escape")
+          await expect(show).toBeFocused()
+        }
+        await expect(pane).toBeHidden()
+        await expect(show).toHaveAttribute("aria-expanded", "false")
+      } finally {
+        await context.close()
+      }
+    }
+  })
+}
+
 test("Ctrl+E toggles the editor between editing and reading", async ({ page }) => {
   const project = await createProject(page)
   const doc = await createDoc(page, project.id, unique("Mode doc"))
@@ -227,9 +255,9 @@ test("dragging a folder with its selected child moves only the folder, child ins
   page,
 }) => {
   const project = await createProject(page)
-  const folder = await createDoc(page, project.id, unique("Folder"))
+  const folder = await createFolder(page, project.id, unique("Folder"))
   const child = await createDoc(page, folder.id, unique("Child"))
-  const target = await createDoc(page, project.id, unique("Target"))
+  const target = await createFolder(page, project.id, unique("Target"))
 
   await page.goto(`/p/${project.slug}/docs/${target.id}`)
   const tree = page.getByRole("tree", { name: "Documents", exact: true })
@@ -238,6 +266,9 @@ test("dragging a folder with its selected child moves only the folder, child ins
       name: title,
       exact: true,
     })
+  // Folders start closed, as in Obsidian: a click opens it, then Alt adds it to the selection.
+  await row(folder.title).click()
+  await expect(row(child.title)).toBeVisible()
   await row(folder.title).click({ modifiers: ["Alt"] })
   await row(child.title).click({ modifiers: ["Shift"] })
   await expect(tree.getByRole("treeitem", { selected: true })).toHaveCount(2)
@@ -254,7 +285,8 @@ test("dragging a folder with its selected child moves only the folder, child ins
   await expect
     .poll(
       async () =>
-        (await api<{ parentId: string }>(page.request, "GET", `/api/docs/${folder.id}`)).parentId,
+        (await api<{ parentId: string }>(page.request, "GET", `/api/folders/${folder.id}`))
+          .parentId,
     )
     .toBe(target.id)
   const moved = await api<{ parentId: string }>(page.request, "GET", `/api/docs/${child.id}`)
@@ -265,7 +297,7 @@ test("dragging two selected docs moves both, in order, as one change", async ({ 
   const project = await createProject(page)
   const first = await createDoc(page, project.id, unique("First"))
   const second = await createDoc(page, project.id, unique("Second"))
-  const target = await createDoc(page, project.id, unique("Target"))
+  const target = await createFolder(page, project.id, unique("Target"))
 
   await page.goto(`/p/${project.slug}/docs/${target.id}`)
   const tree = page.getByRole("tree", { name: "Documents", exact: true })
@@ -288,60 +320,16 @@ test("dragging two selected docs moves both, in order, as one change", async ({ 
   await expect
     .poll(async () =>
       (
-        await api<ReadonlyArray<{ id: string; parentId: string }>>(
+        await api<{ docs: ReadonlyArray<{ id: string; parentId: string }> }>(
           page.request,
           "GET",
           `/api/projects/${project.id}/docs`,
         )
-      )
+      ).docs
         .filter((doc) => doc.parentId === target.id)
         .map((doc) => doc.id),
     )
     .toEqual([first.id, second.id])
-})
-
-test("opening a note from the tree or a tab focuses it, and docs shortcuts work from the page", async ({
-  page,
-}) => {
-  const project = await createProject(page)
-  const first = await createDoc(page, project.id, unique("Focus one"))
-  const second = await createDoc(page, project.id, unique("Focus two"))
-
-  await page.goto(`/p/${project.slug}/docs/${first.id}`)
-  const tree = page.getByRole("tree", { name: "Documents", exact: true })
-  const editor = page.locator(".ProseMirror").first()
-  await expect(editor).toHaveAttribute("contenteditable", "true")
-
-  // Enter on a tree row opens the note with focus in its text.
-  await tree.getByRole("treeitem", { name: second.title, exact: true }).focus()
-  await page.keyboard.press("Enter")
-  await expect(page).toHaveURL(new RegExp(second.id))
-  await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
-
-  // Enter on a tab does the same. Ctrl/⌘-click opens the first note in a tab of its own.
-  await tree
-    .getByRole("link", { name: first.title, exact: true })
-    .click({ modifiers: ["ControlOrMeta"] })
-  await expect(page).toHaveURL(new RegExp(first.id))
-  const tabs = page.getByRole("navigation", { name: "Open documents" })
-  await tabs.getByRole("link", { name: second.title }).focus()
-  await page.keyboard.press("Enter")
-  await expect(page).toHaveURL(new RegExp(second.id))
-  await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
-
-  // Escape in the find bar returns to the note.
-  await page.keyboard.press("ControlOrMeta+f")
-  await expect(page.getByRole("searchbox", { name: "Find" })).toBeFocused()
-  await page.keyboard.press("Escape")
-  await expect(page.locator(".ProseMirror:focus")).toHaveCount(1)
-
-  // From the page itself, Ctrl+E still switches to reading and back.
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  await page.keyboard.press("ControlOrMeta+e")
-  await expect(editor).toHaveAttribute("contenteditable", "false")
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  await page.keyboard.press("ControlOrMeta+e")
-  await expect(editor).toHaveAttribute("contenteditable", "true")
 })
 
 test("a new note's title, Enter and typing straight away save both, with no conflict", async ({
@@ -367,12 +355,12 @@ test("a new note's title, Enter and typing straight away save both, with no conf
   await expect
     .poll(async () =>
       (
-        await api<ReadonlyArray<{ title: string }>>(
+        await api<{ docs: ReadonlyArray<{ title: string }> }>(
           page.request,
           "GET",
           `/api/projects/${project.id}/docs`,
         )
-      ).map((row) => row.title),
+      ).docs.map((row) => row.title),
     )
     .toContain(name)
   await page.waitForTimeout(1500)
@@ -434,7 +422,7 @@ test("the docs tree is one tab stop with the tree keys, and focus stays on its r
   page,
 }) => {
   const project = await createProject(page)
-  const folder = await createDoc(page, project.id, unique("Keys folder"))
+  const folder = await createFolder(page, project.id, unique("Keys folder"))
   const child = await createDoc(page, folder.id, unique("Keys child"))
   const zulu = await createDoc(page, project.id, unique("Zulu note"))
   const last = await createDoc(page, project.id, unique("Keys last"))
@@ -442,7 +430,8 @@ test("the docs tree is one tab stop with the tree keys, and focus stays on its r
   await page.goto(`/p/${project.slug}/docs`)
   const tree = page.getByRole("tree", { name: "Documents", exact: true })
   const item = (title: string) => tree.getByRole("treeitem", { name: title, exact: true })
-  await expect(item(child.title)).toBeVisible()
+  // Folders start closed, as in Obsidian.
+  await expect(item(folder.title)).toHaveAttribute("aria-expanded", "false")
 
   // One stop: a single row is tabbable and nothing inside the rows is.
   await expect(tree.locator('[tabindex="0"]')).toHaveCount(1)
@@ -451,6 +440,8 @@ test("the docs tree is one tab stop with the tree keys, and focus stays on its r
   ).toHaveCount(0)
 
   await item(folder.title).focus()
+  await page.keyboard.press("ArrowRight")
+  await expect(item(folder.title)).toHaveAttribute("aria-expanded", "true")
   await page.keyboard.press("ArrowDown")
   await expect(item(child.title)).toBeFocused()
   await page.keyboard.press("ArrowLeft")
@@ -528,4 +519,75 @@ test("right-clicking a doc tree row deletes the doc after confirmation", async (
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click()
 
   await expect(row).toHaveCount(0)
+})
+
+test("someone who may only read gets the text drawn without the editor", async ({
+  page,
+  browser,
+}) => {
+  const doc = await api<{ readonly id: string; readonly title: string }>(
+    page.request,
+    "POST",
+    "/api/docs/import",
+    {
+      parentId: "018f0000-0000-7000-8000-000000000001",
+      title: unique("Read only doc"),
+      markdown: "## Plan\n\nFirst **draft** with a [[Missing note]].\n\n- [x] done\n",
+    },
+  )
+  const post = (path: string, data: object) =>
+    page.request.post(path, { data, headers: { origin: BASE_URL } })
+  expect((await post(`/api/docs/${doc.id}/restricted`, { restricted: true })).ok()).toBe(true)
+  const reader = await anotherMember(page, browser)
+  try {
+    const me = await api<{ readonly userId: string }>(reader.page.request, "GET", "/api/me")
+    const granted = await post(`/api/docs/${doc.id}/access`, {
+      principalType: "user",
+      principalId: me.userId,
+      role: "viewer",
+    })
+    expect(granted.ok()).toBe(true)
+    await reader.page.goto(`/docs/${doc.id}`)
+    const text = reader.page.locator("[data-doc-reader] .rich-text")
+    await expect(text.getByRole("heading", { name: "Plan" })).toBeVisible()
+    await expect(text.locator("strong")).toHaveText("draft")
+    await expect(text.getByRole("checkbox")).toBeChecked()
+    await expect(reader.page.locator(".ProseMirror")).toHaveCount(0)
+    await expect(reader.page.locator("[contenteditable='true']")).toHaveCount(0)
+    // The outline reads the drawn text.
+    await reader.page.setViewportSize({ width: 1440, height: 900 })
+    await reader.page.getByRole("tab", { name: "Outline", exact: true }).click()
+    await expect(
+      reader.page
+        .getByRole("navigation", { name: "Outline" })
+        .getByRole("button", { name: "Plan" }),
+    ).toBeVisible()
+
+    // A writer's comment shows highlighted, and their typing shows as they write, as in the editor.
+    await page.goto(`/docs/${doc.id}`)
+    const editor = page.locator(".ProseMirror").first()
+    await editor.getByText("done", { exact: true }).click()
+    await page.keyboard.press("End")
+    await page.keyboard.press("ControlOrMeta+Shift+ArrowLeft")
+    await page.keyboard.press("ControlOrMeta+Alt+m")
+    const draft = page
+      .getByRole("tabpanel", { name: "Comments" })
+      .getByRole("region", { name: "New comment" })
+    await draft.getByRole("textbox", { name: "Comment on the selected text" }).click()
+    await page.keyboard.type("Is this done?")
+    await page.keyboard.press("Enter")
+    await expect(editor.locator("[data-comment-id]")).toHaveText("done")
+    await expect(text.locator("[data-comment-id]")).toHaveText("done")
+    await expect(text.locator("[data-comment-id]")).toHaveAttribute(
+      "data-comment-id",
+      (await editor.locator("[data-comment-id]").getAttribute("data-comment-id")) ?? "",
+    )
+
+    await editor.getByRole("heading", { name: "Plan" }).click()
+    await page.keyboard.press("End")
+    await page.keyboard.type(" for spring")
+    await expect(text.getByRole("heading", { name: "Plan for spring" })).toBeVisible()
+  } finally {
+    await reader.context.close()
+  }
 })

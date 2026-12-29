@@ -1,24 +1,28 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 import { OWNER_STATE, api, unique } from "./helpers.ts"
+import {
+  KEY_BUDGET_MS,
+  SLOWDOWN,
+  focusPlainField,
+  percentile,
+  typingCost,
+} from "./support/typing-cost.ts"
 
 // A shared CI machine has slow minutes: the budget holds when one of three tries meets it.
 test.describe.configure({ retries: 2 })
 
 /**
- * Editing speed budgets: a keystroke in a 5,000-word doc reaches the screen quickly, and a doc
- * opens quickly from the tree of a project with 1,000 docs. The measured numbers are printed
+ * Editing speed budgets: a keystroke in a 5,000-word doc costs the editor under 50 ms of work on a
+ * phone four times slower than this machine, beyond what the same key costs in a plain field; and
+ * a doc opens quickly from the tree of a project with 1,000 docs. The measured numbers are printed
  * (`[docs-perf]`) so runs before and after a change can be compared.
  */
-test.use({ storageState: OWNER_STATE })
+// Playwright's trace copies the whole page after every key, on the page's own thread.
+test.use({ storageState: OWNER_STATE, trace: "off" })
 
 interface CreatedDoc {
   readonly id: string
   readonly title: string
-}
-
-const percentile = (values: ReadonlyArray<number>, p: number) => {
-  const sorted = values.toSorted((a, b) => a - b)
-  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0
 }
 
 const words = (count: number) => {
@@ -33,29 +37,7 @@ const words = (count: number) => {
   return lines.join("\n")
 }
 
-/** Time from each keystroke's input event to the next frame after it, in ms. */
-const typingLatency = async (page: Page, text: string) => {
-  await page.evaluate(() => {
-    const samples: number[] = []
-    Object.assign(window, { __typingSamples: samples })
-    document.addEventListener(
-      "beforeinput",
-      () => {
-        const start = performance.now()
-        requestAnimationFrame(() => setTimeout(() => samples.push(performance.now() - start)))
-      },
-      { capture: true },
-    )
-  })
-  for (const char of text) await page.keyboard.type(char)
-  await page.waitForTimeout(300)
-  return page.evaluate((): number[] => {
-    const samples: unknown = Reflect.get(window, "__typingSamples")
-    return Array.isArray(samples) ? samples.filter((value) => typeof value === "number") : []
-  })
-}
-
-test("typing in a 5,000-word doc stays fast", async ({ page }) => {
+test("a key in a 5,000-word doc costs the editor under 50 ms on a slow phone", async ({ page }) => {
   test.setTimeout(180_000)
   const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
     name: unique("Perf project"),
@@ -73,14 +55,29 @@ test("typing in a 5,000-word doc stays fast", async ({ page }) => {
   await expect(editor).toContainText("Section 10")
   await editor.getByText("Section 5", { exact: true }).click()
   await page.keyboard.press("End")
-  const samples = await typingLatency(page, " typed while measuring the editor")
-  const median = percentile(samples, 0.5)
-  const p95 = percentile(samples, 0.95)
+  // The first keys warm the editor up, and saving and the first sync settle before keys count.
+  await page.keyboard.type(" so")
+  await page.waitForTimeout(1000)
+  const cdp = await page.context().newCDPSession(page)
+  // Enough keys that the 95th percentile is not one stray pause of a busy machine.
+  const typed = " typed while measuring the editor, sixty keys or so, at a pace"
+  const editorCost = await typingCost(page, cdp, typed)
+  // The same keys in a plain contenteditable holding the same text: what the browser alone costs.
+  const blocks = words(5000)
+    .split("\n")
+    .filter((line) => line !== "")
+  await focusPlainField(page, blocks, blocks.indexOf("## Section 5"))
+  await page.keyboard.type(" so")
+  await page.waitForTimeout(500)
+  const plainCost = await typingCost(page, cdp, typed)
+  const slow = (values: ReadonlyArray<number>, p: number) => percentile(values, p) * SLOWDOWN
+  const own = slow(editorCost, 0.95) - slow(plainCost, 0.95)
   console.log(
-    `[docs-perf] typing 5,000 words: median ${median.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`,
+    `[docs-perf] 5,000 words, a key's work at ${SLOWDOWN}x slower: ${editorCost.length} keys, median ${slow(editorCost, 0.5).toFixed(1)} ms, p95 ${slow(editorCost, 0.95).toFixed(1)} ms; plain contenteditable p95 ${slow(plainCost, 0.95).toFixed(1)} ms; editor's own p95 ${own.toFixed(1)} ms`,
   )
-  expect(samples.length).toBeGreaterThan(20)
-  expect(p95).toBeLessThan(120)
+  expect(editorCost.length).toBeGreaterThan(50)
+  expect(percentile(plainCost, 0.5)).toBeGreaterThan(0)
+  expect(own).toBeLessThan(KEY_BUDGET_MS)
 })
 
 test("a doc opens quickly in a project with 1,000 docs", async ({ page }) => {

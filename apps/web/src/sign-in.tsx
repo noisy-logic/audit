@@ -56,7 +56,7 @@ const AuthLayout = (props: {
   footer?: JSX.Element
 }) => {
   const status = useQuery(() => setupStatusQuery)
-  createEffect(() => applyAccent(status.data?.accentColor ?? undefined))
+  createEffect(() => applyAccent(setupOf(status)?.accentColor ?? undefined))
   usePageTitle(() => props.title)
   return (
     <main
@@ -67,7 +67,7 @@ const AuthLayout = (props: {
       <div class="mx-auto flex w-full max-w-auth flex-col gap-6">
         <header class="flex flex-col items-center gap-3 text-center">
           <WorkspaceMark class="size-10" />
-          <Show when={status.data?.workspaceName}>
+          <Show when={setupOf(status)?.workspaceName}>
             {(name) => <p class="text-base font-medium text-fg-subtle">{name()}</p>}
           </Show>
           <h1
@@ -95,6 +95,13 @@ const AuthLayout = (props: {
     </main>
   )
 }
+
+/**
+ * The setup status once it is in. Reading `data` while it is on its way suspends the page: back
+ * online after a failed read, the whole page went blank for a moment, notices included.
+ */
+const setupOf = <T,>(status: { readonly isSuccess: boolean; readonly data: T | undefined }) =>
+  status.isSuccess ? status.data : undefined
 
 /** After signing in, a full load: nothing of the signed-out page or a previous person stays. */
 const enter = (to: string) => {
@@ -201,6 +208,8 @@ export const SignInPage = (props: { redirect?: string; error?: string; continuin
   const [leaving, setLeaving] = createSignal(pendingSignOut() !== null)
   onMount(() => {
     const retry = () => {
+      // Opened offline, the page could not read how to sign in: it reads it now.
+      if (state()._tag === "Loading") void flow.start(props.error, props.continuing)
       void queryClient
         .fetchQuery({ ...sessionQuery, staleTime: 0 })
         .catch(() => null)
@@ -258,7 +267,7 @@ export const SignInPage = (props: { redirect?: string; error?: string; continuin
           footer={
             <Show when={state()._tag === "Choose"}>
               <Show
-                when={status.data?.signupOpen}
+                when={setupOf(status)?.signupOpen}
                 fallback={
                   <span>{t`New here? Ask someone in the workspace for an invite link.`}</span>
                 }
@@ -274,7 +283,8 @@ export const SignInPage = (props: { redirect?: string; error?: string; continuin
           }
         >
           <Show when={leaving()}>
-            <Banner tone="warning">
+            {/* A status, not an alert: nothing went wrong, the session just ends later. */}
+            <Banner tone="info">
               {t`You signed out while offline. The session ends as soon as the server can be reached.`}
             </Banner>
           </Show>
@@ -297,7 +307,7 @@ export const SignInPage = (props: { redirect?: string; error?: string; continuin
                     ? undefined
                     : problemText(choose().problem as SignInProblem)
                 }
-                canReset={status.data?.emailEnabled === true}
+                canReset={setupOf(status)?.emailEnabled === true}
                 email={email()}
                 onCredentials={(typed, password) => {
                   setEmail(typed)

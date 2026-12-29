@@ -65,9 +65,13 @@ const compact = (isOpen: (docId: DocId) => boolean = () => false) =>
     database,
     system,
   )(
-    compactDocs
-      .execute({ thresholdBytes: threshold })
-      .pipe(Effect.provideService(LiveDocuments, { isOpen, updateLinks: () => Effect.void })),
+    compactDocs.execute({ thresholdBytes: threshold }).pipe(
+      Effect.provideService(LiveDocuments, {
+        isOpen,
+        updateLinks: () => Effect.void,
+        flush: () => Effect.void,
+      }),
+    ),
   )
 
 beforeAll(async () => {
@@ -128,6 +132,7 @@ describe("doc compaction", () => {
         Effect.provideService(LiveDocuments, {
           isOpen: () => false,
           updateLinks: () => Effect.void,
+          flush: () => Effect.void,
         }),
       ),
     )

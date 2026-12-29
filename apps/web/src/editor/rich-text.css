@@ -271,13 +271,19 @@
   }
 
   /* Callouts: Obsidian's types on the kit's tones; unknown types read as a note. */
+  /* The stripe is an inset shadow, not a start border: Chrome drew yellow pixels at the far
+     corners of a rounded box with a translucent background and a border on one side only. */
   .rich-text aside[data-callout] {
     --callout: var(--info);
     --callout-tint: var(--info-tint);
-    border-inline-start: 3px solid var(--callout);
     border-radius: var(--radius-md);
     background: var(--callout-tint);
+    box-shadow: inset 3px 0 0 var(--callout);
     padding: 0.75em 1em;
+    padding-inline-start: calc(1em + 3px);
+  }
+  .rich-text aside[data-callout]:dir(rtl) {
+    box-shadow: inset -3px 0 0 var(--callout);
   }
   .rich-text aside[data-callout]:is([data-title], [data-foldable])::before {
     display: block;

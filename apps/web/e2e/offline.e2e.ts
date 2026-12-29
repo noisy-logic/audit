@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { BASE_URL, OWNER_STATE, api, anotherMember, enableCalendar, unique } from "./helpers.ts"
+import { api, anotherMember, unique } from "./helpers.ts"
 
 test("an app route opens offline from the service worker's shell, a server path does not", async ({
   page,
@@ -67,6 +67,10 @@ test("a heavy page never opened says it is not available offline instead of brea
   page,
   context,
 }) => {
+  const doc = await api<{ readonly id: string }>(page.request, "POST", "/api/docs", {
+    parentId: "018f0000-0000-7000-8000-000000000001",
+    title: unique("Never opened"),
+  })
   await page.goto("/")
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
@@ -77,8 +81,9 @@ test("a heavy page never opened says it is not available offline instead of brea
     .toBe(true)
   await context.setOffline(true)
   try {
-    // The docs page (with the editor) is cached when it first opens, not precached.
-    await page.goto("/docs")
+    // A doc (with the editor) is kept when it first opens, not precached. The docs list itself
+    // no longer loads the editor, so a doc never opened is the page that needs the network.
+    await page.goto(`/docs/${doc.id}`)
     await expect(
       page.getByRole("main").getByText("This page is not available offline."),
     ).toBeVisible()
@@ -143,12 +148,12 @@ const controlled = async (page: import("@playwright/test").Page) => {
     .toBe(true)
 }
 
-test("edits typed offline survive opening another doc and the calendar, and reach others once back", async ({
+// The same with the calendar opened on the way is in `offline-calendar.e2e.ts`.
+test("edits typed offline survive opening another doc, and reach others once back", async ({
   page,
   context,
   browser,
 }) => {
-  await enableCalendar(page.request)
   const project = await api<{ readonly id: string; readonly slug: string }>(
     page.request,
     "POST",
@@ -191,11 +196,6 @@ test("edits typed offline survive opening another doc and the calendar, and reac
       .click()
     await expect(page).toHaveURL(new RegExp(`/docs/${second.id}$`))
     await expect(bar).toContainText("1 other doc waiting to sync")
-    await page
-      .getByRole("navigation", { name: "Project views" })
-      .getByRole("link", { name: "Calendar", exact: true })
-      .click()
-    await expect(page).toHaveURL(new RegExp(`/x/calendar/\\?project=${project.slug}$`))
   } finally {
     await context.setOffline(false)
   }
@@ -216,71 +216,6 @@ test("edits typed offline survive opening another doc and the calendar, and reac
   // Nothing waits any more: leaving the page does not ask.
   await page.close({ runBeforeUnload: true })
   expect(dialogs).toEqual([])
-})
-
-test("offline, opening a page the browser never stored keeps the tab and its edits; it opens once back", async ({
-  browser,
-}) => {
-  // Without the service worker no page is stored, whatever the browser had time to download.
-  const context = await browser.newContext({
-    baseURL: BASE_URL,
-    storageState: OWNER_STATE,
-    serviceWorkers: "block",
-  })
-  try {
-    const page = await context.newPage()
-    const project = await api<{ readonly id: string; readonly slug: string }>(
-      page.request,
-      "POST",
-      "/api/projects",
-      {
-        name: unique("Never stored"),
-      },
-    )
-    const doc = await api<{ readonly id: string; readonly title: string }>(
-      page.request,
-      "POST",
-      "/api/docs",
-      {
-        parentId: project.id,
-        title: unique("Held doc"),
-      },
-    )
-    const dialogs: string[] = []
-    page.on("dialog", (dialog) => {
-      dialogs.push(dialog.type())
-      void dialog.accept()
-    })
-    // The board first: the project itself is known, only the calendar's code is missing.
-    await page.goto(`/p/${project.slug}/board`)
-    const views = page.getByRole("navigation", { name: "Project views" })
-    await expect(page.getByRole("region", { name: "To do", exact: true })).toBeVisible()
-    await views.getByRole("link", { name: "Docs", exact: true }).click()
-    await page
-      .getByRole("tree", { name: "Documents", exact: true })
-      .getByRole("link", { name: doc.title, exact: true })
-      .click()
-    const status = page.getByRole("region", { name: "Status bar" }).getByRole("status")
-    await expect(status).toHaveAccessibleName(/All changes saved/)
-    await context.setOffline(true)
-    await expect(status).toHaveAccessibleName(/kept in this tab/)
-    const typed = unique("held while the page fails")
-    await page.locator(".ProseMirror").first().click()
-    await page.keyboard.type(typed)
-    await views.getByRole("link", { name: "Calendar", exact: true }).click()
-    await expect(
-      page.getByRole("main").getByText("This page is not available offline."),
-    ).toBeVisible()
-    await context.setOffline(false)
-    await expect(page.locator("[data-calendar-board]")).toBeVisible({ timeout: 20_000 })
-    expect(dialogs).toEqual([])
-    await expect(async () => {
-      const response = await page.request.get(`/api/docs/${doc.id}/export/md`)
-      expect(await response.text()).toContain(typed)
-    }).toPass({ timeout: 20_000 })
-  } finally {
-    await context.close()
-  }
 })
 
 test("an edit typed just before leaving a doc online still reaches the server", async ({
@@ -337,33 +272,5 @@ test("an offline reload shows the app at once", async ({ page, context }) => {
     expect(Date.now() - started).toBeLessThan(3_000)
   } finally {
     await context.setOffline(false)
-  }
-})
-
-test("signing out offline says what happened and ends the session once the server answers", async ({
-  page,
-  browser,
-}) => {
-  const member = await anotherMember(page, browser)
-  try {
-    const shared = member.page
-    await shared.goto("/")
-    await controlled(shared)
-    await member.context.setOffline(true)
-    await shared.getByRole("button", { name: new RegExp(member.name) }).click()
-    await shared.getByRole("menuitem", { name: "Sign out", exact: true }).click()
-    await expect(shared).toHaveURL(/\/login$/)
-    const notice = shared.getByRole("status").filter({ hasText: "You signed out while offline." })
-    await expect(notice).toBeVisible()
-    // Until the server ends the session, this browser opens the sign-in page, not their app.
-    await shared.goto("/")
-    await expect(shared).toHaveURL(/\/login$/)
-
-    await member.context.setOffline(false)
-    await expect(notice).toBeHidden({ timeout: 15_000 })
-    const me = await member.context.request.get("/api/me")
-    expect(me.status()).toBe(401)
-  } finally {
-    await member.context.close()
   }
 })

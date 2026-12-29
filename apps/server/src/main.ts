@@ -173,6 +173,10 @@ export const startServer = async (
       Effect.promise(() => collab.updateLinks(docId, edit, actor)).pipe(
         Effect.catchCause((cause) => Effect.logError("live link update failed", cause)),
       ),
+    flush: (docId) =>
+      Effect.promise(() => collab.flush(docId)).pipe(
+        Effect.catchCause((cause) => Effect.logError("live doc flush failed", cause)),
+      ),
   })
 
   const serverLayer = Layer.mergeAll(

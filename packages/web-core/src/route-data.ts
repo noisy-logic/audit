@@ -20,6 +20,8 @@ import {
   savedFiltersQuery,
   sessionQuery,
 } from "./queries.ts"
+import type { DocId, ProjectId } from "@audit/domain/ids"
+import { docQuery, docTreeQuery } from "./docs/queries.ts"
 import { quickFindQuery } from "./search.ts"
 import { componentSearchQuery, searchPagesQuery } from "./search-page.ts"
 import { tagTreeQuery } from "./tags/queries.ts"
@@ -194,4 +196,37 @@ export const loadTaskList = async (
     queryClient.ensureQueryData({ ...membersQuery, retry: false }),
     queryClient.ensureQueryData({ ...tagTreeQuery, retry: false }),
   ])
+}
+
+/**
+ * A docs page: its explorer's tree starts loading. The loader does not wait for it, so a doc's
+ * text never waits for the explorer.
+ */
+export const loadDocsTree = (queryClient: QueryClient, projectId: ProjectId | null): void => {
+  void queryClient.prefetchQuery(docTreeQuery(projectId))
+}
+
+/** A project's explorer tree, by the project's address (its id comes with the projects). */
+export const loadProjectDocsTree = (queryClient: QueryClient, slug: string): void => {
+  void queryClient.ensureQueryData({ ...projectsQuery, retry: false }).then(
+    (projects) => {
+      const project = projects.find((candidate) => candidate.slug === slug)
+      if (project !== undefined) loadDocsTree(queryClient, project.id)
+    },
+    () => undefined,
+  )
+}
+
+/**
+ * A doc page: the doc (its title, role and folders) and, in the space, the explorer's tree start
+ * at once. Nothing waits: the text arrives over the doc's own connection.
+ */
+export const loadDoc = (
+  queryClient: QueryClient,
+  docId: DocId,
+  projectSlug: string | null,
+): void => {
+  void queryClient.prefetchQuery(docQuery(docId))
+  if (projectSlug === null) loadDocsTree(queryClient, null)
+  else loadProjectDocsTree(queryClient, projectSlug)
 }

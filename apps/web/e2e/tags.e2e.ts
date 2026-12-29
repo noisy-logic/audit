@@ -46,12 +46,11 @@ test("a doc and a task tagged by hand open from the tag, and the board filters b
 
   // The task: the tag field adds the parent tag.
   await page.goto(`/p/${project.slug}/t/${tagged.number}`)
-  const field = page.getByPlaceholder("Add tag, e.g. area/sub")
+  const field = page.getByRole("combobox", { name: "Tags", exact: true })
   await field.fill(area)
   await field.press("Enter")
-  await expect(page.getByRole("list", { name: "Task tags" }).getByRole("link")).toHaveText(
-    `#${area}`,
-  )
+  await expect(page.getByRole("button", { name: `Remove ${area}`, exact: true })).toBeVisible()
+  await expect(field).toHaveValue("")
 
   // The doc: typing #Area/Plan and a space makes a tag chip, saved with the doc.
   await page.goto(`/p/${project.slug}/docs/${doc.id}`)
@@ -61,8 +60,8 @@ test("a doc and a task tagged by hand open from the tag, and the board filters b
   await expect(body.locator(`[data-tag][data-path="${area}/plan"]`)).toHaveText(`#${area}/plan`)
   // The autocomplete offers the tag the task carries; Enter takes the highlighted one.
   await page.keyboard.type(`and #${area.slice(0, -2)}`)
-  const menu = page.getByRole("list", { name: "Tags", exact: true })
-  await expect(menu.getByRole("button").first()).toHaveText(`#${area}`)
+  const menu = page.getByRole("listbox", { name: "Tags", exact: true })
+  await expect(menu.getByRole("option").first()).toHaveText(`#${area}`)
   await page.keyboard.press("Enter")
   await expect(body.locator(`[data-tag][data-path="${area}"]`)).toHaveText(`#${area}`)
 
@@ -89,10 +88,8 @@ test("a doc and a task tagged by hand open from the tag, and the board filters b
   await page.goto(`/p/${project.slug}/board`)
   await expect(page.getByRole("button", { name: otherTitle, exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Filter", exact: true }).click()
-  await page.getByRole("option", { name: "Tag", exact: true }).click()
-  const tagFilter = page.getByRole("combobox", { name: "Tag", exact: true })
-  await tagFilter.fill(area)
-  await tagFilter.press("Enter")
+  await page.getByRole("menuitem", { name: "Tag", exact: true }).click()
+  await page.getByRole("menuitemradio", { name: `#${area}`, exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`tag=${area}`))
   await expect(page.getByRole("button", { name: taggedTitle, exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: otherTitle, exact: true })).toHaveCount(0)
