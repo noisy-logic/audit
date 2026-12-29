@@ -28,10 +28,13 @@ const Schedule = (props: OverlayProps & { readonly id: string }) => {
       props.close()
     }),
   )
-  // Once both the item and the calendars are in, the form opens, once.
+  // Once both the item and the calendars are in, the form opens, once: calendars read again
+  // (after a save, or while it leaves) must not open it a second time.
+  let opened = false
   createEffect(
     on([target, app.calendars], ([found, calendars]) => {
-      if (found === undefined || calendars === undefined || draft() !== null) return
+      if (found === undefined || calendars === undefined || opened) return
+      opened = true
       const calendarId = calendarFor(found, calendars, context.user?.id)
       // Nowhere to add an event: said, and nothing opens.
       if (calendarId === undefined) {

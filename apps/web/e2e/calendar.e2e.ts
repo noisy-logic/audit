@@ -617,7 +617,7 @@ test("a crowded week keeps its hours in view: a day's tasks fold into one chip, 
   await page.goto(`/p/${project.slug}/x/calendar/calendar?view=week&date=${day}`)
   const board = page.locator("[data-calendar-board]")
   // Three lanes and "+N more" at most: the hours start well inside the window.
-  const due = board.getByRole("button", { name: /^12 due, / })
+  const due = board.getByRole("button", { name: /^12 tasks due, / })
   await expect(due).toBeVisible()
   await expect(board.getByRole("button", { name: /^\+\d more, / })).toBeVisible()
   const allDay = await page.locator(".cal-allday").boundingBox()
@@ -641,7 +641,7 @@ test("a crowded week keeps its hours in view: a day's tasks fold into one chip, 
   await page.goto(`/x/calendar/?view=week&date=${day}`)
   await page
     .locator("[data-calendar-board]")
-    .getByRole("button", { name: /^12 due, / })
+    .getByRole("button", { name: /^12 tasks due, / })
     .click()
   await expect(page.getByRole("dialog").locator(".cal-chip-ref").first()).toHaveText(
     new RegExp(`^${project.slug}#\\d+$`),
@@ -652,7 +652,7 @@ test("a crowded week keeps its hours in view: a day's tasks fold into one chip, 
   await page.goto(`/x/calendar/?view=agenda&date=${day}`)
   const agendaDay = page.getByRole("region", { name: new RegExp(day.slice(0, 4)) }).first()
   const agendaRows = agendaDay.locator(".cal-agenda-row")
-  await expect(agendaRows.last()).toHaveText(/12 due/)
+  await expect(agendaRows.last()).toHaveText(/12 tasks due/)
   await expect(agendaRows.first()).not.toHaveText(/due/)
   await agendaRows.last().click()
   await expect(agendaRows.last()).toHaveAccessibleName(/^due, Crowded task 12/)
@@ -874,6 +874,7 @@ test("Schedule an event opens over the task, filled in, and Save leaves you wher
     .getByRole("main")
     .getByRole("button", { name: "Schedule an event", exact: true })
     .click()
+  await expect(newEvent.getByLabel("Title", { exact: true })).toHaveValue(title)
   await page.keyboard.press("Escape")
   await expect(newEvent).toHaveCount(0)
   await expect(page.getByRole("alertdialog")).toHaveCount(0)
@@ -881,6 +882,7 @@ test("Schedule an event opens over the task, filled in, and Save leaves you wher
     .getByRole("main")
     .getByRole("button", { name: "Schedule an event", exact: true })
     .click()
+  await expect(newEvent.getByLabel("Title", { exact: true })).toHaveValue(title)
   await newEvent.getByLabel("Title", { exact: true }).fill(unique("Thrown away"))
   await newEvent.getByRole("button", { name: "Close", exact: true }).click()
   const ask = page.getByRole("alertdialog", { name: "Discard changes?" })
