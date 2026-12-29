@@ -7,6 +7,16 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: pt-BR\n"
 
+#. placeholder {0}: zoneName(props.zone)
+#: ../../apps/web/src/shell/zone-line.tsx
+#~ msgid ", keep {0}"
+#~ msgstr ", manter {0}"
+
+#. placeholder {0}: zoneName(device)
+#: ../../apps/web/src/shell/zone-line.tsx
+#~ msgid ", use {0}"
+#~ msgstr ", usar {0}"
+
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
 msgid "“{subject}” appears twice in the vault; only the first was imported."
 msgstr "“{subject}” aparece duas vezes no cofre; só a primeira foi importada."
@@ -923,6 +933,10 @@ msgstr "{count, plural, one {# resultado} other {# resultados}}"
 #~ msgid "{count, plural, one {# task shown, more can load} other {# tasks shown, more can load}}"
 #~ msgstr "{count, plural, one {# tarefa exibida, há mais para carregar} other {# tarefas exibidas, há mais para carregar}}"
 
+#: ../../apps/web/src/shell/entry-badge.tsx
+msgid "{count, plural, one {# unread notification} other {# unread notifications}}"
+msgstr "{count, plural, one {# notificação não lida} other {# notificações não lidas}}"
+
 #: ../../apps/web/src/tasks/task-activity.tsx
 msgid "{count, plural, one {added the label {names}} other {added the labels {names}}}"
 msgstr "{count, plural, one {adicionou a etiqueta {names}} other {adicionou as etiquetas {names}}}"
@@ -973,9 +987,9 @@ msgstr "{count} tarefas foram soltas em {column}."
 #~ msgid "{count} tasks, over the limit of {0}"
 #~ msgstr "{count} tarefas, acima do limite de {0}"
 
-#: ../../apps/web/src/components/shell/mobile-tab-bar.tsx
-#~ msgid "{count} unread"
-#~ msgstr "{count} não lidas"
+#: ../../apps/web/src/shell/entry-badge.tsx
+msgid "{count} unread"
+msgstr "{count} não lidas"
 
 #: ../../apps/web/src/components/calendar/day-row.tsx
 #~ msgid "{dayName}, all day"
@@ -1086,6 +1100,14 @@ msgstr "{minutes, plural, one {Você entrou como você. O teste vale por mais # 
 #: ../../apps/web/src/board/board-page.tsx
 msgid "{name} board"
 msgstr "Quadro {name}"
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "{name} can no longer sign in through {provider}, and their sessions end."
+msgstr "{name} não poderá mais entrar com {provider}, e as sessões dele terminam."
+
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "{name} can no longer sign in with their email and password. Their password, passkeys and second factor are deleted, and their sessions end."
+msgstr "{name} não poderá mais entrar com e-mail e senha. A senha, as chaves de acesso e o segundo fator são excluídos, e as sessões terminam."
 
 #: ../../apps/web/src/components/extensions/frame.tsx
 #~ msgid "{name} could not load"
@@ -1323,6 +1345,7 @@ msgstr "Um componente roda com todo o acesso do servidor"
 #~ msgid "A document changed elsewhere, so none were moved. Try again."
 #~ msgstr "Um documento mudou em outro lugar, então nenhum foi movido. Tente novamente."
 
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/docs/comments/comments-view.tsx
 #: ../../apps/web/src/docs/history/history-view.tsx
 msgid "A former member"
@@ -1428,6 +1451,10 @@ msgstr "Sobre"
 #: ../../apps/web/src/admin/branding-page.tsx
 msgid "Accent colour"
 msgstr "Cor de destaque"
+
+#: ../../apps/web/src/admin/branding-page.tsx
+msgid "Accent colour saved"
+msgstr "Cor de destaque salva"
 
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #~ msgid "Accept"
@@ -2056,6 +2083,10 @@ msgstr "e abra o link exibido em até 15 minutos."
 #~ msgid "Any column type"
 #~ msgstr "Qualquer tipo de coluna"
 
+#: ../../apps/web/src/admin/audit-page.tsx
+msgid "Any day"
+msgstr "Qualquer dia"
+
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #~ msgid "Any label"
 #~ msgstr "Qualquer rótulo"
@@ -2076,10 +2107,13 @@ msgstr "Qualquer projeto"
 #~ msgid "Any status"
 #~ msgstr "Qualquer status"
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-#: ../../apps/web/src/routes/_app.search.tsx
-#~ msgid "Anyone"
-#~ msgstr "Qualquer pessoa"
+#: ../../apps/web/src/admin/invites-page.tsx
+msgid "Any team"
+msgstr "Qualquer equipe"
+
+#: ../../apps/web/src/admin/audit-page.tsx
+msgid "Anyone"
+msgstr "Qualquer pessoa"
 
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 msgid "Anyone in the workspace can find and join it."
@@ -2715,9 +2749,13 @@ msgstr "Negrito"
 msgid "Branding"
 msgstr "Identidade visual"
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Branding changed"
+msgstr "Marca alterada"
+
 #: ../../apps/web/src/admin/branding-page.tsx
-msgid "Branding saved"
-msgstr "Identidade visual salva"
+#~ msgid "Branding saved"
+#~ msgstr "Identidade visual salva"
 
 #: ../../apps/web/src/routes/_app.admin.index.tsx
 #~ msgid "Breached-password check"
@@ -3254,11 +3292,9 @@ msgstr "Escolha uma nova senha"
 msgid "Choose a password of at least 10 characters that is not known from leaks."
 msgstr "Escolha uma senha de pelo menos 10 caracteres que não apareça em vazamentos."
 
-#: ../../apps/web/src/components/chat/dialogs.tsx
-#: ../../apps/web/src/routes/_app.admin.access.tsx
-#: ../../apps/web/src/routes/_app.admin.teams.tsx
-#~ msgid "Choose a person"
-#~ msgstr "Escolha uma pessoa"
+#: ../../apps/web/src/admin/access-page.tsx
+msgid "Choose a person"
+msgstr "Escolha uma pessoa"
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 #~ msgid "Choose a person to see every container they can reach and why."
@@ -3268,6 +3304,7 @@ msgstr "Escolha uma senha de pelo menos 10 caracteres que não apareça em vazam
 #~ msgid "Choose a person to see what they can reach."
 #~ msgstr "Escolha uma pessoa para ver o que ela pode acessar."
 
+#: ../../apps/web/src/admin/access-page.tsx
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 msgid "Choose a project"
@@ -3756,6 +3793,10 @@ msgstr "Confirme que é você"
 #: ../../apps/web/src/components/extensions/admin/confirm-owner.tsx
 #~ msgid "Confirm with your password instead"
 #~ msgstr "Confirmar com sua senha"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Confirmation failed"
+msgstr "Confirmação falhou"
 
 #: ../../apps/web/src/shell/reauth-dialog.tsx
 msgid "Confirming did not finish"
@@ -4464,6 +4505,10 @@ msgstr "Idioma padrão"
 msgid "Default theme"
 msgstr "Tema padrão"
 
+#: ../../apps/web/src/admin/branding-page.tsx
+msgid "Default theme saved"
+msgstr "Tema padrão salvo"
+
 #: ../../apps/web/src/admin/workspace-page.tsx
 msgid "Defaults"
 msgstr "Padrões"
@@ -4850,13 +4895,18 @@ msgstr "Blocos de documento"
 msgid "Doc compaction"
 msgstr "Compactação de documentos"
 
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/chat/thread-panel.tsx
 msgid "Doc created"
 msgstr "Documento criado"
 
-#: ../web-core/src/actions/docs.ts
-#~ msgid "Doc deleted"
-#~ msgstr "Documento excluído"
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Doc deleted"
+msgstr "Documento excluído"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Doc restored"
+msgstr "Documento restaurado"
 
 #: ../../apps/web/src/inbox/kind.ts
 #: ../../apps/web/src/settings/notifications-page.tsx
@@ -5242,6 +5292,10 @@ msgstr "E-mail"
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "Email (optional)"
 #~ msgstr "E-mail (opcional)"
+
+#: ../../apps/web/src/settings/sign-in-name.ts
+msgid "Email and password"
+msgstr "E-mail e senha"
 
 #: ../web-core/src/actions/members.ts
 msgid "Email copied"
@@ -6218,6 +6272,10 @@ msgstr "Ir para projetos"
 #~ msgid "Go to the next doc whose name starts so"
 #~ msgstr "Ir para o próximo documento cujo nome começa assim"
 
+#: ../../apps/web/src/shell/shortcuts-help.tsx
+msgid "Go to the notifications (Undo)"
+msgstr "Ir para as notificações (Desfazer)"
+
 #: ../../apps/web/src/components/shortcuts-help.tsx
 #~ msgid "Go to today"
 #~ msgstr "Ir para hoje"
@@ -6847,9 +6905,14 @@ msgstr "Integridade"
 msgid "Invite"
 msgstr "Convite"
 
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/inbox/kind.ts
 msgid "Invite accepted"
 msgstr "Convite aceito"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Invite created"
+msgstr "Convite criado"
 
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "Invite filters"
@@ -6880,6 +6943,7 @@ msgstr "Convidar pessoas"
 #~ msgstr "Convide pessoas com um link de uso único."
 
 #: ../../apps/web/src/admin/invites-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 msgid "Invite revoked"
 msgstr "Convite revogado"
 
@@ -7233,8 +7297,8 @@ msgstr "Ir para as mais recentes"
 
 #. placeholder {0}: zoneName(props.zone)
 #: ../../apps/web/src/shell/zone-line.tsx
-msgid "Keep {0}"
-msgstr "Manter {0}"
+#~ msgid "Keep {0}"
+#~ msgstr "Manter {0}"
 
 #: ../../apps/web/src/docs/daily-notes-setting.tsx
 msgid "Keep a shared project daily note"
@@ -7828,6 +7892,10 @@ msgstr "Carregando…"
 msgid "Logo"
 msgstr "Logo"
 
+#: ../../apps/web/src/admin/branding-page.tsx
+msgid "Logo saved"
+msgstr "Logotipo salvo"
+
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "Logo updated"
 #~ msgstr "Logo atualizado"
@@ -7837,8 +7905,8 @@ msgstr "Logo"
 #~ msgstr "Logo atualizado."
 
 #: ../../apps/web/src/admin/branding-page.tsx
-msgid "Logo uploaded. Save to use it."
-msgstr "Logo enviado. Salve para usá-lo."
+#~ msgid "Logo uploaded. Save to use it."
+#~ msgstr "Logo enviado. Salve para usá-lo."
 
 #: ../../apps/web/src/routes/_app.admin.access.tsx
 #~ msgid "Look up"
@@ -8074,9 +8142,17 @@ msgstr "Membro"
 msgid "role.member.name"
 msgstr "Membro"
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Member deactivated"
+msgstr "Membro desativado"
+
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #~ msgid "Member filters"
 #~ msgstr "Filtros de membros"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Member reactivated"
+msgstr "Membro reativado"
 
 #: ../web-core/src/actions/members.ts
 msgid "Member removed"
@@ -8150,6 +8226,10 @@ msgstr "Menções"
 #: ../../apps/web/src/components/docs/links-pane.tsx
 #~ msgid "Mentions and [[links]] in this doc appear here."
 #~ msgstr "Menções e [[links]] deste documento aparecem aqui."
+
+#: ../../apps/web/src/home/home-page.tsx
+msgid "Mentions and replies"
+msgstr "Menções e respostas"
 
 #: ../../apps/web/src/search/search-filters.tsx
 msgid "Mentions me"
@@ -8269,6 +8349,11 @@ msgstr "Data de modificação (mais antiga primeiro)"
 #: ../../apps/web/src/shell/phone-bar.tsx
 msgid "More"
 msgstr "Mais"
+
+#. placeholder {0}: typeLabel(kind as EntityType).toLocaleLowerCase()
+#: ../../apps/web/src/shell/palette.tsx
+msgid "More {0}"
+msgstr "Mais {0}"
 
 #: ../../apps/web/src/chat/message-row.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
@@ -8593,6 +8678,10 @@ msgstr "Nome da coluna {0} ({1})"
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Name of the label {0}"
 msgstr "Nome da etiqueta {0}"
+
+#: ../../apps/web/src/admin/branding-page.tsx
+msgid "Name saved"
+msgstr "Nome salvo"
 
 #: ../../apps/web/src/docs/history/history-view.tsx
 msgid "Name this version"
@@ -8933,6 +9022,10 @@ msgstr "Próxima página"
 #: ../../apps/web/src/components/ai/generated/block.tsx
 #~ msgid "no"
 #~ msgstr "não"
+
+#: ../../apps/web/src/shell/zone-line.tsx
+msgid "No"
+msgstr "Não"
 
 #: ../../apps/web/src/components/feedback.tsx
 #~ msgid "No access"
@@ -9563,6 +9656,11 @@ msgstr "Ainda não há menções sem vínculo."
 #: ../../apps/web/src/docs/history/history-view.tsx
 msgid "No versions yet. While the doc changes, one version a day is kept, one before each edit by the assistant, and those you save here."
 msgstr "Ainda não há versões. Enquanto o doc muda, é guardada uma versão por dia, uma antes de cada edição do assistente e as que você salvar aqui."
+
+#. placeholder {0}: zoneName(props.zone)
+#: ../../apps/web/src/shell/zone-line.tsx
+msgid "No, keep {0}"
+msgstr "Não, manter {0}"
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
@@ -10640,6 +10738,10 @@ msgstr "Senha alterada"
 msgid "Password changed. Your other sessions were signed out."
 msgstr "Senha alterada. Suas outras sessões foram encerradas."
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Password reset"
+msgstr "Senha redefinida"
+
 #: ../../apps/web/src/sign-in.tsx
 msgid "Password reset by email is off"
 msgstr "A redefinição de senha por e-mail está desativada"
@@ -10651,6 +10753,10 @@ msgstr "A redefinição de senha por e-mail está desativada"
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #~ msgid "Password reset link (share it privately)"
 #~ msgstr "Link de redefinição de senha (compartilhe em privado)"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Password reset link created"
+msgstr "Link de redefinição de senha criado"
 
 #. placeholder {0}: member.displayName
 #: ../web-core/src/actions/members.ts
@@ -11001,6 +11107,10 @@ msgstr "Projeto privado"
 msgid "Profile"
 msgstr "Perfil"
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Profile changed"
+msgstr "Perfil alterado"
+
 #: ../../apps/web/src/settings/profile-page.tsx
 msgid "Profile saved"
 msgstr "Perfil salvo"
@@ -11023,6 +11133,7 @@ msgstr "Projeto"
 #~ msgid "Project actions"
 #~ msgstr "Ações do projeto"
 
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../web-core/src/actions/projects.ts
 msgid "Project archived"
@@ -11032,6 +11143,15 @@ msgstr "Projeto arquivado"
 msgid "Project brief"
 msgstr "Resumo do projeto"
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Project changed"
+msgstr "Projeto alterado"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Project created"
+msgstr "Projeto criado"
+
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/settings/project-settings-page.tsx
 #: ../web-core/src/actions/projects.ts
 msgid "Project deleted"
@@ -11494,6 +11614,14 @@ msgstr "Destinatário"
 #~ msgid "Recorded changes"
 #~ msgstr "Alterações registradas"
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Recovery link created"
+msgstr "Link de recuperação criado"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Recovery link used"
+msgstr "Link de recuperação usado"
+
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Recovery mode"
 msgstr "Modo de recuperação"
@@ -11593,6 +11721,8 @@ msgid "Remove"
 msgstr "Remover"
 
 #. placeholder {0}: member.name
+#. placeholder {0}: signInName(entry.provider)
+#: ../../apps/web/src/admin/member-access.tsx
 #: ../../apps/web/src/chat/details-pane.tsx
 msgid "Remove {0}"
 msgstr "Remover {0}"
@@ -11688,6 +11818,10 @@ msgstr "Remover a propriedade {name}"
 #~ msgid "Remove relation"
 #~ msgstr "Remover relação"
 
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Remove sign-in"
+msgstr "Remover login"
+
 #: ../../apps/web/src/components/tags/tag-field.tsx
 #~ msgid "Remove tag {tag}"
 #~ msgstr "Remover a etiqueta {tag}"
@@ -11706,6 +11840,10 @@ msgstr "Remover o vínculo com {0}"
 msgid "Remove this passkey?"
 msgstr "Remover esta chave de acesso?"
 
+#: ../../apps/web/src/admin/member-access.tsx
+msgid "Remove this sign-in?"
+msgstr "Remover este login?"
+
 #: ../../apps/web/src/docs/history/history-view.tsx
 msgid "removed"
 msgstr "removido"
@@ -11717,6 +11855,10 @@ msgstr "Removido"
 #: ../../apps/web/src/tasks/task-activity.tsx
 msgid "removed {names}"
 msgstr "removeu {names}"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Removed from a team"
+msgstr "Removido de uma equipe"
 
 #: ../web-core/src/actions/chat.ts
 msgid "Removed from saved"
@@ -12086,7 +12228,6 @@ msgstr "Projeto restrito"
 
 #: ../../apps/web/src/components/pick-item.tsx
 #: ../../apps/web/src/search/search-results.tsx
-#: ../../apps/web/src/shell/palette.tsx
 msgid "Results"
 msgstr "Resultados"
 
@@ -12231,15 +12372,18 @@ msgstr "Função atribuída"
 msgid "Role assignments"
 msgstr "Atribuições de funções"
 
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Role changed"
 msgstr "Função alterada"
 
 #: ../../apps/web/src/admin/roles-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 msgid "Role created"
 msgstr "Função criada"
 
 #: ../../apps/web/src/admin/roles-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 msgid "Role deleted"
 msgstr "Função excluída"
 
@@ -12247,6 +12391,10 @@ msgstr "Função excluída"
 #: ../../apps/web/src/routes/_app.admin.members.tsx
 #~ msgid "Role for {0}"
 #~ msgstr "Papel de {0}"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Role given"
+msgstr "Função atribuída"
 
 #: ../../apps/web/src/admin/teams-page.tsx
 msgid "Role in the team"
@@ -12274,6 +12422,10 @@ msgstr "Papel dos demais no espaço de trabalho"
 #: ../../apps/web/src/admin/roles-page.tsx
 msgid "Role saved"
 msgstr "Função salva"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Role taken away"
+msgstr "Função retirada"
 
 #: ../../apps/web/src/admin/roles-page.tsx
 #: ../web-core/src/navigation.ts
@@ -13299,9 +13451,14 @@ msgstr "Login"
 #~ msgstr "Login e sessões"
 
 #: ../../apps/web/src/admin/member-access.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Sign-in confirmed"
 msgstr "Login confirmado"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Sign-in failed"
+msgstr "Falha no login"
 
 #: ../../apps/web/src/routes/login.tsx
 #~ msgid "Sign-in failed. Check your details and try again."
@@ -13315,6 +13472,7 @@ msgstr "Login confirmado"
 msgid "Sign-in is unavailable"
 msgstr "A entrada não está disponível"
 
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/inbox/kind.ts
 msgid "Sign-in linked"
 msgstr "Login vinculado"
@@ -13328,11 +13486,16 @@ msgstr "Login vinculado. Ele funciona quando {0} ou o proprietário confirmar."
 msgid "Sign-in provider"
 msgstr "Provedor de login"
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Sign-in provider changed"
+msgstr "Provedor de login alterado"
+
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "Sign-in provider switched"
 msgstr "Provedor de login trocado"
 
 #: ../../apps/web/src/admin/member-access.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Sign-in removed"
 msgstr "Login removido"
@@ -13351,6 +13514,7 @@ msgid "Sign-up"
 msgstr "Cadastro"
 
 #: ../../apps/web/src/admin/members-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 msgid "Sign-up approved"
 msgstr "Cadastro aprovado"
 
@@ -13363,6 +13527,7 @@ msgid "Sign-up policy"
 msgstr "Política de cadastro"
 
 #: ../../apps/web/src/admin/members-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 msgid "Sign-up rejected"
 msgstr "Cadastro recusado"
 
@@ -13370,15 +13535,31 @@ msgstr "Cadastro recusado"
 #~ msgid "Sign-up rules and password checks for the whole workspace."
 #~ msgstr "Regras de cadastro e verificações de senha para todo o espaço de trabalho."
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Signed in"
+msgstr "Entrou"
+
 #. placeholder {0}: me.email
 #: ../../apps/web/src/routes/_app.settings.profile.tsx
 #~ msgid "Signed in as <0>{0}</0>. Your name and title show next to your work and in mentions."
 #~ msgstr "Conectado como <0>{0}</0>. Seu nome e cargo aparecem junto ao seu trabalho e nas menções."
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Signed out"
+msgstr "Saiu"
+
 #. placeholder {0}: describeDevice(entry)
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Signed out {0}"
 msgstr "{0} desconectado"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Signed out by an admin"
+msgstr "Desconectado por um administrador"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Signed out everywhere"
+msgstr "Desconectado de todos os lugares"
 
 #: ../../apps/web/src/routes/_app.settings.security.tsx
 #~ msgid "Signed out that device"
@@ -13906,13 +14087,19 @@ msgstr "Tarefa · {0}"
 msgid "Task assigned"
 msgstr "Tarefa atribuída"
 
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/inbox/kind.ts
 msgid "Task changed"
 msgstr "Tarefa alterada"
 
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 msgid "Task created"
 msgstr "Tarefa criada"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Task deleted"
+msgstr "Tarefa excluída"
 
 #: ../../apps/web/src/inbox/kind.ts
 #: ../../apps/web/src/settings/notifications-page.tsx
@@ -13922,6 +14109,10 @@ msgstr "Tarefa com prazo próximo"
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 #~ msgid "Task key"
 #~ msgstr "Chave da tarefa"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Task moved"
+msgstr "Tarefa movida"
 
 #: ../../apps/web/src/tasks/task-by-id-page.tsx
 #: ../../apps/web/src/tasks/task-loader.tsx
@@ -14013,7 +14204,12 @@ msgstr "Equipe"
 #~ msgid "Team {0}"
 #~ msgstr "Equipe {0}"
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Team changed"
+msgstr "Equipe alterada"
+
 #: ../../apps/web/src/admin/teams-page.tsx
+#: ../../apps/web/src/admin/trail-words.ts
 msgid "Team created"
 msgstr "Equipe criada"
 
@@ -14764,6 +14960,10 @@ msgid "Their account and access are removed."
 msgstr "A conta e o acesso da pessoa são removidos."
 
 #: ../../apps/web/src/admin/member-access.tsx
+msgid "Their only sign-in. To shut them out, deactivate them."
+msgstr "O único login da pessoa. Para bloquear o acesso, desative-a."
+
+#: ../../apps/web/src/admin/member-access.tsx
 msgid "Their role's defaults and every role given to them or their teams."
 msgstr "O padrão do papel e cada papel dado à pessoa ou às suas equipes."
 
@@ -15201,6 +15401,12 @@ msgstr "Os horários agora aparecem em {0}."
 msgid "Times are shown in {0} ({1}), your profile's time zone. This device is in {2} ({3})."
 msgstr "Os horários aparecem em {0} ({1}), o fuso do seu perfil. Este dispositivo está em {2} ({3})."
 
+#. placeholder {0}: zoneName(props.zone)
+#. placeholder {1}: zoneName(device)
+#: ../../apps/web/src/shell/zone-line.tsx
+msgid "Times in {0}. Use {1}?"
+msgstr "Horários em {0}. Usar {1}?"
+
 #: ../../apps/web/src/components/calendar/event-details.tsx
 #~ msgid "Times in {timezone}"
 #~ msgstr "Horários em {timezone}"
@@ -15498,6 +15704,7 @@ msgstr "A autenticação em dois fatores não está ativada"
 msgid "Two-factor policy"
 msgstr "Política de dois fatores"
 
+#: ../../apps/web/src/admin/trail-words.ts
 #: ../web-core/src/actions/members.ts
 msgid "Two-factor reset"
 msgstr "Autenticação em dois fatores redefinida"
@@ -15869,8 +16076,8 @@ msgstr "Urgente"
 
 #. placeholder {0}: zoneName(device)
 #: ../../apps/web/src/shell/zone-line.tsx
-msgid "Use {0}"
-msgstr "Usar {0}"
+#~ msgid "Use {0}"
+#~ msgstr "Usar {0}"
 
 #: ../../apps/web/src/projects/new-project-dialog.tsx
 #~ msgid "Use 2 to 6 capital letters, like ENG."
@@ -16108,8 +16315,8 @@ msgid "Waiting for the connection; it sends by itself."
 msgstr "Aguardando a conexão; será enviada sozinha."
 
 #: ../../apps/web/src/home/home-page.tsx
-msgid "Waiting for you"
-msgstr "Aguardando você"
+#~ msgid "Waiting for you"
+#~ msgstr "Aguardando você"
 
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
 msgid "Waiting to start"
@@ -16317,6 +16524,11 @@ msgstr "Espaço de trabalho inteiro"
 #~ msgid "WIP limit"
 #~ msgstr "Limite de WIP"
 
+#: ../../apps/web/src/admin/member-access.tsx
+#: ../../apps/web/src/settings/security-page.tsx
+msgid "With a password reset"
+msgstr "Com uma redefinição de senha"
+
 #: ../../apps/web/src/chat/message-row.tsx
 #: ../../apps/web/src/docs/comments/comments-view.tsx
 #: ../../apps/web/src/tasks/task-text.tsx
@@ -16407,6 +16619,10 @@ msgstr "Papel no espaço de trabalho"
 #~ msgid "Workspace role:"
 #~ msgstr "Papel no espaço de trabalho:"
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Workspace set up"
+msgstr "Espaço de trabalho configurado"
+
 #. js-lingui-explicit-id
 #: ../../apps/server/src/permission-messages.ts
 msgid "permission.workspace.settings.title"
@@ -16415,6 +16631,10 @@ msgstr "Configurações do espaço de trabalho"
 #: ../../apps/web/src/shell/app-shell.tsx
 msgid "Workspace settings"
 msgstr "Configurações do espaço de trabalho"
+
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Workspace settings changed"
+msgstr "Configurações do espaço de trabalho alteradas"
 
 #: ../../apps/web/src/routes/_app.admin.workspace.tsx
 #~ msgid "Workspace settings saved"
@@ -16484,9 +16704,14 @@ msgstr "X adiciona uma linha, Shift+clique um intervalo"
 #~ msgid "yes"
 #~ msgstr "sim"
 
-#: ../../apps/web/src/components/list/task-filter-bar.tsx
-#~ msgid "Yes"
-#~ msgstr "Sim"
+#: ../../apps/web/src/shell/zone-line.tsx
+msgid "Yes"
+msgstr "Sim"
+
+#. placeholder {0}: zoneName(device)
+#: ../../apps/web/src/shell/zone-line.tsx
+msgid "Yes, use {0}"
+msgstr "Sim, usar {0}"
 
 #: ../../apps/web/src/chat/thread-panel.tsx
 #: ../../apps/web/src/chat/timeline.tsx
