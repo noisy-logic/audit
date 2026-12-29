@@ -76,8 +76,11 @@ test("a device in Bahia shows the Tokyo profile's day and times, and says so onc
     await expect(row).toContainText(clock(new Date(message.createdAt), "Asia/Tokyo"))
 
     // Kept once, not asked again on this device.
-    await notice.getByRole("button", { name: "No, keep Tokyo" }).click()
+    // From the keyboard: the line goes and the focus moves to the page's content, not the page.
+    await notice.getByRole("button", { name: "No, keep Tokyo" }).focus()
+    await bahia.page.keyboard.press("Enter")
     await expect(notice).toHaveCount(0)
+    await expect(bahia.page.locator("#main")).toBeFocused()
     await bahia.page.reload()
     await expect(bahia.page.getByRole("region", { name: /^Messages in / })).toBeVisible()
     await expect(bahia.page.getByRole("region", { name: "Time zone" })).toHaveCount(0)
