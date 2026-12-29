@@ -18,6 +18,8 @@ import { whenText } from "./cards.tsx"
 import { allDayDate, parseRecurrence } from "./dates.ts"
 import { answerKey, ScopeDialog } from "./event-form.tsx"
 import { formatLead } from "./format.ts"
+import { ItemActions } from "./item-actions.tsx"
+import { fetchRange } from "./model.ts"
 
 const Row = (props: { readonly label: string; readonly children: JSX.Element }) => (
   <div class="cal-detail-row">
@@ -156,11 +158,16 @@ export const EventFacts = (props: { readonly event: EventOccurrence }) => {
   )
 }
 
-/** Edit, delete and copy a link, as far as the person may. */
+/**
+ * Edit, delete and copy a link, as far as the person may, and the actions other components have
+ * for an event.
+ */
 export const EventActions = (props: {
   readonly event: EventOccurrence
   readonly onEdit: () => void
   readonly onDeleted?: () => void
+  /** Before another component's action runs: the dialog it was picked in closes. */
+  readonly onLeave?: () => void
 }) => {
   const app = useCalendar()
   const { context, host, t } = app
@@ -195,6 +202,28 @@ export const EventActions = (props: {
       >
         {t("copyLink")}
       </Button>
+      <ItemActions
+        place="event"
+        on={{
+          item: { kind: "calendar:event", id: props.event.eventId, title: props.event.title },
+          // An all-day event's days are the reader's own, as the calendar shows them.
+          period: props.event.allDay
+            ? fetchRange(
+                allDayDate(props.event.startsAt),
+                Math.max(
+                  1,
+                  Math.round(
+                    (props.event.endsAt.getTime() - props.event.startsAt.getTime()) / 86_400_000,
+                  ),
+                ),
+                context.timeZone,
+              )
+            : { from: props.event.startsAt.toISOString(), to: props.event.endsAt.toISOString() },
+        }}
+        label={t("moreForEvent", { title: props.event.title })}
+        text={t("more")}
+        {...(props.onLeave === undefined ? {} : { onRun: props.onLeave })}
+      />
       <Show when={app.canDelete(props.event)}>
         <Button icon={Trash2} variant="secondary-destructive" onClick={() => void remove()}>
           {t("delete")}
@@ -238,6 +267,7 @@ export const EventSheet = (props: {
               event={event()}
               onEdit={() => props.onEdit(event())}
               onDeleted={() => (props.onDeleted ?? props.onClose)()}
+              onLeave={() => props.onClose()}
             />
             <span class="cal-sr">{t("event")}</span>
           </Scoped>

@@ -51,7 +51,7 @@
     "panels": [{ "id": "side", "title": "Probe panel", "icon": "flask-conical" }],
     "actions": [
       { "id": "shout", "title": "Probe shout", "on": ["selection", "text", "composer"] },
-      { "id": "look", "title": "Probe look", "on": ["task", "doc", "channel", "column"] }
+      { "id": "look", "title": "Probe look", "on": ["task", "doc", "channel", "column", "event"] }
     ],
     "commands": [{ "id": "panel", "title": "Toggle the side panel" }],
     "shortcuts": [{ "command": "panel", "keys": "Mod+Shift+Y" }],

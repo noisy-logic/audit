@@ -766,8 +766,12 @@ export const buildHost = (context: HostContext, entry: HostEntry): ServerHost =>
     ) => exec(as(acting, postMessageFor(channelId, markdown, options?.threadRootId))),
     edit: (acting: Acting, messageId: string, markdown: string) =>
       exec(as(acting, editMessageFor(messageId, markdown))),
-    recent: (userId: string, channelId: string, limit: number) =>
-      exec(viewing(userId, recentMessagesFor(userId, channelId, limit))),
+    recent: (
+      userId: string,
+      channelId: string,
+      limit: number,
+      options?: { readonly threadRootId?: string },
+    ) => exec(viewing(userId, recentMessagesFor(userId, channelId, limit, options?.threadRootId))),
   })
 
   /** Outside a component transaction: each call is its own command. */

@@ -328,14 +328,84 @@ export const canRetry = (index: number): boolean => {
   return index === state.turns.length - 1 && (status === "stopped" || status === "failed")
 }
 
+/** What a one-shot action answered: its text and the proposals it stored. */
+export interface ActionAnswer {
+  readonly text: string | null
+  readonly proposals: ReadonlyArray<string>
+}
+
+export interface ActionRun {
+  readonly context: WebContext
+  /** What was asked, shown as the person's question. */
+  readonly question: string
+  readonly request: (signal: AbortSignal) => Promise<ActionAnswer>
+  /** The answer when the action had nothing to say. */
+  readonly empty: string
+  /** Said to screen readers once the answer is there. */
+  readonly replied: string
+}
+
+/** One-shot actions shown as turns, by turn id: Retry runs the action again. */
+const actionRuns = new Map<string, ActionRun>()
+
+const answerAction = async (run: ActionRun, index: number) => {
+  controller?.abort()
+  controller = new AbortController()
+  const signal = controller.signal
+  try {
+    const answer = await run.request(signal)
+    if (answer.proposals.length > 0)
+      void run.context.queryClient.invalidateQueries({ queryKey: keys.proposals })
+    announce(run.replied)
+    setAnswer(index, (previous) => ({
+      ...previous,
+      text: answer.text?.trim() || (answer.proposals.length > 0 ? "" : run.empty),
+      proposals: answer.proposals,
+      status: "done",
+    }))
+  } catch (error) {
+    setAnswer(index, (previous) =>
+      signal.aborted
+        ? { ...previous, status: "stopped" }
+        : { ...previous, status: "failed", failure: failureOf(error) },
+    )
+  } finally {
+    if (controller?.signal === signal) controller = null
+  }
+}
+
 /**
- * Asks the question of the last turn again, in place of its stopped or failed answer. A question
- * the server never stored is simply sent again.
+ * Shows a one-shot action as the first turn of a new conversation: what was asked, then its
+ * answer and the proposals it stored once it comes. Nothing is asked of a provider but `request`.
+ */
+export const runAction = async (run: ActionRun): Promise<void> => {
+  local += 1
+  const id = `action-${local}`
+  actionRuns.set(id, run)
+  controller?.abort()
+  remember(null)
+  setState({
+    conversationId: null,
+    turns: [{ id, question: run.question, answer: freshAnswer() }],
+    loading: false,
+    failed: false,
+  })
+  await answerAction(run, 0)
+}
+
+/**
+ * Asks the question of the last turn again, in place of its stopped or failed answer: a one-shot
+ * action runs again, a question the server never stored is simply sent again.
  */
 export const retry = async (options: Omit<SendOptions, "text">) => {
   const index = state.turns.length - 1
   const turn = state.turns[index]
   if (turn === undefined || !canRetry(index) || streaming()) return
+  const action = actionRuns.get(turn.id)
+  if (action !== undefined) {
+    setAnswer(index, freshAnswer)
+    return answerAction(action, index)
+  }
   const conversationId = state.conversationId
   if (conversationId === null || turn.id.startsWith(LOCAL)) {
     setState(produce((draft) => void draft.turns.splice(index, 1)))

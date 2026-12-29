@@ -1,6 +1,6 @@
 /**
  * What an assistant may do with the calendar, as plain functions on the calendar's service: list
- * a person's events, and propose an event that the person accepts before it is made. They hold
+ * a person's events, read one, and propose an event that the person accepts before it is made. They hold
  * the rules the built-in assistant's `list_events` and `create_event` tools had;
  * `calendarAssistantTools` offers them to the assistant component through `assistant.tools`.
  */
@@ -8,6 +8,7 @@ import type { AssistantToolInfo, AssistantToolProvider } from "@audit/component-
 import type { Person } from "@audit/component-sdk/server"
 import { type CalendarService, MAX_WINDOW_MS } from "./calendar.ts"
 import { notFound } from "./http/respond.ts"
+import { descriptionText } from "./text.ts"
 import { Invalid } from "./http/validate.ts"
 import type { EventOccurrence } from "./types.ts"
 
@@ -127,6 +128,17 @@ const TOOLS: ReadonlyArray<AssistantToolInfo> = [
     mode: "read",
   },
   {
+    name: "get_event",
+    description:
+      "Get one calendar event by its id: when and where it is, who is invited, what it is scheduled for and its description. Use it to prepare a meeting or suggest an agenda.",
+    input: {
+      type: "object",
+      properties: { eventId: { type: "string" } },
+      required: ["eventId"],
+    },
+    mode: "read",
+  },
+  {
     name: "create_event",
     description:
       "Propose creating a calendar event in one of the user's calendars. Times are ISO 8601.",
@@ -167,10 +179,45 @@ const eventRequest = (input: unknown): EventRequest => {
  * What the calendar implements of `assistant.tools`: its calendars and events as the person sees
  * them, and events proposed in their calendars, made as the assistant once they accept.
  */
-export const calendarAssistantTools = (calendar: CalendarService): AssistantToolProvider => ({
+export const calendarAssistantTools = (
+  calendar: CalendarService,
+  /** A member's name, `null` for someone the person may not see. */
+  nameOf: (userId: string) => Promise<string | null>,
+): AssistantToolProvider => ({
   tools: async () => TOOLS,
   run: async (name, person, input) => {
     switch (name) {
+      case "get_event": {
+        const event = await calendar.eventOccurrence(
+          person.userId,
+          text(objectOf(input), "eventId"),
+        )
+        const invited = await Promise.all(
+          event.attendees.map(async (attendee) => ({
+            name:
+              attendee.principalType === "user"
+                ? ((await nameOf(attendee.principalId)) ?? "Someone")
+                : "A team",
+            response: attendee.response,
+          })),
+        )
+        return {
+          kind: "result",
+          output: {
+            eventId: event.eventId,
+            calendarId: event.calendarId,
+            title: event.title,
+            startsAt: event.startsAt.toISOString(),
+            endsAt: event.endsAt.toISOString(),
+            allDay: event.allDay,
+            location: event.location,
+            attendees: invited,
+            scheduledFor: event.links.map((link) => ({ kind: link.kind, title: link.title })),
+            description: descriptionText(event.description),
+          },
+          itemIds: [event.eventId, ...event.links.map((link) => link.id)],
+        }
+      }
       case "list_calendars": {
         const calendars = await calendar.listCalendars(person.userId)
         return {

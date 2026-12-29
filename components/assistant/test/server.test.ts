@@ -710,6 +710,36 @@ describe("editor, chat and board actions", () => {
     expect(made).toMatchObject({ title: "Draft notes", columnId: parent.columnId })
   })
 
+  test("a column's summary reads that column alone; a column not on the board is refused", async () => {
+    const other = columnIds.find((id) => id !== parent.columnId)!
+    model.script.push({ text: "One task waits." })
+    const sent = model.prompts.length
+    expect(
+      await json(
+        await action({
+          surface: "board",
+          action: "summarize_column",
+          boardId,
+          columnId: parent.columnId,
+        }),
+      ),
+    ).toEqual({ text: "One task waits.", proposals: [] })
+    const read = model.prompts.slice(sent).join()
+    expect(read).toContain(`[column id ${parent.columnId}]`)
+    expect(read).not.toContain(`[column id ${other}]`)
+    expect(
+      (
+        await action({
+          surface: "board",
+          action: "summarize_column",
+          boardId,
+          columnId: crypto.randomUUID(),
+        })
+      ).status,
+    ).toBe(404)
+    expect(model.prompts.length).toBe(sent + 1)
+  })
+
   test("unparseable output keeps its text; a task not on the board is refused", async () => {
     model.script.push({ text: "Sorry, no JSON here." })
     expect(await json(await action({ surface: "board", action: "triage", boardId }))).toEqual({

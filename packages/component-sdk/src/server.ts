@@ -1422,12 +1422,14 @@ export interface ChatService {
   readonly edit: (as: Acting, messageId: string, markdown: string) => Promise<void>
   /**
    * The latest `limit` (1 to 100) messages with text of a channel the person may read, as the
-   * channel shows them; `null` when they may not read it.
+   * channel shows them; with `threadRootId`, the thread's root and its latest replies instead.
+   * `null` when they may not read it, or the thread is not in that channel.
    */
   readonly recent: (
     userId: string,
     channelId: string,
     limit: number,
+    options?: { readonly threadRootId?: string },
   ) => Promise<ReadonlyArray<RecentMessage> | null>
 }
 

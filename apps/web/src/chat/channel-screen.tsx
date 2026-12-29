@@ -484,6 +484,7 @@ const Conversation = (
                   label={t`Message ${title()}`}
                   placeholder={t`Message ${title()}`}
                   draftKey={`channel:${props.channelId}`}
+                  item={{ kind: "channel", id: props.channelId, title: title() }}
                   upload={uploadTo(props.channelId)}
                   onSend={(body) => sendMessage(props.channelId, body)}
                   onTyping={() => sendTyping(scope, true)}

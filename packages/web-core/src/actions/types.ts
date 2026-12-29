@@ -64,6 +64,8 @@ export interface EntityAction {
   readonly id: string
   readonly label: string
   readonly icon?: ActionIcon | undefined
+  /** A component's action: the Lucide icon its manifest names, drawn as navigation draws one. */
+  readonly componentIcon?: string | undefined
   readonly shortcut?: string | undefined
   readonly variant?: "default" | "destructive" | undefined
   readonly disabled?: boolean | undefined

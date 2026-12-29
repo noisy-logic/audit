@@ -7,16 +7,20 @@
 import { QueryClient } from "@tanstack/query-core"
 import {
   resolveSlot,
+  type ActionOn,
+  type ActionPlace,
   type ActionTarget,
   type ComponentWeb,
   type ItemReference,
   type LinkCardData,
   type LinkView,
   type Mounted,
+  type OfferedAction,
   type OpenContext,
   type OpenItem,
   type SlotSource,
   type TextField,
+  type TextOffer,
   type ToastOptions,
   type WebContext,
   type WebUser,
@@ -68,6 +72,10 @@ export interface TestContext {
   /** Its panel open now, by its own id. */
   readonly openPanel: () => string | null
   readonly setOpenContext: (open: Partial<OpenContext>) => void
+  /** Sets what `actionsFor(place)` lists: the actions the app has there, every component's. */
+  readonly setOffered: (place: ActionPlace, actions: ReadonlyArray<OfferedAction>) => void
+  /** Every `actionsFor` call, in order: where the component drew actions, and on what. */
+  readonly actionsAsked: Array<{ readonly place: ActionPlace; readonly on: ActionOn }>
 }
 
 /** A text field held in memory, for an action's target: what it was given is in `text`. */
@@ -76,6 +84,8 @@ export interface TestTextField extends TextField {
   readonly current: () => string
   /** Every change, in order, to check what an action gave back. */
   readonly changes: Array<{ readonly kind: "insert" | "replace"; readonly markdown: string }>
+  /** Every `offer`, in order: call its `result` to see the text it makes. */
+  readonly offers: Array<TextOffer>
 }
 
 /** A field with `text`, `selected` its selected part (all of it when left out). */
@@ -90,6 +100,7 @@ export const testTextField = (
   let current = text
   let selected = options.selected ?? ""
   const changes: Array<{ readonly kind: "insert" | "replace"; readonly markdown: string }> = []
+  const offers: Array<TextOffer> = []
   return {
     in: options.in ?? "doc",
     item: options.item ?? null,
@@ -97,6 +108,11 @@ export const testTextField = (
     text: () => current,
     current: () => current,
     changes,
+    offers,
+    offer: (offer) => {
+      offers.push(offer)
+      return true
+    },
     insert: (markdown) => {
       changes.push({ kind: "insert", markdown })
       const at = selected === "" ? current.length : current.indexOf(selected) + selected.length
@@ -166,6 +182,8 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
     selection: [],
     field: null,
   })
+  const offered = writable<Partial<Record<ActionPlace, ReadonlyArray<OfferedAction>>>>({})
+  const actionsAsked: Array<{ readonly place: ActionPlace; readonly on: ActionOn }> = []
   const showPanel = (id: string, data?: unknown) => {
     panelsOpened.push({ id, data })
     openPanel.set(id)
@@ -259,6 +277,10 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
       }),
     },
     openContext,
+    actionsFor: (place, on) => {
+      actionsAsked.push({ place, on })
+      return { get: () => offered.get()[place] ?? [], subscribe: offered.subscribe }
+    },
     links: {
       preview: async (addresses) =>
         addresses.flatMap((url) => {
@@ -314,6 +336,8 @@ export const createTestContext = (options: TestContextOptions = {}): TestContext
     panelsOpened,
     openPanel: openPanel.get,
     setOpenContext: (open) => openContext.set({ ...openContext.get(), ...open }),
+    setOffered: (place, actions) => offered.set({ ...offered.get(), [place]: actions }),
+    actionsAsked,
   }
 }
 

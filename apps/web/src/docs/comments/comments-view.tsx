@@ -214,7 +214,8 @@ export const CommentsView = (props: CommentsViewProps) => {
           <RichTextView doc={comment().body} variant="compact" />
         </div>
         <p class="text-xs text-fg-subtle">
-          {nameOf(comment().authorId)} ·{" "}
+          {nameOf(comment().authorId)}
+          {comment().assistedBy === null ? "" : ` ${t`with the assistant`}`} ·{" "}
           <time dateTime={comment().createdAt.toISOString()}>
             {formatDateTime(comment().createdAt)}
           </time>

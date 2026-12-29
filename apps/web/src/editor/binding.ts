@@ -5,7 +5,13 @@
  * so components drawn around the editor (toolbars, menus) do not re-run on every keystroke.
  */
 import { Editor, type EditorOptions } from "@tiptap/core"
-import { createSignal, onCleanup, type Accessor } from "solid-js"
+import { createSignal, onCleanup, type Accessor, type Owner } from "solid-js"
+
+/**
+ * The owner each editor's surface draws under, so what is drawn into the text later (a component's
+ * offered text) reads the app's contexts as the surface does.
+ */
+export const editorOwners = new WeakMap<Editor, Owner>()
 
 /** Creates the editor now and destroys it with the current owner. */
 export const createEditor = (options: Partial<EditorOptions>): Editor => {

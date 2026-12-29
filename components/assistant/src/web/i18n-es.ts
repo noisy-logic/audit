@@ -27,6 +27,8 @@ export const es: Readonly<Record<Word, string>> = {
   kind_doc: "Documento",
   kind_channel: "Canal",
   kind_column: "Columna",
+  kind_event: "Evento",
+  kind_period: "Cuándo",
   kind_item: "Elemento",
   messageAssistant: "Escribe al asistente",
   askPlaceholder: "Haz una pregunta…",

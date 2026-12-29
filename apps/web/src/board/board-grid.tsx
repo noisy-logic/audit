@@ -3,7 +3,7 @@ import type { TaskCard } from "@audit/domain/tasks/schema"
 import { Board } from "@audit/kit/board"
 import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import { cx } from "@audit/kit/recipes.ts"
-import { entityActions } from "@audit/web-core/actions/entity"
+import { entityActions, offeredActions } from "@audit/web-core/actions/entity"
 import { taskPageHref } from "@audit/web-core/entity-links"
 import { keys, taskDetailQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
@@ -57,6 +57,8 @@ export const BoardGrid = (props: {
   selection: BoardSelection
   reorder: Pick<BoardReorder, "drag" | "moveTo"> & Partial<Pick<BoardReorder, "menu">>
   keyboard: BoardKeyboard
+  /** The board the columns are of, for components' column actions; none where boards mix. */
+  boardId?: string
   /** A column's own menu entries; none when the person may not manage columns. */
   columnMenu?: (column: BoardColumn, index: number) => ReadonlyArray<MenuEntry>
   /** "Add column", for who may manage columns. */
@@ -76,6 +78,20 @@ export const BoardGrid = (props: {
   const selection = () => props.selection
   const drag = () => props.reorder.drag
 
+  // Components' actions on a column of this board, last in its menu (none where boards mix):
+  // asked for when a column's menu first opens, they may come into it a moment later.
+  const [columnMenuOpened, setColumnMenuOpened] = createSignal(false)
+  const columnActions = (column: BoardColumn) => {
+    const boardId = props.boardId
+    return boardId === undefined || !columnMenuOpened()
+      ? []
+      : offeredActions("column", {
+          kind: "column",
+          id: column.id,
+          title: column.name,
+          parent: { kind: "board", id: boardId, title: t`Board` },
+        })
+  }
   const [menuTick, setMenuTick] = createSignal(0)
   const prefetchMenu = (id: string) =>
     void queryClient
@@ -278,8 +294,18 @@ export const BoardGrid = (props: {
                   ...(props.columnMenu === undefined
                     ? []
                     : [...props.columnMenu(column(), index()), { type: "separator" as const }]),
-                  { label: t`Collapse`, onSelect: () => selection().setCollapsed(columnId, true) },
+                  ...actionEntries([
+                    [
+                      {
+                        id: "collapse",
+                        label: t`Collapse`,
+                        run: () => selection().setCollapsed(columnId, true),
+                      },
+                    ],
+                    columnActions(column()),
+                  ]),
                 ]}
+                onMenuOpenChange={(open) => open && setColumnMenuOpened(true)}
                 editable={props.writable && props.onQuickAdd !== undefined}
                 online={props.online}
                 filtered={data().filtered()}

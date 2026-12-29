@@ -431,6 +431,11 @@ msgstr ""
 #~ msgid "{0} is over {column}, position {1} of {2}."
 #~ msgstr ""
 
+#. placeholder {0}: props.offer.title
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "{0} is ready."
+msgstr ""
+
 #. placeholder {0}: component.name
 #: ../../apps/web/src/components/extensions/admin/components-admin.tsx
 #~ msgid "{0} is running"
@@ -2475,6 +2480,7 @@ msgstr ""
 msgid "Blocks"
 msgstr ""
 
+#: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/board/board-page.tsx
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
@@ -3640,6 +3646,7 @@ msgstr ""
 #~ msgid "Conversations unused for longer than this are deleted, with their messages."
 #~ msgstr ""
 
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/kit-strings.ts
 msgid "Copied"
 msgstr ""
@@ -3664,6 +3671,7 @@ msgid "Copies of the workspace's data. Keep them as safe as the server itself."
 msgstr ""
 
 #: ../../apps/web/src/admin/people-shared.tsx
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/kit-strings.ts
 msgid "Copy"
 msgstr ""
@@ -3761,6 +3769,7 @@ msgstr ""
 msgid "Could not change your time zone. Try again."
 msgstr ""
 
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/actions/run.ts
 #: ../web-core/src/editor/restricted-clipboard.ts
@@ -4549,6 +4558,7 @@ msgstr ""
 #: ../../apps/web/src/chat/timeline.tsx
 #: ../../apps/web/src/docs/source/unsaved-actions.tsx
 #: ../../apps/web/src/editor/rich-text-editor.tsx
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/kit-strings.ts
 msgid "Discard"
 msgstr ""
@@ -6476,6 +6486,10 @@ msgstr ""
 #~ msgid "Insert"
 #~ msgstr ""
 
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "Insert below"
+msgstr ""
+
 #: ../../apps/web/src/editor/pickers.tsx
 msgid "Insert block"
 msgstr ""
@@ -7883,6 +7897,7 @@ msgid "More"
 msgstr ""
 
 #: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/editor/toolbar.tsx
 #: ../../apps/web/src/kit-strings.ts
 msgid "More actions"
 msgstr ""
@@ -7894,6 +7909,12 @@ msgstr ""
 
 #: ../../apps/web/src/docs/explorer-toolbar.tsx
 msgid "More file actions"
+msgstr ""
+
+#. placeholder {0}: props.label
+#: ../../apps/web/src/editor/composer.tsx
+#: ../../apps/web/src/editor/rich-text-editor.tsx
+msgid "More for {0}"
 msgstr ""
 
 #: ../../apps/web/src/kit-strings.ts
@@ -11257,6 +11278,7 @@ msgstr ""
 #~ msgid "Repeats"
 #~ msgstr ""
 
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/editor/toolbar.tsx
 msgid "Replace"
 msgstr ""
@@ -12818,6 +12840,7 @@ msgstr ""
 msgid "Something went wrong on our side. Try again in a moment."
 msgstr ""
 
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/inbox/inbox-page.tsx
 msgid "Something went wrong. Try again."
 msgstr ""
@@ -13446,10 +13469,12 @@ msgid "Text copied"
 msgstr ""
 
 #: ../../apps/web/src/editor/text-field.ts
+#: ../../apps/web/src/editor/text-offer.tsx
 msgid "Text inserted"
 msgstr ""
 
 #: ../../apps/web/src/editor/text-field.ts
+#: ../../apps/web/src/editor/text-offer.tsx
 msgid "Text replaced"
 msgstr ""
 
@@ -13890,6 +13915,10 @@ msgstr ""
 msgid "The search could not run"
 msgstr ""
 
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "The selected text changed since this was asked for, so it is not replaced. Insert it below or copy it."
+msgstr ""
+
 #: ../../apps/web/src/sign-in.tsx
 msgid "The server is in recovery mode"
 msgstr ""
@@ -13974,6 +14003,10 @@ msgstr ""
 
 #: ../../apps/web/src/admin/sign-in-provider.tsx
 msgid "The test took too long or the sign-in settings changed meanwhile. Try again."
+msgstr ""
+
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "The text changed since this was asked for, so it is not replaced. Insert it below or copy it."
 msgstr ""
 
 #: ../../apps/web/src/docs/comments/comments-view.tsx
@@ -14637,6 +14670,7 @@ msgstr ""
 
 #: ../../apps/web/src/docs/explorer-states.tsx
 #: ../../apps/web/src/docs/history/history-view.tsx
+#: ../../apps/web/src/editor/text-offer.tsx
 #: ../../apps/web/src/kit-strings.ts
 #: ../../apps/web/src/sign-in.tsx
 #: ../../apps/web/src/tasks/task-detail.tsx
@@ -14845,7 +14879,7 @@ msgstr ""
 #~ msgid "Unavailable document"
 #~ msgstr ""
 
-#: ../../apps/web/src/editor/text-field.ts
+#: ../../apps/web/src/editor/text-span.ts
 #: ../web-core/src/board/delete-later.ts
 #: ../web-core/src/docs/explorer-mutations.ts
 msgid "Undo"
@@ -15515,6 +15549,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/chat/message-row.tsx
+#: ../../apps/web/src/docs/comments/comments-view.tsx
+#: ../../apps/web/src/tasks/task-text.tsx
 msgid "with the assistant"
 msgstr ""
 
@@ -15653,6 +15689,10 @@ msgstr ""
 
 #: ../../apps/web/src/docs/vault/import-dialog.tsx
 msgid "Writing notes"
+msgstr ""
+
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "Writing…"
 msgstr ""
 
 #: ../../apps/web/src/components/calendar/recurrence-fields.tsx

@@ -155,12 +155,20 @@ export default defineWeb({
   },
   panels: { side },
   actions: {
-    // Gives the field's text back in capitals, over what it was offered on.
+    // Offers the field's text back in capitals, to put over what it was offered on; text that says
+    // "fail" fails, as a provider's refusal would.
     shout: async (target) => {
       const field = target.field
       if (field === null) return
       const selected = field.selection()
-      field.replace((selected === "" ? field.text() : selected).toUpperCase())
+      const text = selected === "" ? field.text() : selected
+      field.offer({
+        title: "Probe shout",
+        result: async () => {
+          if (text.includes("fail")) throw new Error("The probe failed on purpose. Try again.")
+          return text.toUpperCase()
+        },
+      })
     },
     look: (target, context) => context.panels.open("side", { looked: target.item?.title ?? "" }),
   },

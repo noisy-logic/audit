@@ -39,7 +39,7 @@ export const createCalendarServer = (options: CalendarOptions = {}): ComponentSe
     // The assistant, where it runs, may list the person's events and propose new ones.
     host.services.implement(
       extensionRef<AssistantToolProvider>("assistant.tools"),
-      calendarAssistantTools(calendar),
+      calendarAssistantTools(calendar, async (id) => (await host.people.get(id))?.name ?? null),
     )
     host.jobs.handle(REMINDER_JOB, (data) => reminders.run(data))
 

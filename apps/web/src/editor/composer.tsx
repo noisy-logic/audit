@@ -3,6 +3,7 @@
  * a new line in code), the draft is kept per `draftKey` as typing pauses, and `onTyping` is called
  * at most every two seconds while someone types. The chat screen draws the box around it.
  */
+import type { OpenItem } from "@audit/component-sdk/web"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import { IconButton } from "@audit/kit/button"
 import {
@@ -19,6 +20,7 @@ import type { Editor } from "@tiptap/core"
 import Paperclip from "lucide-solid/icons/paperclip"
 import SendHorizontal from "lucide-solid/icons/send-horizontal"
 import { createSignal, onCleanup, Show, untrack, type JSX } from "solid-js"
+import { ComponentActionsMenu, editorTarget } from "../components/component-actions.tsx"
 import { EditorSurface, type EditorContext } from "./editor-surface.tsx"
 
 export interface ComposerProps extends EditorContext {
@@ -38,6 +40,8 @@ export interface ComposerProps extends EditorContext {
   readonly autofocus?: boolean
   /** More buttons beside Attach and Send. */
   readonly actions?: JSX.Element
+  /** What the message is written in (a channel, a thread), for components' actions on it. */
+  readonly item?: OpenItem
   /** The editor once it exists, for the screen's own commands. */
   readonly onReady?: (editor: Editor, controls: ComposerControls) => void
   /**
@@ -185,6 +189,19 @@ export const Composer = (props: ComposerProps) => {
         />
       </Show>
       {props.actions}
+      <Show when={props.item}>
+        {(item) => (
+          <ComponentActionsMenu
+            place="composer"
+            label={t`More for ${props.label}`}
+            target={() =>
+              editor === undefined
+                ? { item: item(), project: null, field: null }
+                : editorTarget(editor, () => "message", item, "whole")()
+            }
+          />
+        )}
+      </Show>
       <IconButton
         icon={SendHorizontal}
         label={t`Send`}

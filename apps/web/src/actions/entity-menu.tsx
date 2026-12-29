@@ -12,6 +12,7 @@ import type {
   ActionIcon,
   EntityAction,
 } from "@audit/web-core/actions/types"
+import { offeredActionsChange } from "@audit/web-core/actions/offered-change"
 import Archive from "lucide-solid/icons/archive"
 import ArchiveRestore from "lucide-solid/icons/archive-arrow-up"
 import ArrowDown from "lucide-solid/icons/arrow-down"
@@ -54,6 +55,7 @@ import Trash2 from "lucide-solid/icons/trash"
 import UserCog from "lucide-solid/icons/user-cog"
 import UserPlus from "lucide-solid/icons/user-plus"
 import { createSignal, Show } from "solid-js"
+import { navIcon } from "../shell/nav.ts"
 
 const ICONS: Readonly<Record<ActionIcon, Icon>> = {
   archive: Archive,
@@ -98,6 +100,11 @@ const ICONS: Readonly<Record<ActionIcon, Icon>> = {
   "user-cog": UserCog,
   "user-plus": UserPlus,
 }
+
+// Components' actions come a moment after the first menu asks (their registry loads then) and come
+// and go after. Menus built in a reactive scope read this, so one open before they came gets them.
+const [offeredChange, setOfferedChange] = createSignal(offeredActionsChange.get())
+offeredActionsChange.subscribe(() => setOfferedChange(offeredActionsChange.get()))
 
 const [asking, setAsking] = createSignal<{ confirm: ActionConfirm; run: () => void }>()
 
@@ -153,7 +160,12 @@ const entryOf = (action: EntityAction): MenuEntry =>
       }
     : {
         label: action.label,
-        icon: action.icon === undefined ? undefined : ICONS[action.icon],
+        icon:
+          action.componentIcon !== undefined
+            ? navIcon(action.componentIcon)
+            : action.icon === undefined
+              ? undefined
+              : ICONS[action.icon],
         shortcut: action.shortcut,
         danger: action.variant === "destructive",
         disabled: action.disabled === true || action.pending === true,
@@ -172,11 +184,14 @@ const entryOf = (action: EntityAction): MenuEntry =>
 export const actionEntries = (
   groups: ReadonlyArray<ActionGroup>,
   keep: (action: EntityAction) => boolean = () => true,
-): ReadonlyArray<MenuEntry> =>
-  groups
+): ReadonlyArray<MenuEntry> => {
+  // `entityActions` lists the components' actions last: arriving, they move nothing above them.
+  offeredChange()
+  return groups
     .map((group) => group.filter(keep))
     .filter((group) => group.length > 0)
     .flatMap((group, index): ReadonlyArray<MenuEntry> => [
       ...(index === 0 ? [] : [{ type: "separator" } as const]),
       ...group.map(entryOf),
     ])
+}

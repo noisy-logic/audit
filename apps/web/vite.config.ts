@@ -199,7 +199,7 @@ export default defineConfig({
               entriesAware: true,
               // Below this, a group joins the one whose pages are closest to its own. Small: the
               // more pages there are, the more a larger one mixes what a page never uses into it.
-              entriesAwareMergeThreshold: 8 * 1024,
+              entriesAwareMergeThreshold: 12 * 1024,
             },
           ],
         },

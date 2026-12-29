@@ -27,7 +27,13 @@ beforeAll(async () => {
   world = await makeCalendarHost()
   world.host.people.add(ana)
   world.host.people.add(ben)
-  world.host.services.implement(assistantTools, calendarAssistantTools(world.calendar))
+  world.host.services.implement(
+    assistantTools,
+    calendarAssistantTools(
+      world.calendar,
+      async (id) => (await world.host.people.get(id))?.name ?? null,
+    ),
+  )
   const anaPerson = world.host.personFor(ana.id)
   calendarId = (await world.calendar.createCalendar(anaPerson, { name: "Ana's", color: "#336699" }))
     .id
@@ -155,10 +161,11 @@ describe("proposeEvent, then createProposedEvent", () => {
 })
 
 describe("calendarAssistantTools, as assistant.tools reaches them", () => {
-  test("the calendar implements assistant.tools with three tools", async () => {
+  test("the calendar implements assistant.tools with four tools", async () => {
     expect((await tools().tools()).map((tool) => [tool.name, tool.mode])).toEqual([
       ["list_calendars", "read"],
       ["list_events", "read"],
+      ["get_event", "read"],
       ["create_event", "propose"],
     ])
   })
@@ -176,6 +183,44 @@ describe("calendarAssistantTools, as assistant.tools reaches them", () => {
     expect(listed.itemIds.toSorted()).toEqual([...new Set(shown)].toSorted())
     const none = await tools().run("list_calendars", world.host.crossedPersonFor(ben.id), {})
     expect(none).toEqual({ kind: "result", output: [], itemIds: [] })
+  })
+
+  test("get_event reads one event with its people and words, only for who may see it", async () => {
+    const made = await world.calendar.createEvent(world.host.personFor(ana.id), calendarId, {
+      title: "Launch review",
+      startsAt: new Date("2027-03-04T14:00:00Z"),
+      endsAt: new Date("2027-03-04T15:00:00Z"),
+      allDay: false,
+      timezone: "UTC",
+      rrule: null,
+      location: "Room 2",
+      description: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Go over the checklist." }] },
+        ],
+      },
+      attendees: [{ principalType: "user", principalId: ben.id }],
+      reminders: [],
+    })
+    const read = await tools().run("get_event", world.host.crossedPersonFor(ana.id), {
+      eventId: made.eventId,
+    })
+    expect(read).toMatchObject({
+      kind: "result",
+      output: {
+        title: "Launch review",
+        location: "Room 2",
+        attendees: [{ name: "Ben" }],
+        description: "Go over the checklist.",
+      },
+      itemIds: [made.eventId],
+    })
+    const stranger = member("Cy")
+    world.host.people.add(stranger)
+    await expect(
+      tools().run("get_event", world.host.crossedPersonFor(stranger.id), { eventId: made.eventId }),
+    ).rejects.toMatchObject({ status: 404 })
   })
 
   test("a proposal is made as the assistant once accepted, and checked again then", async () => {

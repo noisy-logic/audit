@@ -48,9 +48,28 @@ import {
 
 const itemKey = (item: OpenItem) => `${item.kind}:${item.id}`
 
-const KINDS = ["project", "task", "doc", "channel", "column"] as const
-const kindWord = (kind: string) =>
-  `kind_${KINDS.find((known) => known === kind) ?? "item"}` as const
+const KINDS = ["project", "task", "doc", "channel", "column", "event", "period"] as const
+/** A kind's word; a component's own type by its last part (`calendar:event`: an event). */
+const kindWord = (kind: string) => {
+  const name = kind.slice(kind.lastIndexOf(":") + 1)
+  return `kind_${KINDS.find((known) => known === name) ?? "item"}` as const
+}
+
+/** The items a request (an action that opened the panel) asks about, as it sends them. */
+const askedItems = (data: object): ReadonlyArray<OpenItem> =>
+  "context" in data && Array.isArray(data.context)
+    ? data.context.filter(
+        (item: unknown): item is OpenItem =>
+          typeof item === "object" &&
+          item !== null &&
+          "kind" in item &&
+          typeof item.kind === "string" &&
+          "id" in item &&
+          typeof item.id === "string" &&
+          "title" in item &&
+          typeof item.title === "string",
+      )
+    : []
 
 const Panel = (props: PanelProps) => {
   const { context, t } = useAssistant()
@@ -76,11 +95,13 @@ const Panel = (props: PanelProps) => {
   const generative = () => availability().data?.generativeUi === true
   const enabled = () => availability().data?.features.assistant !== false
 
-  // What of the open page goes with the next question: all of it, less what the person removed.
+  // What goes with the next question: what an action asked about (an event, the days shown) and
+  // the open page, less what the person removed.
   const [removed, setRemoved] = createSignal<ReadonlySet<string>>(new Set())
+  const [asked, setAsked] = createSignal<ReadonlyArray<OpenItem>>([])
   const offered = createMemo(() => {
     const open = props.open
-    const items = [open.project, open.item, ...open.selection].filter(
+    const items = [...asked(), open.project, open.item, ...open.selection].filter(
       (item): item is OpenItem => item !== null,
     )
     return items.filter(
@@ -88,11 +109,14 @@ const Panel = (props: PanelProps) => {
     )
   })
   const kept = () => offered().filter((item) => !removed().has(itemKey(item)))
-  // A new page brings its own context back in full.
+  // A new page brings its own context back in full, and only its own.
   createEffect(
     on(
       () => props.open.path,
-      () => setRemoved(new Set<string>()),
+      () => {
+        setRemoved(new Set<string>())
+        setAsked([])
+      },
       { defer: true },
     ),
   )
@@ -171,7 +195,8 @@ const Panel = (props: PanelProps) => {
     following = true
     void send({ ...sendOptions(), text: message })
   }
-  // A request (an action that opened it with a question) is sent as the person's message.
+  // A request (an action that opened it with a question) is sent as the person's message, with
+  // what it asks about in the context.
   createEffect(
     on(
       () => props.request,
@@ -182,9 +207,10 @@ const Panel = (props: PanelProps) => {
           data !== null &&
           "ask" in data &&
           typeof data.ask === "string"
-        )
+        ) {
+          setAsked(askedItems(data))
           ask(data.ask)
-        else if (request !== null) composer?.focus()
+        } else if (request !== null) composer?.focus()
       },
     ),
   )

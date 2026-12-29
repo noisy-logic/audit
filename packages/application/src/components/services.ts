@@ -5,6 +5,7 @@
  * answer `null` (or leave an item out) where the person may not see it.
  */
 import { type ComponentActor, CurrentActor } from "@audit/domain/actor"
+import type { Message } from "@audit/domain/chat/schema"
 import type { ChangeReason } from "@audit/domain/components/links"
 import type { ComponentId } from "@audit/domain/components/manifest"
 import type { ComponentDelegation } from "@audit/domain/components/schema"
@@ -35,7 +36,7 @@ import { isPrivileged } from "@audit/domain/permissions"
 import { Effect, Schema } from "effect"
 import { Authz } from "../authz.ts"
 import { editMessage, postMessage } from "../chat/commands.ts"
-import { messagePage, visibleMessageRow } from "../chat/queries.ts"
+import { messagePage, threadView, visibleMessageRow } from "../chat/queries.ts"
 import * as Command from "../command.ts"
 import { currentUser } from "../current-user.ts"
 import { applyUpkeepEdit, blockFingerprint, locateQuote } from "../docs/block-edit.ts"
@@ -726,17 +727,34 @@ const RECENT_MESSAGES_MAX = 100
 
 /**
  * The latest live messages of a channel the person may read, oldest first, with their authors'
- * names and plain text; `null` when they may not read the channel.
+ * names and plain text; with `threadRootId`, the thread's root and its latest replies. `null`
+ * when they may not read the channel, or the thread is not in it.
  */
-export const recentMessagesFor = (userId: string, channelId: string, limit: number) =>
+export const recentMessagesFor = (
+  userId: string,
+  channelId: string,
+  limit: number,
+  threadRootId?: string,
+) =>
   Effect.gen(function* () {
     if (!Number.isInteger(limit) || limit < 1 || limit > RECENT_MESSAGES_MAX) {
       return yield* invalid(`limit is 1 to ${RECENT_MESSAGES_MAX}`, "limit")
     }
     if (!Schema.is(ChannelId)(channelId) || !Schema.is(UserId)(userId)) return null
-    const page = yield* orNull(messagePage(channelId, { limit }, userId))
-    if (page === null) return null
-    return page.messages
+    let messages: ReadonlyArray<Message>
+    if (threadRootId === undefined) {
+      const page = yield* orNull(messagePage(channelId, { limit }, userId))
+      if (page === null) return null
+      messages = page.messages
+    } else {
+      if (!Schema.is(MessageId)(threadRootId)) return null
+      const thread = yield* orNull(
+        threadView(threadRootId, { limit: Math.max(1, limit - 1) }, userId),
+      )
+      if (thread === null || thread.root.channelId !== channelId) return null
+      messages = [thread.root, ...thread.replies.messages]
+    }
+    return messages
       .filter((message) => message.bodyText.trim().length > 0)
       .map((message) => ({
         id: message.id as string,

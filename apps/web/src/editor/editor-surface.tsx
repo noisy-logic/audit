@@ -37,7 +37,7 @@ import { SlashCommand, type SlashItem, type SlashState } from "@audit/web-core/e
 import { docSlashItems, featureSlashItems } from "@audit/web-core/editor/slash-items"
 import { TagInput } from "@audit/web-core/editor/tag-input"
 import { featureSlashCommands } from "@audit/web-core/extensions/slash-commands"
-import { trackTextField } from "@audit/web-core/extensions/open-context"
+import { openContext, trackTextField } from "@audit/web-core/extensions/open-context"
 import { emptyDoc } from "@audit/web-core/tasks/rich-text"
 import { toast } from "@audit/web-core/toast"
 import type { HocuspocusProvider } from "@hocuspocus/provider"
@@ -66,8 +66,9 @@ import {
   type JSX,
 } from "solid-js"
 import type * as Y from "yjs"
+import { editorTarget } from "../components/component-actions.tsx"
 import { fromStore } from "../lib/reactive.ts"
-import { createEditor } from "./binding.ts"
+import { createEditor, editorOwners } from "./binding.ts"
 import { EmbedScope } from "./blocks.tsx"
 import { CaretScroll } from "./caret-scroll.ts"
 import { RichTextScopeContext, type RichTextScope } from "./chips.tsx"
@@ -420,6 +421,7 @@ const Surface = (props: EditorSurfaceProps) => {
     onUpdate: ({ editor: changed }) => props.onChange?.(changed),
   })
   const live = editor
+  if (owner !== null) editorOwners.set(live, owner)
 
   // Slash commands follow the language, the features' commands and what the place allows.
   const featureCommands = fromStore(featureSlashCommands)
@@ -473,15 +475,21 @@ const Surface = (props: EditorSurfaceProps) => {
     mountPoint.removeEventListener("focusin", fieldFocused)
     void import("./text-field.ts").then(({ editorTextField }) => {
       if (fieldGone || live.isDestroyed) return
-      const where =
-        props.field ?? (variant === "collab" ? "doc" : variant === "compact" ? "message" : "text")
-      const item =
-        props.docId === undefined || props.docId === null
-          ? null
-          : { kind: "doc", id: props.docId, title: props.docTitle ?? "" }
-      releaseField = trackTextField(mountPoint, editorTextField(live, where, item), true)
+      releaseField = trackTextField(
+        mountPoint,
+        editorTextField(live, fieldKind(), fieldItem()),
+        true,
+      )
     })
   }
+  const fieldKind = () =>
+    props.field ?? (variant === "collab" ? "doc" : variant === "compact" ? "message" : "text")
+  // A doc's own text names the doc; any other (a description, a comment, a message) the item the
+  // page shows.
+  const fieldItem = () =>
+    props.docId === undefined || props.docId === null
+      ? openContext.get().item
+      : { kind: "doc", id: props.docId, title: props.docTitle ?? "" }
   mountPoint.addEventListener("focusin", fieldFocused)
   onCleanup(() => {
     fieldGone = true
@@ -534,7 +542,11 @@ const Surface = (props: EditorSurfaceProps) => {
         <Show when={full}>
           <embed.Menu />
         </Show>
-        <BubbleToolbar editor={live} focusRequest={toolbarFocus()} />
+        <BubbleToolbar
+          editor={live}
+          focusRequest={toolbarFocus()}
+          target={editorTarget(live, fieldKind, fieldItem)}
+        />
       </Suspense>
     </div>
   )

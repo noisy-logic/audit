@@ -140,6 +140,10 @@ workspace without the calendar downloads nothing of it. Its parts:
 - `event-form.tsx` (the form and the "this, following, all" choice) and `event-details.tsx` (an
   event's facts, actions, card and section). The description is the app's own editor through
   `context.richText`, downloaded only when a form opens.
+- `item-actions.tsx` draws what other components offer for an event (its **More** menu, place
+  `event`) and for the days shown (the header's **More for these days**, place `calendar` with
+  `period`), through `context.actionsFor`: the calendar names none of them, and nothing shows
+  while none is offered.
 - `app.tsx` turns the context into the calendar's `CalendarHost` (`src/web/host.ts`) and follows
   queries as signals that never suspend the page.
 

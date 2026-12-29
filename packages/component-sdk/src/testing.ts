@@ -1312,8 +1312,8 @@ export const createTestHost = async (options: TestHostOptions): Promise<TestHost
         async () =>
           void record("chat", "edit", actingAs(acting, "message.edit"), [messageId, markdown]),
       ),
-    recent: async (userId, channelId, limit) =>
-      io(async () => (record("chat", "recent", userId, [channelId, limit]), null)),
+    recent: async (userId, channelId, limit, recentOptions) =>
+      io(async () => (record("chat", "recent", userId, [channelId, limit, recentOptions]), null)),
   }
 
   const emitEvent = async (eventName: string, data: Readonly<Record<string, unknown>>) => {

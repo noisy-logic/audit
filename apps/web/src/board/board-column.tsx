@@ -48,6 +48,7 @@ export interface ColumnViewProps {
   readonly collapsed: boolean
   readonly onCollapsedChange: (collapsed: boolean) => void
   readonly entries?: ReadonlyArray<MenuEntry>
+  readonly onMenuOpenChange?: (open: boolean) => void
   readonly editable: boolean
   /** Offline the quick add keeps what is typed and adds nothing. */
   readonly online: boolean
@@ -207,6 +208,7 @@ export const ColumnView = (props: ColumnViewProps) => {
         collapsed={props.collapsed}
         onCollapsedChange={props.onCollapsedChange}
         entries={props.entries}
+        onMenuOpenChange={props.onMenuOpenChange}
         note={props.note}
         class="h-full max-h-full"
         scrollRef={(element) => {

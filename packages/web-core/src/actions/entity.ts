@@ -7,19 +7,20 @@
  */
 import { t } from "@lingui/core/macro"
 import type { Me } from "@audit/domain/identity/schema"
-import { ACTION_PLACES } from "@audit/component-sdk/web"
+import { ACTION_PLACES, type ActionPlace, type OpenItem } from "@audit/component-sdk/web"
 import { entityHref } from "../entity-links.ts"
 import { openContext } from "../extensions/open-context.ts"
-import { actionsFor, featureActions as componentActions } from "../extensions/text-actions.ts"
+import type * as TextActions from "../extensions/text-actions.ts"
 import { channelActions, messageActions } from "./chat.ts"
 import { type DocActionData, docActions } from "./docs.ts"
 import { type FolderActionData, folderActions } from "./folders.ts"
 import { memberActions } from "./members.ts"
 import { notificationActions } from "./notifications.ts"
+import { offeredActionsChanged } from "./offered-change.ts"
 import { projectActions } from "./projects.ts"
 import { type ActionContext, absoluteHref, copyText, go } from "./run.ts"
 import { type TaskActionData, taskActions } from "./tasks.ts"
-import type { ActionGroup, EntityTarget, FeatureTargets, TargetOf } from "./types.ts"
+import type { ActionGroup, EntityAction, EntityTarget, FeatureTargets, TargetOf } from "./types.ts"
 
 /**
  * Actions for a mention or wikilink chip, derived from its resolved reference, or for a plain
@@ -117,6 +118,38 @@ export const registerFeatureMenuEntries = (
   }
 }
 
+// Components' actions (`contributes.actions`) come from a registry the first menu that lists them
+// loads (`offeredActionsChange` says when): a page shows without its code.
+let registry: typeof TextActions | undefined
+let asked = false
+
+/**
+ * The components' actions offered on `place` now, each run on `item` with the project open then;
+ * none until their registry is in. A menu lists them last.
+ */
+export const offeredActions = (place: ActionPlace, item: OpenItem): ReadonlyArray<EntityAction> => {
+  if (registry === undefined) {
+    if (!asked) {
+      asked = true
+      import("../extensions/text-actions.ts").then(
+        (loaded) => {
+          registry = loaded
+          loaded.featureActions.subscribe(offeredActionsChanged)
+          offeredActionsChanged()
+        },
+        () => (asked = false),
+      )
+    }
+    return []
+  }
+  return registry.actionsFor(registry.featureActions.get(), place).map((action) => ({
+    id: action.id,
+    label: action.label(),
+    componentIcon: action.icon,
+    run: () => action.run({ place, item, project: openContext.get().project, field: null }),
+  }))
+}
+
 /** The id a target's menu entries receive: the item it is about, whatever its kind's shape. */
 const targetId = (target: EntityTarget): string | undefined => {
   const value = target as unknown as Readonly<Record<string, unknown>>
@@ -148,7 +181,10 @@ const featureEntriesFor = (target: EntityTarget): ReadonlyArray<ActionGroup> => 
   if (id === undefined) return []
   const entries = menuEntries.filter((entry) => entry.on.includes(target.kind))
   const place = ACTION_PLACES.find((candidate) => candidate === target.kind)
-  const actions = place === undefined ? [] : actionsFor(componentActions.get(), place)
+  const actions =
+    place === undefined
+      ? []
+      : offeredActions(place, { kind: target.kind, id, title: targetTitle(target) })
   if (entries.length === 0 && actions.length === 0) return []
   return [
     [
@@ -157,17 +193,7 @@ const featureEntriesFor = (target: EntityTarget): ReadonlyArray<ActionGroup> => 
         label: entry.label(),
         run: () => entry.run({ kind: target.kind, id }),
       })),
-      ...actions.map((action) => ({
-        id: action.id,
-        label: action.label(),
-        run: () =>
-          action.run({
-            place: place ?? "task",
-            item: { kind: target.kind, id, title: targetTitle(target) },
-            project: openContext.get().project,
-            field: null,
-          }),
-      })),
+      ...actions,
     ],
   ]
 }

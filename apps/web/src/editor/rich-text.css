@@ -653,6 +653,15 @@
     content: attr(data-placeholder);
     pointer-events: none;
   }
+  /* A message field's placeholder stays on its line beside the field's buttons, cut short on phones. */
+  .rich-text-compact.ProseMirror p.is-editor-empty:first-child::before {
+    width: 100%;
+    /* Its height is 0 so the caret shares the line: only the inline overflow is cut. */
+    overflow-x: clip;
+    overflow-y: visible;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .rich-text .ProseMirror-gapcursor {
     position: relative;
     display: none;
@@ -720,5 +729,17 @@
   }
   .rich-text-compact hr {
     margin-block: 0.75em;
+  }
+}
+
+/* The text a component's offer is about stays marked while the offer is open (`text-offer.tsx`). */
+.text-offer-range {
+  background-color: var(--color-tint);
+  box-shadow: 0 1px 0 var(--color-focus);
+}
+
+@media (forced-colors: active) {
+  .text-offer-range {
+    outline: 1px solid Highlight;
   }
 }

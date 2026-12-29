@@ -286,16 +286,17 @@ const page: Slot<PageProps> = (element, props, context) => {
 
 ## Data the app draws
 
-| Key             | Manifest                     | What the app does                                                    |
-| --------------- | ---------------------------- | -------------------------------------------------------------------- |
-| (none)          | `navigation[]`               | a sidebar and palette entry for the page                             |
-| `badges`        | `navigation[].badge`         | the count beside the entry: `(context) => Readable<number>`          |
-| `commands`      | `commands[]`                 | palette entries: `(context) => void`                                 |
-| (none)          | `shortcuts[]`                | keys (`g h`, `Mod+Shift+H`) that run one of its commands             |
-| `menus`         | `menus[]` (`on`: item kinds) | an entry in those items' menus: `(target, context) => void`          |
-| `slashCommands` | `slashCommands[]`            | the doc editor's `/` menu: `(context) => Markdown or null`           |
-| `notifications` | `notifications[].kind`       | where one of its notifications opens: `(target) => app path or null` |
-| `taskMarks`     | `taskMarks[].id`             | a sign on tasks' cards: `(context, taskIds) => Readable<Map>`        |
+| Key             | Manifest                     | What the app does                                                      |
+| --------------- | ---------------------------- | ---------------------------------------------------------------------- |
+| (none)          | `navigation[]`               | a sidebar and palette entry for the page                               |
+| `badges`        | `navigation[].badge`         | the count beside the entry: `(context) => Readable<number>`            |
+| `commands`      | `commands[]`                 | palette entries: `(context) => void`                                   |
+| (none)          | `shortcuts[]`                | keys (`g h`, `Mod+Shift+H`) that run one of its commands               |
+| `menus`         | `menus[]` (`on`: item kinds) | an entry in those items' menus: `(target, context) => void`            |
+| `slashCommands` | `slashCommands[]`            | the doc editor's `/` menu: `(context) => Markdown or null`             |
+| `notifications` | `notifications[].kind`       | where one of its notifications opens: `(target) => app path or null`   |
+| `taskMarks`     | `taskMarks[].id`             | a sign on tasks' cards: `(context, taskIds) => Readable<Map>`          |
+| `actions`       | `actions[]` (`on`: places)   | entries where the app offers them: [below](#actions-on-text-and-items) |
 
 ````ts
 badges: {
@@ -318,6 +319,59 @@ menus: { "add-to-calendar": (target, context) => context.navigate(`/new?task=${t
 slashCommands: { today: () => "```calendar.agenda\ntoday\n```\n" },
 notifications: { reminder: (target) => `/x/calendar/?event=${target.entityId}` },
 ````
+
+### Actions on text and items
+
+An action (`contributes.actions`: `{ id, title, on, icon? }`) is offered where its `on` says. The
+app draws it in the menu that place already has; nothing shows while none is offered.
+
+| `on`                     | Where                                                                          | `target.field` |
+| ------------------------ | ------------------------------------------------------------------------------ | -------------- |
+| `selection`              | the editor's selection bar (a doc, a task's description, a comment, a message) | the selection  |
+| `text`                   | a doc's menu, the menu under a description or a comment being written          | the whole text |
+| `composer`               | beside a message being written, in a channel or a thread                       | the message    |
+| `column`                 | a board column's menu (`item.parent` is the board)                             | `null`         |
+| `task`, `doc`, `channel` | the item's menu                                                                | `null`         |
+| `calendar`, `event`      | drawn by the component that shows them (below); `target.period` with both      | `null`         |
+
+`(target, context) => void` runs it; `{ run, shown }` also says, live, whether it is offered now
+(a feature an admin turned off), always under `available`. `target.item` is what it was offered
+on: `{ kind, id, title, parent? }`, `parent` naming what the id alone does not (a thread's
+channel, a column's board). Load its code when it runs (`await import(...)`): nothing of it
+downloads before.
+
+A field reads `selection()` and `text()` as Markdown and keeps the range the action was offered
+on, also while the action waits for an answer:
+
+- `insert(markdown)` and `replace(markdown)` write at once, as one step of the field's undo, with
+  Undo in a notice too.
+- `offer({ title, result, choice?, replaces? })` shows the text under the selection (under the whole
+  text when none) as a preview, the selection marked meanwhile: **Replace**, **Insert below**,
+  **Copy**, **Try again** and **Discard** (also Escape, which selects the text again). Nothing in
+  the field changes before the person picks one. `result(signal, choice)` makes the text; a
+  rejection shows its message, so say what to do. `choice` is one option the person may change
+  (the language of a translation), which makes the text again; `replaces: false` leaves Replace
+  out (a summary). When the selected text changed in between, by the person or anyone editing the
+  doc, Replace is withdrawn: what someone else wrote is never written over.
+
+```ts
+actions: {
+  shout: (target) => {
+    const field = target.field
+    if (field === null) return
+    const text = field.selection() || field.text()
+    field.offer({ title: "Shouted", result: async () => text.toUpperCase() })
+  },
+},
+```
+
+A component that shows items of its own offers the app's actions on them with
+`context.actionsFor(place, { item, period? })`: a `Readable` list of `{ id, label, icon, run }`,
+every component's (its own too), followed live. It draws them in its own menu and knows none of
+them by name; the calendar lists them for an event (`event`, `period` when it is: an all-day
+event's whole days) and for the days it shows (`calendar`, `period` those days). The list is empty
+until its code is in, loaded with the first `actionsFor`. In tests, `setOffered(place, actions)` of the test context sets the
+list, and `testTextField(text)` records what was `offer`ed (`offers`) and written (`changes`).
 
 ### Marks on tasks' cards
 
@@ -447,6 +501,7 @@ person turned it off, and `false` otherwise.
 | `availability`  | what its server's `host.http.availability` said for this person                                                                                                                                                                         |
 | `panels`        | opens, closes and toggles its own panels: `open(id, data?)`, `close(id)`, `toggle(id)`, `isOpen(id)`                                                                                                                                    |
 | `openContext`   | `Readable<OpenContext>`: what the person has open (project, item, selection, the text field last written in)                                                                                                                            |
+| `actionsFor`    | `(place, { item, period? })`: the actions the app has for one of its items, followed live ([actions](#actions-on-text-and-items))                                                                                                       |
 | `richText`      | the app's rich text: `edit(element, props)` draws its editor, `view(element, { value })` its reader; loaded the first time one is drawn                                                                                                 |
 | `links`         | its own link providers as the person sees them: `preview(addresses)` (at most 20) and `search(link, query, limit?)`, with the app's caches and limits. `links.changed` on `onRealtime` names keys to ask for again                      |
 

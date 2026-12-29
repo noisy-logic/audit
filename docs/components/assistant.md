@@ -103,6 +103,26 @@ or over the page while an answer streams. Its log follows the end only while the
 turns off screen are skipped by layout (`content-visibility`), so a conversation of hundreds of
 answers stays as fast as a short one (`e2e/ai-panel.e2e.ts` measures both in the same run).
 
+## Its actions
+
+`contributes.actions` declares its one-shot actions, all with the `sparkles` icon, each shown only
+while `/availability` has its feature on (`shown`), so they come and go live with the workspace's
+switch, the feature's and the person's own:
+
+- `rewrite`, `shorten`, `fix_grammar`, `translate`, `summarize` on `selection` and `text`
+  (feature `editor`): one `POST /actions` with the text, shown with `field.offer`; a summary
+  without Replace.
+- `link_mentions` on `doc` (`editor`), `summarize_chat` on `channel` and `composer` (`chat`),
+  `summarize_column` and `triage` on `column`, `break_down` on `task` (`board`): answered in the
+  panel as the first turn of a new conversation, with the proposals they made. Retry runs the
+  action again.
+- `draft_reply` on `composer` (`chat`): the reply goes into the message field, never sent.
+- `agenda` and `meeting_prep` on `event`, `summarize_week` on `calendar` (`assistant`): asked in
+  the panel as the person's own question. The assistant knows no calendar: it reads one through
+  the tools a calendar offers on `assistant.tools`.
+
+Their code loads when one is picked; none asks the provider anything before.
+
 ## Reaching a provider
 
 Every model call goes through `host.net.fetch`: https to public addresses, or a model server on the
@@ -130,7 +150,9 @@ A component declares `"implements": { "assistant.tools": "^1.0.0" }` and registe
   asking.
 
 The assistant's own side, `assistant.tools` through `host.services.optional`, answers
-`available(userId)`: show your AI entry points only when it says so. The calendar is the example.
+`available(userId)`: show your AI entry points only when it says so. The calendar is the example:
+it offers `list_calendars`, `list_events`, `get_event` (one event with its people, what it is
+scheduled for and its description) and `create_event` (a proposal).
 
 ## Acting while the person is away
 

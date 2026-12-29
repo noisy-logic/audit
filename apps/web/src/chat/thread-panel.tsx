@@ -3,6 +3,7 @@
  * replies and a composer of its own. On phones it is a page of its own with Back. Escape (or
  * Close) hands focus back to what opened it; a reply typed before is kept as a draft.
  */
+import { channelTitle } from "@audit/web-core/chat/channel-title"
 import type { ChannelSummary, Message } from "@audit/domain/chat/schema"
 import type { ChannelId, MessageId } from "@audit/domain/ids"
 import type { RichDoc } from "@audit/domain/tasks/schema"
@@ -396,6 +397,12 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
               label={t`Reply in thread`}
               placeholder={t`Reply…`}
               draftKey={`thread:${props.rootId}`}
+              item={{
+                kind: "thread",
+                id: props.rootId,
+                title: data()?.root.bodyText.slice(0, 120) ?? t`Thread`,
+                parent: { kind: "channel", id: channelId(), title: channelTitle(props.channel) },
+              }}
               autofocus
               upload={uploadTo(channelId())}
               onSend={reply}
