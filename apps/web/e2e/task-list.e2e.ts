@@ -413,3 +413,17 @@ test("a filtered list's count leaves out a task deleted while Undo is on offer",
     timeout: 3000,
   })
 })
+
+test("rows grow with the text size", async ({ page }) => {
+  const where = await project(page.request, "List text size")
+  await task(page.request, where, "Large text row")
+  // Text at 200 %, as a browser's default font size of 32 px gives.
+  await page.addInitScript(() => {
+    document.documentElement.style.fontSize = "200%"
+  })
+  await page.goto(`/p/${where.slug}/list`)
+  await expect(row(page, where, "Large text row")).toBeVisible()
+  const box = await row(page, where, "Large text row").boundingBox()
+  // 44 px at 100 %: twice that at 200 %.
+  expect(box?.height).toBeGreaterThanOrEqual(88)
+})
