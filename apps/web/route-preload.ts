@@ -130,7 +130,7 @@ export const preload = (
       let stored: string | null = null
       try {
         stored = localStorage.getItem(unless[0].replace("$me", me ?? ""))
-      } catch (e) {}
+      } catch {}
       if (stored === unless[1]) continue
     }
     if (allowed !== null && keys.some((key) => allowed.indexOf(key) < 0)) continue
