@@ -880,6 +880,11 @@
   gap: 16px;
 }
 
+/* In a settings card the form keeps the card's own inset, as its rows do. */
+.cal-project-settings .cal-form {
+  padding: 12px 16px 16px;
+}
+
 .cal-form-when,
 .cal-form-group {
   display: flex;
@@ -1423,6 +1428,23 @@
 }
 
 /* Phones: larger targets, the hours narrower. */
+
+/*
+ * A phone's header row holds only the actions (the top bar names the page): the view picker takes
+ * the row's width before them, so the row is not half empty.
+ */
+@media (max-width: 767px) {
+  .cal-header > div > div:last-child {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+  }
+
+  .cal-views-narrow {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+}
 
 @media (max-width: 639px) {
   .cal-range {

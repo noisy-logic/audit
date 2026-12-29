@@ -120,7 +120,7 @@ const ProjectSettings = (props: { readonly projectId: string }) => {
   const mine = () =>
     (app.calendars() ?? []).filter((calendar) => calendar.projectId === props.projectId)
   return (
-    <div class="cal-settings">
+    <div class="cal-settings cal-project-settings">
       <For each={mine()}>
         {(calendar) => (
           <SettingsSection

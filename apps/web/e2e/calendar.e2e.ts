@@ -842,6 +842,63 @@ test("a task's events: Schedule an event reads as the panel's other Add rows", a
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(32)
 })
 
+test("Schedule an event opens over the task, filled in, and Save leaves you where you were", async ({
+  page,
+}) => {
+  const project = await createProject(page.request, "Schedule over")
+  const calendar = await calendarOf(page, project.id)
+  const title = unique("Plan the launch")
+  const task = await createTask(page.request, project, title)
+  const newEvent = page.getByRole("dialog", { name: "New event" })
+  const schedule = async (where: Locator, named: string) => {
+    await where.getByRole("button", { name: "Schedule an event", exact: true }).click()
+    await expect(newEvent).toBeVisible()
+    await expect(newEvent.getByLabel("Title", { exact: true })).toHaveValue(title)
+    await expect(newEvent.getByRole("button", { name: /^Calendar/ })).toContainText(calendar.name)
+    await expect(newEvent.locator(".cal-scheduled-for")).toContainText(`#${task.number} ${title}`)
+    await newEvent.getByLabel("Title", { exact: true }).fill(named)
+    await newEvent.locator("button[type=submit][form=event-form]").click()
+    await expect(newEvent).toHaveCount(0)
+  }
+
+  // From the task's page: the page stays, and its Events lists the new one.
+  const onPage = `/p/${project.slug}/t/${task.number}`
+  await page.goto(onPage)
+  const first = unique("Launch sync")
+  await schedule(page.getByRole("main"), first)
+  await expect(page).toHaveURL(new RegExp(`${onPage}$`))
+  await expect(page.getByRole("main").getByText(first)).toBeVisible()
+
+  // Untouched, the form just closes; changed, the X asks first and Discard keeps nothing.
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Schedule an event", exact: true })
+    .click()
+  await page.keyboard.press("Escape")
+  await expect(newEvent).toHaveCount(0)
+  await expect(page.getByRole("alertdialog")).toHaveCount(0)
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Schedule an event", exact: true })
+    .click()
+  await newEvent.getByLabel("Title", { exact: true }).fill(unique("Thrown away"))
+  await newEvent.getByRole("button", { name: "Close", exact: true }).click()
+  const ask = page.getByRole("alertdialog", { name: "Discard changes?" })
+  await expect(ask).toBeVisible()
+  await ask.getByRole("button", { name: "Discard", exact: true }).click()
+  await expect(newEvent).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(`${onPage}$`))
+
+  // From the board's panel: the board and the panel stay.
+  await page.goto(`/p/${project.slug}/board?task=${task.number}`)
+  const panel = page.getByRole("dialog").filter({ hasText: title }).first()
+  await expect(panel).toBeVisible()
+  const second = unique("Launch review")
+  await schedule(panel, second)
+  await expect(page).toHaveURL(new RegExp(`/p/${project.slug}/board\\?task=${task.number}$`))
+  await expect(panel.getByText(second)).toBeVisible()
+})
+
 test("an event links a task and a doc from the app's picker, and each lists the event back", async ({
   page,
 }) => {

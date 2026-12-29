@@ -763,6 +763,7 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
       data-list={!narrow() && listOpen() ? "open" : "closed"}
     >
       <PageHeader
+        class="cal-header"
         size="compact"
         phoneTitle={false}
         title={t("calendar")}
