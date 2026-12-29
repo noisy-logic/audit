@@ -799,6 +799,11 @@ msgstr ""
 #~ msgid "{0}: {excerpt}"
 #~ msgstr ""
 
+#. placeholder {0}: props.offer.title
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "{0}: no result"
+msgstr ""
+
 #. placeholder {0}: task.subtasksDone
 #. placeholder {1}: task.subtaskCount
 #: ../../apps/web/src/components/list/task-rows.tsx
@@ -2282,9 +2287,9 @@ msgstr ""
 msgid "Assignments"
 msgstr ""
 
-#: ../web-core/src/ai-feature.ts
-#~ msgid "Assistant"
-#~ msgstr ""
+#: ../../apps/web/src/docs/pane-bar.tsx
+msgid "Assistant"
+msgstr ""
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #~ msgid "Assistant settings"
@@ -4794,6 +4799,10 @@ msgstr ""
 #~ msgid "docs with the tag or one nested under it"
 #~ msgstr ""
 
+#: ../../apps/web/src/docs/empty-pane.tsx
+msgid "Docs written here will show in Docs."
+msgstr ""
+
 #: ../../apps/web/src/routes/_app.graph.tsx
 #~ msgid "Docs, tasks and events across the workspace, and what they link to."
 #~ msgstr ""
@@ -5788,6 +5797,10 @@ msgstr ""
 #: ../../apps/web/src/components/editor/find-bar.tsx
 #~ msgid "Find in note"
 #~ msgstr ""
+
+#: ../../apps/web/src/chat/channel-list.tsx
+msgid "Find one to join"
+msgstr ""
 
 #: ../../apps/web/src/docs/quick-switcher.tsx
 msgid "Find or create a doc…"
@@ -8103,8 +8116,12 @@ msgid "More actions for {0}"
 msgstr ""
 
 #: ../../apps/web/src/docs/explorer-toolbar.tsx
-msgid "More file actions"
+msgid "More doc actions"
 msgstr ""
+
+#: ../../apps/web/src/docs/explorer-toolbar.tsx
+#~ msgid "More file actions"
+#~ msgstr ""
 
 #. placeholder {0}: props.label
 #: ../../apps/web/src/editor/composer.tsx
@@ -8829,16 +8846,16 @@ msgid "No docs found."
 msgstr ""
 
 #: ../../apps/web/src/docs/explorer-states.tsx
-msgid "No docs here yet."
-msgstr ""
+#~ msgid "No docs here yet."
+#~ msgstr ""
 
 #: ../../apps/web/src/docs/explorer.tsx
 msgid "No docs match."
 msgstr ""
 
-#: ../../apps/web/src/routes/_app.index.tsx
-#~ msgid "No docs yet"
-#~ msgstr ""
+#: ../../apps/web/src/docs/empty-pane.tsx
+msgid "No docs yet"
+msgstr ""
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "No docs yet."
@@ -16059,6 +16076,10 @@ msgstr ""
 msgid "Write a reply; @ mentions someone"
 msgstr ""
 
+#: ../../apps/web/src/docs/empty-pane.tsx
+msgid "Write the first one: notes, plans, meeting minutes."
+msgstr ""
+
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Write your first doc"
 #~ msgstr ""
@@ -16099,6 +16120,10 @@ msgstr ""
 
 #: ../../apps/web/src/inbox/inbox-page.tsx
 msgid "You are all caught up."
+msgstr ""
+
+#: ../../apps/web/src/chat/channel-list.tsx
+msgid "You are in no channel yet."
 msgstr ""
 
 #: ../../apps/web/src/components/chat/saved-threads.tsx

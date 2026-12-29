@@ -805,6 +805,11 @@ msgstr "{0}: {1} de {2}"
 #~ msgid "{0}: {excerpt}"
 #~ msgstr "{0}: {excerpt}"
 
+#. placeholder {0}: props.offer.title
+#: ../../apps/web/src/editor/text-offer.tsx
+msgid "{0}: no result"
+msgstr "{0}: sin resultado"
+
 #. placeholder {0}: task.subtasksDone
 #. placeholder {1}: task.subtaskCount
 #: ../../apps/web/src/components/list/task-rows.tsx
@@ -2329,9 +2334,9 @@ msgstr "Asignación eliminada"
 msgid "Assignments"
 msgstr "Asignaciones"
 
-#: ../web-core/src/ai-feature.ts
-#~ msgid "Assistant"
-#~ msgstr "Asistente"
+#: ../../apps/web/src/docs/pane-bar.tsx
+msgid "Assistant"
+msgstr "Asistente"
 
 #: ../../apps/web/src/components/ai/assistant-panel.tsx
 #~ msgid "Assistant settings"
@@ -4859,6 +4864,10 @@ msgstr "Los documentos se abren como Markdown, con las marcas de formato visible
 #~ msgid "docs with the tag or one nested under it"
 #~ msgstr "documentos con la etiqueta o una anidada bajo ella"
 
+#: ../../apps/web/src/docs/empty-pane.tsx
+msgid "Docs written here will show in Docs."
+msgstr "Los documentos que se escriban aqu� aparecer�n en Documentos."
+
 #: ../../apps/web/src/routes/_app.graph.tsx
 #~ msgid "Docs, tasks and events across the workspace, and what they link to."
 #~ msgstr "Documentos, tareas y eventos de todo el espacio de trabajo, y lo que enlazan."
@@ -5865,6 +5874,10 @@ msgstr "Buscar y reemplazar"
 #: ../../apps/web/src/components/editor/find-bar.tsx
 #~ msgid "Find in note"
 #~ msgstr "Buscar en la nota"
+
+#: ../../apps/web/src/chat/channel-list.tsx
+msgid "Find one to join"
+msgstr "Busca uno al que unirte"
 
 #: ../../apps/web/src/docs/quick-switcher.tsx
 msgid "Find or create a doc…"
@@ -8192,8 +8205,12 @@ msgid "More actions for {0}"
 msgstr "Más acciones para {0}"
 
 #: ../../apps/web/src/docs/explorer-toolbar.tsx
-msgid "More file actions"
-msgstr "Más acciones de archivos"
+msgid "More doc actions"
+msgstr "M�s acciones de documentos"
+
+#: ../../apps/web/src/docs/explorer-toolbar.tsx
+#~ msgid "More file actions"
+#~ msgstr "Más acciones de archivos"
 
 #. placeholder {0}: props.label
 #: ../../apps/web/src/editor/composer.tsx
@@ -8922,16 +8939,16 @@ msgid "No docs found."
 msgstr "No se encontraron docs."
 
 #: ../../apps/web/src/docs/explorer-states.tsx
-msgid "No docs here yet."
-msgstr "Aún no hay docs aquí."
+#~ msgid "No docs here yet."
+#~ msgstr "Aún no hay docs aquí."
 
 #: ../../apps/web/src/docs/explorer.tsx
 msgid "No docs match."
 msgstr "Ningún doc coincide."
 
-#: ../../apps/web/src/routes/_app.index.tsx
-#~ msgid "No docs yet"
-#~ msgstr "Aún no hay documentos"
+#: ../../apps/web/src/docs/empty-pane.tsx
+msgid "No docs yet"
+msgstr "Aún no hay documentos"
 
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "No docs yet."
@@ -16251,6 +16268,10 @@ msgstr "Escribir un mensaje: el campo recibe lo que escribes"
 msgid "Write a reply; @ mentions someone"
 msgstr "Escribe una respuesta; @ menciona a alguien"
 
+#: ../../apps/web/src/docs/empty-pane.tsx
+msgid "Write the first one: notes, plans, meeting minutes."
+msgstr "Escribe el primero: notas, planes, actas de reuniones."
+
 #: ../../apps/web/src/components/home/home-page.tsx
 #~ msgid "Write your first doc"
 #~ msgstr "Escribe tu primer documento"
@@ -16292,6 +16313,10 @@ msgstr "Ayer"
 #: ../../apps/web/src/inbox/inbox-page.tsx
 msgid "You are all caught up."
 msgstr "Estás al día."
+
+#: ../../apps/web/src/chat/channel-list.tsx
+msgid "You are in no channel yet."
+msgstr "Todav�a no est�s en ning�n canal."
 
 #: ../../apps/web/src/components/chat/saved-threads.tsx
 #~ msgid "You are not following any threads yet."
