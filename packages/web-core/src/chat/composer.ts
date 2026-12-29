@@ -105,30 +105,43 @@ export const chatSlashItems = (pickFile: () => void): ReadonlyArray<SlashItem> =
 /**
  * Keeps the composer's draft under `draftKey` while typing pauses. `close` stores a waiting draft
  * at once rather than dropping it (Escape from a thread), unless someone else has signed in
- * meanwhile; `sent` forgets it.
+ * meanwhile; `sent` forgets it. A draft waiting as the page goes (a reload, the tab closed or
+ * hidden) is stored at once.
  */
 export const createDraftSaver = (draftKey: string | undefined) => {
   let timer = 0
   let pending: { readonly doc: RichDoc; readonly person: string } | null = null
+  const store = () => {
+    window.clearTimeout(timer)
+    const waiting = pending
+    forget()
+    if (draftKey === undefined || waiting === null || waiting.person !== draftPrefix()) return
+    writeDraft(draftKey, isBlankDoc(waiting.doc) ? null : waiting.doc)
+  }
+  const onHidden = () => {
+    if (document.visibilityState === "hidden") store()
+  }
+  const forget = () => {
+    if (pending === null) return
+    pending = null
+    window.removeEventListener("pagehide", store)
+    document.removeEventListener("visibilitychange", onHidden)
+  }
   return {
     save: (doc: RichDoc) => {
       if (draftKey === undefined) return
       window.clearTimeout(timer)
+      if (pending === null) {
+        window.addEventListener("pagehide", store)
+        document.addEventListener("visibilitychange", onHidden)
+      }
       pending = { doc, person: draftPrefix() }
-      timer = window.setTimeout(() => {
-        pending = null
-        writeDraft(draftKey, isBlankDoc(doc) ? null : doc)
-      }, DRAFT_SAVE_MS)
+      timer = window.setTimeout(store, DRAFT_SAVE_MS)
     },
-    close: () => {
-      window.clearTimeout(timer)
-      const waiting = pending
-      if (draftKey === undefined || waiting === null || waiting.person !== draftPrefix()) return
-      writeDraft(draftKey, isBlankDoc(waiting.doc) ? null : waiting.doc)
-    },
+    close: store,
     sent: () => {
       window.clearTimeout(timer)
-      pending = null
+      forget()
       if (draftKey !== undefined) writeDraft(draftKey, null)
     },
   }

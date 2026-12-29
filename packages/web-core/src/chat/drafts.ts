@@ -44,10 +44,10 @@ export const writeDraft = (key: string, doc: RichDoc | null): void => {
   }
 }
 
-/** Whether the channel has an unsent draft. */
-export const hasDraft = (channelId: string): boolean => {
+/** Whether a draft is kept under `key`: `channel:<id>`, `task:<id>:description`, … */
+export const hasDraft = (key: string): boolean => {
   try {
-    return localStorage.getItem(`${draftPrefix()}channel:${channelId}`) !== null
+    return localStorage.getItem(draftPrefix() + key) !== null
   } catch {
     return false
   }

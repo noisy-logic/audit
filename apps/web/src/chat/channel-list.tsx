@@ -159,7 +159,7 @@ export const ChannelList = (props: { class?: string }) => {
   const direct = () => rest().filter((channel) => !isRoom(channel))
   const draftOf = (channel: ChannelSummary) => {
     drafts()
-    return hasDraft(channel.id)
+    return hasDraft(`channel:${channel.id}`)
   }
 
   let menuFor: ChannelSummary | undefined
@@ -269,6 +269,19 @@ export const ChannelList = (props: { class?: string }) => {
           }
         >
           {rows(rooms())}
+          {/* A new member is in no channel yet: where to find them. */}
+          <Show when={!channels.isPending && filter().trim() === "" && !live().some(isRoom)}>
+            <li class="px-3 py-1 text-sm text-fg-subtle">
+              {t`You are in no channel yet.`}{" "}
+              <button
+                type="button"
+                class="font-medium text-link hover:underline"
+                onClick={() => setDialog("browse")}
+              >
+                {t`Find one to join`}
+              </button>
+            </li>
+          </Show>
         </Section>
         <Section
           id="chat-direct"

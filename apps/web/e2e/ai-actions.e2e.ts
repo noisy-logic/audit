@@ -245,6 +245,8 @@ test("a text action previews under the selection; Replace is one undo step, Esca
     await page.keyboard.press("ArrowLeft")
     await expect(page.getByRole("button", { name: "More actions", exact: true })).toBeFocused()
     await page.keyboard.press("Enter")
+    // Open: the menu has put the focus on its first entry, and does not take it back any more.
+    await expect(page.getByRole("menuitem").first()).toBeFocused()
     await page.getByRole("menuitem", { name: "Make shorter", exact: true }).focus()
     await page.keyboard.press("Enter")
     const shorter = page.getByRole("region", { name: "Shorter", exact: true })
@@ -262,8 +264,12 @@ test("a text action previews under the selection; Replace is one undo step, Esca
     const fixed = page.getByRole("region", { name: "Spelling and grammar fixed", exact: true })
     await expect(fixed).toContainText("Correct text.")
     const asked = (await prompts(ai.mock)).length
-    await fixed.getByRole("button", { name: "Try again", exact: true }).click()
+    // By keyboard: the button hides while the text is made, and focus stays in the preview.
+    await fixed.getByRole("button", { name: "Try again", exact: true }).focus()
+    await page.keyboard.press("Enter")
     await expect.poll(async () => (await prompts(ai.mock)).length).toBe(asked + 1)
+    await expect(fixed).toContainText("Correct text.")
+    expect(await fixed.evaluate((region) => region.contains(document.activeElement))).toBe(true)
     await fixed.getByRole("button", { name: "Insert below", exact: true }).click()
     await expect(editor).toContainText(SECOND)
     await expect(editor.locator("p").filter({ hasText: "Correct text." })).toHaveCount(1)
@@ -309,6 +315,9 @@ test("a text action previews under the selection; Replace is one undo step, Esca
       .getByRole("region", { name: doc.title, exact: true })
       .getByRole("button", { name: `Actions for ${doc.title}`, exact: true })
       .click()
+    // The assistant's entries in one submenu, Delete last and alone.
+    await expect(page.getByRole("menuitem").last()).toHaveText("Delete")
+    await page.getByRole("menuitem", { name: "Assistant", exact: true }).click()
     await page.getByRole("menuitem", { name: "Summarize", exact: true }).click()
     const summary = page.getByRole("region", { name: "Summary", exact: true })
     await expect(summary).toContainText("The launch is next week.")
@@ -338,10 +347,12 @@ test("a refused text action says what to do: the budget, the provider", async ({
     await ai.settle({ ...ai.on, monthlyTokenBudget: 1 })
     await selectionActions(page, editor, FIRST)
     await page.getByRole("menuitem", { name: "Rewrite", exact: true }).click()
-    const preview = page.getByRole("region", { name: "Rewritten", exact: true })
+    // Its heading says it failed, and the failure is said once: by the alert.
+    const preview = page.getByRole("region", { name: "Rewritten: no result", exact: true })
     await expect(preview.getByRole("alert")).toHaveText(
       "This month's AI budget is used up. It starts again on the 1st; an admin can raise it.",
     )
+    await expect(preview.locator("[aria-live=polite]")).toHaveText("")
     await expect(preview.getByRole("button", { name: "Try again", exact: true })).toBeVisible()
     await shoot(page, "text-error")
     await preview.getByRole("button", { name: "Discard", exact: true }).click()
@@ -407,7 +418,10 @@ test("a task's description takes the actions on its whole text", async ({ page }
     await refuse(page)
     await page.getByRole("button", { name: "More for Description", exact: true }).click()
     await page.getByRole("menuitem", { name: "Fix spelling and grammar", exact: true }).click()
-    const fixed = page.getByRole("region", { name: "Spelling and grammar fixed", exact: true })
+    const fixed = page.getByRole("region", {
+      name: "Spelling and grammar fixed: no result",
+      exact: true,
+    })
     await expect(fixed.getByRole("alert")).toContainText("The AI provider refused the request.")
     await shoot(page, "task-error")
     await fixed.getByRole("button", { name: "Discard", exact: true }).click()

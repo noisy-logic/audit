@@ -604,8 +604,10 @@ const TitleField = (props: {
     if (unsaved() && !props.readOnly) commit()
   })
   onMount(() => {
+    // Without asking whether the server is there: the browser cancels the page's reads as it goes,
+    // which looks like a lost connection, and one really lost was warned of before this.
     const leave = () => {
-      if (unsaved() && !props.readOnly && props.online) commit(props.onLeave)
+      if (unsaved() && !props.readOnly) commit(props.onLeave)
     }
     window.addEventListener("pagehide", leave)
     onCleanup(() => window.removeEventListener("pagehide", leave))

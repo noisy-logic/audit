@@ -1001,6 +1001,45 @@ test("the New channel dialog and Create task on a message create what they say",
   await expect(page.getByRole("button", { name: new RegExp(messageText) }).first()).toBeVisible()
 })
 
+test("Create task in a project's channel starts from its project and first board, and gives focus back", async ({
+  page,
+}) => {
+  const projectName = unique("Channel tasks")
+  const project = await api<{ readonly id: string; readonly slug: string }>(
+    page.request,
+    "POST",
+    "/api/projects",
+    { name: projectName },
+  )
+  const channels = await api<ReadonlyArray<{ id: string; projectId: string | null }>>(
+    page.request,
+    "GET",
+    "/api/chat/channels",
+  )
+  const channel = channels.find((candidate) => candidate.projectId === project.id)
+  expect(channel).toBeDefined()
+  const messageText = unique("Task from the project channel")
+  await api(page.request, "POST", `/api/chat/channels/${channel!.id}/messages`, {
+    body: {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: messageText }] }],
+    },
+  })
+  await page.goto(`/c/${channel!.id}`)
+  const message = page.getByRole("article").filter({ hasText: messageText })
+  await message.hover()
+  await message.getByRole("button", { name: "More actions", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Create task", exact: true }).click()
+  const taskDialog = page.getByRole("dialog", { name: "Create task from message", exact: true })
+  await expect(taskDialog.getByRole("combobox", { name: "Project" })).toHaveValue(projectName)
+  const create = taskDialog.getByRole("button", { name: "Create task", exact: true })
+  await expect(create).toBeEnabled()
+  // By keyboard: the project's list may be open over the button.
+  await create.press("Enter")
+  await expect(taskDialog).toBeHidden()
+  await expect(message.getByRole("button", { name: "More actions", exact: true })).toBeFocused()
+})
+
 /** Drawn and at least partly in its timeline's view (rows drawn just out of view count as visible). */
 const inView = (row: Locator) =>
   row.evaluateAll((found) =>

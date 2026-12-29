@@ -383,10 +383,16 @@ const placementUnder = (parentId: EntityId) =>
  */
 const headingTitle = (json: JsonNode) => {
   const firstHeading = json.content?.find((node) => node.type === "heading")
-  const heading = jsonToText({ type: "doc", content: firstHeading ? [firstHeading] : [] }).trim()
-  const cut = heading.slice(0, DOC_TITLE_MAX_LENGTH)
-  const title = (/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut).trim()
+  const title = cutTitle(
+    jsonToText({ type: "doc", content: firstHeading ? [firstHeading] : [] }).trim(),
+  )
   return title.length > 0 ? title : "Untitled"
+}
+
+/** `text` on one line, cut to the doc title limit without splitting a surrogate pair. */
+const cutTitle = (text: string) => {
+  const cut = text.replace(/\s+/g, " ").trim().slice(0, DOC_TITLE_MAX_LENGTH)
+  return (/[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut).trim()
 }
 
 /**
@@ -409,7 +415,8 @@ export const visiblePropertyLink =
  * are kept only when the importer may see them; unresolved links resolve among what the importer
  * may see (`resolveLinks`: docs, tasks, people, channels, events), and same-note links
  * (`[[#Heading]]`) to the new doc. Every block gets an id, so its headings and blocks are link
- * targets. Front matter becomes the doc's aliases and typed properties (`importFrontMatter`;
+ * targets. Its `title:` names the doc, before the file's name and its first heading; the rest of
+ * the front matter becomes the doc's aliases and typed properties (`importFrontMatter`;
  * `tags` the `tags` property, so the doc carries them besides its body's `#tags`). Returns the new
  * doc id and what could not be carried over: front matter, and links left unresolved (ambiguous
  * ones as such).
@@ -417,7 +424,9 @@ export const visiblePropertyLink =
 export const importMarkdown = (input: ImportMarkdownInput, parsed: JsonNode, createdBy: UserId) =>
   Effect.gen(function* () {
     const store = yield* DocsStore
-    const title = input.title ?? headingTitle(parsed)
+    const { title: named, ...data } = parseFrontMatter(input.markdown).data
+    const fromFront = typeof named === "string" ? cutTitle(named) : ""
+    const title = fromFront !== "" ? fromFront : (input.title ?? headingTitle(parsed))
     const placement = yield* placementUnder(input.parentId as EntityId)
     const near = { parentId: input.parentId as EntityId, projectId: placement.projectId }
     // A plain Markdown file gets an id on every block; one carrying ids (a lossless export) gets
@@ -425,11 +434,15 @@ export const importMarkdown = (input: ImportMarkdownInput, parsed: JsonNode, cre
     const ids = hasBlockIds(parsed) ? withBlockIds(parsed, ["heading"]) : withBlockIds(parsed)
     const resolved = yield* resolveLinks(yield* vetLinkTargets(null, ids), near)
     const json = resolved.json
-    const front = yield* importFrontMatter(parseFrontMatter(input.markdown).data, {
-      title,
-      path: "",
-      resolveLink: visiblePropertyLink(near),
-    })
+    // A `title:` that named nothing (not text, or blank) is kept as the property it was.
+    const front = yield* importFrontMatter(
+      fromFront === "" && named !== undefined ? { ...data, title: named } : data,
+      {
+        title,
+        path: "",
+        resolveLink: visiblePropertyLink(near),
+      },
+    )
     const text = jsonToSharedText(json)
     const id = yield* createEntity<DocId>({
       type: "doc",

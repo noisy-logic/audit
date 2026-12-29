@@ -9,7 +9,7 @@ import { chatRealtime } from "../chat/realtime.ts"
 import { registerRealtimeFeature } from "./cache.ts"
 import { notePosition } from "./position.ts"
 // Loaded after dom.ts: the realtime module reads `window` when it is evaluated.
-const { startRealtime } = await import("./connection.ts")
+const { joinPresence, startRealtime } = await import("./connection.ts")
 const { subscribeScopes } = await import("./scopes.ts")
 
 // The chat part keeps the channel list live: a connection that cannot resume refetches it.
@@ -30,6 +30,7 @@ let subscribed = Promise.withResolvers<void>()
 /** Set to end the next subscription before its `Hello`, as a socket error or an abort would. */
 let dropNext = false
 const sockets = new Set<Bun.ServerWebSocket<unknown>>()
+let refusedJoins = 0
 
 const server = Bun.serve({
   port: 0,
@@ -50,6 +51,21 @@ const server = Bun.serve({
         readonly payload?: Subscribe
       }
       if (message._tag === "Ping") ws.send(JSON.stringify({ _tag: "Pong" }))
+      // Who is there: refused, as for an item that was deleted.
+      if (message._tag === "Request" && message.tag === "presence.join") {
+        refusedJoins++
+        ws.send(
+          JSON.stringify({
+            _tag: "Exit",
+            requestId: message.id,
+            exit: {
+              _tag: "Failure",
+              cause: [{ _tag: "Fail", error: { _tag: "Unauthorized", message: "gone" } }],
+            },
+          }),
+        )
+        return
+      }
       if (message._tag !== "Request" || message.tag !== "realtime.subscribe") return
       subscriptions.push(message.payload ?? {})
       if (dropNext) {
@@ -178,5 +194,24 @@ test("a page that read its data before it followed its scope is told what happen
   const release = subscribeScopes(["project:01a2bed4-66e1-7676-b9a5-e05cc251b9dd"])
   await subscribed.promise
   expect(subscriptions.at(-1)?.resume).toEqual({ connectionId: "boot-9", lastSeq: 40 })
+  release()
+}, 15_000)
+
+test("being refused who else is there does not end the connection its events come on", async () => {
+  stop()
+  await Bun.sleep(100)
+  const queryClient = new QueryClient()
+  boot = "boot-10"
+  seq = 60
+  subscriptions.length = 0
+  refusedJoins = 0
+  const release = joinPresence("entity:01a2bed4-66e1-7676-b9a5-e05cc251b9dd")
+  subscribed = Promise.withResolvers<void>()
+  stop = startRealtime(queryClient, protocol)
+  await subscribed.promise
+  // Longer than the first reconnect's two seconds.
+  await Bun.sleep(2_600)
+  expect(refusedJoins).toBe(1)
+  expect(subscriptions.length).toBe(1)
   release()
 }, 15_000)

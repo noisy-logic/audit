@@ -217,7 +217,7 @@ test.describe("docs everyday", () => {
     const vault = unique("Round")
     await page.goto(`/p/${created.slug}/docs`)
     const importZip = async (zip: Buffer, name: string) => {
-      await page.getByRole("button", { name: "More file actions" }).click()
+      await page.getByRole("button", { name: "More doc actions" }).click()
       await page.getByRole("menuitem", { name: "Import vault…" }).click()
       const dialog = page.getByRole("dialog", { name: "Import vault" })
       await dialog

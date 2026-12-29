@@ -647,7 +647,7 @@ test("a Markdown file imports as a doc that opens in a tab of its own", async ({
   const project = await createProject(page)
   await page.goto(`/p/${project.slug}/docs`)
   const title = unique("Imported plan")
-  await page.getByRole("button", { name: "More file actions" }).click()
+  await page.getByRole("button", { name: "More doc actions" }).click()
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("menuitem", { name: "Import Markdown file…" }).click()
   await (

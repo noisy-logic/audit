@@ -269,13 +269,22 @@ const OfferCard = (props: {
       () => toast({ tone: "error", title: t`Could not copy` }),
     )
   }
+  // A failure is said by its alert alone: once, not twice.
   const said = () => {
     const now = state()
     return now.kind === "waiting"
       ? t`Writing…`
       : now.kind === "done"
         ? t`${props.offer.title} is ready.`
-        : now.message
+        : ""
+  }
+  const heading = () =>
+    failure() === null ? props.offer.title : t`${props.offer.title}: no result`
+  // Try again hides itself while the text is made: focus stays in the offer, where Escape still
+  // discards it and the new result arrives.
+  const again = () => {
+    run()
+    region?.focus({ preventScroll: true })
   }
   return (
     // Escape from anywhere inside the offer discards it.
@@ -283,7 +292,7 @@ const OfferCard = (props: {
     <div
       ref={(element) => (region = element)}
       role="region"
-      aria-label={props.offer.title}
+      aria-label={heading()}
       aria-busy={state().kind === "waiting" ? "true" : undefined}
       tabIndex={-1}
       class="my-2 flex flex-col gap-2 rounded-lg bg-surface p-3 text-base shadow-xs ring-1 ring-line outline-none select-text focus-visible:ring-2 focus-visible:ring-focus"
@@ -295,7 +304,7 @@ const OfferCard = (props: {
       }}
     >
       <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <p class="me-auto text-sm font-medium text-fg-strong">{props.offer.title}</p>
+        <p class="me-auto text-sm font-medium text-fg-strong">{heading()}</p>
         <Show when={props.offer.choice}>
           {(pick) => (
             <Select
@@ -367,7 +376,7 @@ const OfferCard = (props: {
           </Button>
         </Show>
         <Show when={state().kind !== "waiting"}>
-          <Button size="sm" variant="ghost" icon={RefreshCcw} onClick={run}>
+          <Button size="sm" variant="ghost" icon={RefreshCcw} onClick={again}>
             {t`Try again`}
           </Button>
         </Show>

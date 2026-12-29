@@ -53,7 +53,7 @@ import {
 import { createTreeDrag } from "./explorer-drag.ts"
 import { itemMenuEntries } from "./explorer-menu.ts"
 import { ExplorerRow, type RowContext } from "./explorer-row.tsx"
-import { ExplorerEmpty, ExplorerLoading } from "./explorer-states.tsx"
+import { ExplorerLoading } from "./explorer-states.tsx"
 import { filteredRows, folderNote } from "./explorer-rows.ts"
 import { ExplorerToolbar } from "./explorer-toolbar.tsx"
 import { MoveDialog } from "./move-dialog.tsx"
@@ -432,7 +432,8 @@ export const Explorer = (props: ExplorerProps) => {
           when={props.tree()}
           fallback={<ExplorerLoading failed={props.failed()} onRetry={props.onRetry} />}
         >
-          <Show when={rows().length > 0 || filter() !== ""} fallback={<ExplorerEmpty />}>
+          {/* No docs: the middle of the screen says so, the screen's one empty state. */}
+          <Show when={rows().length > 0 || filter() !== ""}>
             <ContextMenu
               label={t`Doc actions`}
               entries={menuEntries()}
