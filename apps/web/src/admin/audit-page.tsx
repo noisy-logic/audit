@@ -161,7 +161,7 @@ export const AdminAuditPage = () => {
             {
               id: "action",
               header: t`Action`,
-              cell: (event) => <code class="font-mono text-sm">{event.action}</code>,
+              cell: (event) => <code class="font-mono text-sm break-all">{event.action}</code>,
             },
             { id: "actor", header: t`Who`, width: "w-44", phone: "labelled", cell: actorName },
             {
@@ -169,7 +169,7 @@ export const AdminAuditPage = () => {
               header: t`Entity`,
               phone: "labelled",
               cell: (event) => (
-                <span class="block max-w-80 truncate text-sm text-fg-subtle">
+                <span class="block max-w-80 truncate text-sm text-fg-subtle max-md:whitespace-normal max-md:break-all">
                   {event.entityType ?? "—"}{" "}
                   <span class="font-mono text-xs">{event.entityId ?? ""}</span>
                 </span>

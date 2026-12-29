@@ -237,3 +237,31 @@ test("an unlinked mention becomes a wikilink in one click", async ({ page }) => 
     `[[${target.title}|${target.title.toLowerCase()}]]<!--audit:doc:${target.id}-->`,
   )
 })
+
+test("a folder linked by name is a node of the graph, linked to its source", async ({ page }) => {
+  const project = await api<{ readonly id: string; readonly slug: string }>(
+    page.request,
+    "POST",
+    "/api/projects",
+    { name: unique("Graph places") },
+  )
+  const folder = await api<CreatedDoc>(page.request, "POST", "/api/folders", {
+    parentId: project.id,
+    title: unique("Graph folder"),
+  })
+  const source = await importDoc(
+    page,
+    project.id,
+    unique("Links places"),
+    `See [[${project.slug}/${folder.title}]] and [[${project.slug}/]].\n`,
+  )
+  const nodes = async (root: string) =>
+    (
+      await api<{ readonly nodes: ReadonlyArray<{ readonly id: string }> }>(
+        page.request,
+        "GET",
+        `/api/components/graph/graph?root=${root}`,
+      )
+    ).nodes.map((node) => node.id)
+  await expect.poll(() => nodes(folder.id)).toEqual(expect.arrayContaining([folder.id, source.id]))
+})

@@ -12,11 +12,13 @@ import { entityActions } from "@audit/web-core/actions/entity"
 import { holds, pendingSignupsQuery } from "@audit/web-core/admin"
 import { callApi } from "@audit/web-core/api"
 import { adminMemberChannelsQuery } from "@audit/web-core/chat/queries"
+import { adminMemberDocsQuery } from "@audit/web-core/docs/queries"
 import { formatDate } from "@audit/web-core/time"
 import { membersQuery, sessionQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import { Link, useNavigate, useRouter } from "@tanstack/solid-router"
+import FileText from "lucide-solid/icons/file-text"
 import Hash from "lucide-solid/icons/hash"
 import UserPlus from "lucide-solid/icons/user-plus"
 import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js"
@@ -40,6 +42,7 @@ export const AdminMembersPage = () => {
   const [search, setSearch] = createSignal("")
   const [link, setLink] = createSignal<string>()
   const [channelsOf, setChannelsOf] = createSignal<Member>()
+  const [notesOf, setNotesOf] = createSignal<Member>()
 
   const rows = createMemo(() => {
     const words = search().trim().toLowerCase()
@@ -60,6 +63,7 @@ export const AdminMembersPage = () => {
           member,
           onResetLink: setLink,
           onOpenChannel: () => setChannelsOf(member),
+          onOpenNotes: () => setNotesOf(member),
         },
         { me: session.data ?? undefined },
       ),
@@ -197,6 +201,9 @@ export const AdminMembersPage = () => {
             <MemberChannels member={member()} onClose={() => setChannelsOf(undefined)} />
           )}
         </Show>
+        <Show when={notesOf()}>
+          {(member) => <MemberNotes member={member()} onClose={() => setNotesOf(undefined)} />}
+        </Show>
       </SettingsScreen>
     </Allowed>
   )
@@ -256,6 +263,70 @@ const MemberChannels = (props: { member: Member; onClose: () => void }) => {
                       <Hash size={14} aria-hidden="true" class="shrink-0 text-fg-subtle" />
                       <span class="truncate" dir="auto">
                         {channel.name}
+                      </span>
+                    </Link>
+                  </li>
+                )}
+              </For>
+            </ul>
+          )}
+        </Match>
+      </Switch>
+    </Dialog>
+  )
+}
+
+/**
+ * The member's personal notes (their daily notes), exactly what the administrator's read opens.
+ * Listing them is recorded; opening one shows it read-only and is recorded too.
+ */
+const MemberNotes = (props: { member: Member; onClose: () => void }) => {
+  const queryClient = useQueryClient()
+  // Never suspends: a Suspense above would swap the whole members page for its fallback.
+  const notes = useTypedQuery(() => adminMemberDocsQuery(props.member.userId))
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) props.onClose()
+      }}
+      title={t`Personal notes`}
+      description={t`Daily notes that ${props.member.displayName} keeps privately. Opening one is read-only and recorded in the audit log.`}
+      size="md"
+    >
+      <Switch>
+        <Match when={notes.isError}>
+          <ErrorState
+            size="sm"
+            title={t`The notes could not be loaded.`}
+            onRetry={() =>
+              void queryClient.refetchQueries({
+                queryKey: adminMemberDocsQuery(props.member.userId).queryKey,
+              })
+            }
+          />
+        </Match>
+        <Match when={notes.data === undefined}>
+          <SkeletonText lines={2} />
+        </Match>
+        <Match when={notes.data?.length === 0}>
+          <EmptyState icon={FileText} size="sm" title={t`No personal notes.`} />
+        </Match>
+        <Match when={notes.data}>
+          {(list) => (
+            <ul class="-mx-2 flex flex-col">
+              <For each={list()}>
+                {(note) => (
+                  <li>
+                    <Link
+                      to="/admin/docs/$docId"
+                      params={{ docId: note.id }}
+                      onClick={props.onClose}
+                      class="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm text-fg-strong hover:bg-fill pointer-coarse:min-h-11"
+                    >
+                      <FileText size={14} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+                      <span class="truncate" dir="auto">
+                        {note.title || t`Untitled`}
                       </span>
                     </Link>
                   </li>

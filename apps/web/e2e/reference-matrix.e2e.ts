@@ -4,7 +4,7 @@ import { CALENDAR_API, OWNER_STATE, api, enableCalendar, unique } from "./helper
 // Rows of the cross-reference review that no other spec covered: links from chat, event
 // descriptions and doc comments recorded as backlinks and listed with a label, a task's "Linked
 // from", Copy link on doc links, tag rows and backlinks, links to a folder and to a project by
-// name, and links to archived places.
+// name, and links to archived places. That those two are graph nodes too is in `graph.e2e.ts`.
 
 test.use({ storageState: OWNER_STATE })
 
@@ -73,10 +73,7 @@ test("links from chat, an event description and a doc comment are backlinks with
   const eventTitle = unique("Matrix event")
   await api(page.request, "POST", `${CALENDAR_API}/calendars/${calendar.id}/events`, {
     title: eventTitle,
-    description: richDoc({
-      type: "mention",
-      attrs: { id: target.id, type: "doc", label: target.title },
-    }),
+    description: richDoc(wikilink(target)),
     startsAt: start.toISOString(),
     endsAt: new Date(start.getTime() + 3_600_000).toISOString(),
     allDay: false,
@@ -105,6 +102,7 @@ test("links from chat, an event description and a doc comment are backlinks with
     .toEqual(["comment", "event", "message"])
 
   await page.goto(`/p/${slug}/docs/${target.id}`)
+  await page.getByRole("tab", { name: "Backlinks", exact: true }).click()
   const mentions = page.getByRole("region", { name: "Linked mentions" })
   await expect(mentions.getByRole("link", { name: new RegExp(`#${channel.name}`) })).toBeVisible()
   await expect(mentions.getByRole("link", { name: eventTitle })).toBeVisible()
@@ -164,12 +162,13 @@ test("Copy link on a doc link in reading view, a tag row and a backlink row", as
   await expect.poll(clipboard).toMatch(new RegExp(`/tags\\?tag=${tag}$`))
 
   await page.goto(`/p/${slug}/docs/${target.id}`)
+  await page.getByRole("tab", { name: "Backlinks", exact: true }).click()
   const mentions = page.getByRole("region", { name: "Linked mentions" })
   await copyLink(mentions.getByRole("link", { name: source.title }))
   await expect.poll(clipboard).toMatch(new RegExp(`/docs/${source.id}$`))
 })
 
-test("a folder and the project linked by name are backlinks and graph nodes", async ({ page }) => {
+test("a folder and the project linked by name are backlinks", async ({ page }) => {
   const { slug, project } = await setup(page)
   const folder = await api<Created>(page.request, "POST", "/api/folders", {
     parentId: project.id,
@@ -184,12 +183,6 @@ test("a folder and the project linked by name are backlinks and graph nodes", as
     (await backlinksOf(page, id)).flatMap((group) => group.items.map((item) => item.sourceId))
   await expect.poll(() => sources(folder.id)).toContain(source.id)
   await expect.poll(() => sources(project.id)).toContain(source.id)
-  const graph = await api<{ readonly nodes: ReadonlyArray<{ readonly id: string }> }>(
-    page.request,
-    "GET",
-    `/api/graph?root=${folder.id}`,
-  )
-  expect(graph.nodes.map((node) => node.id)).toEqual(expect.arrayContaining([folder.id, source.id]))
 })
 
 test("links to an archived channel still open it", async ({ page }) => {

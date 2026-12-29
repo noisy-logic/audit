@@ -57,6 +57,7 @@ import { Route as AppTTaskIdRouteImport } from './routes/_app.t.$taskId'
 import { Route as AppChatCChannelIdRouteImport } from './routes/_app._chat.c.$channelId'
 import { Route as AppChatChatIndexRouteImport } from './routes/_app._chat.chat.index'
 import { Route as AppAdminChannelsChannelIdRouteImport } from './routes/_app.admin.channels.$channelId'
+import { Route as AppAdminDocsDocIdRouteImport } from './routes/_app.admin.docs.$docId'
 import { Route as AppAdminXComponentRouteImport } from './routes/_app.admin.x.$component'
 import { Route as AppPSlugBoardRouteImport } from './routes/_app.p.$slug.board'
 import { Route as AppPSlugDocsRouteImport } from './routes/_app.p.$slug.docs'
@@ -310,6 +311,11 @@ const AppAdminChannelsChannelIdRoute =
     path: '/admin/channels/$channelId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppAdminDocsDocIdRoute = AppAdminDocsDocIdRouteImport.update({
+  id: '/admin/docs/$docId',
+  path: '/admin/docs/$docId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAdminXComponentRoute = AppAdminXComponentRouteImport.update({
   id: '/admin/x/$component',
   path: '/admin/x/$component',
@@ -418,6 +424,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AppSettingsIndexRoute
   '/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
   '/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
+  '/admin/docs/$docId': typeof AppAdminDocsDocIdRoute
   '/admin/x/$component': typeof AppAdminXComponentRoute
   '/p/$slug/board': typeof AppPSlugBoardRoute
   '/p/$slug/docs': typeof AppPSlugDocsRouteWithChildren
@@ -477,6 +484,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsIndexRoute
   '/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
   '/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
+  '/admin/docs/$docId': typeof AppAdminDocsDocIdRoute
   '/admin/x/$component': typeof AppAdminXComponentRoute
   '/p/$slug/board': typeof AppPSlugBoardRoute
   '/p/$slug/list': typeof AppPSlugListRoute
@@ -539,6 +547,7 @@ export interface FileRoutesById {
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/_chat/c/$channelId': typeof AppChatCChannelIdRouteWithChildren
   '/_app/admin/channels/$channelId': typeof AppAdminChannelsChannelIdRoute
+  '/_app/admin/docs/$docId': typeof AppAdminDocsDocIdRoute
   '/_app/admin/x/$component': typeof AppAdminXComponentRoute
   '/_app/p/$slug/board': typeof AppPSlugBoardRoute
   '/_app/p/$slug/docs': typeof AppPSlugDocsRouteWithChildren
@@ -601,6 +610,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/c/$channelId'
     | '/admin/channels/$channelId'
+    | '/admin/docs/$docId'
     | '/admin/x/$component'
     | '/p/$slug/board'
     | '/p/$slug/docs'
@@ -660,6 +670,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/c/$channelId'
     | '/admin/channels/$channelId'
+    | '/admin/docs/$docId'
     | '/admin/x/$component'
     | '/p/$slug/board'
     | '/p/$slug/list'
@@ -721,6 +732,7 @@ export interface FileRouteTypes {
     | '/_app/settings/'
     | '/_app/_chat/c/$channelId'
     | '/_app/admin/channels/$channelId'
+    | '/_app/admin/docs/$docId'
     | '/_app/admin/x/$component'
     | '/_app/p/$slug/board'
     | '/_app/p/$slug/docs'
@@ -1085,6 +1097,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppAdminChannelsChannelIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin/docs/$docId': {
+      id: '/_app/admin/docs/$docId'
+      path: '/admin/docs/$docId'
+      fullPath: '/admin/docs/$docId'
+      preLoaderRoute: typeof AppAdminDocsDocIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin/x/$component': {
       id: '/_app/admin/x/$component'
       path: '/admin/x/$component'
@@ -1284,6 +1303,7 @@ interface AppRouteChildren {
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppAdminChannelsChannelIdRoute: typeof AppAdminChannelsChannelIdRoute
+  AppAdminDocsDocIdRoute: typeof AppAdminDocsDocIdRoute
   AppAdminXComponentRoute: typeof AppAdminXComponentRoute
   AppSettingsXComponentRoute: typeof AppSettingsXComponentRoute
   AppXComponentSplatRoute: typeof AppXComponentSplatRoute
@@ -1324,6 +1344,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsIndexRoute: AppProjectsIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppAdminChannelsChannelIdRoute: AppAdminChannelsChannelIdRoute,
+  AppAdminDocsDocIdRoute: AppAdminDocsDocIdRoute,
   AppAdminXComponentRoute: AppAdminXComponentRoute,
   AppSettingsXComponentRoute: AppSettingsXComponentRoute,
   AppXComponentSplatRoute: AppXComponentSplatRoute,

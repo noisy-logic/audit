@@ -124,6 +124,8 @@ describe("registerWebFeature", () => {
     expect(idsOf("workspace")).not.toContain("timeline")
     expect(entityHref(entry)).toBeUndefined()
     expect(backlinkHref(backlink)).toBeUndefined()
+    // Before its web half registers, a source opens where its server resolved it.
+    expect(backlinkHref({ ...backlink, href: "/x/timeline/entry" })).toBe("/x/timeline/entry")
     expect(inboxHref(reminder)).toBeNull()
     watch()
   })

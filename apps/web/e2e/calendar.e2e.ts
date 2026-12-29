@@ -761,7 +761,10 @@ test("short of room: the list is a sheet, the arrows a row of their own; chips k
     const range = await page.locator(".cal-range").boundingBox()
     if (next === null || view === null || range === null) throw new Error("header missing")
     // Nothing overlaps, and the range keeps room to be read.
-    const apart = next.y + next.height <= view.y || next.x + next.width <= view.x
+    const apart =
+      next.y + next.height <= view.y ||
+      next.y >= view.y + view.height ||
+      next.x + next.width <= view.x
     expect(apart, `at ${width} px`).toBe(true)
     expect(range.width, `at ${width} px`).toBeGreaterThan(60)
   }

@@ -281,8 +281,18 @@ const parseEmbed = (line: string): JsonNode | null => {
   if ((comment?.end ?? close + 2) !== content.length) return null
   const target = parseTarget(content.slice(3, close), comment?.payload ?? null)
   if (target === null) return null
-  const { alias: _alias, ...attrs } = target
-  return { type: "embed", attrs: { ...(id === null ? {} : { id }), ...attrs } }
+  const { alias, ...attrs } = target
+  // `![[picture.png|300]]` or `|300x200`: Obsidian's size of an embedded image, which an import
+  // turning the embed into an image keeps (cleaning drops it from any other embed).
+  const size = alias === null ? null : /^(\d*)(?:x(\d+))?$/.exec(alias)
+  const sized =
+    size === null
+      ? {}
+      : {
+          ...(size[1] === "" ? {} : { width: Number(size[1]) }),
+          ...(size[2] === undefined ? {} : { height: Number(size[2]) }),
+        }
+  return { type: "embed", attrs: { ...(id === null ? {} : { id }), ...attrs, ...sized } }
 }
 
 const parseHeading = (cursor: Cursor): JsonNode => {

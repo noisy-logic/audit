@@ -229,12 +229,14 @@ const ListRow = (props: {
     class="cal-agenda-row"
   >
     <span class="cal-dot" aria-hidden="true" />
-    <span class="cal-agenda-time">{rowTime(props.board, props.entry)}</span>
+    {/* Spaces between the parts: their text reads as words, as their name says them. */}
+    <span class="cal-agenda-time">{rowTime(props.board, props.entry)}</span>{" "}
     <span class="cal-agenda-title" dir="auto">
       {props.entry.title}
-    </span>
+    </span>{" "}
     <TaskRef entry={props.entry} />
     <Show when={props.entry.location !== ""}>
+      {" "}
       <span class="cal-agenda-place">{props.entry.location}</span>
     </Show>
   </Chip>
@@ -425,11 +427,11 @@ const DayHeading = (props: { readonly board: BoardContext; readonly day: string 
     data-today={props.day === props.board.today ? "" : undefined}
     data-weekend={isWeekend(props.day) ? "" : undefined}
     aria-current={props.day === props.board.today ? "date" : undefined}
-    aria-label={`${formatDay(props.day, props.board.locale, "weekday")} ${formatDay(props.day, props.board.locale, "number")}, ${formatDay(props.day, props.board.locale, "monthYear")}`}
     onClick={() => props.board.onDay(props.day)}
   >
-    <span class="cal-dayhead-name">{formatDay(props.day, props.board.locale, "weekday")}</span>
+    <span class="cal-dayhead-name">{formatDay(props.day, props.board.locale, "weekday")}</span>{" "}
     <span class="cal-dayhead-number">{formatDay(props.day, props.board.locale, "number")}</span>
+    <span class="cal-sr-only"> {formatDay(props.day, props.board.locale, "monthYear")}</span>
   </button>
 )
 

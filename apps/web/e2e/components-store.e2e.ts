@@ -1,14 +1,15 @@
 /**
  * The component store on the admin's Components page: the owner installs the probe test component
  * (and one that fails to start) after a plain warning, confirming it is them; the list says what
- * each does and may do; turned off it says so; purging says what is deleted. Runs before the other
- * component specs (file order), on a workspace whose setup chose no component.
+ * each does and may do; turned off it says so; purging says what is deleted. The probe is removed
+ * first when an earlier spec installed it; the workspace's setup chose no component.
  *
  * `E2E_SHOTS_DIR` saves screenshots of the page there, light and dark, at 1440 and 390 px.
  */
 import { expect, test, type Page } from "@playwright/test"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
+import { removeBundled } from "./components-shared.ts"
 import { BASE_URL, OWNER } from "./helpers.ts"
 
 const SHOTS = process.env.E2E_SHOTS_DIR ?? ""
@@ -51,6 +52,8 @@ const confirmIdentity = async (page: Page, password: string) => {
 test.describe.configure({ mode: "serial" })
 
 test("the owner installs components through the page, after a plain warning", async ({ page }) => {
+  // Earlier specs (a11y, components-places) install the probe through the API.
+  await removeBundled(page.request, "probe")
   await page.goto("/admin/components")
   await expect(page.getByRole("heading", { name: "Components", level: 1 })).toBeVisible()
   await expect(

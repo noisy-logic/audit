@@ -16,6 +16,7 @@ import CircleCheck from "lucide-solid/icons/circle-check"
 import FileText from "lucide-solid/icons/file-text"
 import Hash from "lucide-solid/icons/hash"
 import { createMemo, For, Show, type Accessor } from "solid-js"
+import { LinkMenu } from "../editor/link-menu.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 
 interface TagRow {
@@ -79,26 +80,28 @@ export const TagsPage = (props: { readonly tag: Accessor<string | undefined> }) 
         <div class="flex flex-col gap-6 md:flex-row">
           <nav aria-label={t`Tags`} class="md:w-64 md:shrink-0">
             <Show when={tree.isSuccess} fallback={<SkeletonText lines={5} />}>
-              <ul class="flex flex-col gap-px">
-                <For each={rows()}>
-                  {(row) => (
-                    <li>
-                      <a
-                        href={`/tags?tag=${encodeURIComponent(row.path)}`}
-                        aria-current={props.tag() === row.path ? "page" : undefined}
-                        class={cx(navRow, "gap-2")}
-                        style={{ "padding-inline-start": `${12 + row.depth * 14}px` }}
-                      >
-                        <span class="min-w-0 flex-1 truncate">
-                          <span class="sr-only">#{row.path}</span>
-                          <span aria-hidden="true">#{row.name}</span>
-                        </span>
-                        <span class="text-xs text-fg-subtle tabular-nums">{row.total}</span>
-                      </a>
-                    </li>
-                  )}
-                </For>
-              </ul>
+              <LinkMenu links="a[href]">
+                <ul class="flex flex-col gap-px">
+                  <For each={rows()}>
+                    {(row) => (
+                      <li>
+                        <a
+                          href={`/tags?tag=${encodeURIComponent(row.path)}`}
+                          aria-current={props.tag() === row.path ? "page" : undefined}
+                          class={cx(navRow, "gap-2")}
+                          style={{ "padding-inline-start": `${12 + row.depth * 14}px` }}
+                        >
+                          <span class="min-w-0 flex-1 truncate">
+                            <span class="sr-only">#{row.path}</span>
+                            <span aria-hidden="true">#{row.name}</span>
+                          </span>
+                          <span class="text-xs text-fg-subtle tabular-nums">{row.total}</span>
+                        </a>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </LinkMenu>
             </Show>
           </nav>
           <section class="min-w-0 flex-1" aria-label={t`Tagged items`}>

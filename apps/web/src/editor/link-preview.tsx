@@ -7,22 +7,17 @@
 import type { DocId, TaskId } from "@audit/domain/ids"
 import type { RichDoc } from "@audit/domain/tasks/schema"
 import { HoverCard } from "@audit/kit/hover-card"
-import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import type { TriggerRender } from "@audit/kit/polymorphic.ts"
-import { absoluteHref, copyText } from "@audit/web-core/actions/run"
 import { docPreviewQuery } from "@audit/web-core/docs/queries"
-import { openHref } from "@audit/web-core/entity-links"
 import { formatLongDay } from "@audit/web-core/time"
 import { taskDetailQuery } from "@audit/web-core/queries"
 import { categoryNames } from "@audit/web-core/tasks/labels"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
-import { useNavigate } from "@tanstack/solid-router"
-import Copy from "lucide-solid/icons/copy"
-import ExternalLink from "lucide-solid/icons/external-link"
 import Lock from "lucide-solid/icons/lock"
-import { createContext, createSignal, Match, Show, Switch, useContext, type JSX } from "solid-js"
+import { createContext, Match, Show, Switch, useContext, type JSX } from "solid-js"
 import { TaskRef } from "../tasks/task-ref.tsx"
+import { LinkMenu } from "./link-menu.tsx"
 
 /** Draws a doc's text read-only inside a preview; the renderer around the link provides it. */
 export const DocRendererContext = createContext<(doc: RichDoc) => JSX.Element>(() => null)
@@ -121,67 +116,7 @@ export const Previewed = (props: {
   </Show>
 )
 
-const CHIP_LINK = "a[data-link-chip][href]"
-
-/**
- * The menu of the link chips in `children`: Open, Open in new tab, Copy link, by right click, long
- * press, Shift+F10 or the menu key on a chip. Anywhere else the browser's own menu shows. One menu
- * serves every chip of the text.
- */
-export const ChipMenu = (props: { readonly children: JSX.Element }) => {
-  const navigate = useNavigate()
-  const [href, setHref] = createSignal<string | null>(null)
-  const entries = (): ReadonlyArray<MenuEntry> => {
-    const path = href()
-    if (path === null) return []
-    return [
-      {
-        label: t`Open`,
-        icon: ExternalLink,
-        onSelect: () => openHref(path, (to) => void navigate({ to })),
-      },
-      {
-        label: t`Open in new tab`,
-        icon: ExternalLink,
-        onSelect: () => window.open(absoluteHref(path), "_blank", "noopener"),
-      },
-      { type: "separator" },
-      {
-        label: t`Copy link`,
-        icon: Copy,
-        onSelect: () => copyText(absoluteHref(path), t`Link copied`),
-      },
-    ]
-  }
-  return (
-    <ContextMenu
-      class="contents"
-      label={t`Link actions`}
-      entries={entries()}
-      accepts={(target) => {
-        const chip = target.closest<HTMLAnchorElement>(CHIP_LINK)
-        if (chip === null) return false
-        setHref(chip.getAttribute("href"))
-        return true
-      }}
-    >
-      <div
-        class="contents"
-        ref={(element) =>
-          // Shift+F10 or the menu key away from a chip (in the text being written) is not for this
-          // menu: it would open empty.
-          element.addEventListener("keydown", (event) => {
-            const menuKey = (event.shiftKey && event.key === "F10") || event.key === "ContextMenu"
-            if (
-              menuKey &&
-              !(event.target instanceof Element && event.target.closest(CHIP_LINK) !== null)
-            )
-              event.stopPropagation()
-          })
-        }
-      >
-        {props.children}
-      </div>
-    </ContextMenu>
-  )
-}
+/** The menu of the link chips in `children` (`LinkMenu`); one serves every chip of the text. */
+export const ChipMenu = (props: { readonly children: JSX.Element }) => (
+  <LinkMenu links="a[data-link-chip][href]">{props.children}</LinkMenu>
+)

@@ -19,15 +19,19 @@ export const expectRendered = async (root: Locator, boardPath: string) => {
   await expect(link).toHaveText("the board")
   await expect(link).toBeVisible()
   // Visibly a link: underlined, in the link colour (not the body text colour), with a pointer.
-  const style = await link.evaluate((element) => {
-    const computed = getComputedStyle(element)
-    return {
-      underline: computed.textDecorationLine.includes("underline"),
-      cursor: computed.cursor,
-      differsFromText: computed.color !== getComputedStyle(element.parentElement!).color,
-    }
-  })
-  expect(style).toEqual({ underline: true, cursor: "pointer", differsFromText: true })
+  // Asked again until it holds: the editor may replace the node between the locator and the read.
+  await expect
+    .poll(() =>
+      link.evaluate((element) => {
+        const computed = getComputedStyle(element)
+        return {
+          underline: computed.textDecorationLine.includes("underline"),
+          cursor: computed.cursor,
+          differsFromText: computed.color !== getComputedStyle(element.parentElement!).color,
+        }
+      }),
+    )
+    .toEqual({ underline: true, cursor: "pointer", differsFromText: true })
   return link
 }
 

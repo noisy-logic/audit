@@ -6,7 +6,7 @@ import {
   type EmbedTarget,
   type EntityRef,
 } from "@audit/domain/docs/schema"
-import type { DocId, DocVersionId, EntityId, FolderId, ProjectId } from "@audit/domain/ids"
+import type { DocId, DocVersionId, EntityId, FolderId, ProjectId, UserId } from "@audit/domain/ids"
 import { callApi } from "../api.ts"
 import { LOADED_STALE_TIME } from "../queries.ts"
 
@@ -232,4 +232,22 @@ export const embedQuery = (targetId: EntityId, anchor: string | null) =>
     queryKey: docKeys.embed(targetId, anchor),
     queryFn: () => readEmbed({ targetId, anchor }),
     staleTime: 30_000,
+  })
+
+/** A member's personal notes as an administrator lists them; the listing is recorded. */
+export const adminMemberDocsQuery = (userId: UserId) =>
+  queryOptions({
+    queryKey: ["admin", "member-docs", userId] as const,
+    queryFn: () => callApi((api) => api.docs.adminMemberDocs({ params: { userId } })),
+  })
+
+/** A member's personal note through the recorded administrator read. */
+export const adminDocQuery = (docId: DocId) =>
+  queryOptions({
+    queryKey: ["admin", "doc", docId] as const,
+    queryFn: () => callApi((api) => api.docs.adminRead({ params: { docId } })),
+    // Each fetch is a recorded read: never again behind the reader's back.
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+    retry: false,
   })

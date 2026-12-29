@@ -27,6 +27,7 @@ import {
   Keyboard,
   Link2Off,
   MoreHorizontal,
+  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -728,6 +729,18 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
                 onChange={(next) => setView(next as CalendarView)}
               />
             </span>
+            {/* The person's own note of the day shown; a project's calendar has no person's day. */}
+            <Show when={props.project === undefined}>
+              <IconButton
+                icon={NotebookPen}
+                label={t("dailyNoteFor", { day: formatDay(anchor(), context.locale) })}
+                onClick={() =>
+                  void context
+                    .openDailyNote(anchor())
+                    .catch(() => context.toast({ title: t("dailyNoteFailed"), tone: "error" }))
+                }
+              />
+            </Show>
             <IconButton
               icon={listShown() ? PanelLeftClose : PanelLeftOpen}
               label={listShown() ? t("hideCalendars") : t("showCalendars")}

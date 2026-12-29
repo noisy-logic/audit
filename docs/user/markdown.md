@@ -245,6 +245,41 @@ Lists can be written as block lists (`- item` lines) or flow lists (`[a, b]`). N
 multi-line strings are skipped. Values are quoted only when YAML would otherwise read them as
 something else.
 
+## Obsidian compatibility
+
+A vault written in Obsidian imports, and a portable export opens in Obsidian, with these kept item
+by item (tests: `packages/application/test/vault-obsidian.test.ts` and `vault.test.ts`):
+
+- folders, empty ones too, and attachments of any kind (written back under `attachments/`);
+- notes with names holding spaces, accents, `&`, `—` and brackets; two notes of the same name in
+  different folders, told apart by their path (`[[Projects/Index]]`);
+- links to notes, headings and blocks, with or without an alias (`[[Note|text]]`); a link naming a
+  note by one of its aliases (`[[Roadmap]]`) keeps that text;
+- embeds of a note, a heading (`![[Note#Heading]]`), a block (`![[Note#^id]]`), a picture with its
+  size (`![[picture.png|300]]`, written back as `![|300](attachments/picture.png)`) and other files;
+- block ids (`^id`), callouts with their type, title and folding, footnotes, task lists, math,
+  highlights, tables and code;
+- tags in the text and in front matter, nested ones too (`#area/eng/web`);
+- front matter: `aliases`, `tags` and properties of the types text, number, checkbox, date, list and
+  link; other keys such as `cssclasses` are kept as lists or text;
+- daily notes, named by their date (`Daily notes/2027-01-04.md`), and templates, whose placeholders
+  (`{{date}}`) stay as written.
+
+What is not kept:
+
+- Obsidian's settings (`.obsidian/`) are skipped and reported.
+- A date and time property (`2027-01-31T10:30`) becomes text; its value is unchanged.
+- The order of properties in front matter is not kept.
+- Characters Obsidian and file systems refuse in a name (`\ / : * ? " < > |` and `# ^ [ ]`) are
+  written as `-` in a portable export, so the name comes back changed; a lossless export keeps it in
+  `audit.title`.
+- Links are written with the note's path and an alias holding the title (`[[Notes/Ana|Ana]]`), which
+  Obsidian reads the same way but writes shorter.
+- People, chat messages, tasks' own fields and events are not notes: a person is written as `@Name`
+  and a message as its words, which come back as text from a portable file.
+- Canvas, Bases, plugins' own syntax (Dataview queries and the like) and comments (`%%…%%`) are not
+  part of the dialect.
+
 ## Limits
 
 - Imported Markdown can be at most as long as a stored document (1 MiB of text).

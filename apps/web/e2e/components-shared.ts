@@ -52,5 +52,16 @@ export const turnOnBundled = async (request: APIRequestContext, id: string) => {
   })
 }
 
+/** Uninstalls and purges `id` when an earlier spec installed it: the workspace as if it never was. */
+export const removeBundled = async (request: APIRequestContext, id: string) => {
+  const { installed } = await api<{
+    installed: ReadonlyArray<{ id: string; status: string }>
+  }>(request, "GET", "/api/admin/components")
+  const current = installed.find((component) => component.id === id)
+  if (current === undefined) return
+  if (current.status !== "uninstalled") await send(request, `/api/admin/components/${id}/uninstall`)
+  await send(request, `/api/admin/components/${id}/purge`, { confirm: id })
+}
+
 export const turnOff = (request: APIRequestContext, id: string) =>
   send(request, `/api/admin/components/${id}/disable`)

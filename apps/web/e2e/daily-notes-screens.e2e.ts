@@ -35,7 +35,7 @@ test("an owner opens a member's personal note read-only from the members page", 
   }).finally(() => member.context.close())
 
   await page.goto("/admin/members")
-  await page.getByRole("button", { name: `Actions for ${member.name}`, exact: true }).click()
+  await page.getByRole("button", { name: `More actions: ${member.name}`, exact: true }).click()
   await page.getByRole("menuitem", { name: "Open personal notes", exact: true }).click()
   const picker = page.getByRole("dialog")
   await expect(picker.getByRole("listitem")).toHaveCount(1)

@@ -2586,6 +2586,7 @@ msgstr "Branding saved"
 #~ msgid "Breached-password check on"
 #~ msgstr "Breached-password check on"
 
+#: ../../apps/web/src/admin/admin-doc.tsx
 #: ../../apps/web/src/chat/admin-channel.tsx
 #: ../../apps/web/src/chat/channel-screen.tsx
 #: ../../apps/web/src/chat/chat-lists.tsx
@@ -3408,10 +3409,10 @@ msgstr "Comment"
 msgid "Comment by {0}"
 msgstr "Comment by {0}"
 
-#. placeholder {0}: item.sourceTitle
-#: ../../apps/web/src/components/docs/backlinks-panel.tsx
-#~ msgid "Comment on {0}"
-#~ msgstr "Comment on {0}"
+#. placeholder {0}: link.sourceTitle
+#: ../../apps/web/src/editor/backlinks.tsx
+msgid "Comment on {0}"
+msgstr "Comment on {0}"
 
 #: ../../apps/web/src/components/docs/collab-editor.tsx
 #~ msgid "Comment on selection"
@@ -3739,7 +3740,7 @@ msgstr "Copy email"
 
 #: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/docs/tab-bar.tsx
-#: ../../apps/web/src/editor/link-preview.tsx
+#: ../../apps/web/src/editor/link-menu.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/entity.ts
@@ -4188,10 +4189,10 @@ msgstr "Custom range"
 #~ msgid "Daily notes"
 #~ msgstr "Daily notes"
 
-#. placeholder {0}: member.displayName
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "Daily notes that {0} keeps privately. Opening one is read-only and recorded in the audit log."
-#~ msgstr "Daily notes that {0} keeps privately. Opening one is read-only and recorded in the audit log."
+#. placeholder {0}: props.member.displayName
+#: ../../apps/web/src/admin/members-page.tsx
+msgid "Daily notes that {0} keeps privately. Opening one is read-only and recorded in the audit log."
+msgstr "Daily notes that {0} keeps privately. Opening one is read-only and recorded in the audit log."
 
 #: ../../apps/web/src/admin/branding-page.tsx
 #: ../../apps/web/src/settings/profile-page.tsx
@@ -5072,6 +5073,10 @@ msgstr "Embeds stop at three levels."
 #: ../../apps/web/src/components/docs/typed-properties.tsx
 #~ msgid "Empty"
 #~ msgstr "Empty"
+
+#: ../../apps/web/src/editor/rich-text-view.tsx
+msgid "Empty checklist item"
+msgstr "Empty checklist item"
 
 #: ../../apps/web/src/board/column-dialog.tsx
 msgid "Empty: no limit."
@@ -7236,7 +7241,7 @@ msgstr "Link a task"
 msgid "Link accounts by verified email"
 msgstr "Link accounts by verified email"
 
-#: ../../apps/web/src/editor/link-preview.tsx
+#: ../../apps/web/src/editor/link-menu.tsx
 msgid "Link actions"
 msgstr "Link actions"
 
@@ -7246,7 +7251,7 @@ msgid "Link address"
 msgstr "Link address"
 
 #: ../../apps/web/src/admin/people-shared.tsx
-#: ../../apps/web/src/editor/link-preview.tsx
+#: ../../apps/web/src/editor/link-menu.tsx
 #: ../web-core/src/actions/chat.ts
 #: ../web-core/src/actions/docs.ts
 #: ../web-core/src/actions/entity.ts
@@ -7314,9 +7319,9 @@ msgstr "Linked"
 msgid "Linked comment"
 msgstr "Linked comment"
 
-#: ../../apps/web/src/components/task-panel/task-panel.tsx
-#~ msgid "Linked from"
-#~ msgstr "Linked from"
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgid "Linked from"
+msgstr "Linked from"
 
 #: ../../apps/web/src/docs/doc-properties.tsx
 msgid "Linked item"
@@ -7720,6 +7725,7 @@ msgstr "Member removed"
 #~ msgid "Member role"
 #~ msgstr "Member role"
 
+#: ../../apps/web/src/admin/admin-doc.tsx
 #: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/admin/overview-page.tsx
 #: ../../apps/web/src/admin/teams-page.tsx
@@ -8888,9 +8894,9 @@ msgstr "No passkeys yet."
 #~ msgid "No password on this account? Use an authenticator code"
 #~ msgstr "No password on this account? Use an authenticator code"
 
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "No personal notes."
-#~ msgstr "No personal notes."
+#: ../../apps/web/src/admin/members-page.tsx
+msgid "No personal notes."
+msgstr "No personal notes."
 
 #: ../../apps/web/src/chat/details-pane.tsx
 msgid "No pinned messages"
@@ -9515,6 +9521,10 @@ msgstr "One person starts a direct conversation; several start a group."
 #~ msgid "One-time event."
 #~ msgstr "One-time event."
 
+#: ../../apps/web/src/admin/admin-doc.tsx
+msgid "Only a member’s personal notes open here."
+msgstr "Only a member’s personal notes open here."
+
 #: ../../apps/web/src/routes/_app.admin.invites.tsx
 #~ msgid "Only admins see it, e.g. who the person is or why they are joining."
 #~ msgstr "Only admins see it, e.g. who the person is or why they are joining."
@@ -9613,7 +9623,7 @@ msgstr "open"
 #: ../../apps/web/src/board/board-dialogs.tsx
 #: ../../apps/web/src/chat/chat-dialogs.tsx
 #: ../../apps/web/src/docs/doc-access.tsx
-#: ../../apps/web/src/editor/link-preview.tsx
+#: ../../apps/web/src/editor/link-menu.tsx
 #: ../../apps/web/src/my-tasks/my-tasks-page.tsx
 #: ../../apps/web/src/task-list/task-list-page.tsx
 #: ../web-core/src/actions/chat.ts
@@ -9731,7 +9741,7 @@ msgid "open in new tab"
 msgstr "open in new tab"
 
 #: ../../apps/web/src/docs/explorer-menu.ts
-#: ../../apps/web/src/editor/link-preview.tsx
+#: ../../apps/web/src/editor/link-menu.tsx
 #: ../web-core/src/actions/docs.ts
 msgid "Open in new tab"
 msgstr "Open in new tab"
@@ -10246,13 +10256,13 @@ msgstr "Personal"
 msgid "Personal data"
 msgstr "Personal data"
 
-#: ../../apps/web/src/routes/_app.admin.docs.$docId.tsx
-#~ msgid "Personal note"
-#~ msgstr "Personal note"
+#: ../../apps/web/src/admin/admin-doc.tsx
+msgid "Personal note"
+msgstr "Personal note"
 
-#: ../../apps/web/src/routes/_app.admin.members.tsx
-#~ msgid "Personal notes"
-#~ msgstr "Personal notes"
+#: ../../apps/web/src/admin/members-page.tsx
+msgid "Personal notes"
+msgstr "Personal notes"
 
 #: ../../apps/web/src/store/store-page.tsx
 #~ msgid "Personal settings"
@@ -13770,6 +13780,10 @@ msgstr "The name gives the project its address and the names of its tasks."
 #~ msgid "The name, accent colour and default theme shown to everyone in the workspace."
 #~ msgstr "The name, accent colour and default theme shown to everyone in the workspace."
 
+#: ../../apps/web/src/admin/members-page.tsx
+msgid "The notes could not be loaded."
+msgstr "The notes could not be loaded."
+
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 #~ msgid "The occurrence you picked and every later one."
 #~ msgstr "The occurrence you picked and every later one."
@@ -14261,6 +14275,10 @@ msgstr "This message was deleted."
 #: ../../apps/web/src/components/calendar/meeting-prep.tsx
 #~ msgid "This month's AI budget is used up."
 #~ msgstr "This month's AI budget is used up."
+
+#: ../../apps/web/src/admin/admin-doc.tsx
+msgid "This note can’t be read"
+msgstr "This note can’t be read"
 
 #: ../../apps/web/src/components/calendar/confirm-dialogs.tsx
 #~ msgid "This occurrence"
@@ -14966,6 +14984,7 @@ msgstr "Unstar"
 #~ msgid "Until {0}"
 #~ msgstr "Until {0}"
 
+#: ../../apps/web/src/admin/members-page.tsx
 #: ../../apps/web/src/docs/doc-pane.tsx
 #: ../../apps/web/src/docs/workspace-create.ts
 #: ../web-core/src/actions/docs.ts
@@ -15704,9 +15723,9 @@ msgstr "You are offline. Your text is kept here; save again once you are back."
 msgid "You are reading this channel without being in it."
 msgstr "You are reading this channel without being in it."
 
-#: ../../apps/web/src/routes/_app.admin.docs.$docId.tsx
-#~ msgid "You are reading this personal note as an administrator. Access is logged."
-#~ msgstr "You are reading this personal note as an administrator. Access is logged."
+#: ../../apps/web/src/admin/admin-doc.tsx
+msgid "You are reading this personal note as an administrator. Access is logged."
+msgstr "You are reading this personal note as an administrator. Access is logged."
 
 #: ../../apps/web/src/chat/admin-channel.tsx
 msgid "You are reading this private channel as an administrator. Access is logged."
