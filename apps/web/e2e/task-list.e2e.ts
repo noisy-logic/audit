@@ -261,7 +261,11 @@ test("the bulk bar labels the selected rows; the filters find them by kind of co
 
   await page.getByRole("button", { name: "Filter", exact: true }).click()
   await page.getByRole("menuitem", { name: "Open or done" }).click()
-  await page.getByRole("menuitemradio", { name: "Done" }).click()
+  // "Done" is a kind of column too, and the pointer may have opened that list on its way.
+  await page
+    .getByRole("menu", { name: "Open or done" })
+    .getByRole("menuitemradio", { name: "Done" })
+    .click()
   await expect(page).toHaveURL(/completed=true/)
   await expect(row(page, where, "Finished one")).toBeVisible()
   await expect(row(page, where, "Open one")).toHaveCount(0)
