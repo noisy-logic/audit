@@ -20,7 +20,7 @@ import { createStore, type Readable } from "../store.ts"
 import { toast } from "../toast.ts"
 
 /** How long Undo is offered, at least, before the delete is sent. */
-export const UNDO_MS = 8000
+export const UNDO_MS = 10_000
 
 /** The view without `ids`, each column's count and over-limit flag following. */
 export const withoutTasks = (view: BoardView, ids: ReadonlySet<string>): BoardView => {

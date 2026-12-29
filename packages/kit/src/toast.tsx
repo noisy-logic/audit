@@ -16,8 +16,9 @@ export type ToastOptions = {
   /** Stays until closed (errors the person must read). */
   persistent?: boolean
   /**
-   * How long it stays, in milliseconds (5 s by default). The time stops while the toast is hovered
-   * or focused and while the page is in the background, and runs again after.
+   * How long it stays, in milliseconds (5 s by default, at least 10 s with an action). The time
+   * stops while the toast is hovered or focused and while the page is in the background, and runs
+   * again after.
    */
   duration?: number
   /**
@@ -27,6 +28,12 @@ export type ToastOptions = {
    */
   onExpire?: () => void
 }
+
+/** A toast with an action (Undo) stays at least this long, so it can be reached with F8 in time. */
+export const ACTION_TOAST_MS = 10_000
+
+/** The key that moves focus to the toasts (Kobalte's region hotkey). */
+export const TOAST_KEY = "F8"
 
 const ToastView = (props: ToastOptions & { toastId: number }) => {
   const strings = useStrings()
@@ -38,7 +45,11 @@ const ToastView = (props: ToastOptions & { toastId: number }) => {
     <Toast
       toastId={props.toastId}
       persistent={props.persistent}
-      duration={props.duration}
+      duration={
+        props.action === undefined
+          ? props.duration
+          : Math.max(props.duration ?? ACTION_TOAST_MS, ACTION_TOAST_MS)
+      }
       priority={props.tone === "danger" ? "high" : "low"}
       class="flex w-full items-start gap-3 rounded-xl bg-surface px-4 py-3 text-base text-fg ring-1 ring-line shadow-lg toast-motion"
     >
@@ -93,7 +104,8 @@ export const Toaster = (props: { label?: string; children?: JSX.Element }) => {
   return (
     <Portal>
       <Toast.Region
-        aria-label={props.label ?? strings.notifications}
+        aria-label={`${props.label ?? strings.notifications} (${TOAST_KEY})`}
+        hotkey={[TOAST_KEY]}
         duration={5000}
         limit={4}
         swipeDirection="right"
