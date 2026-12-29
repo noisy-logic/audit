@@ -4,8 +4,9 @@ import { Button } from "@audit/kit/button"
 import { DateField } from "@audit/kit/date"
 import { Combobox, Select } from "@audit/kit/select"
 import { DataTable } from "@audit/kit/table"
-import { holds, saveBlob, trailCsv, trailQuery } from "@audit/web-core/admin"
+import { adminComponentsQuery, holds, saveBlob, trailCsv, trailQuery } from "@audit/web-core/admin"
 import { callApi } from "@audit/web-core/api"
+import { enabledComponentsQuery } from "@audit/web-core/extensions/enabled"
 import { i18n } from "@audit/web-core/i18n"
 import { formatDateTime, formatDay } from "@audit/web-core/time"
 import { membersQuery, projectsQuery, sessionQuery } from "@audit/web-core/queries"
@@ -31,6 +32,12 @@ export const AdminAuditPage = () => {
   const session = useQuery(() => sessionQuery)
   const members = useQuery(() => membersQuery)
   const projects = useQuery(() => projectsQuery)
+  const enabled = useQuery(() => enabledComponentsQuery)
+  // Installed but turned off, a component is named only in the owner's list.
+  const installed = useQuery(() => ({
+    ...adminComponentsQuery,
+    enabled: holds(session.data ?? undefined, "components.manage"),
+  }))
   const [actor, setActor] = createSignal<string>()
   const [action, setAction] = createSignal("")
   const [actionText, setActionText] = createSignal("")
@@ -52,10 +59,20 @@ export const AdminAuditPage = () => {
         ),
       ),
   )
+  const componentNames = createMemo(
+    () =>
+      new Map([
+        ...(installed.data?.installed ?? []).map(
+          (entry) => [entry.id as string, entry.name] as const,
+        ),
+        ...(enabled.data ?? []).map((entry) => [entry.id as string, entry.name] as const),
+      ]),
+  )
   const entityOf = (event: TrailEvent) =>
     entityWords(event, {
       person: (id) => people().get(id),
       project: (id) => projectNames().get(id),
+      component: (id) => componentNames().get(id),
     })
 
   const filter = createMemo((): TrailFilter => {

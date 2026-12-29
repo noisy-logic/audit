@@ -123,22 +123,32 @@ const text = (value: unknown): string | undefined =>
 
 /**
  * What an entry was done to, by name: a person or a project by theirs, anything else by a title or
- * name the entry kept, else by its kind alone.
+ * name the entry kept, else by its kind alone. An entry about no stored thing names what its
+ * details do: a component (by its name while installed, else its id), the address of an invite or
+ * of a failed sign-in.
  */
 export const entityWords = (
   event: TrailEvent,
   names: {
     person: (id: string) => string | undefined
     project: (id: string) => string | undefined
+    component: (id: string) => string | undefined
   },
 ): string | undefined => {
-  if (event.entityId === null) return undefined
+  const details = event.meta.details ?? {}
+  if (event.entityId === null) {
+    const component = text(details["componentId"])
+    if (component !== undefined)
+      return `${t`Component`}: ${names.component(component) ?? component}`
+    const email = text(details["email"])
+    if (email === undefined) return undefined
+    return event.action.startsWith("invite.") ? `${t`Invite`}: ${email}` : email
+  }
   if (event.entityType === "user") return names.person(event.entityId) ?? t`A former member`
   if (event.entityType === "project") {
     const project = names.project(event.entityId)
     if (project !== undefined) return project
   }
-  const details = event.meta.details ?? {}
   const kept =
     text(details["title"]) ??
     text(details["name"]) ??
