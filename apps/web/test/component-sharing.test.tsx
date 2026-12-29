@@ -155,7 +155,7 @@ describe("a component inside the app", () => {
     ))
     await user.click(await mounted())
     await settle()
-    const region = screen.getByRole("region", { name: "Notifications" })
+    const region = screen.getByRole("region", { name: "Notifications (F8)" })
     expect(region.textContent).toContain("Saved by the component")
   })
 
