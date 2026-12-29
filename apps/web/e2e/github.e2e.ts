@@ -305,7 +305,16 @@ test("a tracked issue moves its task to the chosen column after GitHub's webhook
     )
   )[0]!.columns
   const target = columns[1]!
+  // Opening the settings saves nothing: a picker drawn again with its options is no change.
+  const writes: Array<string> = []
+  page.on("request", (request) => {
+    if (request.method() !== "GET" && request.url().includes("/api/component-settings/"))
+      writes.push(request.url())
+  })
   await page.goto(`/p/${projectSlug}/settings`)
+  await expect(page.getByRole("button", { name: /Move it to/ })).toBeVisible()
+  await page.waitForLoadState("networkidle")
+  expect(writes).toEqual([])
   await page.getByRole("button", { name: /Move it to/ }).click()
   await page.getByRole("option", { name: target.name, exact: true }).click()
   await page.getByRole("button", { name: "Save" }).last().click()

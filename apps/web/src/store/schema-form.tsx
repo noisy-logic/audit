@@ -90,6 +90,10 @@ export const SchemaSettingsForm = (props: {
 
   // A switch or a picker applies at once and says so; typed text waits for Save.
   const applyNow = (key: string, value: unknown) => {
+    // A picker redrawn with new options says its value again: what is stored is not saved again.
+    const stored = loaded()?.values[key] ?? fields().find((field) => field.key === key)?.default
+    if (!(key in typed()) && JSON.stringify(stored ?? null) === JSON.stringify(value ?? null))
+      return
     set(key, value)
     void run(async () => {
       await applyChange(

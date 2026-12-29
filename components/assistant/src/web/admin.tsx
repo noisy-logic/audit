@@ -434,6 +434,12 @@ const Admin = (_props: SettingsPanelProps) => {
   // A switch, a picker or a box applies at once and says so; the numbers wait for their Save.
   const apply = (patch: Partial<Draft>) => {
     setForm(patch)
+    // A picker redrawn with new options says its value again: what is stored is not saved again.
+    const base = stored()
+    const same = (key: string) =>
+      base !== null &&
+      JSON.stringify(base[key as keyof Draft]) === JSON.stringify(patch[key as keyof Draft])
+    if (Object.keys(patch).every(same)) return
     void store(patch)
   }
   const save = async (event: SubmitEvent) => {
