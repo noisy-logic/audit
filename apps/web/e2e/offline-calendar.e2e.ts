@@ -167,12 +167,10 @@ test("the network drops while parts of the page are on their way: the page stays
   try {
     const page = await context.newPage()
     const { project } = await projectWithEvent(page, "Parts on their way")
-    // Every script asked for once the board shows is held, then lost with the network.
+    // The parts the board draws after itself are held, then lost with the network.
     const dropped = Promise.withResolvers<void>()
     const lost: Array<string> = []
-    let drawn = false
-    await page.route("**/assets/*.js", async (route) => {
-      if (!drawn) return route.fallback()
+    await page.route(/\/assets\/(board-switch|presence)-[^/]+\.js$/, async (route) => {
       lost.push(route.request().url())
       await dropped.promise
       await route.abort("internetdisconnected").catch(() => {})
@@ -180,7 +178,6 @@ test("the network drops while parts of the page are on their way: the page stays
     await page.goto(`/p/${project.slug}/board`, { waitUntil: "commit" })
     const column = page.getByRole("region", { name: "To do", exact: true })
     await expect(column).toBeVisible()
-    drawn = true
     await expect.poll(() => lost.length).toBeGreaterThan(0)
     await context.setOffline(true)
     dropped.resolve()
