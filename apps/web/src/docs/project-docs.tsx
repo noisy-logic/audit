@@ -6,19 +6,25 @@ import { Link } from "@tanstack/solid-router"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import { For, Show } from "solid-js"
 
+/** The projects whose docs `/docs` leads to: the active ones the person can name. */
+export const useDocProjects = () => {
+  const projects = useQuery(() => projectsQuery)
+  // Not read while pending: the pane that asks is already on the screen and must not suspend.
+  return () =>
+    (projects.isPending ? [] : (projects.data ?? [])).flatMap((project) =>
+      project.slug === null || project.name === null || project.status !== "active"
+        ? []
+        : [{ id: project.id, slug: project.slug, name: project.name }],
+    )
+}
+
 /**
  * Under the workspace's own docs, where the projects' docs are: each project keeps its docs in
  * its own tree, so `/docs` names them and leads there instead of looking empty. The trees stay
  * apart because moving, dragging and creating in a tree act inside one project.
  */
 export const ProjectDocs = () => {
-  const projects = useQuery(() => projectsQuery)
-  const listed = () =>
-    (projects.data ?? []).flatMap((project) =>
-      project.slug === null || project.name === null || project.status !== "active"
-        ? []
-        : [{ id: project.id, slug: project.slug, name: project.name }],
-    )
+  const listed = useDocProjects()
   return (
     <Show when={listed().length > 0}>
       <section aria-labelledby="project-docs" class="mt-3 border-t border-hairline pt-3">
