@@ -15,6 +15,7 @@ import { Checkbox, Switch as Toggle } from "@audit/kit/choice"
 import { Field, Input, NumberField } from "@audit/kit/field"
 import { Combobox, type Option, Select } from "@audit/kit/select"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
+import { Skeleton } from "@audit/kit/skeleton"
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import {
@@ -819,263 +820,275 @@ const Admin = (_props: SettingsPanelProps) => {
   }
   return (
     <div class="ai-settings">
-      <Show when={providers().data !== undefined && !working()}>
-        <Banner tone="info" title={t("connectTitle")}>
-          {t("connectDescription")}
-        </Banner>
-      </Show>
-      <SettingsSection
-        title={t("providers")}
-        description={t("providersDescription")}
-        action={
-          <Show when={list().length > 0 && !adding()}>
-            <Button
-              ref={(element: HTMLButtonElement) => (addButton = element)}
-              size="sm"
-              variant="secondary"
-              onClick={() => setAdding(true)}
-            >
-              {t("addProvider")}
-            </Button>
-          </Show>
+      {/* Without a provider the page starts with a form: until that is known nothing is drawn that
+          it would push down. */}
+      <Show
+        when={!providers().isPending}
+        fallback={
+          <>
+            <Skeleton class="h-32 w-full" />
+            <Skeleton class="h-64 w-full" />
+          </>
         }
       >
-        <ul class="divide-y divide-hairline empty:hidden">
-          <For each={list()}>
-            {(provider) => (
-              <ProviderRow
-                provider={provider}
-                name={names().get(provider.id) ?? provider.name}
-                answers={provider.id === form.defaultProviderId}
-                onGone={() => addButton?.focus()}
-                onChange={() => void refresh()}
-              />
-            )}
-          </For>
-        </ul>
-        <Show when={adding() || providers().data?.length === 0}>
-          <SettingsRow label={t("addProvider")} description={t("addProviderHelp")} stacked>
-            <AddProvider
-              takesFocus={adding()}
-              onAdded={(provider) => void added(provider)}
-              {...(list().length > 0 ? { onCancel: closeAdd } : {})}
-            />
-          </SettingsRow>
+        <Show when={providers().data !== undefined && !working()}>
+          <Banner tone="info" title={t("connectTitle")}>
+            {t("connectDescription")}
+          </Banner>
         </Show>
-      </SettingsSection>
-      <SettingsSection title={t("aiSection")} description={t("aiSectionDescription")}>
-        <SettingsRow label={t("aiEnabled")} description={t("aiEnabledHelp")}>
-          <Toggle
-            label={t("aiEnabled")}
-            hideLabel
-            checked={form.enabled}
-            disabled={!loaded()}
-            onChange={(checked) => apply({ enabled: checked })}
-          />
-        </SettingsRow>
-        <SettingsRow label={t("defaultProvider")} description={t("defaultProviderHelp")}>
-          <Select
-            label={t("defaultProvider")}
-            hideLabel
-            options={providerOptions("noProvider")}
-            value={form.defaultProviderId ?? ""}
-            disabled={!loaded()}
-            onChange={(value) => apply({ defaultProviderId: value === "" ? null : value })}
-          />
-        </SettingsRow>
-        <SettingsRow label={t("embeddingProvider")} description={t("embeddingProviderHelp")}>
-          <Select
-            label={t("embeddingProvider")}
-            hideLabel
-            options={providerOptions(
-              "noEmbedding",
-              list().filter((provider) => provider.embeddingModel !== ""),
-            )}
-            value={form.embeddingProviderId ?? ""}
-            disabled={!loaded()}
-            onChange={(value) => apply({ embeddingProviderId: value === "" ? null : value })}
-          />
-        </SettingsRow>
-      </SettingsSection>
-      <SettingsSection title={t("whoMayUse")} description={t("whoMayUseDescription")}>
-        <For each={ROLES}>
-          {(role) => (
-            <SettingsRow label={t(`role_${role}`)}>
-              <Checkbox
-                label={t(`role_${role}`)}
-                hideLabel
-                checked={form.allowedRoles.includes(role)}
-                disabled={!loaded()}
-                onChange={(checked) =>
-                  apply({
-                    allowedRoles: checked
-                      ? [...form.allowedRoles, role]
-                      : form.allowedRoles.filter((candidate) => candidate !== role),
-                  })
-                }
-              />
-            </SettingsRow>
-          )}
-        </For>
-      </SettingsSection>
-      <SettingsSection title={t("features")} description={t("featuresDescription")}>
-        <For each={FEATURES}>
-          {(feature) => (
-            <SettingsRow label={t(feature.label)} description={t(feature.help)}>
-              <Toggle
-                label={t(feature.label)}
-                hideLabel
-                checked={form.features[feature.key]}
-                disabled={!loaded()}
-                onChange={(checked) =>
-                  apply({ features: { ...form.features, [feature.key]: checked } })
-                }
-              />
-            </SettingsRow>
-          )}
-        </For>
-      </SettingsSection>
-      <SettingsSection title={t("answers")} description={t("answersAdminDescription")}>
-        <SettingsRow label={t("generatedAnswers")} description={t("generatedAnswersAdminHelp")}>
-          <Toggle
-            label={t("generatedAnswers")}
-            hideLabel
-            checked={form.generativeUi}
-            disabled={!loaded()}
-            onChange={(checked) => apply({ generativeUi: checked })}
-          />
-        </SettingsRow>
-      </SettingsSection>
-      <form onSubmit={(event) => void save(event)}>
         <SettingsSection
-          title={t("budget")}
-          description={t("budgetDescription")}
-          footer={
-            <Button type="submit" variant="primary" loading={saving()} disabled={!loaded()}>
-              {t("save")}
-            </Button>
+          title={t("providers")}
+          description={t("providersDescription")}
+          action={
+            <Show when={list().length > 0 && !adding()}>
+              <Button
+                ref={(element: HTMLButtonElement) => (addButton = element)}
+                size="sm"
+                variant="secondary"
+                onClick={() => setAdding(true)}
+              >
+                {t("addProvider")}
+              </Button>
+            </Show>
           }
         >
-          {/* A number names itself, with its help under it, as the workspace's own limits do. */}
-          <div class="px-4 py-3">
-            <NumberField
-              label={t("monthlyBudget")}
-              help={t("monthlyBudgetHelp")}
-              class="sm:max-w-md"
-              min={0}
-              step={1000}
-              value={form.monthlyTokenBudget ?? Number.NaN}
-              onChange={(value) =>
-                setForm(
-                  "monthlyTokenBudget",
-                  Number.isFinite(value) && value >= 0 ? Math.round(value) : null,
-                )
-              }
-            />
-          </div>
-          <div class="px-4 py-3">
-            <NumberField
-              label={t("retention")}
-              help={t("retentionHelp")}
-              class="sm:max-w-md"
-              min={1}
-              max={3650}
-              value={form.conversationRetentionDays}
-              onChange={(value) =>
-                setForm(
-                  "conversationRetentionDays",
-                  Math.min(3650, Math.max(1, Math.round(value) || 90)),
-                )
-              }
-            />
-          </div>
+          <ul class="divide-y divide-hairline empty:hidden">
+            <For each={list()}>
+              {(provider) => (
+                <ProviderRow
+                  provider={provider}
+                  name={names().get(provider.id) ?? provider.name}
+                  answers={provider.id === form.defaultProviderId}
+                  onGone={() => addButton?.focus()}
+                  onChange={() => void refresh()}
+                />
+              )}
+            </For>
+          </ul>
+          <Show when={adding() || providers().data?.length === 0}>
+            <SettingsRow label={t("addProvider")} description={t("addProviderHelp")} stacked>
+              <AddProvider
+                takesFocus={adding()}
+                onAdded={(provider) => void added(provider)}
+                {...(list().length > 0 ? { onCancel: closeAdd } : {})}
+              />
+            </SettingsRow>
+          </Show>
         </SettingsSection>
-      </form>
-      <SettingsSection title={t("usage")} description={t("usageDescription")}>
-        <div class="px-4 py-3">
-          <Field label={t("month")} class="sm:max-w-60">
-            <Input
-              type="month"
-              value={month()}
-              onChange={(event) =>
-                event.currentTarget.value !== "" && setMonth(event.currentTarget.value)
-              }
+        <SettingsSection title={t("aiSection")} description={t("aiSectionDescription")}>
+          <SettingsRow label={t("aiEnabled")} description={t("aiEnabledHelp")}>
+            <Toggle
+              label={t("aiEnabled")}
+              hideLabel
+              checked={form.enabled}
+              disabled={!loaded()}
+              onChange={(checked) => apply({ enabled: checked })}
             />
-          </Field>
-        </div>
-        <SettingsRow label={t("usageTotal")} description={t("usageTotalHelp")} stacked>
-          <div class="flex w-full min-w-0 flex-col gap-3">
-            <p class="ai-usage-total">
-              {(() => {
-                const rows = usage().data?.byFeature ?? []
-                const tokens = rows.reduce((sum, row) => sum + row.input + row.output, 0)
-                const budget = settings().data?.monthlyTokenBudget ?? null
-                return budget === null
-                  ? t("usedNoBudget", { tokens: number(tokens) })
-                  : t("usedOfBudget", { tokens: number(tokens), budget: number(budget) })
-              })()}
-            </p>
-            <div class="ai-usage-tables">
-              <UsageTable
-                title={t("byFeature")}
-                rows={usageRows(usage().data?.byFeature ?? [], featureName)}
-              />
-              <UsageTable
-                title={t("byPerson")}
-                rows={usageRows(usage().data?.byPerson ?? [], (key) => key ?? t("nobody"))}
-              />
-              <UsageTable
-                title={t("byProvider")}
-                rows={usageRows(
-                  usage().data?.byProvider ?? [],
-                  (key) =>
-                    list().find((provider) => provider.id === key)?.name ?? t("removedProvider"),
-                )}
+          </SettingsRow>
+          <SettingsRow label={t("defaultProvider")} description={t("defaultProviderHelp")}>
+            <Select
+              label={t("defaultProvider")}
+              hideLabel
+              options={providerOptions("noProvider")}
+              value={form.defaultProviderId ?? ""}
+              disabled={!loaded()}
+              onChange={(value) => apply({ defaultProviderId: value === "" ? null : value })}
+            />
+          </SettingsRow>
+          <SettingsRow label={t("embeddingProvider")} description={t("embeddingProviderHelp")}>
+            <Select
+              label={t("embeddingProvider")}
+              hideLabel
+              options={providerOptions(
+                "noEmbedding",
+                list().filter((provider) => provider.embeddingModel !== ""),
+              )}
+              value={form.embeddingProviderId ?? ""}
+              disabled={!loaded()}
+              onChange={(value) => apply({ embeddingProviderId: value === "" ? null : value })}
+            />
+          </SettingsRow>
+        </SettingsSection>
+        <SettingsSection title={t("whoMayUse")} description={t("whoMayUseDescription")}>
+          <For each={ROLES}>
+            {(role) => (
+              <SettingsRow label={t(`role_${role}`)}>
+                <Checkbox
+                  label={t(`role_${role}`)}
+                  hideLabel
+                  checked={form.allowedRoles.includes(role)}
+                  disabled={!loaded()}
+                  onChange={(checked) =>
+                    apply({
+                      allowedRoles: checked
+                        ? [...form.allowedRoles, role]
+                        : form.allowedRoles.filter((candidate) => candidate !== role),
+                    })
+                  }
+                />
+              </SettingsRow>
+            )}
+          </For>
+        </SettingsSection>
+        <SettingsSection title={t("features")} description={t("featuresDescription")}>
+          <For each={FEATURES}>
+            {(feature) => (
+              <SettingsRow label={t(feature.label)} description={t(feature.help)}>
+                <Toggle
+                  label={t(feature.label)}
+                  hideLabel
+                  checked={form.features[feature.key]}
+                  disabled={!loaded()}
+                  onChange={(checked) =>
+                    apply({ features: { ...form.features, [feature.key]: checked } })
+                  }
+                />
+              </SettingsRow>
+            )}
+          </For>
+        </SettingsSection>
+        <SettingsSection title={t("answers")} description={t("answersAdminDescription")}>
+          <SettingsRow label={t("generatedAnswers")} description={t("generatedAnswersAdminHelp")}>
+            <Toggle
+              label={t("generatedAnswers")}
+              hideLabel
+              checked={form.generativeUi}
+              disabled={!loaded()}
+              onChange={(checked) => apply({ generativeUi: checked })}
+            />
+          </SettingsRow>
+        </SettingsSection>
+        <form onSubmit={(event) => void save(event)}>
+          <SettingsSection
+            title={t("budget")}
+            description={t("budgetDescription")}
+            footer={
+              <Button type="submit" variant="primary" loading={saving()} disabled={!loaded()}>
+                {t("save")}
+              </Button>
+            }
+          >
+            {/* A number names itself, with its help under it, as the workspace's own limits do. */}
+            <div class="px-4 py-3">
+              <NumberField
+                label={t("monthlyBudget")}
+                help={t("monthlyBudgetHelp")}
+                class="sm:max-w-md"
+                min={0}
+                step={1000}
+                value={form.monthlyTokenBudget ?? Number.NaN}
+                onChange={(value) =>
+                  setForm(
+                    "monthlyTokenBudget",
+                    Number.isFinite(value) && value >= 0 ? Math.round(value) : null,
+                  )
+                }
               />
             </div>
+            <div class="px-4 py-3">
+              <NumberField
+                label={t("retention")}
+                help={t("retentionHelp")}
+                class="sm:max-w-md"
+                min={1}
+                max={3650}
+                value={form.conversationRetentionDays}
+                onChange={(value) =>
+                  setForm(
+                    "conversationRetentionDays",
+                    Math.min(3650, Math.max(1, Math.round(value) || 90)),
+                  )
+                }
+              />
+            </div>
+          </SettingsSection>
+        </form>
+        <SettingsSection title={t("usage")} description={t("usageDescription")}>
+          <div class="px-4 py-3">
+            <Field label={t("month")} class="sm:max-w-60">
+              <Input
+                type="month"
+                value={month()}
+                onChange={(event) =>
+                  event.currentTarget.value !== "" && setMonth(event.currentTarget.value)
+                }
+              />
+            </Field>
           </div>
-        </SettingsRow>
-      </SettingsSection>
-      <SettingsSection title={t("reembed")} description={t("reembedDescription")}>
-        <SettingsRow
-          label={t("reembedRow")}
-          description={(() => {
-            const status = reembed().data
-            if (status === undefined) return ""
-            const waiting = t("passagesWaiting", { count: number(status.waiting) })
-            return status.state === "queued"
-              ? `${t("reembedRunning", { count: number(status.count ?? 0) })} ${waiting}`
-              : status.state === "done"
-                ? `${t("reembedDone")} ${waiting}`
-                : waiting
-          })()}
-        >
-          <Button
-            variant="secondary"
-            loading={reembed().data?.state === "queued"}
-            onClick={async () => {
-              const sure = await context.confirm({
-                title: t("reembedTitle"),
-                description: t("reembedConfirm"),
-                confirmLabel: t("reembedRow"),
-              })
-              if (!sure) return
-              try {
-                await context.api.json("POST", "/admin/reembed")
-              } catch (error) {
-                context.toast({
-                  title: t("reembedFailed"),
-                  description: errorText(error),
-                  tone: "error",
-                })
-              }
-              void reembed().refetch()
-            }}
+          <SettingsRow label={t("usageTotal")} description={t("usageTotalHelp")} stacked>
+            <div class="flex w-full min-w-0 flex-col gap-3">
+              <p class="ai-usage-total">
+                {(() => {
+                  const rows = usage().data?.byFeature ?? []
+                  const tokens = rows.reduce((sum, row) => sum + row.input + row.output, 0)
+                  const budget = settings().data?.monthlyTokenBudget ?? null
+                  return budget === null
+                    ? t("usedNoBudget", { tokens: number(tokens) })
+                    : t("usedOfBudget", { tokens: number(tokens), budget: number(budget) })
+                })()}
+              </p>
+              <div class="ai-usage-tables">
+                <UsageTable
+                  title={t("byFeature")}
+                  rows={usageRows(usage().data?.byFeature ?? [], featureName)}
+                />
+                <UsageTable
+                  title={t("byPerson")}
+                  rows={usageRows(usage().data?.byPerson ?? [], (key) => key ?? t("nobody"))}
+                />
+                <UsageTable
+                  title={t("byProvider")}
+                  rows={usageRows(
+                    usage().data?.byProvider ?? [],
+                    (key) =>
+                      list().find((provider) => provider.id === key)?.name ?? t("removedProvider"),
+                  )}
+                />
+              </div>
+            </div>
+          </SettingsRow>
+        </SettingsSection>
+        <SettingsSection title={t("reembed")} description={t("reembedDescription")}>
+          <SettingsRow
+            label={t("reembedRow")}
+            description={(() => {
+              const status = reembed().data
+              if (status === undefined) return ""
+              const waiting = t("passagesWaiting", { count: number(status.waiting) })
+              return status.state === "queued"
+                ? `${t("reembedRunning", { count: number(status.count ?? 0) })} ${waiting}`
+                : status.state === "done"
+                  ? `${t("reembedDone")} ${waiting}`
+                  : waiting
+            })()}
           >
-            {t("reembedRow")}
-          </Button>
-        </SettingsRow>
-      </SettingsSection>
+            <Button
+              variant="secondary"
+              loading={reembed().data?.state === "queued"}
+              onClick={async () => {
+                const sure = await context.confirm({
+                  title: t("reembedTitle"),
+                  description: t("reembedConfirm"),
+                  confirmLabel: t("reembedRow"),
+                })
+                if (!sure) return
+                try {
+                  await context.api.json("POST", "/admin/reembed")
+                } catch (error) {
+                  context.toast({
+                    title: t("reembedFailed"),
+                    description: errorText(error),
+                    tone: "error",
+                  })
+                }
+                void reembed().refetch()
+              }}
+            >
+              {t("reembedRow")}
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
+      </Show>
     </div>
   )
 }
