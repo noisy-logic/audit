@@ -281,7 +281,13 @@ export const GraphScreen = (props: {
         size="compact"
         phoneTitle={false}
         title={title()}
-        count={data() === undefined ? undefined : app.count(data()!.nodes.length)}
+        count={
+          data() === undefined
+            ? undefined
+            : t(data()!.nodes.length === 1 ? "nodeCount" : "nodesCount", {
+                count: app.count(data()!.nodes.length),
+              })
+        }
         toolbar={
           // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Enter in the search inside goes to the next match
           <div

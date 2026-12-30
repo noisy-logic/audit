@@ -25,6 +25,8 @@ export const table: Table = {
   items: "Itens",
   link: "{count} ligação",
   links: "{count} ligações",
+  nodeCount: "{count} item",
+  nodesCount: "{count} itens",
   legend: "Legenda",
   nothing: "Nada para mostrar.",
   nothingFiltered: "Nada corresponde a estes filtros.",

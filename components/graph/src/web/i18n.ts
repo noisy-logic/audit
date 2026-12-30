@@ -28,6 +28,8 @@ const en = {
   items: "Items",
   link: "{count} link",
   links: "{count} links",
+  nodeCount: "{count} item",
+  nodesCount: "{count} items",
   legend: "Legend",
   // States
   nothing: "Nothing to show.",
