@@ -2,7 +2,8 @@
  * The bubble toolbar over selected text, and the find-and-replace bar. The toolbar is reached from
  * the text with Alt+F10 (the arrows move along it, Escape goes back to the text), and shows by
  * itself when text is selected with the pointer. Components' actions on a selection close it, in
- * one menu (`component-actions.tsx`).
+ * one menu (`component-actions.tsx`). Over a selected image it holds the image's alt text,
+ * Replace and Delete instead of the text's marks.
  */
 import { isSafeHref } from "@audit/editor/href"
 import { Button, IconButton, type Icon } from "@audit/kit/button"
@@ -14,6 +15,7 @@ import { copyMarkdown } from "@audit/web-core/editor/restricted-clipboard"
 import { plural, t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
 import { posToDOMRect, type Editor } from "@tiptap/core"
+import { NodeSelection } from "@tiptap/pm/state"
 import ArrowDown from "lucide-solid/icons/arrow-down"
 import ArrowUp from "lucide-solid/icons/arrow-up"
 import Bold from "lucide-solid/icons/letter-b"
@@ -21,9 +23,11 @@ import CaseSensitive from "lucide-solid/icons/case-sensitive"
 import ClipboardCopy from "lucide-solid/icons/clipboard-copy"
 import Code from "lucide-solid/icons/code"
 import Highlighter from "lucide-solid/icons/highlighter"
+import ImageUp from "lucide-solid/icons/image-up"
 import Italic from "lucide-solid/icons/italic"
 import Link from "lucide-solid/icons/link"
 import Strikethrough from "lucide-solid/icons/strikethrough"
+import Trash from "lucide-solid/icons/trash"
 import Unlink from "lucide-solid/icons/link-broken"
 import X from "lucide-solid/icons/x"
 import { createEffect, createSignal, For, on, Show, untrack } from "solid-js"
@@ -86,6 +90,8 @@ interface Shown {
   readonly open: boolean
   readonly from: number
   readonly to: number
+  /** An image is selected: its alt text, else `null`. */
+  readonly alt: string | null
   readonly bold: boolean
   readonly italic: boolean
   readonly strike: boolean
@@ -102,6 +108,7 @@ const CLOSED: Shown = {
   open: false,
   from: 0,
   to: 0,
+  alt: null,
   bold: false,
   italic: false,
   strike: false,
@@ -119,6 +126,8 @@ export const BubbleToolbar = (props: {
   readonly focusRequest: number
   /** What components' actions on the selection run on. */
   readonly target: TargetSource
+  /** Puts another picture in place of the selected image; without it there is no Replace. */
+  readonly onReplaceImage?: () => void
 }) => {
   let element: HTMLDivElement | undefined
   const queryClient = useQueryClient()
@@ -130,10 +139,12 @@ export const BubbleToolbar = (props: {
     (editor) => {
       const { from, to, empty } = editor.state.selection
       if (empty || !editor.isEditable) return CLOSED
+      const image = selectedImage(editor)
       return {
         open: editor.isFocused,
         from,
         to,
+        alt: image === null ? null : altOf(image),
         bold: editor.isActive("bold"),
         italic: editor.isActive("italic"),
         strike: editor.isActive("strike"),
@@ -162,7 +173,7 @@ export const BubbleToolbar = (props: {
       (request) => {
         if (request === 0 || !untrack(state).open) return
         queueMicrotask(() => {
-          const first = element?.querySelector<HTMLElement>("button")
+          const first = element?.querySelector<HTMLElement>("button, input")
           if (first === null || first === undefined) return
           // Shown before the move: the text's blur closes the toolbar before its focusin comes,
           // and focus then fell to the page.
@@ -181,6 +192,15 @@ export const BubbleToolbar = (props: {
     setLinking(false)
     setInside(false)
     props.editor.commands.focus()
+  }
+  /** Stores the selected image's alt text; an empty one is none. */
+  const setAlt = (value: string) => {
+    const image = selectedImage(props.editor)
+    const alt = value.trim()
+    if (image === null || alt === altOf(image)) return
+    props.editor.view.dispatch(
+      props.editor.state.tr.setNodeAttribute(image.from, "alt", alt === "" ? null : alt),
+    )
   }
   const onKeyDown = (event: KeyboardEvent) => {
     // The toolbar is one stop beside the text: Tab and Escape both go back to it, rather than
@@ -209,7 +229,7 @@ export const BubbleToolbar = (props: {
         ref={(node) => (element = node)}
         role="toolbar"
         tabIndex={-1}
-        aria-label={t`Formatting`}
+        aria-label={state().alt === null ? t`Formatting` : t`Image`}
         hidden={!shown()}
         class={cx(popup, "fixed flex min-w-0 items-center gap-0.5 p-1")}
         onFocusIn={() => setInside(true)}
@@ -225,14 +245,64 @@ export const BubbleToolbar = (props: {
             setInside(false)
         }}
         onMouseDown={(event) => {
-          if (!(event.target instanceof HTMLInputElement)) event.preventDefault()
+          // Shown before a field takes focus: the text's blur closed the toolbar first.
+          if (event.target instanceof HTMLInputElement) setInside(true)
+          else event.preventDefault()
         }}
         onKeyDown={onKeyDown}
       >
         <Show
           when={linking()}
           fallback={
-            <>
+            <Show
+              when={state().alt === null}
+              fallback={
+                <>
+                  <label class="flex min-w-0 items-center gap-1.5 ps-1.5 text-sm whitespace-nowrap text-fg-subtle">
+                    {t`Alt text`}
+                    <span class={cx(field("sm"), "w-48")}>
+                      <input
+                        class={fieldInput}
+                        placeholder={t`Describe the image`}
+                        value={state().alt ?? ""}
+                        onChange={(event) => setAlt(event.currentTarget.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && !event.isComposing) {
+                            event.preventDefault()
+                            setAlt(event.currentTarget.value)
+                            back()
+                          } else if (event.key === "Escape") {
+                            // Left as it was: the blur going back to the text changes nothing.
+                            event.currentTarget.value = state().alt ?? ""
+                          }
+                        }}
+                      />
+                    </span>
+                  </label>
+                  <Show when={props.onReplaceImage}>
+                    {(replace) => (
+                      <IconButton
+                        size="sm"
+                        icon={ImageUp}
+                        label={t`Replace image`}
+                        tabIndex={0}
+                        onClick={() => replace()()}
+                      />
+                    )}
+                  </Show>
+                  <IconButton
+                    size="sm"
+                    icon={Trash}
+                    label={t`Delete image`}
+                    tabIndex={props.onReplaceImage === undefined ? 0 : -1}
+                    onClick={() => {
+                      setInside(false)
+                      props.editor.chain().focus().deleteSelection().run()
+                    }}
+                  />
+                </>
+              }
+            >
               <For each={FORMATS}>
                 {(format) => (
                   <IconButton
@@ -295,7 +365,7 @@ export const BubbleToolbar = (props: {
                   )}
                 />
               </Show>
-            </>
+            </Show>
           }
         >
           <LinkField
@@ -309,6 +379,19 @@ export const BubbleToolbar = (props: {
       </div>
     </Portal>
   )
+}
+
+/** The selection, when it is an image. */
+export const selectedImage = (editor: Editor): NodeSelection | null => {
+  const { selection } = editor.state
+  return selection instanceof NodeSelection && selection.node.type.name === "image"
+    ? selection
+    : null
+}
+
+const altOf = (image: NodeSelection): string => {
+  const value: unknown = image.node.attrs["alt"]
+  return typeof value === "string" ? value : ""
 }
 
 /** The address of a new link; Enter applies it, Escape goes back to the text. */
