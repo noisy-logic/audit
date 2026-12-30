@@ -83,6 +83,16 @@ const until = async (rows: () => Promise<Row[]>, eventId: string, count = 1, ms 
     return found.length >= count ? found : undefined
   }, ms)
 
+/**
+ * Waits until every delivery was acknowledged. An instance killed before that hands its last event
+ * on once more, rightly, and the next step would take it for its own.
+ */
+const acknowledged = () =>
+  eventually(async () => {
+    const waiting = await db.superuser`select 1 from component_events where component_id = 'ledger'`
+    return waiting.length === 0 ? true : undefined
+  }, 30_000)
+
 beforeAll(async () => {
   db = await makeTestDatabase()
   email = (await setupWorkspace(db)).email
@@ -150,6 +160,7 @@ test("no durable event is lost or handled twice at once across crashes, and orde
   expect(after.filter((row) => row.project_id !== one).map((row) => row.kind)).toEqual(["created"])
 
   // 2. Killed after the handler did its work, before the acknowledgement: handled again, same id.
+  await acknowledged()
   await second.crash()
   const third = await start("after")
   expect(
@@ -169,6 +180,7 @@ test("no durable event is lost or handled twice at once across crashes, and orde
 
   // 3. A delivery a live instance holds is never taken by another, however long it runs; once
   // that instance dies, the other takes it over.
+  await acknowledged()
   await fourth.crash()
   const holder = await start("during")
   expect(
