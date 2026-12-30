@@ -38,6 +38,8 @@ export const SetupStatus = Schema.Struct({
   /** The workspace's name and accent, for the sign-in pages; `null` before setup. */
   workspaceName: Schema.NullOr(Schema.String),
   accentColor: Schema.NullOr(Schema.String),
+  /** The uploaded logo, readable signed out (`/files/<id>`); none means the default mark. */
+  logoFileId: Schema.optionalKey(FileId),
 })
 export type SetupStatus = typeof SetupStatus.Type
 
@@ -156,6 +158,8 @@ export const Me = Schema.Struct({
     defaultLocale: Locale,
     defaultTheme: Schema.Literals(["light", "dark", "system"]),
     accentColor: Schema.String,
+    /** The uploaded logo; none means the default mark. */
+    logoFileId: Schema.optionalKey(FileId),
     membersCanInvite: Schema.Boolean,
     /** The workspace allows source mode; each person still opts in (`editor.sourceMode`). */
     editorSourceMode: Schema.Boolean,

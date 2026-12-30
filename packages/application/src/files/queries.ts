@@ -34,6 +34,37 @@ export interface OpenedFile {
   readonly name: string
 }
 
+/** A live, referenced file's bytes (or its thumbnail's), without any access check. */
+const readStored = (fileId: FileId, variant: "original" | "thumbnail") =>
+  Effect.gen(function* () {
+    const reads = yield* FileReads
+    const blobs = yield* BlobStore
+    const row = yield* reads.findDownload(fileId)
+    const key =
+      row === undefined ? null : variant === "thumbnail" ? row.thumbnailKey : row.storageKey
+    if (row === undefined || key === null) return undefined
+    const body = yield* blobs.get(key).pipe(Effect.orDie)
+    if (body === null) return undefined
+    const opened: OpenedFile =
+      variant === "thumbnail"
+        ? { body, mime: "image/webp", name: row.name }
+        : { body, mime: row.mime, name: row.name }
+    return opened
+  })
+
+/**
+ * The workspace's current logo for someone not signed in (the sign-in pages show it), or
+ * `undefined` for any other id, a deleted one or one that is no image: the caller then answers
+ * as it does for everyone signed out.
+ */
+export const openWorkspaceLogo = (fileId: FileId, variant: "original" | "thumbnail") =>
+  Effect.gen(function* () {
+    const reads = yield* FileReads
+    if (!(yield* reads.isWorkspaceLogo(fileId))) return undefined
+    const opened = yield* readStored(fileId, variant)
+    return opened?.mime.startsWith("image/") === true ? opened : undefined
+  })
+
 /**
  * Opens a file (or its thumbnail) for download after the access check on the file itself
  * (`file.read`, which resolves through its parent). The workspace's current logo has no parent and
@@ -44,24 +75,13 @@ export const openFile = (fileId: FileId, variant: "original" | "thumbnail") =>
   Effect.gen(function* () {
     const authz = yield* Authz
     const reads = yield* FileReads
-    const blobs = yield* BlobStore
     const userId = actorUserId(yield* CurrentActor)
     const memberReadsLogo =
       userId !== null &&
       (yield* reads.isWorkspaceLogo(fileId)) &&
       (yield* authz.workspaceRole(userId)) !== null
     if (!memberReadsLogo) yield* authz.requireOn("file.read", fileId)
-    const row = yield* reads.findDownload(fileId)
-    const key =
-      row === undefined ? null : variant === "thumbnail" ? row.thumbnailKey : row.storageKey
-    if (row === undefined || key === null) {
-      return yield* new NotFound({ entity: "file", id: fileId })
-    }
-    const body = yield* blobs.get(key).pipe(Effect.orDie)
-    if (body === null) return yield* new NotFound({ entity: "file", id: fileId })
-    const opened: OpenedFile =
-      variant === "thumbnail"
-        ? { body, mime: "image/webp", name: row.name }
-        : { body, mime: row.mime, name: row.name }
+    const opened = yield* readStored(fileId, variant)
+    if (opened === undefined) return yield* new NotFound({ entity: "file", id: fileId })
     return opened
   })
