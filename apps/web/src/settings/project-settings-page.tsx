@@ -11,9 +11,11 @@ import { Input } from "@audit/kit/field"
 import { Combobox, Select } from "@audit/kit/select"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { DataTable } from "@audit/kit/table"
+import { projectArchivedNotice } from "@audit/web-core/actions/projects"
 import { refusal } from "@audit/web-core/actions/run"
 import { callApi } from "@audit/web-core/api"
 import { errorKind } from "@audit/web-core/errors"
+import { ReauthCancelled } from "@audit/web-core/reauth"
 import { enabledComponentsQuery } from "@audit/web-core/extensions/enabled"
 import {
   boardsQuery,
@@ -298,13 +300,16 @@ export const ProjectSettingsPage = () => {
           description={t`Its tasks become read-only for everyone until a manager restores it.`}
           confirmLabel={t`Archive project`}
           onConfirm={async () => {
-            await applyChange(
-              () =>
-                callApi((api) =>
-                  api.projects.archive({ params: { projectId: project().id } }),
-                ).then(refresh),
-              t`Project archived`,
-            )
+            // As `applyChange`, but its notice offers Undo.
+            try {
+              await callApi((api) =>
+                api.projects.archive({ params: { projectId: project().id } }),
+              ).then(refresh)
+              projectArchivedNotice(queryClient, project().id)
+            } catch (error) {
+              if (!(error instanceof ReauthCancelled))
+                toast({ title: refusal(error), tone: "error" })
+            }
             setArchiving(false)
           }}
         />

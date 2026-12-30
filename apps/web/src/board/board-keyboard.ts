@@ -132,14 +132,22 @@ export const createBoardKeyboard = (options: {
     ),
   )
   /**
-   * Focus to the card now at `place` in its column, else the tab stop; with no card left, to the
-   * page's search, which stays.
+   * Focus to the card now at `place` in its column, else that column's "Add a task", else the tab
+   * stop; with no card left, to "Clear filters" over the emptied board, else the page's search,
+   * which stays.
    */
   const focusAt = (place: { column: string; index: number }) => {
     const lane = data.lanes()[place.column] ?? []
-    const next = lane[Math.min(place.index, lane.length - 1)] ?? selection.tabStop()
-    if (next !== undefined) selection.focusCard(next)
-    else document.querySelector<HTMLElement>("main [role=search] input")?.focus()
+    const next = lane[Math.min(place.index, lane.length - 1)]
+    if (next !== undefined) return selection.focusCard(next)
+    const add = selection.quickAdds.get(place.column)
+    if (add?.isConnected === true) return add.focus()
+    const stop = selection.tabStop()
+    if (stop !== undefined) return selection.focusCard(stop)
+    const target =
+      document.querySelector<HTMLElement>("main [data-board-empty] button") ??
+      document.querySelector<HTMLElement>("main [role=search] input")
+    target?.focus()
   }
   const keep = (id: string) => settleThen(id, last?.id === id ? last : undefined)
   const leave = (ids: ReadonlyArray<string>) => {

@@ -25,6 +25,7 @@ import {
 import { holdFocus } from "../lib/hold-focus.ts"
 import { lazy } from "../lib/lazy.ts"
 import { useOnline } from "../lib/reactive.ts"
+import { ArchivedBanner } from "../projects/archived-banner.tsx"
 import { projectRights, ProjectSkeleton, useProject } from "../projects/project-context.tsx"
 import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
@@ -282,13 +283,9 @@ const BoardScreen = (
         phone={panel.phone()}
         cover={panel.cover()}
       />
-      <Show when={props.project.status === "archived"}>
-        <div class="px-4 pt-3 md:px-8 lg:px-10">
-          <Banner tone="info" title={t`This project is archived`}>
-            {t`Its board can be read but not changed.`}
-          </Banner>
-        </div>
-      </Show>
+      <ArchivedBanner project={props.project}>
+        {t`Its board can be read but not changed.`}
+      </ArchivedBanner>
       <Show when={props.project.status === "active" && !rights().write}>
         <div class="px-4 pt-3 md:px-8 lg:px-10">
           <Banner tone="info">
@@ -371,11 +368,12 @@ const BoardScreen = (
             }}
           />
           <div class="relative flex min-h-0 flex-1 flex-col short:flex-none">
-            {/* Over the empty board, not above it: typing does not push the columns down. */}
+            {/* Over the empty board, not above it: typing does not push the columns down. Not a
+                live region: the header's count says what the filters left. */}
             <Show when={data.filtered() && data.shown() === 0 && !data.view.isPlaceholderData}>
               <p
+                data-board-empty=""
                 class="absolute start-1/2 top-16 z-10 -translate-x-1/2 rounded-lg bg-surface px-4 py-3 text-base text-fg-subtle shadow-lg ring-1 ring-line"
-                role="status"
               >
                 {t`No tasks match these filters.`}{" "}
                 <button

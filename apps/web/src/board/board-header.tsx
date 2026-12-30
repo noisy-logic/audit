@@ -69,30 +69,39 @@ export const BoardHeader = (props: {
     ...boardColumnsQuery(props.boardId),
     enabled: data().filtered(),
   }))
-  /** What the filters left, once the board and its total are in. */
+  /** What the filters left, once the board and its total are in, and the filters it is for. */
   const summary = createMemo(
     () => {
       if (!props.ready) return undefined
       const count = data().shown()
+      const filters = JSON.stringify(data().filters())
       if (!data().filtered())
         return {
+          filters,
           filtered: false,
           text: plural(count, { one: "Showing all # task", other: "Showing all # tasks" }),
         }
       if (!total.isSuccess) return undefined
-      return { filtered: true, text: t`Showing ${count} of ${data().all()} tasks` }
+      return { filters, filtered: true, text: t`Showing ${count} of ${data().all()} tasks` }
     },
     undefined,
-    { equals: (a, b) => a?.text === b?.text },
+    { equals: (a, b) => a?.text === b?.text && a?.filters === b?.filters },
   )
-  // Each new count under filters is said, and so is their end, so a screen reader hears what the
-  // filters left and that the board is whole again. The first count, as the board opens, is not.
-  let wasFiltered: boolean | undefined
+  // The count is said once the person changed the filters, and so is their end, so a screen
+  // reader hears what the filters left and that the board is whole again. Counts that change by
+  // themselves (a task deleted, someone else's new task) are not said: the change has its own
+  // notice, or is not the person's doing. The first count, as the board opens, is not said either.
+  let heard: { filters: string; filtered: boolean } | undefined
   createEffect(
     on(summary, (next) => {
       if (next === undefined) return
-      if (wasFiltered !== undefined && (next.filtered || wasFiltered)) announce(next.text)
-      wasFiltered = next.filtered
+      if (
+        heard !== undefined &&
+        next.filters !== heard.filters &&
+        (next.filtered || heard.filtered)
+      )
+        announce(next.text)
+      heard = next
     }),
   )
 
@@ -168,6 +177,7 @@ export const BoardHeader = (props: {
                 tags: data().tags.tags.data ?? [],
                 labels: data().labels.data ?? [],
                 project: true,
+                due: activeFilters()["due"]?.[0],
               }),
             ]}
             onMenuOpen={data().tags.want}
@@ -217,7 +227,7 @@ const ViewsMenu = (props: {
 }) => {
   const name = () =>
     props.views.find((view) => view.id === props.current)?.name ??
-    (props.filtered ? t`Unsaved filters` : t`All tasks`)
+    (props.filtered ? t`Unsaved filters` : t({ context: "views", message: "All tasks" }))
   const actions = (): Array<MenuEntry> => [
     ...(props.filtered && props.current === undefined
       ? [
@@ -252,7 +262,7 @@ const ViewsMenu = (props: {
           // Filters that match no view check nothing: "All tasks" would say they are not there.
           value: props.current ?? (props.filtered ? "" : ALL),
           options: [
-            { value: ALL, label: t`All tasks` },
+            { value: ALL, label: t({ context: "views", message: "All tasks" }) },
             ...props.views.map((view) => ({ value: view.id, label: view.name })),
           ],
           onChange: (value) => props.onPick(value === ALL ? undefined : value),

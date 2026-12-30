@@ -112,7 +112,8 @@ export const ProjectsPage = (props: {
       <PageHeader
         title={t`Projects`}
         phoneTitle={false}
-        count={projects.isPending ? undefined : visible().length}
+        // The projects listed, as the line beside the filters counts them.
+        count={projects.isPending ? undefined : rows().length}
         actions={
           <Show when={canCreate()}>
             <Button
@@ -179,7 +180,7 @@ export const ProjectsPage = (props: {
                 onActiveChange={setFilters}
                 end={
                   <span class="text-xs text-fg-subtle tabular-nums" aria-live="polite">
-                    {/* Only while the search or a filter narrows the list: the title counts them all. */}
+                    {/* Only while the search or a filter narrows the list: out of how many. */}
                     {rows().length < visible().length
                       ? t`Showing ${rows().length} of ${visible().length}`
                       : ""}
@@ -239,7 +240,7 @@ export const ProjectsPage = (props: {
                   },
                   {
                     id: "overdue",
-                    header: t`Overdue`,
+                    header: t({ context: "overdue tasks", message: "Overdue" }),
                     width: "w-24",
                     align: "end",
                     phone: "labelled",
