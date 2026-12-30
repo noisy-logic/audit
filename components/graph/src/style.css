@@ -416,3 +416,8 @@ a.graph-row-title:focus-visible {
   border-radius: var(--radius-md);
   background: color-mix(in oklab, var(--surface) 92%, transparent);
 }
+
+/* As small as the legend's names beside it. */
+.graph-unlinked label {
+  font-size: var(--text-xs);
+}
