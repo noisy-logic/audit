@@ -414,7 +414,9 @@ export const BoardCard = (props: BoardCardProps) => {
             <span
               class={cx(
                 "flex opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
+                // Its 24 px overhang the 20 px line by 2 px each way: the card keeps its height.
                 cardControl,
+                "-my-0.5",
                 (props.people?.length ?? 0) > 0 &&
                   "absolute end-full top-1/2 me-1 -translate-y-1/2 pointer-coarse:static pointer-coarse:translate-y-0",
               )}
