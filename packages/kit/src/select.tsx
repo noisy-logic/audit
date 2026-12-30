@@ -94,7 +94,8 @@ export const Select = (props: SelectProps) => {
       optionDisabled="disabled"
       value={selected()}
       onChange={(option) => option && props.onChange?.(option.value)}
-      placeholder={props.placeholder}
+      // Kobalte takes the empty value for no choice at all: its option ("None") still says its name.
+      placeholder={props.placeholder ?? props.options.find((option) => option.value === "")?.label}
       disabled={props.disabled}
       readOnly={props.readOnly}
       name={props.name}
