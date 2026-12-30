@@ -179,7 +179,7 @@ export const BoardColumn = (props: BoardColumnProps) => {
         <div
           ref={(element) => props.scrollRef?.(element)}
           tabIndex={-1}
-          class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-x-hidden overflow-y-auto px-2 pt-1 pb-2 outline-none"
+          class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-x-hidden overflow-y-auto px-2 pt-0.5 pb-2 outline-none"
         >
           <Show
             when={props.count > 0}

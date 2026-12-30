@@ -143,12 +143,25 @@ const Entries = (props: {
   const P = props.parts
   const idsOf = createRowIds()
   // Kobalte closes a submenu once focus leaves it, but our menus are a top layer (see `Menu`), and
-  // focus within a top layer never counts as leaving: every submenu passed over stayed open. So a
-  // row of this menu taking focus (hovered, or reached with the arrows) closes the others' submenus.
+  // focus within a top layer never counts as leaving: every submenu passed over stayed open. So the
+  // pointer on another row of this menu, or the arrows moving off a row, close the open submenu.
+  // Not focus itself: Kobalte also moves it among the rows on its own while a submenu opens.
   const [ownSub, setOwnSub] = createSignal<object>()
   const [openSub, setOpenSub] = props.openSub ?? [ownSub, setOwnSub]
   const leaveSubs = (row?: object) => {
     if (openSub() !== row) setOpenSub(undefined)
+  }
+  // After Kobalte's own handler, which cancels the move while the pointer heads for the submenu.
+  const pointer = (row?: object) => (event: PointerEvent) =>
+    queueMicrotask(() => {
+      if (event.pointerType === "mouse" && !event.defaultPrevented) leaveSubs(row)
+    })
+  const leaveOnArrows = (event: KeyboardEvent) => {
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") leaveSubs()
+  }
+  const keys = (event: KeyboardEvent) => {
+    claimActingKey(event)
+    leaveOnArrows(event)
   }
   const rows = createMemo(() => {
     const ids = idsOf(props.entries)
@@ -188,8 +201,8 @@ const Entries = (props: {
                   onChange={(checked: boolean) => box().onChange(checked)}
                   disabled={box().disabled}
                   closeOnSelect={false}
-                  onKeyDown={claimActingKey}
-                  onFocus={() => leaveSubs()}
+                  onKeyDown={keys}
+                  onPointerMove={pointer()}
                 >
                   <span class={slot}>
                     <P.ItemIndicator class={slot}>
@@ -221,8 +234,8 @@ const Entries = (props: {
                         class={item}
                         value={option().value}
                         closeOnSelect={radio().closeOnSelect === true}
-                        onKeyDown={claimActingKey}
-                        onFocus={() => leaveSubs()}
+                        onKeyDown={keys}
+                        onPointerMove={pointer()}
                       >
                         <span class={slot}>
                           <P.ItemIndicator class="size-1.5 rounded-full bg-current" />
@@ -247,7 +260,8 @@ const Entries = (props: {
                 >
                   <P.SubTrigger
                     class={cx(item, "data-expanded:bg-tint")}
-                    onFocus={() => leaveSubs(row)}
+                    onPointerMove={pointer(row)}
+                    onKeyDown={leaveOnArrows}
                   >
                     <Show when={sub().icon} fallback={indent() && <span class="size-4 shrink-0" />}>
                       {(icon) => {
@@ -277,8 +291,8 @@ const Entries = (props: {
                   class={cx(item, action().danger && "text-danger data-highlighted:bg-danger-tint")}
                   disabled={action().disabled}
                   onSelect={() => action().onSelect()}
-                  onKeyDown={claimActingKey}
-                  onFocus={() => leaveSubs()}
+                  onKeyDown={keys}
+                  onPointerMove={pointer()}
                 >
                   <Show
                     when={action().icon}

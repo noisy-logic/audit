@@ -112,10 +112,10 @@ test("a title of one long word wraps inside its card, its drag copy and its toas
   await page.keyboard.press("Enter")
   const toast = page
     .getByRole("region", { name: /^Notifications/ })
-    .locator("li")
+    .getByRole("status")
     .filter({ hasText: other })
   await expect(toast).toBeVisible()
-  expect(await wider(toast.getByText(other), "li")).toEqual([])
+  expect(await wider(toast.getByText(other), "[role=status]")).toEqual([])
 })
 
 test("every way to start a new task creates it", async ({ page }) => {
