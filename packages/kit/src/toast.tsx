@@ -137,7 +137,7 @@ export const dismissToast = (id: number) => toaster.dismiss(id)
 
 /**
  * The region toasts appear in; render it once, near the root. F8 reaches the toasts only while
- * one is shown, on the first action (Undo) or close button; once a toast that has focus goes
+ * one is shown, on the newest one's action (Undo) or close button; once a toast that has focus goes
  * (closed with Escape, its action used), focus goes back to where F8 was pressed.
  */
 export const Toaster = (props: { label?: string; children?: JSX.Element }) => {
@@ -147,7 +147,9 @@ export const Toaster = (props: { label?: string; children?: JSX.Element }) => {
   const onKey = (event: KeyboardEvent) => {
     if (event.code !== TOAST_KEY || list === undefined) return
     event.stopPropagation()
-    const target = firstControl(list)
+    // The newest one, the last in the list: its Undo is for what was just done.
+    const newest = list.lastElementChild
+    const target = newest instanceof HTMLElement ? firstControl(newest) : null
     if (target === null) return
     event.preventDefault()
     const from = document.activeElement

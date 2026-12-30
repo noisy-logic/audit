@@ -452,11 +452,11 @@ export const MultiSelect = (props: MultiSelectProps) => {
                     onClick={(event) => {
                       const chips = event.currentTarget.parentElement
                       setAllShown(true)
-                      // The button goes: focus moves on to the first chip it showed.
-                      chips?.children[SHOWN_CHIPS]?.querySelector("button")?.focus()
+                      // The button goes: not on to a chip's ×, where Enter would take it away.
+                      chips?.querySelector("input")?.focus()
                     }}
                   >
-                    +{strings.more(count())}
+                    {strings.more(count())}
                   </button>
                 )}
               </Show>
@@ -465,7 +465,7 @@ export const MultiSelect = (props: MultiSelectProps) => {
                   fieldInput,
                   // Beside chips the input takes what the line has left and grows only while typing, so
                   // it never puts an empty line under them.
-                  "h-6 min-w-4 basis-4 focus:min-w-20 focus:basis-20",
+                  "my-0.5 h-6 min-w-4 basis-4 focus:min-w-20 focus:basis-20",
                 )}
                 onKeyDown={enterTakesFirst}
                 {...list.input}

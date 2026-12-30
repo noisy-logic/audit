@@ -184,6 +184,16 @@ describe("Toast", () => {
     await settle()
   })
 
+  test("F8 lands on the newest toast's action, not on an older one's", async () => {
+    render(() => <Toaster />)
+    toast({ title: "Added #1", action: { label: "Open", onClick: () => {} } })
+    toast({ title: "Deleted #1", action: { label: "Undo", onClick: () => {} } })
+    await settle()
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true }))
+    await settle()
+    expect(document.activeElement?.textContent).toBe("Undo")
+  })
+
   test("F8 with no toast shown leaves focus where it is", async () => {
     render(() => (
       <>

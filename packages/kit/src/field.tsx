@@ -199,7 +199,12 @@ export const NumberField = (props: NumberFieldProps) => {
       validationState={props.error ? "invalid" : "valid"}
     >
       <NumberBase.Label class={label}>{props.label}</NumberBase.Label>
-      <div data-slot="field" class={field()} data-invalid={props.error ? "" : undefined}>
+      {/* A number is short: its box keeps to it, its help has the whole width. */}
+      <div
+        data-slot="field"
+        class={cx(field(), "max-w-60")}
+        data-invalid={props.error ? "" : undefined}
+      >
         <NumberBase.Input class={cx(fieldInput, "tabular-nums")} />
         <Show when={props.unit}>
           <span class="text-base text-fg-subtle">{props.unit}</span>

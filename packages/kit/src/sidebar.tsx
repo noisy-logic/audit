@@ -132,10 +132,11 @@ export const Sidebar = (props: SidebarProps) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPeek(false)
         }}
       >
-        {/* Not a landmark itself: the views in it are the navigation landmarks (one named
-            "Workspace", one a project's), and a landmark around them would nest them. */}
-        <div
+        {/* Not a navigation landmark itself: the views in it are (one named "Workspace", one a
+            project's), and one around them would nest them. */}
+        <aside
           id={id}
+          aria-label={props.label}
           data-sidebar=""
           data-peek={props.collapsed && peek() ? "" : undefined}
           class={cx(
@@ -160,7 +161,7 @@ export const Sidebar = (props: SidebarProps) => {
               />
             </div>
           </Show>
-        </div>
+        </aside>
       </div>
       <Dialog.Root open={props.mobileOpen} onOpenChange={props.onMobileOpenChange}>
         <Dialog.Portal>
@@ -316,6 +317,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
         {props.label}
       </span>
       <Show when={sidebar.wide() && props.badge !== undefined}>
+        {/* A space in the text, none on the screen: "Inbox 12", as the row is named. */}{" "}
         <Badge
           dashed={props.badgeDashed}
           class={props.badgeDashed ? undefined : "tabular-nums"}
