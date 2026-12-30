@@ -10,6 +10,7 @@
  * fold into one chip ("12 due"). Both open that day's list, so the hours always stay in view.
  */
 import { Scoped } from "@audit/component-sdk/web/solid"
+import { EachById } from "@audit/kit/each-by-id"
 import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import { EmptyState } from "@audit/kit/empty"
 import { Popover } from "@audit/kit/popover"
@@ -287,13 +288,13 @@ const DayList = (props: {
   >
     <Scoped>
       <ul class="cal-daylist">
-        <For each={unfolded(props.entries())}>
+        <EachById each={unfolded(props.entries())}>
           {(entry) => (
             <li>
-              <ListRow board={props.board} entry={entry} nav={false} />
+              <ListRow board={props.board} entry={entry()} nav={false} />
             </li>
           )}
-        </For>
+        </EachById>
       </ul>
     </Scoped>
   </Popover>
@@ -568,22 +569,25 @@ const TimeGrid = (props: BoardContext) => {
               />
             )}
           </For>
-          <For each={spanning().filter((placed) => placed.lane < LANES)}>
+          <EachById
+            each={spanning().filter((placed) => placed.lane < LANES)}
+            id={(placed) => placed.entry.id}
+          >
             {(placed) => (
               <Bar
                 board={props}
-                entry={placed.entry}
+                entry={placed().entry}
                 openOnClick
                 style={{
-                  top: `calc(${placed.lane} * var(--cal-lane) + 2px)`,
-                  "inset-inline-start": `${(placed.column / count()) * 100}%`,
-                  width: `${(placed.span / count()) * 100}%`,
+                  top: `calc(${placed().lane} * var(--cal-lane) + 2px)`,
+                  "inset-inline-start": `${(placed().column / count()) * 100}%`,
+                  width: `${(placed().span / count()) * 100}%`,
                 }}
               />
             )}
-          </For>
-          <For each={[...hidden().entries()]}>
-            {([column, more]) => (
+          </EachById>
+          <For each={[...hidden().keys()]}>
+            {(column) => (
               <Show when={props.days[column]}>
                 {(day) => (
                   <DayList
@@ -594,15 +598,17 @@ const TimeGrid = (props: BoardContext) => {
                       props.entries.filter((entry) => entry.spansDays && onDay(entry, day()))
                     }
                     class="cal-more cal-allday-more"
-                    text={props.t("moreCount", { count: more })}
+                    text={props.t("moreCount", { count: hidden().get(column) ?? 0 })}
                     style={{
                       top: `calc(${LANES} * var(--cal-lane) + 2px)`,
                       "inset-inline-start": `${(column / count()) * 100}%`,
                       width: `${(1 / count()) * 100}%`,
                     }}
                   >
-                    <span class="cal-more-long">{props.t("moreCount", { count: more })}</span>
-                    <span class="cal-more-short">+{more}</span>
+                    <span class="cal-more-long">
+                      {props.t("moreCount", { count: hidden().get(column) ?? 0 })}
+                    </span>
+                    <span class="cal-more-short">+{hidden().get(column) ?? 0}</span>
                   </DayList>
                 )}
               </Show>
@@ -631,39 +637,42 @@ const TimeGrid = (props: BoardContext) => {
                 data-today={day === props.today ? "" : undefined}
                 data-weekend={isWeekend(day) ? "" : undefined}
               >
-                <For each={perDay()[index()]}>
+                {/* Known by the occurrence: read again (a save, a message from the server), an
+                    event keeps its element, and the focus on it. */}
+                <EachById each={perDay()[index()]} id={(placed) => placed.entry.id}>
                   {(placed) => {
+                    const entry = () => placed().entry
                     const height = () =>
                       Math.max(
                         LINE + 2 * BLOCK_PAD,
-                        ((placed.entry.endMinute - placed.entry.startMinute) / 60) * HOUR - 2,
+                        ((entry().endMinute - entry().startMinute) / 60) * HOUR - 2,
                       )
                     return (
                       <Chip
                         board={props}
-                        entry={placed.entry}
+                        entry={entry()}
                         resizable
-                        dragged={state()?.moved === true && state()?.entryId === placed.entry.id}
+                        dragged={state()?.moved === true && state()?.entryId === entry().id}
                         class="cal-chip cal-block"
                         style={{
-                          top: `${(placed.entry.startMinute / 60) * HOUR}px`,
+                          top: `${(entry().startMinute / 60) * HOUR}px`,
                           height: `${height()}px`,
-                          "inset-inline-start": `${(placed.column / placed.columns) * 100}%`,
+                          "inset-inline-start": `${(placed().column / placed().columns) * 100}%`,
                           // Wider than its columns, under the later ones it overlaps: a crowded
                           // hour still shows each title where its event starts, before the next.
-                          width: `${(Math.min(placed.columns - placed.column, placed.span * CASCADE) / placed.columns) * 100}%`,
-                          "z-index": placed.column + 1,
+                          width: `${(Math.min(placed().columns - placed().column, placed().span * CASCADE) / placed().columns) * 100}%`,
+                          "z-index": placed().column + 1,
                         }}
                       >
                         <EntryText
-                          title={placed.entry.title}
-                          time={formatTime(placed.entry.start, props.locale, props.timeZone)}
+                          title={entry().title}
+                          time={formatTime(entry().start, props.locale, props.timeZone)}
                           lines={Math.max(1, Math.floor((height() - 2 * BLOCK_PAD) / LINE))}
                         />
                       </Chip>
                     )
                   }}
-                </For>
+                </EachById>
                 <Show when={day === props.today}>
                   <div class="cal-now" style={{ top: `${(nowMinute() / 60) * HOUR}px` }} />
                 </Show>
@@ -794,20 +803,23 @@ const MonthGrid = (props: BoardContext) => {
                   </div>
                 )}
               </For>
-              <For each={placed()[index()]?.filter((bar) => bar.lane < LANES)}>
+              <EachById
+                each={placed()[index()]?.filter((bar) => bar.lane < LANES)}
+                id={(bar) => bar.entry.id}
+              >
                 {(bar) => (
                   <Bar
                     board={props}
-                    entry={bar.entry}
-                    timed={!bar.entry.allDay && !bar.entry.spansDays}
+                    entry={bar().entry}
+                    timed={!bar().entry.allDay && !bar().entry.spansDays}
                     style={{
-                      top: `calc(var(--cal-month-head) + ${bar.lane} * var(--cal-lane))`,
-                      "inset-inline-start": `${(bar.column / 7) * 100}%`,
-                      width: `${(bar.span / 7) * 100}%`,
+                      top: `calc(var(--cal-month-head) + ${bar().lane} * var(--cal-lane))`,
+                      "inset-inline-start": `${(bar().column / 7) * 100}%`,
+                      width: `${(bar().span / 7) * 100}%`,
                     }}
                   />
                 )}
-              </For>
+              </EachById>
             </div>
           )}
         </For>
@@ -842,13 +854,13 @@ const AgendaDue = (props: { readonly board: BoardContext; readonly entry: Calend
       </button>
       <Show when={open()}>
         <ul id={list} class="cal-agenda-list cal-agenda-sub">
-          <For each={props.entry.tasks}>
+          <EachById each={props.entry.tasks}>
             {(task) => (
               <li>
-                <ListRow board={props.board} entry={task} />
+                <ListRow board={props.board} entry={task()} />
               </li>
             )}
-          </For>
+          </EachById>
         </ul>
       </Show>
     </li>
@@ -884,34 +896,34 @@ const Agenda = (props: BoardContext) => {
           />
         }
       >
-        <For each={days()}>
+        <EachById each={days()} id={(group) => group.day}>
           {(group) => (
-            <section class="cal-agenda-day" aria-label={formatDay(group.day, props.locale)}>
-              <h3 class="cal-agenda-date" data-today={group.day === props.today ? "" : undefined}>
+            <section class="cal-agenda-day" aria-label={formatDay(group().day, props.locale)}>
+              <h3 class="cal-agenda-date" data-today={group().day === props.today ? "" : undefined}>
                 <span class="cal-agenda-number">
-                  {formatDay(group.day, props.locale, "number")}
+                  {formatDay(group().day, props.locale, "number")}
                 </span>
-                <span>{formatDayHead(group.day, props.locale)}</span>
+                <span>{formatDayHead(group().day, props.locale)}</span>
               </h3>
               <ul class="cal-agenda-list">
-                <For each={group.entries}>
+                <EachById each={group().entries}>
                   {(entry) => (
                     <Show
-                      when={entry.kind === "due"}
+                      when={entry().kind === "due"}
                       fallback={
                         <li>
-                          <ListRow board={props} entry={entry} />
+                          <ListRow board={props} entry={entry()} />
                         </li>
                       }
                     >
-                      <AgendaDue board={props} entry={entry} />
+                      <AgendaDue board={props} entry={entry()} />
                     </Show>
                   )}
-                </For>
+                </EachById>
               </ul>
             </section>
           )}
-        </For>
+        </EachById>
       </Show>
     </div>
   )

@@ -736,6 +736,43 @@ test("the board is one Tab stop: arrows move, Alt+arrows move the event and focu
     .toBe(true)
 })
 
+test("an event keeps its element, and the focus its panel gave back, when the events are read again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const day = farDay()
+  const project = await createProject(page.request, "Refetch")
+  const calendar = await calendarOf(page, project.id)
+  const title = unique("Kept event")
+  await eventOn(page, calendar.id, {
+    title,
+    startsAt: `${day}T10:00:00.000Z`,
+    endsAt: `${day}T11:00:00.000Z`,
+  })
+  // The agenda: a click there leaves the focus on the event, as a click on a button does.
+  await page.goto(`/p/${project.slug}/x/calendar/calendar?view=agenda&date=${day}`)
+  const board = page.locator("[data-calendar-board]")
+  const event = board.getByRole("button").filter({ hasText: title })
+  await event.click()
+  const sheet = page.getByRole("dialog")
+  await expect(sheet.getByRole("heading", { name: title })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(sheet).toBeHidden()
+  await expect(event).toBeFocused()
+  // Marks this element: one drawn anew in its place would not carry the mark.
+  await event.evaluate((element) => element.setAttribute("data-marked", ""))
+
+  // An event made elsewhere on the same day: the calendar reads its events again.
+  const other = unique("Other event")
+  await eventOn(page, calendar.id, {
+    title: other,
+    startsAt: `${day}T14:00:00.000Z`,
+    endsAt: `${day}T15:00:00.000Z`,
+  })
+  await expect(board.getByRole("button").filter({ hasText: other })).toBeVisible()
+  await expect(board.locator("[data-marked]")).toBeFocused()
+})
+
 test("a new event starts on the hour, asks before what was typed goes, its date picker by keyboard", async ({
   page,
 }) => {
