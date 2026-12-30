@@ -173,8 +173,13 @@ export const BubbleToolbar = (props: {
       },
     ),
   )
+  // Closed, the toolbar opens next time on its buttons, not on a forgotten address.
+  createEffect(() => {
+    if (!shown()) setLinking(false)
+  })
   const back = () => {
     setLinking(false)
+    setInside(false)
     props.editor.commands.focus()
   }
   const onKeyDown = (event: KeyboardEvent) => {
@@ -209,6 +214,9 @@ export const BubbleToolbar = (props: {
         class={cx(popup, "fixed flex min-w-0 items-center gap-0.5 p-1")}
         onFocusIn={() => setInside(true)}
         onFocusOut={(event) => {
+          // The Link button losing focus while the address field replaces it is no leaving:
+          // Chrome reports the removal as focus going nowhere.
+          if (linking() && !(event.target instanceof HTMLInputElement)) return
           if (
             !(
               event.relatedTarget instanceof Node && element?.contains(event.relatedTarget) === true
@@ -250,7 +258,11 @@ export const BubbleToolbar = (props: {
                 onClick={() => {
                   if (state().link)
                     props.editor.chain().focus().extendMarkRange("link").unsetLink().run()
-                  else setLinking(true)
+                  else {
+                    // Shown before the field takes focus: the text's blur closed the toolbar first.
+                    setInside(true)
+                    setLinking(true)
+                  }
                 }}
               />
               <IconButton
