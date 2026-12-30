@@ -270,7 +270,7 @@ test.describe("the event menu acts on the event, not the grid behind it", () => 
       await page.goto(`/x/calendar/?view=${view}&date=${date}`)
       const chip = page
         .locator("[data-calendar-board]")
-        .getByRole("button", { name: new RegExp(`^${title}, `) })
+        .getByRole("button", { name: new RegExp(`(^| )${title}, `) })
       const newEvent = page.getByRole("heading", { name: "New event", exact: true })
       const details = page.getByRole("dialog").getByRole("heading", { name: title })
       const copied = () => page.evaluate(() => navigator.clipboard.readText())
@@ -687,7 +687,7 @@ test("the board is one Tab stop: arrows move, Alt+arrows move the event and focu
   })
   await page.goto(`/p/${project.slug}/x/calendar/calendar?view=week&date=${day}`)
   const board = page.locator("[data-calendar-board]")
-  const event = board.getByRole("button", { name: new RegExp(`^${title}, `) })
+  const event = board.getByRole("button", { name: new RegExp(`(^| )${title}, `) })
   await expect(event).toBeVisible()
   await expect(board.locator("[data-nav][tabindex='0']")).toHaveCount(1)
   await expect(board.locator("button:not([tabindex='-1'])")).toHaveCount(1)
@@ -776,7 +776,7 @@ test("an event keeps its element, and the focus its panel gave back, when the ev
   // a ring, so the panel gives it back on closing and the keys go on from it.
   await page.goto(`/p/${project.slug}/x/calendar/calendar?view=week&date=${day}`)
   const block = page.locator("[data-calendar-board]").getByRole("button", {
-    name: new RegExp(`^${title}, `),
+    name: new RegExp(`(^| )${title}, `),
   })
   await block.click()
   await expect(sheet.getByRole("heading", { name: title })).toBeVisible()

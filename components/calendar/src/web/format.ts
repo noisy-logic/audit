@@ -2,7 +2,7 @@
  * Dates and times as the reader reads them: in their language and their time zone. Formatters are
  * kept per locale and zone, so a crowded week formats hundreds of times without making new ones.
  */
-import { addDays, addMonths } from "./dates.ts"
+import { addDays, addMonths, wallAt } from "./dates.ts"
 
 const formatters = new Map<string, Intl.DateTimeFormat>()
 
@@ -29,9 +29,11 @@ export const formatHour = (hour: number, locale: string): string =>
 export const formatTime = (instant: Date, locale: string, timeZone: string): string =>
   formatter(locale, timeZone, { hour: "numeric", minute: "2-digit" }).format(instant)
 
-/** `4:00 PM – 5:00 PM`, the days left out (`formatRange` would name them across midnight). */
+/** `4:00 – 5:00 PM`; across midnight without the days, which `formatRange` would name. */
 export const formatTimeRange = (start: Date, end: Date, locale: string, timeZone: string): string =>
-  `${formatTime(start, locale, timeZone)} – ${formatTime(end, locale, timeZone)}`
+  wallAt(start.getTime(), timeZone).date === wallAt(end.getTime(), timeZone).date
+    ? formatter(locale, timeZone, { hour: "numeric", minute: "2-digit" }).formatRange(start, end)
+    : `${formatTime(start, locale, timeZone)} – ${formatTime(end, locale, timeZone)}`
 
 /** A wall-clock `HH:MM` as the reader writes times. */
 export const formatWallTime = (time: string, locale: string): string =>
