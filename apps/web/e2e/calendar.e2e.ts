@@ -780,10 +780,13 @@ test("an event keeps its element, and the focus its panel gave back, when the ev
   })
   await block.click()
   await expect(sheet.getByRole("heading", { name: title })).toBeVisible()
-  await page.keyboard.press("Escape")
+  // Closed with the mouse: a key would make any focus show its ring.
+  await sheet.getByRole("button", { name: "Close" }).click()
   await expect(sheet).toBeHidden()
   await expect(block).toBeFocused()
   expect(await block.evaluate((element) => element.matches(":focus-visible"))).toBe(false)
+  await page.keyboard.press("ArrowRight")
+  await expect(block).not.toBeFocused()
 })
 
 test("an hour across midnight is timed in the week and the agenda, never all day", async ({
