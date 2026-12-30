@@ -242,7 +242,8 @@ export const TaskDetailView = (props: TaskDetailProps) => {
             onChange={(assignees) => save({ assignees: assignees as Array<UserId> })}
           />
           <DateField
-            label={t`Due date`}
+            // Beside its value in a narrow column: a short word where the language has one ("Vence").
+            label={t({ context: "task field beside its value, short", message: "Due date" })}
             size="row"
             // The date in words is as wide as its text (wider with a reader's own text spacing):
             // where the row has no room for it, it takes a line of its own under its label instead

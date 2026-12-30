@@ -5533,9 +5533,13 @@ msgstr "Vence {0}"
 #~ msgstr "Vence antes de"
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
-#: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Due date"
 msgstr "Fecha de vencimiento"
+
+#: ../../apps/web/src/tasks/task-detail.tsx
+msgctxt "task field beside its value, short"
+msgid "Due date"
+msgstr "Vence"
 
 #: ../../apps/web/src/components/calendar/calendar-workspace.tsx
 #~ msgid "Due date changed"

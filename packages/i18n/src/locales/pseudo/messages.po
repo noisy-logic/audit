@@ -5464,7 +5464,11 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/board/new-task-dialog.tsx
+msgid "Due date"
+msgstr ""
+
 #: ../../apps/web/src/tasks/task-detail.tsx
+msgctxt "task field beside its value, short"
 msgid "Due date"
 msgstr ""
 
