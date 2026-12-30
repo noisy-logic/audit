@@ -865,12 +865,13 @@ test("a deleted target shows as deleted, untitled, wherever it was linked", asyn
       { id: targets[kind].id, type: expect.any(String), restricted: false, deleted: true },
     ])
   }
-  // A deleted message stays in its thread as a tombstone: the link opens it there, wordless.
+  // A deleted message stays in its thread as a tombstone: the link opens it there, wordless,
+  // named by its channel and author.
   expect(
     (await resolve(server.ownerCookie, [targets.message.id]))[targets.message.id],
   ).toMatchObject({
     type: "message",
-    title: "",
+    title: expect.stringMatching(/^#\S+ · \S/),
     channelId: place.channelId,
     deleted: false,
   })

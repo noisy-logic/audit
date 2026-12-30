@@ -36,6 +36,22 @@ interface CoreRouteRow {
   readonly own_slug: string | null
   readonly number: number | null
   readonly channel_id: string | null
+  /** A message's channel's name, kind and author's name. */
+  readonly channel_name: string | null
+  readonly channel_kind: string | null
+  readonly author_name: string | null
+}
+
+/**
+ * A message has no title of its own: it is `#channel · author`, the author alone in a direct
+ * message.
+ */
+const messageTitle = (row: CoreRouteRow): string => {
+  const author = row.author_name ?? ""
+  const direct = row.channel_kind === "dm" || row.channel_kind === "group_dm"
+  return direct || !row.channel_name
+    ? author
+    : `#${row.channel_name}${author === "" ? "" : ` · ${author}`}`
 }
 
 /**
@@ -102,12 +118,15 @@ const coreItemResolver = (db: Database): ItemResolver => ({
         sql`select m.id, m.type,
             ${projectSlugFor(viewer, sql`coalesce(p.id, own.id)`, sql`coalesce(p.slug, own.slug)`)} as project_slug,
             ${projectSlugFor(viewer, sql`own.id`, sql`own.slug`)} as own_slug,
-            t.number, ms.channel_id
+            t.number, ms.channel_id, ch.name as channel_name, ch.kind as channel_kind,
+            author.display_name as author_name
           from entities m
           left join projects p on p.id = m.project_id
           left join projects own on own.id = m.id
           left join tasks t on t.id = m.id
           left join messages ms on ms.id = m.id
+          left join channels ch on ch.id = ms.channel_id
+          left join user_profiles author on author.user_id = ms.author_id
           where m.id = any(${sql.param([...ids])}::uuid[])`,
       )
       .pipe(
@@ -115,7 +134,7 @@ const coreItemResolver = (db: Database): ItemResolver => ({
           result.rows.map((row): ItemRoute => ({
             id: row.id as EntityId,
             href: coreHref(row),
-            title: null,
+            title: row.type === "message" ? messageTitle(row) : null,
             projectSlug: row.project_slug,
             number: row.number,
             channelId: row.channel_id as EntityId | null,

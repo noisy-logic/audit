@@ -19,6 +19,7 @@ export const joinWords = (...parts: ReadonlyArray<string | null | undefined>) =>
 export const taskSearchText = (number: number, description: unknown) =>
   joinWords(shortTaskRef(number), jsonToSharedText(description as JsonNode | null))
 
-export const projectSearchText = (slug: string, name: string) => joinWords(slug, name)
+/** The name is the title, which is indexed with the text: in both, a snippet would say it twice. */
+export const projectSearchText = (slug: string) => slug
 
-export const channelSearchText = (name: string, topic: string) => joinWords(name, topic)
+export const channelSearchText = (topic: string) => topic

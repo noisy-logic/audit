@@ -280,7 +280,7 @@ export const createProject = Command.make("project.create", {
         id: projectId,
         type: "project",
         title: input.name,
-        searchText: projectSearchText(slug, input.name),
+        searchText: projectSearchText(slug),
         projectId,
         restricted: visibility === "restricted",
       })
@@ -425,7 +425,7 @@ export const updateProject = Command.make("project.update", {
       }
       yield* touchEntity(input.projectId, {
         title: after.name,
-        searchText: projectSearchText(slug, after.name),
+        searchText: projectSearchText(slug),
         restricted: after.visibility === "restricted",
       })
       const accessChanged = visibilityChanged || after.memberRole !== before.memberRole

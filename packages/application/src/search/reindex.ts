@@ -45,9 +45,9 @@ const searchText = (source: IndexSource): string => {
     case "task":
       return taskSearchText(source.number, source.description)
     case "project":
-      return projectSearchText(source.slug, source.name)
+      return projectSearchText(source.slug)
     case "channel":
-      return channelSearchText(source.name, source.topic)
+      return channelSearchText(source.topic)
     case "message":
     case "comment":
       return source.bodyText

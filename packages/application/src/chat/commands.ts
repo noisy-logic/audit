@@ -204,7 +204,7 @@ export const createChannel = Command.make("channel.create", {
         id: entityOf(channelId),
         type: "channel",
         title: name,
-        searchText: channelSearchText(name, input.topic ?? ""),
+        searchText: channelSearchText(input.topic ?? ""),
       })
       yield* nameTaken(
         channelStore.insertChannel({
@@ -257,7 +257,6 @@ export const insertProjectChannel = (projectId: ProjectId, slug: string, userId:
       id: entityOf(channelId),
       type: "channel",
       title: name,
-      searchText: name,
       parentId: entityOf(projectId),
       projectId,
     })
@@ -297,7 +296,7 @@ export const renameProjectChannel = (projectId: ProjectId, from: string, to: str
       .pipe(Effect.catchTag("UniqueViolation", Effect.die))
     const version = yield* touchEntity(entityOf(channel.id), {
       title: name,
-      searchText: channelSearchText(name, channel.topic),
+      searchText: channelSearchText(channel.topic),
     })
     yield* emitChannel(
       { id: channel.id, projectId, version },
@@ -332,7 +331,7 @@ export const updateChannel = Command.make("channel.update", {
       )
       const version = yield* touchEntity(entityOf(input.channelId), {
         ...(name !== channel.name ? { title: name } : {}),
-        searchText: channelSearchText(name, input.topic ?? channel.topic),
+        searchText: channelSearchText(input.topic ?? channel.topic),
       })
       yield* record({
         action: "channel.updated",

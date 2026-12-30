@@ -36,7 +36,16 @@ import { projectSlugFor, visibilityCondition } from "./authz.ts"
 import { folderTitles } from "./docs.ts"
 import { carriesTags } from "./tags.ts"
 
-const HEADLINE = `StartSel=${SNIPPET_MARK_START}, StopSel=${SNIPPET_MARK_END}, MaxFragments=1, MaxWords=24, MinWords=5`
+const MARKS = `StartSel=${SNIPPET_MARK_START}, StopSel=${SNIPPET_MARK_END}`
+const HEADLINE = `${MARKS}, MaxFragments=1, MaxWords=24, MinWords=5`
+/** A short text is quoted whole: a fragment ends on a word and drops what follows it (`)`, `!`). */
+const WHOLE = `${MARKS}, HighlightAll=true`
+const WHOLE_CHARS = 200
+
+/** `text` with the words of `q` marked: whole when short, else the fragment around them. */
+const headline = (text: SQL, q: string) =>
+  sql`ts_headline(audit_search_config(), ${text}, plainto_tsquery(audit_search_config(), ${q}),
+    case when char_length(${text}) <= ${WHOLE_CHARS} then ${WHOLE} else ${HEADLINE} end)`
 
 interface HitRow {
   readonly id: string
@@ -346,10 +355,15 @@ export const SearchReadsLive = Layer.effect(
       },
       listHits: (ids, q) => {
         if (ids.length === 0) return Effect.succeed([])
+        // The text the words were found in, once: the item's text, else its title.
         const snippet =
           q === ""
             ? sql`''`
-            : sql`ts_headline(audit_search_config(), m.title || ' ' || m.search_text, plainto_tsquery(audit_search_config(), ${q}), ${HEADLINE})`
+            : sql`case
+                when to_tsvector(audit_search_config(), m.search_text) @@ plainto_tsquery(audit_search_config(), ${q})
+                then ${headline(sql`m.search_text`, q)}
+                else ${headline(sql`m.title`, q)}
+              end`
         return hits(sql`
             select ${hitColumns(snippet)}
             from entities m
