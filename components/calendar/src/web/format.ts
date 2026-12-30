@@ -29,6 +29,10 @@ export const formatHour = (hour: number, locale: string): string =>
 export const formatTime = (instant: Date, locale: string, timeZone: string): string =>
   formatter(locale, timeZone, { hour: "numeric", minute: "2-digit" }).format(instant)
 
+/** `4:00 PM – 5:00 PM`, the days left out (`formatRange` would name them across midnight). */
+export const formatTimeRange = (start: Date, end: Date, locale: string, timeZone: string): string =>
+  `${formatTime(start, locale, timeZone)} – ${formatTime(end, locale, timeZone)}`
+
 /** A wall-clock `HH:MM` as the reader writes times. */
 export const formatWallTime = (time: string, locale: string): string =>
   formatter(locale, "UTC", { hour: "numeric", minute: "2-digit" }).format(
@@ -99,21 +103,23 @@ export const formatLead = (minutes: number, locale: string): string => {
 }
 
 /**
- * A day as the agenda heads it beside its big number: `Mon, Dec`, the reader's order, without the
- * number a second time.
+ * A day as the agenda heads it, in the reader's order (`Wed, Dec 30`, `mié, 30 dic`), cut around
+ * its number, which the heading draws large.
  */
-export const formatDayHead = (date: string, locale: string): string => {
+export const formatDayHead = (
+  date: string,
+  locale: string,
+): { readonly before: string; readonly number: string; readonly after: string } => {
   const parts = formatter(locale, "UTC", {
     weekday: "short",
     month: "short",
     day: "numeric",
   }).formatToParts(dateOf(date))
   const at = parts.findIndex((part) => part.type === "day")
-  // The number goes with the separator after it, or before it when it ends the text.
-  const cut = at === parts.length - 1 ? [at - 1, at] : [at, at + 1]
-  return parts
-    .filter((_, index) => !cut.includes(index))
-    .map((part) => part.value)
-    .join("")
-    .trim()
+  const text = (from: number, to?: number) =>
+    parts
+      .slice(from, to)
+      .map((part) => part.value)
+      .join("")
+  return { before: text(0, at), number: parts[at]?.value ?? "", after: text(at + 1) }
 }

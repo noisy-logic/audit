@@ -51,7 +51,7 @@ import {
 } from "./actions.ts"
 import { calendarApi, fetchDueTasks, fetchEvents, keys } from "./api.ts"
 import type { CalendarHost } from "./host.ts"
-import { createQuery, useCalendar } from "./app.tsx"
+import { createQuery, fetchEvent, useCalendar } from "./app.tsx"
 import { addDays, allDayDate, allDayInstant, todayIn, wallAt } from "./dates.ts"
 import { CalendarForm } from "./calendar-form.tsx"
 import { EventMissing, useEvent } from "./cards.tsx"
@@ -75,7 +75,7 @@ import {
   viewDays,
 } from "./model.ts"
 import { calendarPrefs, setCalendarVisible, setShowTasks } from "./prefs.ts"
-import { openingView, remember, remembered, VIEW_KEY } from "./opening.ts"
+import { LAST_CALENDAR_KEY, openingView, remember, remembered, VIEW_KEY } from "./opening.ts"
 import { calendarName } from "./names.ts"
 import { calendarFor, fetchScheduleTarget, parseLink, targetLabel } from "./schedule-target.ts"
 import { type CalendarView, parseCalendarSearch } from "./search.ts"
@@ -109,10 +109,13 @@ const dueTasksQuery = (host: CalendarHost, from: string, to: string, projectId: 
 
 const LIST_KEY = "audit.calendar.list"
 
-/** Below this much room the list of calendars leaves the board its room: a sheet. */
-const LIST_BESIDE = 900
+/**
+ * Below this much room, in rem, the list of calendars leaves the board its room: a sheet. In rem,
+ * as the stylesheet's sizes: with larger text everything needs more room.
+ */
+const LIST_BESIDE = 56.25
 /** Below this the header's row cannot hold today and the arrows beside the views and New event. */
-const CRAMPED = 720
+const CRAMPED = 45
 
 /**
  * Focus back on the board after its event left it (deleted, moved out of view): its Tab stop,
@@ -459,8 +462,16 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
     run: (scope: "this" | "following" | "all") => void
   } | null>(null)
   const writable = () => scoped().filter((calendar) => calendar.access.edit)
-  const defaultCalendar = () =>
-    writable().find((calendar) => calendar.id === search().calendar)?.id ?? writable()[0]?.id
+  /** The calendar in view, else the one last used, else the person's own before a project's. */
+  const defaultCalendar = () => {
+    const last = remembered(LAST_CALENDAR_KEY)
+    return (
+      writable().find((calendar) => calendar.id === search().calendar) ??
+      writable().find((calendar) => calendar.id === last) ??
+      writable().find((calendar) => calendar.projectId === null) ??
+      writable()[0]
+    )?.id
+  }
 
   const startNew = (start?: Date, end?: Date, allDay = false) => {
     if (writable().length === 0) return
@@ -559,7 +570,34 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
         .then(
           async () => {
             await context.queryClient.invalidateQueries({ queryKey: keys.events })
-            if (change.keyboard !== true) return
+            if (change.keyboard !== true) {
+              // A single event is put back exactly as it was; a recurring one's change made or
+              // split rows, which no request takes back.
+              const back =
+                scope === "all" && event.rrule === null
+                  ? () =>
+                      void fetchEvent(host, event.eventId)
+                        .then(async (now) => {
+                          if (now === null) return
+                          await calendarApi(host).updateEvent(event.eventId, {
+                            scope: "all",
+                            version: now.version,
+                            startsAt: event.startsAt,
+                            endsAt: event.endsAt,
+                          })
+                          await context.queryClient.invalidateQueries({ queryKey: keys.events })
+                        })
+                        .catch((error: unknown) => host.toast.error(refusal(t, error)))
+                  : undefined
+              context.toast({
+                title: t(change.resize ? "endsAt" : "movedTo", {
+                  when: describe(change.resize ? endsAt : startsAt, event.allDay),
+                }),
+                tone: "success",
+                ...(back === undefined ? {} : { action: { label: t("undo"), onClick: back } }),
+              })
+              return
+            }
             announce(
               t(change.resize ? "endsAt" : "movedTo", {
                 when: describe(change.resize ? endsAt : startsAt, event.allDay),
@@ -621,9 +659,10 @@ export const CalendarScreen = (props: CalendarScreenProps) => {
       if (screen === undefined) return
       const style = getComputedStyle(screen)
       const width =
-        screen.clientWidth -
-        parseFloat(style.paddingInlineStart) -
-        parseFloat(style.paddingInlineEnd)
+        (screen.clientWidth -
+          parseFloat(style.paddingInlineStart) -
+          parseFloat(style.paddingInlineEnd)) /
+        parseFloat(getComputedStyle(document.documentElement).fontSize)
       setNarrow(width < LIST_BESIDE)
       setCramped(width < CRAMPED && matchMedia("(min-width: 768px)").matches)
     }

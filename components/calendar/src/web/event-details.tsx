@@ -210,7 +210,7 @@ export const EventActions = (props: {
           )
         }
       >
-        {t("copyLink")}
+        <span class="cal-actions-label">{t("copyLink")}</span>
       </Button>
       <ItemActions
         place="event"

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { DueTask, EventOccurrence } from "../../src/types.ts"
 import {
+  daySegment,
   eventEntry,
   foldDue,
   taskEntry,
@@ -53,6 +54,34 @@ describe("eventEntry", () => {
     expect(entry.spansDays).toBe(false)
     expect(entry.endDate).toBe("2026-06-10")
     expect(entry.endMinute).toBe(24 * 60)
+  })
+
+  test("an hour that crosses midnight stays timed, a block on each of its two days", () => {
+    const entry = eventEntry(
+      occurrence({
+        startsAt: new Date("2026-06-10T23:15:00Z"),
+        endsAt: new Date("2026-06-11T00:15:00Z"),
+      }),
+      "UTC",
+      "#000",
+    )
+    expect(entry.spansDays).toBe(false)
+    expect(entry.allDay).toBe(false)
+    expect(daySegment(entry, "2026-06-10")).toMatchObject({ startMinute: 1395, endMinute: 1440 })
+    expect(daySegment(entry, "2026-06-11")).toMatchObject({ startMinute: 0, endMinute: 15 })
+    expect(daySegment(entry, "2026-06-12")).toBeUndefined()
+  })
+
+  test("a timed event of a day or more is a bar over its days", () => {
+    const entry = eventEntry(
+      occurrence({
+        startsAt: new Date("2026-06-10T09:00:00Z"),
+        endsAt: new Date("2026-06-11T09:00:00Z"),
+      }),
+      "UTC",
+      "#000",
+    )
+    expect(entry.spansDays).toBe(true)
   })
 
   test("times are placed in the reader's zone, which can move the day", () => {

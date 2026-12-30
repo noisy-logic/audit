@@ -357,7 +357,7 @@ test("a new event from ?new=1 starts in Title; the attendee list keeps the activ
 
   // Our own check, not the browser's: the error sits under Title, which takes focus.
   await dialog.getByRole("button", { name: "Save", exact: true }).click()
-  await expect(dialog.getByText("Fill in “Title”.")).toBeVisible()
+  await expect(dialog.getByText("Add a title.")).toBeVisible()
   await expect(title).toBeFocused()
   await expect(title).toHaveAttribute("aria-invalid", "true")
 
@@ -771,6 +771,43 @@ test("an event keeps its element, and the focus its panel gave back, when the ev
   })
   await expect(board.getByRole("button").filter({ hasText: other })).toBeVisible()
   await expect(board.locator("[data-marked]")).toBeFocused()
+
+  // The week: a press there is the drag's, yet a plain click gives the event focus as well, without
+  // a ring, so the panel gives it back on closing and the keys go on from it.
+  await page.goto(`/p/${project.slug}/x/calendar/calendar?view=week&date=${day}`)
+  const block = page.locator("[data-calendar-board]").getByRole("button", {
+    name: new RegExp(`^${title}, `),
+  })
+  await block.click()
+  await expect(sheet.getByRole("heading", { name: title })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(sheet).toBeHidden()
+  await expect(block).toBeFocused()
+  expect(await block.evaluate((element) => element.matches(":focus-visible"))).toBe(false)
+})
+
+test("an hour across midnight is timed in the week and the agenda, never all day", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const day = farDay()
+  const project = await createProject(page.request, "Midnight")
+  const calendar = await calendarOf(page, project.id)
+  const title = unique("Late panel")
+  const next = new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10)
+  await eventOn(page, calendar.id, {
+    title,
+    startsAt: `${day}T23:15:00.000Z`,
+    endsAt: `${next}T00:15:00.000Z`,
+  })
+  await page.goto(`/p/${project.slug}/x/calendar/calendar?view=week&date=${day}`)
+  const board = page.locator("[data-calendar-board]")
+  await expect(board.locator(".cal-block").filter({ hasText: title }).first()).toBeVisible()
+  await expect(board.locator(".cal-allday-row").filter({ hasText: title })).toHaveCount(0)
+  await page.goto(`/p/${project.slug}/x/calendar/calendar?view=agenda&date=${day}`)
+  const row = page.locator(".cal-agenda-row").filter({ hasText: title }).first()
+  await expect(row).toBeVisible()
+  await expect(row.locator(".cal-agenda-time")).not.toHaveText("All day")
 })
 
 test("a new event starts on the hour, asks before what was typed goes, its date picker by keyboard", async ({

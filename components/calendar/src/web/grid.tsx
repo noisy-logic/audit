@@ -28,14 +28,16 @@ import {
   onCleanup,
   Show,
   Switch,
+  untrack,
 } from "solid-js"
 import { wallAt } from "./dates.ts"
 import { createCalendarDrag, type DragState } from "./drag.ts"
-import { formatDay, formatDayHead, formatHour, formatTime } from "./format.ts"
+import { formatDay, formatDayHead, formatHour, formatTime, formatTimeRange } from "./format.ts"
 import type { Translate } from "./i18n.ts"
 import {
   type CalendarEntry,
   type PlacedSpan,
+  daySegment,
   layoutDay,
   layoutSpans,
   MINUTES_PER_DAY,
@@ -103,7 +105,7 @@ const rowTime = (props: BoardProps, entry: CalendarEntry) =>
     ? entry.kind === "event"
       ? props.t("allDay")
       : props.t("due")
-    : `${formatTime(entry.start, props.locale, props.timeZone)} – ${formatTime(entry.end, props.locale, props.timeZone)}`
+    : formatTimeRange(entry.start, entry.end, props.locale, props.timeZone)
 
 /**
  * The words a screen reader says for an entry: first what is on screen, in its order (voice
@@ -309,11 +311,15 @@ const useDrag = (
   const byId = createMemo(() => new Map(board().entries.map((entry) => [entry.id, entry])))
   const drag = createCalendarDrag({
     locate,
-    onDone: (state) => {
+    onDone: (state, element) => {
       const entry = state.entryId === undefined ? undefined : byId().get(state.entryId)
       if (!state.moved) {
-        if (entry !== undefined) board().onOpen(entry)
-        else if (state.mode === "create") done(state, undefined)
+        if (entry !== undefined) {
+          // The press kept focus off it (no text selection while dragging): a click gives it, so
+          // the panel it opens has a place to give focus back to.
+          element?.focus({ preventScroll: true })
+          board().onOpen(entry)
+        } else if (state.mode === "create") done(state, undefined)
         return
       }
       if (state.mode === "create" || entry !== undefined) done(state, entry)
@@ -337,9 +343,8 @@ const useDrag = (
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
 /**
- * An event's title, then its time where the room allows: on the title's line when both fit, else on
- * the line after it; a line that would show only in part is not shown. `lines` is how many whole
- * lines the place has.
+ * An event's time, then its title on the same line, wrapping over the `lines` whole lines the place
+ * has and ending in an ellipsis: a long title never pushes the time out of sight.
  */
 const EntryText = (props: {
   readonly title: string
@@ -350,10 +355,16 @@ const EntryText = (props: {
     class="cal-chip-text"
     style={{ "--cal-lines": props.lines, "max-height": `${props.lines * LINE}px` }}
   >
-    <span class="cal-chip-title" dir="auto">
-      {props.title}
+    <span class="cal-chip-title">
+      <Show when={props.time}>
+        {(time) => (
+          <>
+            <span class="cal-chip-time">{time()}</span>{" "}
+          </>
+        )}
+      </Show>
+      <span dir="auto">{props.title}</span>
     </span>
-    <Show when={props.time}>{(time) => <span class="cal-chip-time">{time()}</span>}</Show>
   </span>
 )
 
@@ -460,7 +471,7 @@ const TimeGrid = (props: BoardContext) => {
       ) + (hidden().size > 0 ? 1 : 0),
     )
   const perDay = createMemo(() =>
-    props.days.map((day) => layoutDay(timed().filter((entry) => entry.startDate === day))),
+    props.days.map((day) => layoutDay(timed().flatMap((entry) => daySegment(entry, day) ?? []))),
   )
   const create = (dayIndex: number, from: number, to: number) => {
     const day = props.days[dayIndex]
@@ -494,26 +505,44 @@ const TimeGrid = (props: BoardContext) => {
       }
     },
   )
-  /** The outline of what a drag makes or where it puts an event. */
+  /**
+   * The outline of what a drag makes or where it puts an event, from its first day (a block past
+   * midnight runs off the column's end), and the times it will have.
+   */
   const ghost = createMemo(() => {
     const drag = state()
     if (drag === null || !drag.moved) return null
     if (drag.mode === "create") {
       const low = Math.min(drag.origin.minute, drag.current.minute)
       const high = Math.max(drag.origin.minute, drag.current.minute) + SNAP_MINUTES
-      return { day: drag.origin.day, from: low, to: high }
+      const day = props.days[drag.origin.day] ?? ""
+      const start = instantAt(day, low, props.timeZone)
+      const end = instantAt(day, Math.min(MINUTES_PER_DAY, high), props.timeZone)
+      return { day: drag.origin.day, from: low, to: high, start, end }
     }
     const entry = props.entries.find((candidate) => candidate.id === drag.entryId)
     if (entry === undefined) return null
     const minutes = drag.current.minute - drag.origin.minute
-    const day = props.days.indexOf(entry.startDate) + drag.current.day - drag.origin.day
-    return drag.mode === "resize"
-      ? {
-          day: props.days.indexOf(entry.startDate),
-          from: entry.startMinute,
-          to: Math.max(entry.startMinute + SNAP_MINUTES, entry.endMinute + minutes),
-        }
-      : { day, from: entry.startMinute + minutes, to: entry.endMinute + minutes }
+    const length = (entry.end.getTime() - entry.start.getTime()) / 60_000
+    const first = props.days.indexOf(entry.startDate)
+    if (drag.mode === "resize") {
+      const longer = Math.max(SNAP_MINUTES - length, minutes)
+      return {
+        day: first,
+        from: entry.startMinute,
+        to: entry.startMinute + length + longer,
+        start: entry.start,
+        end: new Date(entry.end.getTime() + longer * 60_000),
+      }
+    }
+    const move = ((drag.current.day - drag.origin.day) * MINUTES_PER_DAY + minutes) * 60_000
+    return {
+      day: first + drag.current.day - drag.origin.day,
+      from: entry.startMinute + minutes,
+      to: entry.startMinute + minutes + length,
+      start: new Date(entry.start.getTime() + move),
+      end: new Date(entry.end.getTime() + move),
+    }
   })
   const [now, setNow] = createSignal(Date.now())
   const timer = setInterval(() => setNow(Date.now()), 60_000)
@@ -522,23 +551,26 @@ const TimeGrid = (props: BoardContext) => {
     const wall = wallAt(now(), props.timeZone)
     return wall.hour * 60 + wall.minute
   }
-  // Mornings in view: the hours before 7 are rarely used. An event that starts earlier shows whole,
-  // an hour's room above it. Set again as the days change and as their events come in, until the
-  // person scrolls themselves. Its label shows whole above its line.
+  // With today in view, the current time shows, two hours of room above it. Otherwise mornings: the
+  // hours before 7 are rarely used, and an event that starts earlier shows whole, an hour's room
+  // above it. Set again as the days change and as their events come in, until the person scrolls
+  // themselves. Its label shows whole above its line.
   let days = ""
   let placedAt = -1
   createEffect(() => {
     const shown = props.days.join()
-    const earliest = Math.min(
-      7 * 60,
-      ...props.entries
-        .filter((entry) => !entry.spansDays && props.days.includes(entry.startDate))
-        .map((entry) => entry.startMinute - 60),
-    )
+    const top = props.days.includes(props.today)
+      ? untrack(nowMinute) - 120
+      : Math.min(
+          7 * 60,
+          ...perDay()
+            .flat()
+            .map((placed) => placed.entry.startMinute - 60),
+        )
     if (scroller === undefined) return
     if (shown === days && scroller.scrollTop !== placedAt) return
     days = shown
-    scroller.scrollTop = Math.max(0, (Math.max(0, earliest) / 60) * HOUR - LINE / 2)
+    scroller.scrollTop = Math.max(0, (Math.max(0, top) / 60) * HOUR - LINE / 2)
     placedAt = scroller.scrollTop
   })
   const hours = Array.from({ length: 24 }, (_, hour) => hour)
@@ -684,7 +716,18 @@ const TimeGrid = (props: BoardContext) => {
                         top: `${(shown().from / 60) * HOUR}px`,
                         height: `${((shown().to - shown().from) / 60) * HOUR}px`,
                       }}
-                    />
+                    >
+                      <Show when={shown().start !== undefined && shown().end !== undefined}>
+                        <span class="cal-ghost-time">
+                          {formatTimeRange(
+                            shown().start as Date,
+                            shown().end as Date,
+                            props.locale,
+                            props.timeZone,
+                          )}
+                        </span>
+                      </Show>
+                    </div>
                   )}
                 </Show>
               </div>
@@ -900,10 +943,16 @@ const Agenda = (props: BoardContext) => {
           {(group) => (
             <section class="cal-agenda-day" aria-label={formatDay(group().day, props.locale)}>
               <h3 class="cal-agenda-date" data-today={group().day === props.today ? "" : undefined}>
-                <span class="cal-agenda-number">
-                  {formatDay(group().day, props.locale, "number")}
-                </span>
-                <span>{formatDayHead(group().day, props.locale)}</span>
+                {(() => {
+                  const head = formatDayHead(group().day, props.locale)
+                  return (
+                    <>
+                      {head.before}
+                      <span class="cal-agenda-number">{head.number}</span>
+                      {head.after}
+                    </>
+                  )
+                })()}
               </h3>
               <ul class="cal-agenda-list">
                 <EachById each={group().entries}>
