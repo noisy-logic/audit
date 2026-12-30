@@ -2384,6 +2384,10 @@ msgstr "También aquí"
 #~ msgid "Also viewing"
 #~ msgstr "También viendo"
 
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Alt text"
+msgstr "Texto alternativo"
+
 #: ../../apps/web/src/components/mentions/mention-picker-menu.tsx
 #~ msgid "Alt+← and Alt+→ change the type"
 #~ msgstr "Alt+← y Alt+→ cambian el tipo"
@@ -3857,6 +3861,10 @@ msgstr "Cerrado: las personas solo se unen por invitación"
 msgid "Code block"
 msgstr "Bloque de código"
 
+#: ../../apps/web/src/editor/blocks.tsx
+msgid "Code copied"
+msgstr "Código copiado"
+
 #: ../../apps/web/src/settings/security-page.tsx
 msgid "Code from the app"
 msgstr "Código de la app"
@@ -3864,6 +3872,10 @@ msgstr "Código de la app"
 #: ../../apps/web/src/components/extensions/admin/confirm-owner.tsx
 #~ msgid "Code from your authenticator app"
 #~ msgstr "Código de tu app de autenticación"
+
+#: ../../apps/web/src/editor/code-bar.ts
+msgid "Code language"
+msgstr "Lenguaje del código"
 
 #: ../../apps/web/src/board/board-grid.tsx
 #: ../../apps/web/src/kit-strings.ts
@@ -4323,6 +4335,11 @@ msgstr "Copiar como Markdown"
 #~ msgid "Copy as Markdown (the selection, or everything)"
 #~ msgstr "Copiar como Markdown (la selección o todo)"
 
+#: ../../apps/web/src/editor/blocks.tsx
+#: ../../apps/web/src/editor/code-bar.ts
+msgid "Copy code"
+msgstr "Copiar código"
+
 #: ../web-core/src/actions/members.ts
 msgid "Copy email"
 msgstr "Copiar correo"
@@ -4411,6 +4428,7 @@ msgstr "No se pudo cambiar tu zona horaria. Inténtalo de nuevo."
 
 #: ../../apps/web/src/docs/pane-bar.tsx
 #: ../../apps/web/src/docs/workspace.tsx
+#: ../../apps/web/src/editor/blocks.tsx
 #: ../../apps/web/src/editor/text-offer.tsx
 #: ../web-core/src/actions/run.ts
 #: ../web-core/src/editor/restricted-clipboard.ts
@@ -4952,6 +4970,7 @@ msgstr "Eliminar tablero"
 #~ msgid "Delete calendar"
 #~ msgstr "Eliminar calendario"
 
+#: ../../apps/web/src/editor/table-menu.tsx
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Delete column"
 msgstr "Eliminar columna"
@@ -4964,6 +4983,10 @@ msgstr "Eliminar columna"
 #: ../../apps/web/src/components/calendar/event-dialog.tsx
 #~ msgid "Delete event"
 #~ msgstr "Eliminar evento"
+
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Delete image"
+msgstr "Eliminar imagen"
 
 #: ../../apps/web/src/settings/project-settings-page.tsx
 msgid "Delete label"
@@ -4990,9 +5013,17 @@ msgstr "Eliminar proyecto"
 msgid "Delete role"
 msgstr "Eliminar rol"
 
+#: ../../apps/web/src/editor/table-menu.tsx
+msgid "Delete row"
+msgstr "Eliminar fila"
+
 #: ../../apps/web/src/components/board/bulk-bar.tsx
 #~ msgid "Delete selected tasks?"
 #~ msgstr "¿Eliminar las tareas seleccionadas?"
+
+#: ../../apps/web/src/editor/table-menu.tsx
+msgid "Delete table"
+msgstr "Eliminar tabla"
 
 #. placeholder {0}: removing()?.name ?? ""
 #: ../../apps/web/src/settings/project-boards.tsx
@@ -5127,6 +5158,10 @@ msgstr "Entrega"
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #~ msgid "Descending"
 #~ msgstr "Descendente"
+
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Describe the image"
+msgstr "Describe la imagen"
 
 #: ../../apps/web/src/admin/roles-page.tsx
 #: ../../apps/web/src/tasks/task-text.tsx
@@ -7032,6 +7067,7 @@ msgstr "Si una cuenta usa esa dirección, te enviamos un enlace para poner una c
 #~ msgid "If this address can sign up, we sent it an invite link. Open it to choose your password."
 #~ msgstr "Si esta dirección puede registrarse, le enviamos un enlace de invitación. Ábralo para elegir su contraseña."
 
+#: ../../apps/web/src/editor/toolbar.tsx
 #: ../web-core/src/editor/slash-items.ts
 msgid "Image"
 msgstr "Imagen"
@@ -7255,6 +7291,22 @@ msgstr "Insertar debajo"
 #: ../../apps/web/src/editor/pickers.tsx
 msgid "Insert block"
 msgstr "Insertar bloque"
+
+#: ../../apps/web/src/editor/table-menu.tsx
+msgid "Insert column left"
+msgstr "Insertar columna a la izquierda"
+
+#: ../../apps/web/src/editor/table-menu.tsx
+msgid "Insert column right"
+msgstr "Insertar columna a la derecha"
+
+#: ../../apps/web/src/editor/table-menu.tsx
+msgid "Insert row above"
+msgstr "Insertar fila arriba"
+
+#: ../../apps/web/src/editor/table-menu.tsx
+msgid "Insert row below"
+msgstr "Insertar fila abajo"
 
 #: ../../apps/web/src/store/store-page.tsx
 msgid "Install"
@@ -12356,6 +12408,10 @@ msgstr "Reemplazar"
 msgid "Replace all"
 msgstr "Reemplazar todo"
 
+#: ../../apps/web/src/editor/toolbar.tsx
+msgid "Replace image"
+msgstr "Reemplazar imagen"
+
 #: ../../apps/web/src/routes/_app.admin.branding.tsx
 #~ msgid "Replace logo"
 #~ msgstr "Reemplazar logotipo"
@@ -14347,9 +14403,14 @@ msgstr "pestaña"
 msgid "Tab actions"
 msgstr "Acciones de la pestaña"
 
+#: ../../apps/web/src/editor/table-menu.tsx
 #: ../web-core/src/editor/slash-items.ts
 msgid "Table"
 msgstr "Tabla"
+
+#: ../../apps/web/src/editor/table-menu.tsx
+msgid "Table actions"
+msgstr "Acciones de la tabla"
 
 #: ../../apps/web/src/shell/phone-bar.tsx
 msgid "Tabs"
