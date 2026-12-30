@@ -82,6 +82,30 @@ const refusal = (error: unknown, t: Translate) => {
   return { needsModel: false, text: errorText(error) }
 }
 
+/** A form's own field errors, in place of the browser's bubbles; the first invalid field takes focus. */
+type FieldErrors = Readonly<
+  Partial<Record<"name" | "baseUrl" | "apiKey" | "chatModel", string | undefined>>
+>
+
+const showErrors = (
+  form: HTMLFormElement | undefined,
+  errors: FieldErrors,
+  set: (errors: FieldErrors) => void,
+) => {
+  const found = Object.fromEntries(Object.entries(errors).filter(([, text]) => text !== undefined))
+  set(found)
+  form?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus()
+  return Object.keys(found).length > 0
+}
+
+/** The base URL a provider needs: a whole http(s) address. */
+const baseUrlError = (value: string, t: Translate) =>
+  value === ""
+    ? t("baseUrlMissing")
+    : /^https?:\/\/[^\s/]+/.test(value)
+      ? undefined
+      : t("baseUrlInvalid")
+
 /** The focus on a form's first field: the button that opened it is gone. */
 const focusFirst = (form: HTMLElement | undefined) =>
   form?.querySelector<HTMLElement>("button, input")?.focus()
@@ -114,11 +138,18 @@ const AddProvider = (props: {
   const [chatModel, setChatModel] = createSignal("")
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
+  const [fieldErrors, setFieldErrors] = createSignal<FieldErrors>({})
   const ownServer = () => kind() === "openai_compatible"
   let form: HTMLFormElement | undefined
   onMount(() => props.takesFocus && focusFirst(form))
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
+    const errors: FieldErrors = {
+      baseUrl: ownServer() ? baseUrlError(baseUrl().trim(), t) : undefined,
+      apiKey: !ownServer() && apiKey().trim() === "" ? t("apiKeyMissing") : undefined,
+      chatModel: needsModel() && chatModel().trim() === "" ? t("chatModelMissing") : undefined,
+    }
+    if (showErrors(form, errors, setFieldErrors)) return
     setBusy(true)
     setError(null)
     try {
@@ -145,6 +176,7 @@ const AddProvider = (props: {
     <form
       ref={(element) => (form = element)}
       class="ai-provider-form"
+      noValidate
       onSubmit={(event) => void submit(event)}
     >
       <Select
@@ -155,10 +187,11 @@ const AddProvider = (props: {
           setKind(value as ProviderView["kind"])
           setNeedsModel(false)
           setError(null)
+          setFieldErrors({})
         }}
       />
       <Show when={ownServer()}>
-        <Field label={t("baseUrl")} help={t("ownServerHelp")}>
+        <Field label={t("baseUrl")} help={t("ownServerHelp")} error={fieldErrors().baseUrl}>
           <Input
             type="url"
             value={baseUrl()}
@@ -169,7 +202,11 @@ const AddProvider = (props: {
           />
         </Field>
       </Show>
-      <Field label={t(ownServer() ? "apiKeyOptional" : "apiKey")} help={t("apiKeyHelp")}>
+      <Field
+        label={t(ownServer() ? "apiKeyOptional" : "apiKey")}
+        help={t("apiKeyHelp")}
+        error={fieldErrors().apiKey}
+      >
         <Input
           type="password"
           autocomplete="off"
@@ -180,7 +217,7 @@ const AddProvider = (props: {
         />
       </Field>
       <Show when={needsModel()}>
-        <Field label={t("chatModel")}>
+        <Field label={t("chatModel")} error={fieldErrors().chatModel}>
           <Input
             value={chatModel()}
             required
@@ -221,12 +258,23 @@ const EditProvider = (props: {
   const [embeddingModel, setEmbeddingModel] = createSignal(props.provider.embeddingModel)
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
+  const [fieldErrors, setFieldErrors] = createSignal<FieldErrors>({})
   const listed = () => props.provider.models.length > 0
   let form: HTMLFormElement | undefined
   onMount(() => focusFirst(form))
   const embedders = () => modelOptions(props.provider, "embedding", props.provider.embeddingModel)
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
+    const errors: FieldErrors = {
+      name: name().trim() === "" ? t("nameMissing") : undefined,
+      // Only a server of one's own needs an address; the others may leave theirs empty.
+      baseUrl:
+        props.provider.kind === "openai_compatible" || baseUrl().trim() !== ""
+          ? baseUrlError(baseUrl().trim(), t)
+          : undefined,
+      chatModel: !listed() && chatModel().trim() === "" ? t("chatModelMissing") : undefined,
+    }
+    if (showErrors(form, errors, setFieldErrors)) return
     setBusy(true)
     setError(null)
     try {
@@ -249,9 +297,10 @@ const EditProvider = (props: {
     <form
       ref={(element) => (form = element)}
       class="ai-provider-form"
+      noValidate
       onSubmit={(event) => void submit(event)}
     >
-      <Field label={t("providerName")}>
+      <Field label={t("providerName")} error={fieldErrors().name}>
         <Input
           value={name()}
           required
@@ -263,6 +312,7 @@ const EditProvider = (props: {
         <Field
           label={t(props.provider.kind === "openai_compatible" ? "baseUrl" : "baseUrlOptional")}
           help={t(props.provider.kind === "openai_compatible" ? "ownServerHelp" : "baseUrlHelp")}
+          error={fieldErrors().baseUrl}
         >
           <Input
             type="url"
@@ -290,7 +340,7 @@ const EditProvider = (props: {
         />
       </Field>
       <Show when={!listed()}>
-        <Field label={t("chatModel")} help={t("modelNeeded")}>
+        <Field label={t("chatModel")} help={t("modelNeeded")} error={fieldErrors().chatModel}>
           <Input
             value={chatModel()}
             required
@@ -555,14 +605,21 @@ const UsageTable = (props: {
 }) => {
   const { t, number } = useAssistant()
   return (
-    <div class="ai-table-wrap">
+    // A narrow screen scrolls it sideways: a stop of its own, so the keyboard scrolls it too.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <section class="ai-table-wrap" aria-label={props.title} tabIndex={0}>
       <table class="ai-table">
+        {/* The first column's header names the table; the caption says it to screen readers. */}
         <caption>{props.title}</caption>
         <thead>
           <tr>
             <th scope="col">{props.title}</th>
-            <th scope="col">{t("calls")}</th>
-            <th scope="col">{t("tokens")}</th>
+            <th scope="col" class="ai-num">
+              {t("calls")}
+            </th>
+            <th scope="col" class="ai-num">
+              {t("tokens")}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -584,7 +641,7 @@ const UsageTable = (props: {
           </For>
         </tbody>
       </table>
-    </div>
+    </section>
   )
 }
 
@@ -746,6 +803,15 @@ const Admin = (_props: SettingsPanelProps) => {
   ]
   const usageRows = (rows: Usage["byFeature"], label: (key: string | null) => string) =>
     rows.map((row) => ({ label: label(row.key), calls: row.calls, tokens: row.input + row.output }))
+  const featureName = (key: string | null) => {
+    const feature = FEATURES.find((entry) => entry.key === key)
+    if (feature !== undefined) return t(feature.label)
+    return key === "embedding"
+      ? t("usageEmbedding")
+      : key === "connection_test"
+        ? t("usageConnectionTests")
+        : (key ?? "—")
+  }
   return (
     <div class="ai-settings">
       <Show when={providers().data !== undefined && !working()}>
@@ -874,13 +940,21 @@ const Admin = (_props: SettingsPanelProps) => {
         </SettingsRow>
       </SettingsSection>
       <form onSubmit={(event) => void save(event)}>
-        <SettingsSection title={t("budget")} description={t("budgetDescription")}>
+        <SettingsSection
+          title={t("budget")}
+          description={t("budgetDescription")}
+          footer={
+            <Button type="submit" variant="primary" loading={saving()} disabled={!loaded()}>
+              {t("save")}
+            </Button>
+          }
+        >
           {/* A number names itself, with its help under it, as the workspace's own limits do. */}
           <div class="px-4 py-3">
             <NumberField
               label={t("monthlyBudget")}
               help={t("monthlyBudgetHelp")}
-              class="sm:max-w-60"
+              class="sm:max-w-md"
               min={0}
               step={1000}
               value={form.monthlyTokenBudget ?? Number.NaN}
@@ -896,7 +970,7 @@ const Admin = (_props: SettingsPanelProps) => {
             <NumberField
               label={t("retention")}
               help={t("retentionHelp")}
-              class="sm:max-w-60"
+              class="sm:max-w-md"
               min={1}
               max={3650}
               value={form.conversationRetentionDays}
@@ -907,11 +981,6 @@ const Admin = (_props: SettingsPanelProps) => {
                 )
               }
             />
-          </div>
-          <div class="px-4 pt-1 pb-3">
-            <Button type="submit" variant="primary" loading={saving()} disabled={!loaded()}>
-              {t("save")}
-            </Button>
           </div>
         </SettingsSection>
       </form>
@@ -938,21 +1007,24 @@ const Admin = (_props: SettingsPanelProps) => {
                 : t("usedOfBudget", { tokens: number(tokens), budget: number(budget) })
             })()}
           </p>
-          <UsageTable
-            title={t("byFeature")}
-            rows={usageRows(usage().data?.byFeature ?? [], (key) => key ?? "—")}
-          />
-          <UsageTable
-            title={t("byPerson")}
-            rows={usageRows(usage().data?.byPerson ?? [], (key) => key ?? t("nobody"))}
-          />
-          <UsageTable
-            title={t("byProvider")}
-            rows={usageRows(
-              usage().data?.byProvider ?? [],
-              (key) => list().find((provider) => provider.id === key)?.name ?? t("removedProvider"),
-            )}
-          />
+          <div class="ai-usage-tables">
+            <UsageTable
+              title={t("byFeature")}
+              rows={usageRows(usage().data?.byFeature ?? [], featureName)}
+            />
+            <UsageTable
+              title={t("byPerson")}
+              rows={usageRows(usage().data?.byPerson ?? [], (key) => key ?? t("nobody"))}
+            />
+            <UsageTable
+              title={t("byProvider")}
+              rows={usageRows(
+                usage().data?.byProvider ?? [],
+                (key) =>
+                  list().find((provider) => provider.id === key)?.name ?? t("removedProvider"),
+              )}
+            />
+          </div>
         </SettingsRow>
       </SettingsSection>
       <SettingsSection title={t("reembed")} description={t("reembedDescription")}>

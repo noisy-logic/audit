@@ -169,7 +169,7 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
       })
       if (unembedded > 0) {
         host.log.warn(
-          `${unembedded} passage(s) changed when the search text was rebuilt and wait for their vector: search by meaning misses them until an admin embeds everything again (Assistant admin, Reembed; or audit component assistant reembed)`,
+          `${unembedded} passage(s) changed when the search text was rebuilt and wait for their vector: search by meaning misses them until an admin embeds everything again (Assistant admin, Embed everything again; or audit component assistant reembed)`,
         )
       }
     })

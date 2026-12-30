@@ -208,7 +208,9 @@ test("stop and offline in the middle keep the question, and retry answers it", a
     await expect(log(page).getByRole("article").last()).toContainText("word3")
     await shoot(page, "panel-streaming")
     await panel(page).getByRole("button", { name: "Stop", exact: true }).click()
-    await expect(log(page).getByText("Stopped. What arrived stays.")).toBeVisible()
+    await expect(log(page).getByText("Stopped.", { exact: true })).toBeVisible()
+    // Stop went with the answer; the focus waits in the composer.
+    await expect(panel(page).getByRole("textbox", { name: "Message the assistant" })).toBeFocused()
     await shoot(page, "panel-stopped")
     await script(mock, { reply: "Answered after the stop." })
     await log(page).getByRole("button", { name: "Retry" }).click()
