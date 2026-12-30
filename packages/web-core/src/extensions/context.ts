@@ -75,7 +75,12 @@ const themeStore: Readable<"light" | "dark"> = {
   },
 }
 
-/** The message of a failed answer: the server's `message`, else its status. */
+const messageIn = (body: unknown): string | undefined =>
+  typeof body === "object" && body !== null && "message" in body && typeof body.message === "string"
+    ? body.message
+    : undefined
+
+/** The message of a failed answer: the server's `message` or `error.message`, else its status. */
 const failureOf = async (response: Response): Promise<ComponentApiError> => {
   const text = await response.text()
   let body: unknown = text
@@ -85,12 +90,9 @@ const failureOf = async (response: Response): Promise<ComponentApiError> => {
     // Plain text: kept as it is.
   }
   const message =
-    typeof body === "object" &&
-    body !== null &&
-    "message" in body &&
-    typeof body.message === "string"
-      ? body.message
-      : `${response.status} ${response.statusText}`.trim()
+    messageIn(body) ??
+    messageIn(typeof body === "object" && body !== null && "error" in body ? body.error : null) ??
+    `${response.status} ${response.statusText}`.trim()
   return new ComponentApiError(response.status, message, body)
 }
 

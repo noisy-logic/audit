@@ -112,6 +112,11 @@ export class ComponentApiError extends Error {
     super(message)
     this.name = "ComponentApiError"
   }
+
+  /** Every component bundles its own copy of this class: `instanceof` knows the app's too. */
+  static override [Symbol.hasInstance](value: unknown): boolean {
+    return value instanceof Error && value.name === "ComponentApiError"
+  }
 }
 
 /**
