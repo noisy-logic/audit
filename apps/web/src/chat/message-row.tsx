@@ -220,7 +220,7 @@ export const MessageRow = (props: MessageRowProps) => {
               <div
                 dir="auto"
                 class={cx(
-                  "text-sm text-fg [&_[data-block-card]:has(a[download])]:max-w-90",
+                  "text-sm text-fg [&_[data-block-card]]:max-w-90",
                   props.message.editedAt !== null &&
                     "[&>div]:inline [&>div>.rich-text]:inline [&_.rich-text>p:last-child]:inline",
                 )}

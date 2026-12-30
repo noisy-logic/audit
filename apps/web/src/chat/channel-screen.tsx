@@ -482,7 +482,7 @@ const Conversation = (
               class="shrink-0 px-4 pb-[max(--spacing(3),var(--safe-bottom))] md:px-5"
             >
               <p class="h-5 truncate text-xs text-fg-subtle">{typing()}</p>
-              <div class="rounded-xl bg-surface shadow-xs ring-1 ring-line has-focus-visible:ring-2 has-focus-visible:ring-focus [&_[data-block-card]:has(a[download])]:max-w-90">
+              <div class="rounded-xl bg-surface shadow-xs ring-1 ring-line has-focus-visible:ring-2 has-focus-visible:ring-focus [&_[data-block-card]]:max-w-90">
                 <Composer
                   label={t`Message ${title()}`}
                   // A long name would be cut mid-word in the one line a placeholder has.
