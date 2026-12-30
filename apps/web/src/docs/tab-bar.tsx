@@ -7,17 +7,27 @@
  */
 import type { DocId } from "@audit/domain/ids"
 import { IconButton } from "@audit/kit/button"
-import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
+import { ContextMenu, Menu, type MenuEntry } from "@audit/kit/menu"
 import { cx } from "@audit/kit/recipes.ts"
 import { docQuery } from "@audit/web-core/docs/queries"
 import type { DocTab } from "@audit/web-core/docs/tabs"
 import { docHref } from "@audit/web-core/entity-links"
-import { t } from "@lingui/core/macro"
+import { plural, t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
+import ChevronDown from "lucide-solid/icons/chevron-down"
 import Pin from "lucide-solid/icons/pin"
 import Plus from "lucide-solid/icons/plus"
 import X from "lucide-solid/icons/x"
-import { createEffect, createSignal, For, onCleanup, Show, type Accessor } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+  type Accessor,
+} from "solid-js"
 import { KeptEnd } from "./kept-end.tsx"
 
 export interface TabBarProps {
@@ -88,6 +98,29 @@ export const TabBar = (props: TabBarProps) => {
   let swallowClick = false
   let strip: HTMLUListElement | undefined
 
+  // Tabs scrolled out of the strip, listed under "N more" so they are not lost past its edge.
+  const [outside, setOutside] = createSignal<ReadonlySet<string>>(new Set())
+  let watcher: IntersectionObserver | undefined
+  onMount(() => {
+    watcher = new IntersectionObserver(
+      (changes) =>
+        setOutside((current) => {
+          const next = new Set(current)
+          for (const change of changes) {
+            const id = (change.target as HTMLElement).dataset.tabId ?? ""
+            // By width alone: the strip's scrollbar trims every tab's foot a little.
+            if (change.intersectionRect.width < change.boundingClientRect.width - 1) next.add(id)
+            else next.delete(id)
+          }
+          return next
+        }),
+      { root: strip?.parentElement, threshold: [0, 0.25, 0.5, 0.75, 0.9, 0.95] },
+    )
+    for (const element of elements.values()) watcher.observe(element)
+  })
+  onCleanup(() => watcher?.disconnect())
+  const hiddenTabs = () => props.tabs().filter((tab) => outside().has(tab.id))
+
   /** The tab a dragged one would go before, from the pointer; `undefined` off the strip. */
   const insertionAt = (x: number, y: number): DocId | null | undefined => {
     const box = strip?.getBoundingClientRect()
@@ -103,9 +136,12 @@ export const TabBar = (props: TabBarProps) => {
   }
 
   // The open tab in view. On a first load the strip is drawn before its page is on the screen,
-  // and nothing off the screen scrolls: it waits until it is there.
+  // and nothing off the screen scrolls: it waits until it is there. "N more" coming narrows the
+  // strip, so its coming shows the open tab again.
+  const overflowing = createMemo(() => outside().size > 0)
   createEffect(() => {
     const id = props.active()
+    overflowing()
     if (id === undefined) return
     const reveal = () => {
       const element = elements.get(id)
@@ -213,7 +249,7 @@ export const TabBar = (props: TabBarProps) => {
           return tab !== undefined
         }}
       >
-        {/* Tabs share the width, as Obsidian's do, down to 112 px each; past that the strip scrolls. */}
+        {/* Tabs share the width, as Obsidian's do, down to about 12 characters each; past that the strip scrolls. */}
         <ul ref={(element) => (strip = element)} class="flex items-end gap-0.5">
           <For each={props.tabs()}>
             {(tab) => {
@@ -223,12 +259,22 @@ export const TabBar = (props: TabBarProps) => {
                 <li
                   ref={(element) => {
                     elements.set(tab.id, element)
-                    onCleanup(() => elements.delete(tab.id))
+                    watcher?.observe(element)
+                    onCleanup(() => {
+                      elements.delete(tab.id)
+                      watcher?.unobserve(element)
+                      setOutside((current) => {
+                        if (!current.has(tab.id)) return current
+                        const next = new Set(current)
+                        next.delete(tab.id)
+                        return next
+                      })
+                    })
                   }}
                   data-tab-id={tab.id}
                   title={titles()[tab.id]}
                   class={cx(
-                    "group relative flex h-9 w-44 min-w-28 items-center rounded-t-lg text-sm pointer-coarse:h-11",
+                    "group relative flex h-9 w-44 min-w-36 items-center rounded-t-lg text-sm pointer-coarse:h-11",
                     dropBefore() === tab.id &&
                       "before:absolute before:inset-y-1.5 before:-start-0.5 before:w-0.5 before:rounded-full before:bg-focus",
                     active()
@@ -278,7 +324,7 @@ export const TabBar = (props: TabBarProps) => {
           <Show when={props.active() === undefined && props.tabs().length > 0}>
             <li
               aria-current="page"
-              class="flex h-9 w-44 min-w-28 items-center rounded-t-lg bg-surface ps-3 text-sm font-medium text-fg ring-1 ring-line [clip-path:inset(-1px_-1px_0_-1px)] pointer-coarse:h-11"
+              class="flex h-9 w-44 min-w-36 items-center rounded-t-lg bg-surface ps-3 text-sm font-medium text-fg ring-1 ring-line [clip-path:inset(-1px_-1px_0_-1px)] pointer-coarse:h-11"
             >
               {t`New tab`}
             </li>
@@ -287,6 +333,30 @@ export const TabBar = (props: TabBarProps) => {
       </ContextMenu>
       <Show when={dropBefore() === null}>
         <span aria-hidden="true" class="mb-1.5 h-6 w-0.5 shrink-0 rounded-full bg-focus" />
+      </Show>
+      <Show when={hiddenTabs().length > 0}>
+        <Menu
+          entries={hiddenTabs().map((tab) => ({
+            label: titles()[tab.id] ?? t`Loading…`,
+            onSelect: () => props.onOpen(tab, true),
+          }))}
+          trigger={(trigger) => (
+            <button
+              {...trigger}
+              type="button"
+              aria-label={plural(hiddenTabs().length, {
+                one: "# more tab",
+                other: "# more tabs",
+              })}
+              class={cx(
+                "mb-1 flex h-7 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-sm whitespace-nowrap text-fg-subtle outline-none hover:bg-tint hover:text-fg focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:h-11",
+              )}
+            >
+              {t`${hiddenTabs().length} more`}
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+          )}
+        />
       </Show>
       <IconButton
         label={t`New tab`}

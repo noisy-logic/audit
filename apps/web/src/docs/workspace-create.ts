@@ -77,11 +77,14 @@ export const useDocCreation = (options: {
     title?: string,
   ): Promise<{ id: string; title: string } | undefined> => {
     const current = options.tree()
-    const parent =
-      parentId ??
-      (current === undefined
+    const beside =
+      current === undefined
         ? options.scope.scopeId
-        : newItemParent(current, options.activeDocId() ?? null, options.scope.scopeId))
+        : newItemParent(current, options.activeDocId() ?? null, options.scope.scopeId)
+    // The Daily notes folder holds daily notes only: from one, a new item goes to the top level.
+    const holder = current?.items.get(beside)
+    const parent =
+      parentId ?? (holder?.kind === "folder" && holder.node.daily ? options.scope.scopeId : beside)
     const base = kind === "doc" ? t`Untitled` : t`Untitled folder`
     const name = title ?? (current === undefined ? base : freeTitle(current, parent, base))
     try {

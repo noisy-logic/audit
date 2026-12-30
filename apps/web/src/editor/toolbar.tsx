@@ -275,13 +275,21 @@ export const BubbleToolbar = (props: {
               />
               <Show when={actions().length > 0}>
                 <Menu
-                  entries={actionEntries(actions, "selection", props.target)}
+                  // The button's icon already says whose they are: none repeated on each item.
+                  entries={actionEntries(actions, "selection", props.target).map((entry) => ({
+                    ...entry,
+                    icon: undefined,
+                  }))}
                   trigger={(trigger) => (
                     <IconButton
                       {...trigger}
                       size="sm"
                       icon={navIcon(actions()[0]?.icon ?? "puzzle")}
-                      label={t`More actions`}
+                      label={
+                        actions().every((action) => action.id.startsWith("assistant:"))
+                          ? t`Assistant actions`
+                          : t`More actions`
+                      }
                       tabIndex={-1}
                     />
                   )}
@@ -385,7 +393,8 @@ export const FindBar = (props: {
         <input
           ref={(element) => queueMicrotask(() => element.focus())}
           type="search"
-          class={fieldInput}
+          // The bar's own × closes it; the field's clearing × beside it was a second one.
+          class={cx(fieldInput, "[&::-webkit-search-cancel-button]:hidden")}
           aria-label={t`Find`}
           placeholder={t`Find`}
           value={query()}

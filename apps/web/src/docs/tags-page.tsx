@@ -18,6 +18,7 @@ import Hash from "lucide-solid/icons/hash"
 import { createMemo, For, Show, type Accessor } from "solid-js"
 import { LinkMenu } from "../editor/link-menu.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
+import { useTopBar } from "../shell/top-bar.tsx"
 
 interface TagRow {
   readonly path: string
@@ -57,6 +58,7 @@ const itemHref = (item: TaggedItem): string =>
 
 export const TagsPage = (props: { readonly tag: Accessor<string | undefined> }) => {
   usePageTitle(() => (props.tag() === undefined ? t`Tags` : `#${props.tag()}`))
+  useTopBar({ phone: { title: t`Tags` } })
   const tree = useQuery(() => tagTreeQuery)
   const rows = createMemo(() => (tree.isSuccess ? tagRows(tree.data) : []))
   const items = useQuery(() => ({
@@ -81,7 +83,7 @@ export const TagsPage = (props: { readonly tag: Accessor<string | undefined> }) 
           <nav aria-label={t`Tags`} class="md:w-64 md:shrink-0">
             <Show when={tree.isSuccess} fallback={<SkeletonText lines={5} />}>
               <LinkMenu links="a[href]">
-                <ul class="flex flex-col gap-px">
+                <ul class="-ms-3 flex flex-col gap-px">
                   <For each={rows()}>
                     {(row) => (
                       <li>

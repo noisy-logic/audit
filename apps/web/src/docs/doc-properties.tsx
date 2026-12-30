@@ -84,9 +84,10 @@ const Pills = (props: {
                 {value}
               </span>
               <Show when={!props.readOnly}>
+                {/* Its hit area grows past the chip (24 px, 44 on touch), not the chip with it. */}
                 <button
                   type="button"
-                  class={cx(iconButton("ghost", "xs"), "size-4 rounded-full")}
+                  class="relative inline-flex size-4 shrink-0 items-center justify-center rounded-full text-fg-subtle outline-none after:absolute after:-inset-1 hover:bg-tint hover:text-fg focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:after:-inset-3.5"
                   aria-label={t`Remove ${value}`}
                   onClick={() => props.onRemove(value)}
                 >
@@ -103,7 +104,7 @@ const Pills = (props: {
             value={text()}
             dir="auto"
             placeholder={t`Add`}
-            class={cx(fieldInput, "h-7 min-w-20 flex-1 text-sm")}
+            class={cx(fieldInput, "h-7 min-w-20 flex-1 text-sm pointer-coarse:min-h-11")}
             onInput={(event) => {
               setText(event.currentTarget.value)
               props.onText?.(event.currentTarget.value)

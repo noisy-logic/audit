@@ -4,6 +4,8 @@
  * when it is short (a narrow tab cuts even a short name), else the last characters of a long one.
  */
 const TAIL = 12
+/** Characters of the start kept before the end gives way too: "(2)" alone names nothing. */
+const HEAD = 6
 
 const tailAt = (text: string): number => {
   const space = text.lastIndexOf(" ", text.length - 2)
@@ -15,8 +17,13 @@ export const KeptEnd = (props: { text: string }) => {
   const at = () => tailAt(props.text)
   return (
     <span class="flex min-w-0" dir="auto">
-      <span class="truncate">{props.text.slice(0, at())}</span>
-      <span class="shrink-0 whitespace-pre">{props.text.slice(at())}</span>
+      <span class="truncate" style={{ "min-width": `${Math.min(at(), HEAD)}ch` }}>
+        {props.text.slice(0, at())}
+      </span>
+      {/* Shrinks only once the start is down to its least: its factor is next to none. */}
+      <span class="shrink-[0.001] overflow-hidden text-ellipsis whitespace-pre">
+        {props.text.slice(at())}
+      </span>
     </span>
   )
 }

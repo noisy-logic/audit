@@ -689,24 +689,28 @@ test("a comma and Enter in Tags add two tags at once, and spaces become dashes",
   }).toPass({ timeout: 10_000 })
 })
 
-test("a manager sets a review interval and an editor marks the doc verified", async ({ page }) => {
+test("a manager sets a review interval, first due an interval after the doc was made", async ({
+  page,
+}) => {
   const project = await createProject(page)
   const doc = await createDoc(page, project.id, unique("Runbook"))
   await page.goto(`/p/${project.slug}/docs/${doc.id}`)
   await page.getByRole("button", { name: /^Properties/ }).click()
-  await page.getByRole("spinbutton", { name: "Review every (days)" }).fill("30")
-  await page.getByRole("button", { name: "Save", exact: true }).click()
-  // Never verified yet: it is due at once, and says so above the properties too.
-  await expect(page.getByRole("button", { name: /^Properties.*Needs review/ })).toBeVisible()
-  await page.getByRole("button", { name: "Mark verified", exact: true }).click()
-  await expect(page.getByText(/^Verified /)).toBeVisible()
+  const days = page.getByRole("spinbutton", { name: "Review every (days)" })
+  await days.fill("0")
+  await expect(days).toHaveAttribute("aria-invalid", "true")
+  await days.fill("30")
+  await days.press("Enter")
+  await expect(page.getByText(/^Next review /)).toBeVisible()
   await expect(page.getByRole("button", { name: /Needs review/ })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Mark verified", exact: true })).toHaveCount(0)
 
-  const saved = await api<{ reviewEveryDays: number | null; verifiedAt: string | null }>(
-    page.request,
-    "GET",
-    `/api/docs/${doc.id}`,
-  )
-  expect(saved.reviewEveryDays).toBe(30)
-  expect(saved.verifiedAt).not.toBeNull()
+  await expect(async () => {
+    const saved = await api<{ reviewEveryDays: number | null }>(
+      page.request,
+      "GET",
+      `/api/docs/${doc.id}`,
+    )
+    expect(saved.reviewEveryDays).toBe(30)
+  }).toPass({ timeout: 10_000 })
 })

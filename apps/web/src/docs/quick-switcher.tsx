@@ -13,6 +13,7 @@ import { filterSwitcherHits, parseSwitcherQuery, pathLabel } from "@audit/web-co
 import { quickSwitcherOpen, setQuickSwitcherOpen } from "@audit/web-core/docs/quick-switcher"
 import { docSwitchQuery } from "@audit/web-core/search"
 import { modKey } from "@audit/web-core/platform"
+import { projectsQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import FilePlus from "lucide-solid/icons/file-plus"
 import FileText from "lucide-solid/icons/file-text"
@@ -82,11 +83,24 @@ export const QuickSwitcher = (props: QuickSwitcherProps) => {
   const parsed = createMemo(() => parseSwitcherQuery(debounced()))
   // Keyed by what is typed: never suspends, so the boundary above never takes the docs away.
   const hits = useTypedQuery(() => ({ ...docSwitchQuery(parsed().text), enabled: open() }))
+  const projects = useTypedQuery(() => ({ ...projectsQuery, enabled: open() }))
+  /** Where a doc is: its project (docs of the same name in two projects), then its folders. */
+  const placeOf = (hit: DocSwitchHit): string =>
+    [
+      projects.data?.find((project) => project.id === hit.projectId)?.name ?? null,
+      hit.folderPath.length > 0 ? pathLabel(hit.folderPath) : null,
+    ]
+      .filter((part) => part !== null)
+      .join(" / ")
   const rows = createMemo((): ReadonlyArray<Row> => {
-    const found = filterSwitcherHits(parsed(), hits.data ?? []).map((hit): Row => ({
-      kind: "hit",
-      hit,
-    }))
+    const found = filterSwitcherHits(parsed(), hits.data ?? [])
+      // A doc's first heading is most often its title again: listed once.
+      .filter(
+        (hit) =>
+          hit.match !== "heading" ||
+          hit.text.trim().toLocaleLowerCase() !== hit.title.trim().toLocaleLowerCase(),
+      )
+      .map((hit): Row => ({ kind: "hit", hit }))
     const title = query().trim()
     const exact = (hits.data ?? []).some(
       (hit) => hit.match === "title" && hit.title.toLocaleLowerCase() === title.toLocaleLowerCase(),
@@ -214,7 +228,8 @@ export const QuickSwitcher = (props: QuickSwitcherProps) => {
                 aria-selected={active() === index()}
                 aria-label={row.kind === "create" ? createLabel(row) : undefined}
                 data-highlighted={active() === index() ? "" : undefined}
-                class={cx(item, "cursor-pointer")}
+                // The pointer's row lighter than the chosen one: two rows looked chosen.
+                class={cx(item, "cursor-pointer not-data-highlighted:hover:bg-tint/50!")}
                 onPointerMove={() => setActive(index())}
                 onClick={(event) => choose(row, event.ctrlKey || event.metaKey)}
                 onKeyDown={(event) => {
@@ -251,10 +266,10 @@ export const QuickSwitcher = (props: QuickSwitcherProps) => {
                         <span class="truncate">
                           {hit().match === "title" ? hit().title : `${hit().title} › ${hit().text}`}
                         </span>
-                        <Show when={hit().folderPath.length > 0}>
-                          <span class="truncate text-xs text-fg-subtle">
-                            {pathLabel(hit().folderPath)}
-                          </span>
+                        <Show when={placeOf(hit())}>
+                          {(place) => (
+                            <span class="truncate text-xs text-fg-subtle">{place()}</span>
+                          )}
                         </Show>
                       </span>
                     </>

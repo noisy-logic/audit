@@ -539,6 +539,10 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
                 .join(" / ")}
             </p>
           </Show>
+          {/* The title is a field, which is no heading: the page's h1 says it for screen readers. */}
+          <h1 class="sr-only" dir="auto">
+            {live.doc().title || t`Untitled`}
+          </h1>
           <textarea
             ref={(element) => {
               titleInput = element

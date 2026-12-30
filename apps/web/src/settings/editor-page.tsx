@@ -1,4 +1,6 @@
+import { isWorkspaceAdmin } from "@audit/domain/roles"
 import { Switch } from "@audit/kit/choice"
+import { link } from "@audit/kit/recipes.ts"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { callApi } from "@audit/web-core/api"
 import { keys, sessionQuery } from "@audit/web-core/queries"
@@ -25,11 +27,20 @@ export const EditorPage = () => {
       <Show when={session.data}>
         {(me) => (
           <SettingsSection
-            title={t`Source mode`}
+            title={t`Markdown`}
             description={
-              me().workspace.editorSourceMode
-                ? t`Edit docs as Markdown text instead of formatted text.`
-                : t`Source mode is off for this workspace. An admin must turn it on first.`
+              me().workspace.editorSourceMode ? (
+                t`Edit docs as Markdown text instead of formatted text.`
+              ) : isWorkspaceAdmin(me().role) ? (
+                <>
+                  {t`Source mode is off for this workspace.`}{" "}
+                  <a href="/admin/workspace" class={link}>
+                    {t`Turn it on in Admin › Workspace`}
+                  </a>
+                </>
+              ) : (
+                t`Source mode is off for this workspace. Ask an admin to turn it on.`
+              )
             }
           >
             <SettingsRow

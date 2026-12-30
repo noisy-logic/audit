@@ -114,13 +114,15 @@ export const DocAccess = (props: {
               ? t`Only people given access, owners and admins.`
               : t`Same as its folder.`}
           </span>
-          <Show when={props.reviewer && !listed()}>
+          {/* One button that stays: it showed the list and went, and focus fell to the page. */}
+          <Show when={props.reviewer}>
             <button
               type="button"
               class={cx(link, "pointer-coarse:min-h-11")}
-              onClick={() => setListed(true)}
+              aria-expanded={listed()}
+              onClick={() => setListed((shown) => !shown)}
             >
-              {t`Who can open it`}
+              {listed() ? t`Hide who can open it` : t`Who can open it`}
             </button>
           </Show>
         </div>

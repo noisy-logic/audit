@@ -149,7 +149,7 @@ const SECOND = "The second paragraph stays as it is."
 const selectionActions = async (page: Page, editor: Locator, text: string) => {
   await editor.getByText(text).click({ clickCount: 3 })
   const bar = page.getByRole("toolbar", { name: "Formatting", exact: true })
-  await bar.getByRole("button", { name: "More actions", exact: true }).click()
+  await bar.getByRole("button", { name: "Assistant actions", exact: true }).click()
 }
 
 const assistant = (page: Page) => page.getByRole("complementary", { name: "Assistant" })
@@ -169,13 +169,13 @@ test("nothing of AI shows until it works for the person; then each action comes 
     await editor.getByText(FIRST).click({ clickCount: 3 })
     const bar = page.getByRole("toolbar", { name: "Formatting", exact: true })
     await expect(bar).toBeVisible()
-    await expect(bar.getByRole("button", { name: "More actions" })).toHaveCount(0)
+    await expect(bar.getByRole("button", { name: "Assistant actions" })).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Assistant", exact: true })).toHaveCount(0)
 
     // AI turned on for the workspace: the actions come without a reload.
     await ai.settle(ai.on)
-    await expect(bar.getByRole("button", { name: "More actions" })).toBeVisible()
-    await bar.getByRole("button", { name: "More actions" }).click()
+    await expect(bar.getByRole("button", { name: "Assistant actions" })).toBeVisible()
+    await bar.getByRole("button", { name: "Assistant actions" }).click()
     for (const name of ["Rewrite", "Make shorter", "Fix spelling and grammar", "Translate"])
       await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible()
     await shoot(page, "text-offer")
@@ -184,7 +184,7 @@ test("nothing of AI shows until it works for the person; then each action comes 
     // The editor's feature off: its actions go, the others stay.
     await ai.settle({ ...ai.on, features: { ...ai.on.features, editor: false } })
     await editor.getByText(FIRST).click({ clickCount: 3 })
-    await expect(bar.getByRole("button", { name: "More actions" })).toHaveCount(0)
+    await expect(bar.getByRole("button", { name: "Assistant actions" })).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Assistant", exact: true })).toBeVisible()
 
     // The person's own switch off: nothing of it.
@@ -192,7 +192,7 @@ test("nothing of AI shows until it works for the person; then each action comes 
     await api(page.request, "PATCH", `${ASSISTANT_API}/preferences`, { enabled: false })
     await expect(page.getByRole("button", { name: "Assistant", exact: true })).toHaveCount(0)
     await editor.getByText(FIRST).click({ clickCount: 3 })
-    await expect(bar.getByRole("button", { name: "More actions" })).toHaveCount(0)
+    await expect(bar.getByRole("button", { name: "Assistant actions" })).toHaveCount(0)
     await api(page.request, "PATCH", `${ASSISTANT_API}/preferences`, { enabled: true })
     await expect(page.getByRole("button", { name: "Assistant", exact: true })).toBeVisible()
 
@@ -245,7 +245,7 @@ test("a text action previews under the selection; Replace is one undo step, Esca
     await editor.getByText(FIRST).click({ clickCount: 3 })
     await page.keyboard.press("Alt+F10")
     await page.keyboard.press("ArrowLeft")
-    await expect(page.getByRole("button", { name: "More actions", exact: true })).toBeFocused()
+    await expect(page.getByRole("button", { name: "Assistant actions", exact: true })).toBeFocused()
     await page.keyboard.press("Enter")
     // Open: the menu has put the focus on its first entry, and does not take it back any more.
     await expect(page.getByRole("menuitem").first()).toBeFocused()

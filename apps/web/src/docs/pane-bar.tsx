@@ -8,6 +8,7 @@ import { badge } from "@audit/kit/recipes.ts"
 import type { JsonNode } from "@audit/editor/json"
 import { callApi } from "@audit/web-core/api"
 import type { CollabUser } from "@audit/web-core/editor/collab-extensions"
+import { requestPaneCommand } from "@audit/web-core/docs/pane-commands"
 import { toast } from "@audit/web-core/toast"
 import { useQueryClient } from "@tanstack/solid-query"
 import { t } from "@lingui/core/macro"
@@ -122,6 +123,11 @@ export const PaneBar = (bar: {
         : [{ label: t`Open to the side`, icon: PanelRight, onSelect: props.actions.openToSide }]),
       ...(canWrite()
         ? [
+            // As the tree's menu has it: the title field takes the name.
+            {
+              label: t`Rename`,
+              onSelect: () => requestPaneCommand(current.id, "title"),
+            },
             {
               label: props.reading() ? t`Switch to editing view` : t`Switch to reading view`,
               icon: props.reading() ? PencilLine : BookOpen,
