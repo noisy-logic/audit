@@ -75,8 +75,8 @@ test("keys move, read and archive; views narrow; the archive brings an item back
     const member = await userIdOf(someone.context.request)
     const first = unique("First keyed")
     const second = unique("Second keyed")
-    const a = await createTask(page.request, project, first, { assignees: [member] })
-    const b = await createTask(page.request, project, second, { assignees: [member] })
+    await createTask(page.request, project, first, { assignees: [member] })
+    await createTask(page.request, project, second, { assignees: [member] })
     const nameA = first
     const nameB = second
 

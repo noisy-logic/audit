@@ -10,7 +10,7 @@ import type {
   TaskCard,
   TaskDetail,
 } from "@audit/domain/tasks/schema"
-import { Avatar, AvatarGroup } from "@audit/kit/avatar"
+import { AvatarGroup } from "@audit/kit/avatar"
 import { Badge } from "@audit/kit/badge"
 import { PriorityMark } from "@audit/kit/board"
 import { Button } from "@audit/kit/button"
