@@ -1346,6 +1346,37 @@ test("an open card sits whole beside the panel, the board shows whole columns, a
   await expect.poll(position).toBe(before)
 })
 
+test("closing the panel on a card at the column's end leaves the whole card in view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const board = await projectWithBoard(page.request, "Column end")
+  await Promise.all(
+    Array.from({ length: 30 }, (_, index) => createTask(page.request, board, `Filler ${index}`)),
+  )
+  await openBoard(page, board.slug)
+  const backlog = page.getByRole("region", { name: "Backlog", exact: true })
+  // Off the column: it shows its "Add a task" line under the pointer, and else only with the focus.
+  await page.mouse.move(0, 0)
+  await backlog.locator("[data-card-title]").first().focus()
+  for (let step = 0; step < 14; step += 1) await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  const panel = page.getByRole("dialog")
+  await expect(panel).toBeVisible()
+  await panel.focus()
+  // Step by step, as the column scrolls each card just into view: the last one ends at its edge.
+  const card = (index: number) => backlog.locator(`li[data-index="${index}"]`)
+  for (const index of [15, 16, 17, 18, 19]) {
+    await page.keyboard.press("ArrowDown")
+    await expect(card(index).locator("article")).toBeInViewport({ ratio: 0.99 })
+  }
+  await page.keyboard.press("Escape")
+  await expect(card(19).locator("[data-card-title]")).toBeFocused()
+  // The column's "Add a task" line is back with the focus: it takes no part of the card.
+  await expect(backlog.getByRole("textbox", { name: "Add a task to Backlog" })).toBeVisible()
+  await expect(card(19).locator("article")).toBeInViewport({ ratio: 0.99 })
+})
+
 test("closing the panel of a task the search hides leaves the focus on the board", async ({
   page,
 }) => {

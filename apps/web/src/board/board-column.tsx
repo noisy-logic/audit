@@ -188,11 +188,28 @@ export const ColumnView = (props: ColumnViewProps) => {
   }
 
   const adding = () => props.editable && !(props.filtered && props.ids.length === 0)
+  /**
+   * Focus coming into the column brings its "Add a task" line back, which takes its room from the
+   * cards: one at the end would be half under it. Not for a press, which must not move the card away
+   * from under the pointer.
+   */
+  const keepInView = (event: FocusEvent & { currentTarget: HTMLElement; target: Element }) => {
+    const card = event.target.closest("[data-row-for]")
+    if (card === null || !event.target.matches(":focus-visible")) return
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))
+      return
+    requestAnimationFrame(() => {
+      if (scroller === undefined || !card.contains(document.activeElement)) return
+      const under = card.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom
+      if (under > 0) scroller.scrollTop += under
+    })
+  }
 
   return (
     <div
       ref={(element) => (section = element)}
       data-column-id={props.column.id}
+      onFocusIn={keepInView}
       class={cx(
         "flex max-h-full min-h-0 shrink-0 self-stretch rounded-lg",
         // An open column takes its share of the row, 256 to 288 px; a phone shows one at a time.
