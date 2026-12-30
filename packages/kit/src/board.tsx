@@ -291,7 +291,8 @@ export type BoardCardProps = {
 /**
  * A task card: white, `line` ring, the smallest shadow, 10 px padding, the 14 px title first (at
  * most three lines; long words break). The title is the card's link and covers the whole card;
- * key, priority and facts share one 20 px line below, the people flush at its end.
+ * key, priority and facts share one 20 px line below, the people flush at its end. The title is
+ * not a heading: a board's headings are its columns, not its hundreds of cards.
  */
 export const BoardCard = (props: BoardCardProps) => {
   const strings = useStrings()
@@ -314,7 +315,7 @@ export const BoardCard = (props: BoardCardProps) => {
           {props.parent}
         </p>
       </Show>
-      <h3 class="min-w-0 text-base font-medium text-fg-strong">
+      <div class="min-w-0 text-base font-medium text-fg-strong">
         {/* The title covers the card, so the whole card opens the task; other controls sit above it. */}
         <Show
           when={props.titleButton}
@@ -330,7 +331,7 @@ export const BoardCard = (props: BoardCardProps) => {
             </button>
           )}
         </Show>
-      </h3>
+      </div>
       <Show when={props.grip}>
         <div
           class={cx(
