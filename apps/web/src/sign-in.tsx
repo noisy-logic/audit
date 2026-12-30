@@ -434,7 +434,8 @@ const Methods = (props: {
                           // With a mouse, the page opens ready to type; on a touch screen focus
                           // would cover it with the keyboard.
                           ref={(input) => {
-                            if (index() !== 0 || !matchMedia("(pointer: fine)").matches) return
+                            if (index() !== 0 || props.problem !== undefined) return
+                            if (!matchMedia("(pointer: fine)").matches) return
                             queueMicrotask(() => {
                               if (document.activeElement === document.body) input.focus()
                             })
