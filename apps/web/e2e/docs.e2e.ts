@@ -664,6 +664,31 @@ test("a Markdown file imports as a doc that opens in a tab of its own", async ({
   ).toBeVisible()
 })
 
+test("a comma and Enter in Tags add two tags at once, and spaces become dashes", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Tagged"))
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+  await page.getByRole("button", { name: /^Properties/ }).click()
+  const field = page.getByRole("combobox", { name: "Tags", exact: true })
+  await field.pressSequentially("Alpha,beta")
+  await field.press("Enter")
+  await field.pressSequentially("Second Tag Here")
+  await field.press("Enter")
+  for (const tag of ["alpha", "beta", "second-tag-here"])
+    await expect(page.getByRole("button", { name: `Remove ${tag}`, exact: true })).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(async () => {
+    const saved = await api<{ properties: Record<string, { value: unknown }> }>(
+      page.request,
+      "GET",
+      `/api/docs/${doc.id}`,
+    )
+    expect(saved.properties["tags"]?.value).toEqual(["alpha", "beta", "second-tag-here"])
+  }).toPass({ timeout: 10_000 })
+})
+
 test("a manager sets a review interval and an editor marks the doc verified", async ({ page }) => {
   const project = await createProject(page)
   const doc = await createDoc(page, project.id, unique("Runbook"))

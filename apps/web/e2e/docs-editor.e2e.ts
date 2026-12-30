@@ -232,3 +232,65 @@ test("a comment on a selection and a reply are sent without a complaint, and kee
   await expect(thread).toBeFocused()
   await expect(page.getByText("Your message was not sent.")).toHaveCount(0)
 })
+
+test("the selection bar's Link asks for the address, by pointer and by keyboard", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Linked words"))
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+  await editor.click()
+  await page.keyboard.type("first second")
+  await page.keyboard.press("Shift+Home")
+
+  const toolbar = page.getByRole("toolbar", { name: "Formatting", exact: true })
+  const address = toolbar.getByRole("textbox", { name: "Link address" })
+  await toolbar.getByRole("button", { name: "Link", exact: true }).click()
+  await expect(address).toBeFocused()
+  await address.fill("https://example.com/one")
+  await address.press("Enter")
+  await expect(editor.locator('a[href="https://example.com/one"]')).toHaveText("first second")
+  await expect(editor).toBeFocused()
+
+  await page.keyboard.press("End")
+  await page.keyboard.type(" third")
+  for (let step = 0; step < 5; step++) await page.keyboard.press("Shift+ArrowLeft")
+  await page.keyboard.press("Alt+F10")
+  // Bold, Italic, Strikethrough, Inline code, Highlight, then Link.
+  for (let step = 0; step < 5; step++) await page.keyboard.press("ArrowRight")
+  await expect(toolbar.getByRole("button", { name: "Link", exact: true })).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(address).toBeFocused()
+  await page.keyboard.type("https://example.com/two")
+  await page.keyboard.press("Enter")
+  await expect(editor.locator('a[href="https://example.com/two"]')).toHaveText("third")
+  await expect(editor).toBeFocused()
+})
+
+test("[[ lists docs whose title holds the text, before tasks whose titles start with it", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const word = `flow${Date.now().toString(36)}`
+  const [board] = await api<ReadonlyArray<{ readonly id: string }>>(
+    page.request,
+    "GET",
+    `/api/projects/${project.id}/boards`,
+  )
+  if (board === undefined) throw new Error("project has no board")
+  // More tasks starting with the word than quick find answers.
+  for (let index = 0; index < 21; index++)
+    await api(page.request, "POST", `/api/boards/${board.id}/tasks`, { title: `${word} ${index}` })
+  const target = await createDoc(page, project.id, `Spec: the ${word} rules`)
+  const source = await createDoc(page, project.id, unique("Linking source"))
+
+  await page.goto(`/p/${project.slug}/docs/${source.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+  await editor.click()
+  await page.keyboard.type(`[[${word}`)
+  const menu = page.getByRole("listbox", { name: "Link", exact: true })
+  await expect(menu.getByRole("option").first()).toContainText(target.title)
+})
