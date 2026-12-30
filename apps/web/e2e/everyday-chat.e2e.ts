@@ -22,7 +22,7 @@ test("a channel without access says so once, and is asked for once", async ({ pa
   try {
     const channelReads = countRequests(guest, `/api/chat/channels/${channel.id}`)
     await guest.goto(`/c/${channel.id}`)
-    await expect(guest.getByText("You can’t open this conversation")).toHaveCount(1)
+    await expect(guest.getByText("It may have been deleted or moved.")).toHaveCount(1)
     await guest.waitForTimeout(1500)
     expect(channelReads).toHaveLength(1)
   } finally {

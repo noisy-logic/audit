@@ -124,7 +124,12 @@ const entryLabel = (props: BoardProps, entry: CalendarEntry, row: boolean) => {
       ? [entry.title, entry.task?.ref, props.t("dueOn", { day })]
       : entry.allDay
         ? [entry.title, props.t("allDay"), day]
-        : [entry.title, rowTime(props, entry), day]
+        : [
+            // As it is written on the event: who says what they see finds it by its name.
+            `${formatTime(entry.start, props.locale, props.timeZone)} ${entry.title}`,
+            rowTime(props, entry),
+            day,
+          ]
   return parts.filter((part) => part !== undefined && part !== "").join(", ")
 }
 

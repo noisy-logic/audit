@@ -51,7 +51,7 @@ export const PhoneBar = (props: {
                   // Named in one piece: a hidden ", 20 unread" of its own is heard "Inbox , 20".
                   aria-label={
                     count() > 0
-                      ? `${(entry.tabLabel ?? entry.label)()}, ${badgeLabel(count())}`
+                      ? `${(entry.tabLabel ?? entry.label)()} ${badgeLabel(count())}`
                       : undefined
                   }
                 >

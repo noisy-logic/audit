@@ -56,7 +56,7 @@ describe("Sidebar", () => {
     // No landmark of its own: the views the app puts in it are the navigation landmarks.
     expect(screen.queryByRole("navigation")).toBeNull()
     expect(screen.getByRole("group", { name: "Work" })).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Home, 3 unread" }).getAttribute("aria-current")).toBe(
+    expect(screen.getByRole("link", { name: "Home 3 unread" }).getAttribute("aria-current")).toBe(
       "page",
     )
     const board = screen.getByRole("button", { name: "Board" })

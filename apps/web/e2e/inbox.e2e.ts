@@ -180,7 +180,7 @@ test("on a phone the quiet line of a row keeps its time whole", async ({ page, b
     const inbox = someone.page
     await inbox.setViewportSize({ width: 375, height: 812 })
     const title = unique("Phone task")
-    const task = await createTask(page.request, project, title, {
+    await createTask(page.request, project, title, {
       assignees: [await userIdOf(someone.context.request)],
     })
     await inbox.goto("/inbox")

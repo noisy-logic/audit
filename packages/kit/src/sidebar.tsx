@@ -284,11 +284,11 @@ export const SidebarItem = (props: SidebarItemProps) => {
   const strings = useStrings()
   const subId = createUniqueId()
   const nested = () => props.children !== undefined
-  // With the badge's meaning the row is named "Inbox, 12 unread": a hidden span for it would be
+  // With the badge's meaning the row is named "Inbox 12 unread", the words as they show: a hidden span for it would be
   // read with a space before its comma.
   const name = () =>
     props.badge !== undefined && props.badgeLabel !== undefined
-      ? `${props.label}, ${props.badgeLabel}`
+      ? `${props.label} ${props.badgeLabel}`
       : undefined
   const content = (chevron: boolean) => (
     <>

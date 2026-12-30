@@ -756,7 +756,8 @@ test("the palette finds a task by its ref, and by its number inside its project"
   await page.locator("body").press("ControlOrMeta+k")
   await search.fill(task.ref)
   await expect(found).toBeVisible()
-  await expect(found).toContainText(task.ref)
+  // Its place is named as people know it, not by the project's address.
+  await expect(found).toContainText(`#${task.number} · Palette refs`)
   await page.keyboard.press("Escape")
 
   await page.goto(`/p/${board.slug}/board`)
