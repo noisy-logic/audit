@@ -41,13 +41,15 @@ export const DaysRow = (props: {
   value: number | null
   min: number
   max: number
+  error?: string | undefined
   onInput: (value: number | null) => void
 }) => (
   <div class="px-4 py-3">
     <NumberField
       label={props.label}
       help={props.description}
-      class="sm:max-w-60"
+      error={props.error}
+      class="sm:max-w-md"
       value={props.value ?? undefined}
       min={props.min}
       max={props.max}
