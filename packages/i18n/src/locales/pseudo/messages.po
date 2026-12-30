@@ -5492,6 +5492,10 @@ msgstr ""
 #~ msgid "Due soon"
 #~ msgstr ""
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Due-soon reminders sent"
+msgstr ""
+
 #: ../../apps/web/src/tasks/task-detail.tsx
 msgid "Duplicated by"
 msgstr ""
@@ -10938,6 +10942,10 @@ msgstr ""
 msgid "Overdue and due soon"
 msgstr ""
 
+#: ../../apps/web/src/admin/trail-words.ts
+msgid "Overdue reminders sent"
+msgstr ""
+
 #: ../../apps/web/src/admin/overview-page.tsx
 #: ../web-core/src/navigation.ts
 msgid "Overview"
@@ -14387,8 +14395,8 @@ msgid "Task moved"
 msgstr ""
 
 #: ../../apps/web/src/tasks/task-loader.tsx
-msgid "Task not found."
-msgstr ""
+#~ msgid "Task not found."
+#~ msgstr ""
 
 #: ../../apps/web/src/components/list/task-filter-bar.tsx
 #~ msgid "Task number"
