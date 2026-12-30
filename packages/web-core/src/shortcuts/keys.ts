@@ -9,8 +9,38 @@
  * typed character changes (`⌥D` types `∂` on a Mac), the key's place does not.
  */
 
+import { createStore, type Store } from "../store.ts"
+
 /** How long after the first key of a sequence the next one still counts. */
 export const SEQUENCE_MS = 1500
+
+const SINGLE_KEYS_KEY = "audit.shortcuts.singleKey"
+
+const storedSingleKeys = (): boolean => {
+  try {
+    return localStorage.getItem(SINGLE_KEYS_KEY) !== "false"
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Whether shortcuts of a single character (`/`, `?`, `g p`, `n`, a board's letters) run, on this
+ * device (WCAG 2.1.4). Off, only chords and the keys a widget uses (arrows, Enter, Space, Escape)
+ * stay.
+ */
+export const singleKeyShortcuts: Store<boolean> = createStore(storedSingleKeys())
+singleKeyShortcuts.subscribe(() => {
+  try {
+    localStorage.setItem(SINGLE_KEYS_KEY, String(singleKeyShortcuts.get()))
+  } catch {
+    // Storage disabled: the choice lasts for this page only.
+  }
+})
+
+/** A key that types a character, Space aside: what the switch above turns off. */
+export const isCharacterKey = (event: KeyboardEvent): boolean =>
+  event.key.length === 1 && event.key !== " "
 
 /** Where single-key shortcuts never apply: fields, editors, dialogs, menus and lists. */
 const TYPING_OR_POPUP = [
@@ -184,9 +214,11 @@ class Phase {
     const started = this.pending !== null && this.pending.until > event.timeStamp
     const prefix = started ? (this.pending?.keys ?? []) : null
     this.pending = null
+    const charactersOff = !singleKeyShortcuts.get() && isCharacterKey(event)
     // A snapshot: a shortcut may register or remove others while running.
     for (const shortcut of this.bindings.slice()) {
       const isChord = "chord" in shortcut
+      if (charactersOff && !isChord) continue
       if ((shortcut.blocked ?? (isChord ? () => false : isShortcutBlocked))(event)) continue
       if ("sequence" in shortcut) {
         if (event.shiftKey) continue

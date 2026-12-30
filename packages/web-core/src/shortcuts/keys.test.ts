@@ -1,6 +1,6 @@
 import "../../test/dom.ts"
 import { afterEach, describe, expect, test } from "bun:test"
-import { registerShortcut } from "./keys.ts"
+import { registerShortcut, singleKeyShortcuts } from "./keys.ts"
 
 const press = (target: EventTarget, key: string) =>
   target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))
@@ -58,5 +58,29 @@ describe("letters typed into a field that goes away", () => {
     field.blur()
     press(document.body, "n")
     expect(ran).toEqual(["n"])
+  })
+})
+
+describe("the single-key switch", () => {
+  afterEach(() => singleKeyShortcuts.set(true))
+
+  test("off, letters and sequences run nothing; chords and a widget's keys still do", () => {
+    const ran = shortcuts()
+    stops.push(
+      registerShortcut({ chord: { code: "KeyK" }, run: () => ran.push("ctrl k") }),
+      registerShortcut({ keys: ["ArrowDown"], run: () => ran.push("down") }),
+    )
+    singleKeyShortcuts.set(false)
+    document.body.focus()
+    for (const key of ["n", "g", "p"]) press(document.body, key)
+    press(document.body, "ArrowDown")
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", code: "KeyK", ctrlKey: true, bubbles: true }),
+    )
+    expect(ran).toEqual(["down", "ctrl k"])
+
+    singleKeyShortcuts.set(true)
+    press(document.body, "n")
+    expect(ran).toEqual(["down", "ctrl k", "n"])
   })
 })
