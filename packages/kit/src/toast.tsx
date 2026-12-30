@@ -4,7 +4,7 @@ import CircleCheck from "lucide-solid/icons/circle-check"
 import X from "lucide-solid/icons/x"
 import { onCleanup, onMount, Show, type JSX } from "solid-js"
 import { Portal } from "solid-js/web"
-import { cx, iconButton } from "./recipes.ts"
+import { cx, iconButton, link } from "./recipes.ts"
 import { useStrings } from "./strings.tsx"
 
 export type ToastOptions = {
@@ -35,15 +35,49 @@ export const ACTION_TOAST_MS = 10_000
 /** The key that moves focus to the toasts (Kobalte's region hotkey). */
 export const TOAST_KEY = "F8"
 
+/** The toasts' list, while a `Toaster` is shown. */
+let list: HTMLElement | undefined
+/** What had focus when F8 was pressed: focus goes back there once the toasts are done with. */
+let returnTo: HTMLElement | undefined
+
+/** Focus for the keyboard in the toasts: the first action (Undo), else the first close button. */
+const firstControl = (within: HTMLElement) =>
+  within.querySelector<HTMLElement>("[data-toast-action]") ?? within.querySelector("button")
+
 const ToastView = (props: ToastOptions & { toastId: number }) => {
   const strings = useStrings()
   let acted = false
+  let root: HTMLElement | undefined
+  /** Whether focus is in the toast; it may already have left the page with it. */
+  let focused = false
   onCleanup(() => {
     if (!acted) props.onExpire?.()
+    // The toast that had focus goes (used, closed, Escape): focus moves to the next toast, else
+    // back to where F8 was pressed, never to the page's top.
+    const lost = document.activeElement === null || document.activeElement === document.body
+    if (!focused || !(lost || root?.contains(document.activeElement))) return
+    const other = [...(list?.children ?? [])].find((toast) => toast !== root)
+    const next = other instanceof HTMLElement ? firstControl(other) : null
+    if (next !== null) {
+      next.focus({ preventScroll: true })
+      return
+    }
+    if (returnTo?.isConnected) returnTo.focus({ preventScroll: true })
+    returnTo = undefined
   })
   return (
     <Toast
+      ref={(element) => (root = element)}
+      onFocusIn={() => (focused = true)}
+      onFocusOut={(event: FocusEvent) => {
+        if (!(event.relatedTarget instanceof Node && root?.contains(event.relatedTarget)))
+          focused = false
+      }}
       toastId={props.toastId}
+      // Not a list item with a role (an `li` may not be a status), and not a Tab stop of its own:
+      // its buttons are.
+      as="div"
+      tabIndex={-1}
       persistent={props.persistent}
       duration={
         props.action === undefined
@@ -71,7 +105,9 @@ const ToastView = (props: ToastOptions & { toastId: number }) => {
           {(action) => (
             <button
               type="button"
-              class="mt-1.5 rounded-sm text-sm font-medium text-link hover:underline"
+              data-toast-action=""
+              // A 24 px target that still lines up with the text above it.
+              class={cx(link, "-mx-1 mt-0.5 inline-flex min-h-6 items-center px-1 text-sm")}
               onClick={() => {
                 acted = true
                 action().onClick()
@@ -84,7 +120,7 @@ const ToastView = (props: ToastOptions & { toastId: number }) => {
         </Show>
       </div>
       <Toast.CloseButton
-        class={cx(iconButton("ghost", "xs"), "-me-1.5 shrink-0")}
+        class={cx(iconButton("ghost", "sm"), "-me-2 -mt-1 shrink-0")}
         aria-label={strings.close}
       >
         <X size={12} aria-hidden="true" />
@@ -101,35 +137,28 @@ export const dismissToast = (id: number) => toaster.dismiss(id)
 
 /**
  * The region toasts appear in; render it once, near the root. F8 reaches the toasts only while
- * one is shown; Escape there (closing the toast) gives focus back to where F8 was pressed.
+ * one is shown, on the first action (Undo) or close button; once a toast that has focus goes
+ * (closed with Escape, its action used), focus goes back to where F8 was pressed.
  */
 export const Toaster = (props: { label?: string; children?: JSX.Element }) => {
   const strings = useStrings()
-  let list: HTMLOListElement | undefined
-  /** What had focus when F8 was pressed. */
-  let returnTo: HTMLElement | undefined
-  // Before Kobalte's own listener on the document: with no toast shown the key goes no further,
-  // so focus never lands on the empty, unseen list.
+  // Before Kobalte's own listener on the document, which focuses the list itself: one more stop
+  // before the action, and none at all with no toast shown.
   const onKey = (event: KeyboardEvent) => {
     if (event.code !== TOAST_KEY || list === undefined) return
-    if (list.childElementCount === 0) {
-      event.stopPropagation()
-      return
-    }
+    event.stopPropagation()
+    const target = firstControl(list)
+    if (target === null) return
+    event.preventDefault()
     const from = document.activeElement
     if (from instanceof HTMLElement && !list.contains(from)) returnTo = from
+    target.focus()
   }
   onMount(() => window.addEventListener("keydown", onKey, true))
-  onCleanup(() => window.removeEventListener("keydown", onKey, true))
-  const giveBack = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || returnTo === undefined) return
-    const target = returnTo
-    returnTo = undefined
-    // After the toast's own Escape closed it.
-    queueMicrotask(() => {
-      if (target.isConnected) target.focus({ preventScroll: true })
-    })
-  }
+  onCleanup(() => {
+    window.removeEventListener("keydown", onKey, true)
+    list = undefined
+  })
   return (
     <Portal>
       <Toast.Region
@@ -141,8 +170,8 @@ export const Toaster = (props: { label?: string; children?: JSX.Element }) => {
       >
         <Toast.List
           ref={(element) => (list = element)}
-          onKeyDown={giveBack}
-          class="fixed inset-x-4 bottom-(--toast-bottom) z-50 flex flex-col gap-2 outline-none sm:inset-x-auto sm:right-8 sm:w-toast"
+          as="div"
+          class="fixed inset-x-4 bottom-(--toast-bottom) z-50 flex flex-col gap-2 sm:inset-x-auto sm:right-8 sm:w-toast"
         />
       </Toast.Region>
     </Portal>

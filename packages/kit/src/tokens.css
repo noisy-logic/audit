@@ -120,6 +120,18 @@
   }
 }
 
+/* A message box at the bottom of the page (chat, the assistant): toasts stand above its first
+   lines and its Send button; on phones, above the tab bar as well. */
+:root:has([data-composer]) {
+  --toast-bottom: calc(var(--safe-bottom) + 8.5rem);
+}
+
+@media (min-width: 48rem) {
+  :root:has([data-composer]) {
+    --toast-bottom: 5.5rem;
+  }
+}
+
 .dark {
   color-scheme: dark;
   --surface: oklch(0.17 0 0);
@@ -224,6 +236,7 @@
   /* Widths: popups, dialogs (448/576/672/768), forms, settings, pages. */
   --container-menu: 9rem;
   --container-switcher: 15rem;
+  --container-submenu: 20rem;
   --container-toast: 21.25rem;
   --container-dialog-sm: 28rem;
   --container-dialog-md: 36rem;

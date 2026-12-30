@@ -173,9 +173,13 @@ describe("Toast", () => {
     await settle()
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy()
-    const region = screen.getByRole("region", { name: "Notifications (F8)" })
+    screen.getByRole("region", { name: "Notifications (F8)" })
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true }))
-    expect(region.contains(document.activeElement)).toBe(true)
+    // Straight on its action, not on the list or the toast, which do nothing.
+    expectFocus(screen.getByRole("button", { name: "Undo" }))
+    // A status that is no list item: an `li` may not have that role.
+    expect(screen.getByRole("status").tagName).toBe("DIV")
+    expect(screen.getByRole("status").tabIndex).toBe(-1)
     await user.click(screen.getByRole("button", { name: "Undo" }))
     await settle()
   })
@@ -206,9 +210,26 @@ describe("Toast", () => {
     const button = screen.getByRole("button", { name: "Board" })
     button.focus()
     button.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true }))
-    await user.tab()
-    expectFocus(screen.getByRole("status"))
+    expectFocus(screen.getByRole("button", { name: "Undo" }))
     await user.keyboard("{Escape}")
+    await settle()
+    expect(screen.queryByText("Deleted engineering#409")).toBeNull()
+    expectFocus(button)
+  })
+
+  test("Undo used from the keyboard gives focus back to where F8 was pressed", async () => {
+    const { screen, user } = render(() => (
+      <>
+        <button>Board</button>
+        <Toaster />
+      </>
+    ))
+    toast({ title: "Deleted engineering#409", action: { label: "Undo", onClick: () => {} } })
+    await settle()
+    const button = screen.getByRole("button", { name: "Board" })
+    button.focus()
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true }))
+    await user.keyboard("{Enter}")
     await settle()
     expect(screen.queryByText("Deleted engineering#409")).toBeNull()
     expectFocus(button)
