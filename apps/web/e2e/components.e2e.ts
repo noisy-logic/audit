@@ -463,6 +463,38 @@ test("a component draws the app's actions on its own item, and offers text under
   await expect(comment).toContainText("fail loudly")
 })
 
+test("reloaded offline, its page never says it was turned off, and it comes back with its entry once online", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/x/probe")
+  await expect(page.getByRole("heading", { name: "Probe", level: 1 })).toBeVisible()
+  // Controlled by the service worker from the next load on, so an offline reload gets the app.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await page.reload()
+  await expect
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+    .toBe(true)
+  const turnedOff = page.getByText(/turned off/i)
+  await context.setOffline(true)
+  try {
+    await page.reload()
+    await expect(
+      page.getByRole("main").getByText("This page is not available offline."),
+    ).toBeVisible()
+    await expect(turnedOff).toHaveCount(0)
+  } finally {
+    await context.setOffline(false)
+  }
+  await expect(page.getByRole("heading", { name: "Probe", level: 1 })).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(sidebarEntry(page)).toBeVisible()
+  await expect(turnedOff).toHaveCount(0)
+})
+
 test("turned off while its page is open, it says so, and its places are gone", async ({ page }) => {
   await page.goto("/x/probe")
   await expect(page.getByRole("heading", { name: "Probe", level: 1 })).toBeVisible()
