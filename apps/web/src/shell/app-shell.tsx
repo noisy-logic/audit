@@ -53,6 +53,7 @@ import {
   fromStore,
   useNavigationEntries,
   useOnline,
+  useShortcutsHelpOpen,
   useSingleKeys,
   useSystemDark,
 } from "../lib/reactive.ts"
@@ -62,7 +63,6 @@ import { Palette } from "./palette.tsx"
 import { PhoneBar } from "./phone-bar.tsx"
 import { ReauthDialog } from "./reauth-dialog.tsx"
 import { OfflinePage } from "./route-states.tsx"
-import { ShortcutsHelp } from "./shortcuts-help.tsx"
 import { railRequested } from "./sidebar-rail.ts"
 import { SidebarNav, WorkspaceMenu } from "./sidebar-nav.tsx"
 import { chooseTheme, useTheme } from "./theme.ts"
@@ -74,6 +74,10 @@ import { UserMenu } from "./user-menu.tsx"
 // Suspense of its own, or the boundary above the shell would take the page away while it loads.
 const PanelToggles = lazy(() =>
   import("../components/panels.tsx").then((module) => ({ default: module.PanelToggles })),
+)
+// The keyboard map loads the first time it is opened: most visits never open it.
+const ShortcutsHelp = lazy(() =>
+  import("./shortcuts-help.tsx").then((module) => ({ default: module.ShortcutsHelp })),
 )
 const PanelDock = lazy(() =>
   import("../components/panels.tsx").then((module) => ({ default: module.PanelDock })),
@@ -132,6 +136,9 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   const allEntries = useNavigationEntries()
   const extraCommands = fromStore(featureCommands)
   const singleKeys = useSingleKeys()
+  const helpOpen = useShortcutsHelpOpen()
+  const [helpOpened, setHelpOpened] = createSignal(false)
+  createEffect(() => helpOpen() && setHelpOpened(true))
   /** The places this interface has a page for; components' pages come with their own. */
   const hasPage = (entry: NavEntry) =>
     entry.id.startsWith("component:") || hasScreen(router, entryPath(entry, projectSlug() ?? "_"))
@@ -380,16 +387,20 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
           </Suspense>
         </Show>
         <Palette commands={commands} places={places} projects={projectList} />
-        <ShortcutsHelp
-          places={() =>
-            entries().flatMap((entry) =>
-              entry.goKey === undefined
-                ? []
-                : [{ keys: ["G", entry.goKey.toUpperCase()], label: entry.label() }],
-            )
-          }
-          singleKeys={singleKeys()}
-        />
+        <Show when={helpOpened()}>
+          <Suspense>
+            <ShortcutsHelp
+              places={() =>
+                entries().flatMap((entry) =>
+                  entry.goKey === undefined
+                    ? []
+                    : [{ keys: ["G", entry.goKey.toUpperCase()], label: entry.label() }],
+                )
+              }
+              singleKeys={singleKeys()}
+            />
+          </Suspense>
+        </Show>
         <ConnectionNotice />
         <ConfirmHost />
         <ReauthDialog />

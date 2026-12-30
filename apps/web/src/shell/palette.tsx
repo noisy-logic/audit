@@ -20,12 +20,12 @@ import { componentHref, localized } from "@audit/web-core/extensions/text"
 import { i18n } from "@audit/web-core/i18n"
 import { sharesName } from "@audit/web-core/projects/names"
 import { t } from "@lingui/core/macro"
-import { useBlocker, useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
+import { useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Puzzle from "lucide-solid/icons/puzzle"
 import History from "lucide-solid/icons/rotate-ccw-clock"
 import Search from "lucide-solid/icons/search"
-import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, onCleanup, type Accessor } from "solid-js"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { createRegistry, usePaletteOpen } from "../lib/reactive.ts"
 import { typeIcon, typeLabel, typeLabelOne } from "../search/search-labels.ts"
@@ -74,16 +74,18 @@ export const Palette = (props: PaletteProps) => {
   }
   onCleanup(() => window.clearTimeout(timer))
   // The browser's (or a phone's) Back closes the open palette instead of moving the page behind it.
-  useBlocker({
-    shouldBlockFn: ({ action }) => {
-      if (action !== "BACK") return false
-      setCommandPaletteOpen(false)
-      return true
-    },
-    enableBeforeUnload: false,
-    get disabled() {
-      return !open()
-    },
+  createEffect(() => {
+    if (!open()) return
+    onCleanup(
+      router.history.block({
+        blockerFn: ({ action }) => {
+          if (action !== "BACK") return false
+          setCommandPaletteOpen(false)
+          return true
+        },
+        enableBeforeUnload: false,
+      }),
+    )
   })
 
   // With nothing typed the server answers with the recent items. Typed, it is asked only for the
