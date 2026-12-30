@@ -71,6 +71,7 @@ import { fromStore } from "../lib/reactive.ts"
 import { createEditor, editorOwners } from "./binding.ts"
 import { EmbedScope } from "./blocks.tsx"
 import { CaretScroll } from "./caret-scroll.ts"
+import { CodeBar } from "./code-bar.ts"
 import { RichTextScopeContext, type RichTextScope } from "./chips.tsx"
 import { ChipMenu, DocRendererContext } from "./link-preview.tsx"
 import { editorNodeViews } from "./node-views.tsx"
@@ -81,7 +82,8 @@ import {
   SlashMenu,
 } from "./pickers.tsx"
 import { RichTextView } from "./rich-text-view.tsx"
-import { BubbleToolbar, FindBar } from "./toolbar.tsx"
+import { TableMenu } from "./table-menu.tsx"
+import { BubbleToolbar, FindBar, selectedImage } from "./toolbar.tsx"
 import "./rich-text.css"
 
 /** A live document and its connection, for the collaborative variant. */
@@ -217,7 +219,12 @@ const Surface = (props: EditorSurfaceProps) => {
   const [uploading, setUploading] = createSignal(0)
   let editor: Editor | undefined
   let filePicker: HTMLInputElement | undefined
-  let pendingFile: { range: Range | null; accept: "image" | "file" } | null = null
+  let pendingFile: {
+    range: Range | null
+    accept: "image" | "file"
+    /** The image the picture replaces: its address and where it was. */
+    replace?: { readonly src: string; readonly pos: number }
+  } | null = null
 
   const within = () => props.project?.slug ?? null
   const mention = createMentionPicker(within)
@@ -243,6 +250,43 @@ const Surface = (props: EditorSurfaceProps) => {
     projectId: () => props.project?.id ?? null,
   })
 
+  /** Waits until a picture can be drawn: put in at once, it was an empty gap for as long as it loaded. */
+  const loadPicture = (url: string) => {
+    const loading = new Image()
+    loading.src = url
+    return loading.decode().catch(() => undefined)
+  }
+
+  /** Uploads `file` and shows it in the image that showed `replace.src`, keeping its alt text. */
+  const replaceImage = async (
+    file: File,
+    replace: { readonly src: string; readonly pos: number },
+  ) => {
+    const upload = props.upload
+    if (upload === undefined || editor === undefined) return
+    setUploading((count) => count + 1)
+    try {
+      const ref = await upload(file)
+      await loadPicture(ref.url)
+      if (editor.isDestroyed) return
+      // The text may have changed meanwhile (another writer): the image nearest to where it was.
+      let at: number | null = null
+      editor.state.doc.descendants((node, pos) => {
+        if (
+          node.type.name === "image" &&
+          node.attrs["src"] === replace.src &&
+          (at === null || Math.abs(pos - replace.pos) < Math.abs(at - replace.pos))
+        )
+          at = pos
+      })
+      if (at !== null) editor.view.dispatch(editor.state.tr.setNodeAttribute(at, "src", ref.url))
+    } catch {
+      toast({ tone: "error", title: t`The file could not be uploaded.`, description: file.name })
+    } finally {
+      setUploading((count) => count - 1)
+    }
+  }
+
   /** Uploads `files` and puts them at `range` (the caret when `null`). */
   const insertFiles = async (
     files: ReadonlyArray<File>,
@@ -261,12 +305,8 @@ const Surface = (props: EditorSurfaceProps) => {
           continue
         }
         const picture = accept === "image" || ref.mime.startsWith("image/")
-        // A picture goes in once it can be drawn: put in at once, it was an empty gap for as
-        // long as it loaded.
         if (picture) {
-          const loading = new Image()
-          loading.src = ref.url
-          await loading.decode().catch(() => undefined)
+          await loadPicture(ref.url)
           if (editor.isDestroyed) return
         }
         const at = range ?? { from: editor.state.selection.from, to: editor.state.selection.to }
@@ -274,7 +314,8 @@ const Surface = (props: EditorSurfaceProps) => {
           editor,
           at,
           picture
-            ? { type: "image", attrs: { src: ref.url, alt: ref.name } }
+            ? // No alt text: a file name ("IMG_2041.png") describes nothing; the image's bar asks.
+              { type: "image", attrs: { src: ref.url } }
             : { type: "fileAttachment", attrs: { fileId: ref.id, name: ref.name, size: ref.size } },
         )
         range = null
@@ -285,11 +326,21 @@ const Surface = (props: EditorSurfaceProps) => {
       }
     }
   }
-  const pickFile = (range: Range | null, accept: "image" | "file") => {
-    pendingFile = { range, accept }
+  const pickFile = (
+    range: Range | null,
+    accept: "image" | "file",
+    replace?: { readonly src: string; readonly pos: number },
+  ) => {
+    pendingFile = replace === undefined ? { range, accept } : { range, accept, replace }
     if (filePicker === undefined) return
     filePicker.accept = accept === "image" ? "image/*" : ""
+    filePicker.multiple = replace === undefined
     filePicker.click()
+  }
+  const pickReplacement = () => {
+    const image = selectedImage(live)
+    const src: unknown = image?.node.attrs["src"]
+    if (image !== null && typeof src === "string") pickFile(null, "image", { src, pos: image.from })
   }
 
   const keys = Extension.create({
@@ -361,6 +412,7 @@ const Surface = (props: EditorSurfaceProps) => {
     ...(full
       ? [
           embed.extension,
+          CodeBar,
           FindReplace,
           CalloutBlank,
           Folding.configure({ storageKey: props.foldKey ?? null }),
@@ -377,7 +429,8 @@ const Surface = (props: EditorSurfaceProps) => {
     ...(props.extensions ?? []),
   ]
   const mountPoint = document.createElement("div")
-  mountPoint.className = "min-w-0"
+  // Positioned: the menu of the table holding the caret is placed in it.
+  mountPoint.className = "relative min-w-0"
   // A picture holds a quiet box until it is in (`rich-text.css`); loads do not bubble.
   const loaded = (event: Event) => {
     if (event.target instanceof HTMLImageElement) event.target.dataset["loaded"] = ""
@@ -521,7 +574,9 @@ const Surface = (props: EditorSurfaceProps) => {
           const pending = pendingFile
           event.currentTarget.value = ""
           pendingFile = null
-          if (files.length > 0)
+          if (files[0] !== undefined && pending?.replace !== undefined)
+            void replaceImage(files[0], pending.replace)
+          else if (files.length > 0)
             void insertFiles(files, pending?.range ?? null, pending?.accept ?? "file")
         }}
       />
@@ -549,7 +604,11 @@ const Surface = (props: EditorSurfaceProps) => {
           editor={live}
           focusRequest={toolbarFocus()}
           target={editorTarget(live, fieldKind, fieldItem)}
+          {...(props.upload === undefined || !full ? {} : { onReplaceImage: pickReplacement })}
         />
+        <Show when={full}>
+          <TableMenu editor={live} frame={mountPoint} focusRequest={toolbarFocus()} />
+        </Show>
       </Suspense>
     </div>
   )

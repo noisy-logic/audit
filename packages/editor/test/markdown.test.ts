@@ -1,9 +1,22 @@
 import { describe, expect, test } from "bun:test"
+import { Node } from "@tiptap/pm/model"
+import { EditorState, TextSelection, type Command } from "@tiptap/pm/state"
+import {
+  addColumnAfter,
+  addColumnBefore,
+  addRowAfter,
+  addRowBefore,
+  deleteColumn,
+  deleteRow,
+  deleteTable,
+} from "@tiptap/pm/tables"
 import { calloutKind } from "../src/extensions.ts"
 import { parseFrontMatter, writeFrontMatter } from "../src/frontmatter.ts"
 import type { JsonNode } from "../src/json.ts"
 import { jsonToMarkdown, markdownToJson } from "../src/markdown.ts"
 import { sanitizeRichDoc } from "../src/sanitize.ts"
+import { schema } from "../src/schema.ts"
+import { jsonToState, stateToJson } from "../src/ydoc.ts"
 
 const ID = "6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b"
 const doc = (...content: JsonNode[]): JsonNode => ({ type: "doc", content })
@@ -167,6 +180,59 @@ describe("tables", () => {
     })
     const markdown = roundTrips(json)
     expect(markdown.startsWith("<!--audit:table:{")).toBe(true)
+  })
+
+  test("each change of the editor's table menu survives Markdown and the shared document", () => {
+    const start = doc(
+      {
+        type: "table",
+        content: [
+          {
+            type: "tableRow",
+            content: [
+              { ...cell("a"), type: "tableHeader" },
+              { ...cell("b"), type: "tableHeader" },
+            ],
+          },
+          { type: "tableRow", content: [cell("1"), cell("2")] },
+        ],
+      },
+      para(text("after")),
+    )
+    const commands: ReadonlyArray<Command> = [
+      addRowBefore,
+      addRowAfter,
+      addColumnBefore,
+      addColumnAfter,
+      deleteRow,
+      deleteColumn,
+      deleteTable,
+    ]
+    for (const command of commands) {
+      // In the header row and in a body row: a row put above the header is not one.
+      for (const word of ["a", "2"]) {
+        const node = Node.fromJSON(schema, start)
+        let pos = -1
+        node.descendants((child, offset) => {
+          if (child.text === word) pos = offset
+          return pos === -1
+        })
+        let state = EditorState.create({ doc: node, selection: TextSelection.create(node, pos) })
+        expect(command(state, (tr) => (state = state.apply(tr)))).toBe(true)
+        // Without the editor no block id is given: none is written, rather than an empty one.
+        const json = JSON.parse(
+          JSON.stringify(state.doc.toJSON(), (key, value: unknown) =>
+            key === "id" && value === null ? undefined : value,
+          ),
+        ) as JsonNode
+        // Both leave out attributes at their defaults; the schema puts them back.
+        const markdown = markdownToJson(jsonToMarkdown(json, { mode: "lossless" }))
+        expect(Node.fromJSON(schema, markdown).toJSON()).toEqual(state.doc.toJSON())
+        expect(Node.fromJSON(schema, stateToJson(jsonToState(json))).toJSON()).toEqual(
+          state.doc.toJSON(),
+        )
+      }
+    }
   })
 })
 
