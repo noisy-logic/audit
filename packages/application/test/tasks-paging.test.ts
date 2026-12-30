@@ -170,6 +170,11 @@ describe("list paging", () => {
     }
   }
 
+  test("the default order is the board's: column by column, then each column's order", async () => {
+    const pages = await allPages(owner, { limit: 3 })
+    expect(pages.flatMap(ids)).toEqual([...openIds, secretId, ...doneIds])
+  })
+
   test("a page keeps grouping, so pages merge by group key", async () => {
     const first = await runAs(
       database,

@@ -211,13 +211,20 @@ const ties = (a: TaskCard, b: TaskCard) => text(a.position, b.position) || text(
 /** A missing due date after every date ascending, before them descending, as Postgres sorts. */
 const dueTime = (task: TaskCard) => task.dueAt?.getTime() ?? Number.POSITIVE_INFINITY
 
-/** Two cards in the server's order for `order`. */
-export const compareCards = (order: ListSort) => {
+/**
+ * Two cards in the server's order for `order`. `columnRank` places a card's column for the
+ * board's order (`position`); a column it does not know comes last.
+ */
+export const compareCards = (
+  order: ListSort,
+  columnRank: ReadonlyMap<string, number> = new Map(),
+) => {
   const sign = order.dir === "asc" ? 1 : -1
+  const rank = (task: TaskCard) => columnRank.get(task.columnId) ?? Number.POSITIVE_INFINITY
   const value = (a: TaskCard, b: TaskCard): number => {
     switch (order.sort) {
       case "position":
-        return 0
+        return rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1
       case "priority":
         return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
       case "number":
@@ -329,8 +336,15 @@ export const applyListRow = (
   total: number,
   order: ListSort,
 ): InfiniteData<TaskListResult> => {
-  const compare = compareCards(order)
-  const held = listRows(data).find((task) => task.id === taskId)
+  const loaded = listRows(data)
+  // The columns in the order the loaded rows come in: the server's, for the board's order.
+  const columnRank = new Map<string, number>()
+  for (const task of loaded) {
+    if (task.id !== taskId && !columnRank.has(task.columnId))
+      columnRank.set(task.columnId, columnRank.size)
+  }
+  const compare = compareCards(order, columnRank)
+  const held = loaded.find((task) => task.id === taskId)
   if (held !== undefined && card !== null && held.version > card.version) return data
   const last = data.pages.length - 1
   // The page the card joins: the first whose last row sorts after it, else the last page when

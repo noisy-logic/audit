@@ -29,6 +29,8 @@ export interface BoardSelection {
   readonly toggle: (id: string, on: boolean) => void
   /** Selects the cards between the last one picked and `id` when they share a column, else `id`. */
   readonly selectRun: (id: string) => void
+  /** Selects these cards and no others, and says how many are selected. */
+  readonly select: (ids: ReadonlyArray<string>) => void
   /** The card holding the board's one tab stop. */
   readonly tabStop: Accessor<string | undefined>
   readonly setActive: (id: string) => void
@@ -153,6 +155,7 @@ export const createBoardSelection = (store: SelectionStore, data: LaneData): Boa
     clear: () => setSelected(new Set<string>()),
     toggle,
     selectRun,
+    select: (ids) => choose(new Set(ids)),
     tabStop,
     setActive,
     collapsed,

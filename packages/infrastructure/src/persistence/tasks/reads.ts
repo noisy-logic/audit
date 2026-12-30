@@ -229,7 +229,21 @@ interface SortSpec {
   readonly nullable: boolean
 }
 
-const sortSpecs: Record<Exclude<TaskSortField, "position">, SortSpec> = {
+/**
+ * The board's order of columns, as one text that sorts byte by byte: the column's position, then
+ * its id, apart columns of several boards at one position. `chr(1)` sorts before every character
+ * a position or an id holds.
+ */
+const COLUMN_ORDER = sql<string>`(${boardColumns.position} || chr(1) || ${boardColumns.id}::text) collate "C"`
+
+const sortSpecs: Record<TaskSortField, SortSpec> = {
+  // The board's order: column by column, then each column's own (the position tie-breaker).
+  position: {
+    expr: COLUMN_ORDER,
+    text: COLUMN_ORDER,
+    value: (text) => sql`${text}::text collate "C"`,
+    nullable: false,
+  },
   priority: {
     expr: PRIORITY_RANK,
     text: sql<string>`(${PRIORITY_RANK})::text`,
@@ -271,7 +285,8 @@ const afterTie = (key: TaskPageKey) =>
  * the order the conditions below follow for a missing due date.
  */
 const afterKey = (page: TaskPageRequest, key: TaskPageKey): SQL => {
-  if (page.sort === "position") return afterTie(key)
+  // A board column's further pages: one column, so its order alone.
+  if (page.sort === "position" && key.value === null) return afterTie(key)
   const spec = sortSpecs[page.sort]
   const ascending = page.dir === "asc"
   if (key.value === null) {
@@ -290,7 +305,6 @@ const afterKey = (page: TaskPageRequest, key: TaskPageKey): SQL => {
 
 const pageOrder = (page: TaskPageRequest): SQL[] => {
   const ties = [asc(positionOrder), asc(tasks.id)]
-  if (page.sort === "position") return ties
   const { expr } = sortSpecs[page.sort]
   return [page.dir === "asc" ? asc(expr) : desc(expr), ...ties]
 }
@@ -320,7 +334,7 @@ export const TaskReadsLive = Layer.effect(
         db
           .select({
             ...taskFields(viewer),
-            sortValue: page.sort === "position" ? sql<null>`null` : sortSpecs[page.sort].text,
+            sortValue: sortSpecs[page.sort].text,
           })
           .from(tasks)
           .innerJoin(entities, eq(entities.id, tasks.id))

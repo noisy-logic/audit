@@ -67,8 +67,14 @@ const isTimestampText = (text: string) => {
 /** Whether `value` is a sort value the adapter could have produced for `sort`. */
 const validSortValue = (sort: SortField, value: string | null) => {
   switch (sort) {
-    case "position":
-      return value === null
+    case "position": {
+      // The column's position and id, `\u0001` between them; none within one board column.
+      const [position, id, ...rest] = value?.split("\u0001") ?? []
+      return (
+        value === null ||
+        (position !== "" && id !== undefined && /^[0-9a-f-]{36}$/.test(id) && rest.length === 0)
+      )
+    }
     case "priority":
     case "number":
       return value !== null && /^\d{1,9}$/.test(value)
