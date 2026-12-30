@@ -20,9 +20,11 @@ import {
   bothProperties,
   reviewState,
   type PropertyEdit,
+  sameProperty,
   TAGS_PROPERTY,
   validPropertyName,
 } from "@audit/web-core/docs/properties"
+import { docKeys } from "@audit/web-core/docs/queries"
 import { tagSuggestQuery } from "@audit/web-core/tags/queries"
 import { TextConflict } from "@audit/web-core/text-conflict"
 import { toast } from "@audit/web-core/toast"
@@ -239,20 +241,30 @@ export const DocPropertiesPanel = (props: {
     readonly version: number
   }>()
   const save = (edit: Omit<PropertyEdit, "docId">) =>
-    setProperty.mutate(
-      { docId: props.doc.id, ...edit },
-      {
-        onError: (error) => {
-          if (error instanceof TextConflict) {
-            const theirs = error.theirs as DocPropertyValue | null
-            setConflict({ name: edit.name, theirs, mine: edit.value, version: error.version })
-          } else toast({ tone: "error", title: t`The properties could not be saved.` })
-        },
-      },
-    )
-  // Saved over the value shown when it was changed: a change made elsewhere meanwhile is asked about.
-  const put = (name: string, value: DocPropertyValue | null) =>
-    save({ name, value, from: { value: properties()[name] ?? null, version: props.doc.version } })
+    setProperty.mutateAsync({ docId: props.doc.id, ...edit }).catch((error: unknown) => {
+      if (error instanceof TextConflict) {
+        const theirs = error.theirs as DocPropertyValue | null
+        setConflict({ name: edit.name, theirs, mine: edit.value, version: error.version })
+      } else toast({ tone: "error", title: t`The properties could not be saved.` })
+    })
+  // One save at a time, each over what the one before saved: two quick changes (a tag added with a
+  // comma, then another with Enter) both started from the same version, and the second met the
+  // first as someone else's edit. A change made elsewhere meanwhile is still asked about.
+  let saving: Promise<unknown> = Promise.resolve()
+  const put = (
+    name: string,
+    next: (current: DocPropertyValue | null) => DocPropertyValue | null,
+  ): void => {
+    saving = saving.then(() => {
+      const doc = queryClient.getQueryData<DocDetail>(docKeys.doc(props.doc.id)) ?? props.doc
+      const current = doc.properties[name] ?? null
+      const value = next(current)
+      if (sameProperty(value, current)) return
+      return save({ name, value, from: { value: current, version: doc.version } })
+    })
+  }
+  const listOf = (value: DocPropertyValue | null): ReadonlyArray<string> =>
+    value?.type === "list" ? value.value : []
   const choose = (choice: ConflictChoice) => {
     const found = conflict()
     setConflict(undefined)
@@ -280,7 +292,8 @@ export const DocPropertiesPanel = (props: {
       toast({ tone: "error", title: t`Use a new name of letters, numbers, spaces, - or _.` })
       return
     }
-    put(name, emptyProperty(newType(), today()))
+    const value = emptyProperty(newType(), today())
+    put(name, () => value)
     stopAdding()
   }
   let addRow: HTMLButtonElement | undefined
@@ -328,7 +341,8 @@ export const DocPropertiesPanel = (props: {
             suggestions={suggestions.data ?? []}
             onText={setTagText}
             onAdd={(text) => {
-              const path = normalizeTag(text)
+              // "Second tag" becomes #second-tag, as tags are written elsewhere.
+              const path = normalizeTag(text.replace(/\s+/g, "-"))
               if (path === null) {
                 toast({
                   tone: "error",
@@ -336,14 +350,18 @@ export const DocPropertiesPanel = (props: {
                 })
                 return false
               }
-              if (!tags().includes(path))
-                put(TAGS_PROPERTY, { type: "list", value: [...tags(), path] })
+              put(TAGS_PROPERTY, (current) => {
+                const list = listOf(current)
+                return list.includes(path) ? current : { type: "list", value: [...list, path] }
+              })
               return true
             }}
-            onRemove={(tag) => {
-              const rest = tags().filter((other) => other !== tag)
-              put(TAGS_PROPERTY, rest.length === 0 ? null : { type: "list", value: rest })
-            }}
+            onRemove={(tag) =>
+              put(TAGS_PROPERTY, (current) => {
+                const rest = listOf(current).filter((other) => other !== tag)
+                return rest.length === 0 ? null : { type: "list", value: rest }
+              })
+            }
           />
           <Pills
             label={t`Aliases`}
@@ -372,15 +390,19 @@ export const DocPropertiesPanel = (props: {
                   values={value.value}
                   readOnly={!props.canWrite}
                   onAdd={(item) => {
-                    if (!value.value.includes(item))
-                      put(name, { type: "list", value: [...value.value, item] })
+                    put(name, (current) => {
+                      const list = listOf(current)
+                      return list.includes(item)
+                        ? current
+                        : { type: "list", value: [...list, item] }
+                    })
                     return true
                   }}
                   onRemove={(item) =>
-                    put(name, {
+                    put(name, (current) => ({
                       type: "list",
-                      value: value.value.filter((other) => other !== item),
-                    })
+                      value: listOf(current).filter((other) => other !== item),
+                    }))
                   }
                 />
               ) : (
@@ -392,7 +414,7 @@ export const DocPropertiesPanel = (props: {
                     name={name}
                     value={value}
                     readOnly={!props.canWrite}
-                    onChange={(next) => put(name, next)}
+                    onChange={(next) => put(name, () => next)}
                   />
                   <Show when={props.canWrite}>
                     <button
@@ -402,7 +424,7 @@ export const DocPropertiesPanel = (props: {
                         "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
                       )}
                       aria-label={t`Remove property ${name}`}
-                      onClick={() => put(name, null)}
+                      onClick={() => put(name, () => null)}
                     >
                       <X size={12} aria-hidden="true" />
                     </button>
