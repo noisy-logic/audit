@@ -298,6 +298,15 @@ export const BoardCard = (props: BoardCardProps) => {
   const strings = useStrings()
   return (
     <article
+      // The keyboard's focus in the card shows its "…". Marked as the focus comes, not matched with
+      // `:has(:focus-visible)`: the browser checks that again with every card scrolled in.
+      onFocusIn={(event) =>
+        event.currentTarget.toggleAttribute(
+          "data-key-focus",
+          event.target.matches(":focus-visible"),
+        )
+      }
+      onFocusOut={(event) => event.currentTarget.removeAttribute("data-key-focus")}
       data-selected={props.selected || undefined}
       data-dragging={props.dragging || undefined}
       class={cx(
@@ -414,7 +423,7 @@ export const BoardCard = (props: BoardCardProps) => {
           <Show when={props.menu}>
             <span
               class={cx(
-                "flex opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
+                "flex opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-data-key-focus/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
                 // Its 24 px overhang the 20 px line by 2 px each way: the card keeps its height.
                 cardControl,
                 "-my-0.5",
