@@ -390,6 +390,7 @@ export const ThreadPanel = (props: ThreadPanelProps) => {
       <Show when={props.canWrite}>
         <div
           ref={setComposerBox}
+          data-composer
           class="shrink-0 border-t border-line p-3 pb-[max(--spacing(3),var(--safe-bottom))]"
         >
           <div class="rounded-xl bg-surface ring-1 ring-line has-focus-visible:ring-2 has-focus-visible:ring-focus">

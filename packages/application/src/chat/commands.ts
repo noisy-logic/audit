@@ -63,7 +63,7 @@ import {
 } from "./queries.ts"
 import { ChannelStore, ChatReads, MessageStore, type ChannelRow, type MessageRow } from "./ports.ts"
 import { newId } from "../shared/ids.ts"
-import { slugPart } from "@audit/domain/projects/slug"
+import { slugPartAtWord } from "@audit/domain/projects/slug"
 import { childrenOf, isJsonNode, stringAttr, type JsonNode } from "@audit/editor/json"
 
 const MENTION_BROADCAST_MIN = 20
@@ -77,11 +77,11 @@ export const invalid = (message: string, field?: string) =>
 const forbidden = (action: string, message: string) => new Forbidden({ action, message })
 
 /**
- * A channel's name as project addresses are made (`slugPart`): lowercase letters and digits of
+ * A channel's name as project addresses are made (`slugPartAtWord`): lowercase letters and digits of
  * every script joined by dashes, so "Coordenação São Paulo" is `coordenacao-sao-paulo`.
  */
 const requireName = (raw: string) => {
-  const name = slugPart(raw)
+  const name = slugPartAtWord(raw)
   return name === ""
     ? Effect.fail(invalid("A channel name needs at least one letter or digit.", "name"))
     : Effect.succeed(name)

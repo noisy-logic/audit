@@ -215,12 +215,21 @@ export const MessageRow = (props: MessageRowProps) => {
               when={!deleted()}
               fallback={<p class="text-sm text-fg-subtle italic">{t`This message was deleted.`}</p>}
             >
-              <div dir="auto" class="text-sm text-fg">
+              {/* "(edited)" runs on after a closing paragraph, as a word of it; a file is a card
+                  about as wide as its name, not the column. */}
+              <div
+                dir="auto"
+                class={cx(
+                  "text-sm text-fg [&_[data-block-card]:has(a[download])]:max-w-90",
+                  props.message.editedAt !== null &&
+                    "[&>div]:inline [&>div>.rich-text]:inline [&_.rich-text>p:last-child]:inline",
+                )}
+              >
                 <RichTextView doc={props.message.body} variant="compact" linkCards />
+                <Show when={props.message.editedAt !== null}>
+                  <span class="ms-2 text-xs text-fg-subtle">{t`(edited)`}</span>
+                </Show>
               </div>
-              <Show when={props.message.editedAt !== null}>
-                <span class="text-xs text-fg-subtle">{t`(edited)`}</span>
-              </Show>
             </Show>
           }
         >
@@ -286,7 +295,7 @@ export const MessageRow = (props: MessageRowProps) => {
         <Show when={!props.inThread && props.message.replyCount > 0}>
           <button
             type="button"
-            class="mt-1 inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 -ms-1.5 text-xs font-medium text-link hover:bg-fill pointer-coarse:h-11"
+            class="mt-1 flex h-7 w-fit items-center gap-1.5 rounded-md px-1.5 -ms-1.5 text-xs font-medium text-link hover:bg-fill pointer-coarse:h-11"
             onClick={(event) => props.onReply?.(event.currentTarget)}
           >
             <CornerDownRight size={14} aria-hidden="true" />

@@ -2,7 +2,7 @@
  * Chat's dialogs: a new channel, browsing and joining channels, a new direct or group
  * conversation, and a task made from a message.
  */
-import { slugPart } from "@audit/domain/projects/slug"
+import { slugPartAtWord } from "@audit/domain/projects/slug"
 import type { ChannelSummary, Message } from "@audit/domain/chat/schema"
 import type { BoardId, MessageId, ProjectId, UserId } from "@audit/domain/ids"
 import { Button } from "@audit/kit/button"
@@ -22,6 +22,7 @@ import { t } from "@lingui/core/macro"
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
 import Compass from "lucide-solid/icons/compass"
+import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Hash from "lucide-solid/icons/hash"
 import Lock from "lucide-solid/icons/lock"
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js"
@@ -36,7 +37,7 @@ const refresh = (queryClient: QueryClient) =>
  * Names are lowercase words joined by dashes, as people type them into links (`#design-review`),
  * made as the server makes them: letters of every script, Latin ones without accents.
  */
-const channelName = slugPart
+const channelName = slugPartAtWord
 
 export const NewChannelDialog = (props: {
   open: boolean
@@ -71,7 +72,13 @@ export const NewChannelDialog = (props: {
       props.onOpenChange(false)
       setName("")
       setTopic("")
-      void navigate({ href: channelHref(created.id) })
+      // Made to be written in: focus goes to its message field, once the editor is drawn.
+      const focusComposer = (frames: number) => {
+        const field = document.querySelector<HTMLElement>("[data-composer] [contenteditable=true]")
+        if (field !== null) field.focus()
+        else if (frames > 0) requestAnimationFrame(() => focusComposer(frames - 1))
+      }
+      void navigate({ href: channelHref(created.id) }).then(() => focusComposer(60))
     } catch (caught) {
       setError(refusal(caught))
     } finally {
@@ -201,7 +208,13 @@ export const BrowseChannelsDialog = (props: {
               {(channel) => (
                 <li class="flex min-h-12 items-center gap-3 border-b border-hairline py-2 last:border-b-0">
                   <span class="text-fg-subtle" aria-hidden="true">
-                    {channel.kind === "private" ? <Lock size={16} /> : <Hash size={16} />}
+                    {channel.kind === "private" ? (
+                      <Lock size={16} />
+                    ) : channel.projectId !== null ? (
+                      <FolderKanban size={16} />
+                    ) : (
+                      <Hash size={16} />
+                    )}
                   </span>
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span class="truncate text-base font-medium text-fg-strong">
@@ -225,7 +238,7 @@ export const BrowseChannelsDialog = (props: {
                   >
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="secondary"
                       onClick={() => open(channel)}
                       aria-label={t`Open #${channel.name}`}
                     >

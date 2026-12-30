@@ -361,6 +361,8 @@ const Conversation = (
         },
         { me: me() },
       ),
+      // The channel is open already.
+      (action) => action.id !== "open",
     )
   // A function is a setter's update: the element's function is handed in one.
   props.setTopActions(() => () => (
@@ -476,13 +478,15 @@ const Conversation = (
           <Show when={canWrite()}>
             <div
               ref={setComposerBox}
+              data-composer
               class="shrink-0 px-4 pb-[max(--spacing(3),var(--safe-bottom))] md:px-5"
             >
               <p class="h-5 truncate text-xs text-fg-subtle">{typing()}</p>
-              <div class="rounded-xl bg-surface shadow-xs ring-1 ring-line has-focus-visible:ring-2 has-focus-visible:ring-focus">
+              <div class="rounded-xl bg-surface shadow-xs ring-1 ring-line has-focus-visible:ring-2 has-focus-visible:ring-focus [&_[data-block-card]:has(a[download])]:max-w-90">
                 <Composer
                   label={t`Message ${title()}`}
-                  placeholder={t`Message ${title()}`}
+                  // A long name would be cut mid-word in the one line a placeholder has.
+                  placeholder={title().length > 24 ? t`Write a message` : t`Message ${title()}`}
                   draftKey={`channel:${props.channelId}`}
                   item={{ kind: "channel", id: props.channelId, title: title() }}
                   upload={uploadTo(props.channelId)}

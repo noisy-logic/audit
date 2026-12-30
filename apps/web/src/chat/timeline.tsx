@@ -25,6 +25,7 @@ import {
   createMemo,
   createSignal,
   For,
+  on,
   onCleanup,
   onMount,
   Show,
@@ -546,8 +547,35 @@ export const Timeline = (props: TimelineProps) => {
 
   let openMenu: ((anchor: HTMLElement, fromKeyboard: boolean) => void) | undefined
   let menuFor: Message | undefined
-  /** The shared menu offers the reactions (Add reaction) rather than the message's actions. */
-  let reacting = false
+  /** The last "Add reaction" button pressed: the menu opened on it offers the reactions. */
+  let reactButton: HTMLElement | undefined
+  const [reacting, setReacting] = createSignal(false)
+  // Deleted from its menu, the message loses the button that held focus (or its whole row): focus
+  // goes on to the next message, else the one before, else the list, never to the page.
+  createEffect(
+    on(
+      rows,
+      (now) => {
+        const id = menuFor?.id
+        if (id === undefined || menuFor?.deletedAt !== null) return
+        const index = indexOf().get(id)
+        const row = index === undefined ? undefined : now[index]
+        if (row?.kind === "message" && row.message.deletedAt === null) return
+        menuFor = undefined
+        queueMicrotask(() => {
+          const region = scroller()
+          const active = document.activeElement
+          if (region === undefined || (active !== null && active !== document.body)) return
+          const articles = [...region.querySelectorAll<HTMLElement>("article[data-message-id]")]
+          // Ids sort as the messages were written.
+          const later = articles.find((article) => (article.dataset["messageId"] ?? "") > id)
+          const earlier = articles.findLast((article) => (article.dataset["messageId"] ?? "") < id)
+          ;(later ?? earlier ?? region).focus({ preventScroll: true })
+        })
+      },
+      { defer: true },
+    ),
+  )
   const messageOf = (target: Element) => {
     const id = target.closest("[data-message-id]")?.getAttribute("data-message-id")
     const index = id === null || id === undefined ? undefined : indexOf().get(id)
@@ -621,15 +649,10 @@ export const Timeline = (props: TimelineProps) => {
                 : (button) => props.onReply?.(current().message, button)
             }
             onReact={(button, fromKeyboard) => {
-              menuFor = current().message
-              reacting = true
+              reactButton = button
               openMenu?.(button, fromKeyboard)
             }}
-            onMore={(button, fromKeyboard) => {
-              menuFor = current().message
-              reacting = false
-              openMenu?.(button, fromKeyboard)
-            }}
+            onMore={(button, fromKeyboard) => openMenu?.(button, fromKeyboard)}
             onEditEnd={() => props.onEditEnd?.(current().message)}
           />
         )
@@ -640,17 +663,17 @@ export const Timeline = (props: TimelineProps) => {
   return (
     <div class="relative flex min-h-0 flex-1 flex-col">
       <ContextMenu
-        label={t`Message actions`}
+        label={reacting() ? t`Add reaction` : t`Message actions`}
         entries={
           menuFor === undefined || props.menu === undefined
             ? []
-            : reacting
+            : reacting()
               ? reactionEntries(menuFor)
               : props.menu(menuFor)
         }
         accepts={(target) => {
-          reacting = false
           if (props.readOnly || props.menu === undefined) return false
+          setReacting(reactButton?.contains(target) === true)
           menuFor = messageOf(target)
           return menuFor !== undefined && menuFor.deletedAt === null
         }}
@@ -767,12 +790,12 @@ export const Timeline = (props: TimelineProps) => {
           </span>
         </p>
       </Show>
+      {/* A band of its own across the top: floating, it covered the text of the message under it. */}
       <Show when={unreadAbove() && !state().loadingOlder}>
-        <div class="absolute inset-x-0 top-2 flex justify-center">
+        <div class="absolute inset-x-0 top-0 z-10 flex justify-center border-b border-line bg-surface py-1">
           <Button
             size="sm"
-            variant="secondary"
-            class="shadow-lg"
+            variant="ghost"
             onClick={() => {
               const divider = indexOf().get("divider")
               if (divider !== undefined) instance.scrollToIndex(divider, { align: "start" })
