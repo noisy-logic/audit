@@ -148,6 +148,40 @@ test("the project graph lists the project's docs and filters by type", async ({ 
   await expect(graph).toHaveAttribute("data-node-count", "2")
 })
 
+test("unlinked items hide from the drawing, the list and the count, and stay hidden", async ({
+  page,
+}) => {
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Graph unlinked"),
+  })
+  const hub = await createDoc(page, project.id, unique("Unlinked hub"))
+  await importDoc(page, project.id, unique("Unlinked spoke"), `See [[${hub.title}]].`)
+  await createDoc(page, project.id, unique("Unlinked alone"))
+
+  await page.goto(`/p/${project.slug}/x/graph/graph`)
+  await requireWebGL2(page)
+  const graph = page.getByRole("application", { name: /^Graph of / })
+  const hide = page.getByRole("switch", { name: "Hide unlinked items" })
+  const heading = page.getByRole("heading", { level: 1 }).locator("..")
+  await expect(graph).toHaveAttribute("data-node-count", "3")
+  await expect(heading).toContainText("3 items")
+  await expect(hide).not.toBeChecked()
+
+  await page.getByText("Hide unlinked items").click()
+  await expect(graph).toHaveAttribute("data-node-count", "2")
+  await expect(heading).toContainText("2 items")
+
+  // Remembered in this browser; the list leaves them out too.
+  await page.reload()
+  await expect(hide).toBeChecked()
+  await expect(graph).toHaveAttribute("data-node-count", "2")
+  await page.getByRole("radiogroup", { name: "View" }).locator("label", { hasText: "List" }).click()
+  await expect(page.getByRole("region", { name: "Nodes" }).getByRole("listitem")).toHaveCount(2)
+  await page.getByText("Hide unlinked items").click()
+  await expect(page.getByRole("region", { name: "Nodes" }).getByRole("listitem")).toHaveCount(3)
+  await expect(heading).toContainText("3 items")
+})
+
 test("the project graph lists the same nodes, finds one, and keeps a saved layout", async ({
   page,
 }) => {

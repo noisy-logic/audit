@@ -3,6 +3,7 @@ import type { Graph } from "../../src/graph.ts"
 import { layoutMatrices } from "../../src/web/layout-protocol.ts"
 import {
   findNodes,
+  linkedOnly,
   neighbourIds,
   nodeDegrees,
   nodeHref,
@@ -52,6 +53,16 @@ describe("the graph's model", () => {
     expect(findNodes(ranked, "PLAN").map((node) => node.id)).toEqual(["a", "c"])
     expect(findNodes(ranked, "cafe").map((node) => node.id)).toEqual(["b"])
     expect(findNodes(ranked, "  ")).toEqual([])
+  })
+
+  test("hiding unlinked items drops a node linked only to itself, with its loop", () => {
+    const looped: Graph = {
+      ...GRAPH,
+      edges: [...GRAPH.edges, { source: "d", target: "d", kind: "wikilink" }],
+    }
+    const shown = linkedOnly(looped)
+    expect(shown.nodes.map((node) => node.id)).toEqual(["a", "b", "c", "tag:area/ops"])
+    expect(shown.edges).toEqual(GRAPH.edges)
   })
 
   test("tags open at the tags page; nodes without a page open nowhere", () => {

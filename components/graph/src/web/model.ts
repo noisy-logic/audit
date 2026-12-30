@@ -38,6 +38,22 @@ export const neighbourIds = (data: Graph): ReadonlyMap<string, ReadonlySet<strin
   return near
 }
 
+/** `data` without its nodes that link to no other node. */
+export const linkedOnly = (data: Graph): Graph => {
+  const linked = new Set<string>()
+  for (const edge of data.edges) {
+    if (edge.source === edge.target) continue
+    linked.add(edge.source)
+    linked.add(edge.target)
+  }
+  return {
+    ...data,
+    nodes: data.nodes.filter((node) => linked.has(node.id)),
+    // A link of a node to itself goes with the node.
+    edges: data.edges.filter((edge) => linked.has(edge.source)),
+  }
+}
+
 /** The legend's order of `types`: core's first, as `TYPE_ORDER` lists them, then the rest by name. */
 export const orderTypes = (types: Iterable<string>): ReadonlyArray<string> =>
   [...new Set(types)].toSorted((a, b) => {

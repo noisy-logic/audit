@@ -31,9 +31,11 @@ const en = {
   nodeCount: "{count} item",
   nodesCount: "{count} items",
   legend: "Legend",
+  hideUnlinked: "Hide unlinked items",
   // States
   nothing: "Nothing to show.",
   nothingFiltered: "Nothing matches these filters.",
+  nothingLinked: "None of these items are linked.",
   nothingLocal: "Nothing links here yet.",
   noTypes: "Choose a type in the legend to draw it.",
   loadFailed: "The graph could not load.",
