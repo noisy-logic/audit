@@ -26,6 +26,7 @@ import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Hash from "lucide-solid/icons/hash"
 import Lock from "lucide-solid/icons/lock"
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js"
+import { writeOnOpen } from "./chat-data.ts"
 
 const refresh = (queryClient: QueryClient) =>
   Promise.all([
@@ -72,13 +73,9 @@ export const NewChannelDialog = (props: {
       props.onOpenChange(false)
       setName("")
       setTopic("")
-      // Made to be written in: focus goes to its message field, once the editor is drawn.
-      const focusComposer = (frames: number) => {
-        const field = document.querySelector<HTMLElement>("[data-composer] [contenteditable=true]")
-        if (field !== null) field.focus()
-        else if (frames > 0) requestAnimationFrame(() => focusComposer(frames - 1))
-      }
-      void navigate({ href: channelHref(created.id) }).then(() => focusComposer(60))
+      // Until the new channel is drawn the page still shows the last one, with its message field.
+      writeOnOpen(created.id)
+      void navigate({ href: channelHref(created.id) })
     } catch (caught) {
       setError(refusal(caught))
     } finally {

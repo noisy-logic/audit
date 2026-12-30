@@ -55,3 +55,17 @@ export const markReadLocally = (
     ),
   )
 }
+
+let toWriteIn: string | undefined
+
+/** The channel just made: its message field takes the focus once it is drawn, and no other's. */
+export const writeOnOpen = (channelId: string) => {
+  toWriteIn = channelId
+}
+
+/** Whether `channelId` was opened to be written in; asked once. */
+export const openedToWrite = (channelId: string): boolean => {
+  const wanted = toWriteIn === channelId
+  if (wanted) toWriteIn = undefined
+  return wanted
+}

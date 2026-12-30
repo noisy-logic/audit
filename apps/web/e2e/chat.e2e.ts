@@ -998,6 +998,32 @@ test("the New channel dialog and Create task on a message create what they say",
   await expect(page.getByRole("button", { name: new RegExp(messageText) }).first()).toBeVisible()
 })
 
+test("a new channel takes the focus to its own message field, never the last channel's", async ({
+  page,
+}) => {
+  const old = await api<{ readonly id: string }>(page.request, "POST", "/api/chat/channels", {
+    name: unique("old room").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  await page.goto(`/c/${old.id}`)
+  const field = page.getByRole("textbox", { name: /^Message / })
+  await expect(field).toBeVisible()
+  // The new channel is slow to come: until then the page still shows the old one.
+  await page.route(/\/api\/chat\/channels\/[0-9a-f-]{36}/, async (route) => {
+    if (!route.request().url().includes(old.id))
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  const name = unique("new room").toLowerCase().replaceAll(" ", "-")
+  await page.getByRole("button", { name: "New channel", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "New channel", exact: true })
+  await dialog.getByLabel("Name", { exact: true }).fill(name)
+  await dialog.getByRole("button", { name: "Create channel", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(field).not.toBeFocused()
+  await expect(page.getByRole("textbox", { name: `Message #${name}`, exact: true })).toBeFocused()
+})
+
 test("Create task in a project's channel starts from its project and first board, and gives focus back", async ({
   page,
 }) => {
@@ -1132,7 +1158,7 @@ test("the Chat entry's count follows messages and read marks live, outside chat"
     await following
     const chat = page
       .getByRole("navigation")
-      .getByRole("link", { name: /^Chat( ?, [0-9+]+ unread)?$/ })
+      .getByRole("link", { name: /^Chat( [0-9+]+ unread)?$/ })
     let last: Message | undefined
     for (const text of ["First unread", "Second unread"])
       last = await api<Message>(

@@ -51,7 +51,14 @@ import { claimConnectionNotice } from "../shell/connection-notice.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { isMissing, NotFound } from "../shell/route-states.tsx"
 import { useTopBar } from "../shell/top-bar.tsx"
-import { markReadLocally, uploadTo, useActionContext, useChannels, useMe } from "./chat-data.ts"
+import {
+  markReadLocally,
+  openedToWrite,
+  uploadTo,
+  useActionContext,
+  useChannels,
+  useMe,
+} from "./chat-data.ts"
 import { ConversationHeader, PhoneConversationActions } from "./conversation-header.tsx"
 import { TaskFromMessageDialog } from "./chat-dialogs.tsx"
 import { DetailsPane } from "./details-pane.tsx"
@@ -492,7 +499,10 @@ const Conversation = (
                   upload={uploadTo(props.channelId)}
                   onSend={(body) => sendMessage(props.channelId, body)}
                   onTyping={() => sendTyping(scope, true)}
-                  onReady={(editor) => (composer = editor)}
+                  onReady={(editor) => {
+                    composer = editor
+                    if (openedToWrite(props.channelId)) editor.commands.focus("end")
+                  }}
                   keys={{ ArrowUp: (editor) => editor.isEmpty && editLast() }}
                 />
               </div>
