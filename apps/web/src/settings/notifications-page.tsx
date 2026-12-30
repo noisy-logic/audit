@@ -144,19 +144,26 @@ export const NotificationsPage = () => {
   )
 }
 
+/** The window a switch turned on offers until the person picks their own: the night. */
+const NIGHT = { start: "22:00", end: "07:00" }
+
 const QuietHours = (props: { data: NotificationSettings; onSaved: () => Promise<unknown> }) => {
+  const [typedOn, setOn] = createSignal<boolean>()
   const [start, setStart] = createSignal<string | undefined>()
   const [end, setEnd] = createSignal<string | undefined>()
   const [error, setError] = createSignal<string>()
   const [pending, run] = usePending()
-  const value = (typed: string | undefined, saved: string | null) => typed ?? saved ?? ""
+  // Off is no window at all: empty fields that look set (a placeholder) would read as one.
+  const on = () => typedOn() ?? props.data.quietStart !== null
+  const value = (typed: string | undefined, saved: string | null, night: string) =>
+    typed ?? saved ?? night
 
   const save = async (event: SubmitEvent) => {
     event.preventDefault()
-    const quietStart = value(start(), props.data.quietStart) || null
-    const quietEnd = value(end(), props.data.quietEnd) || null
+    const quietStart = on() ? value(start(), props.data.quietStart, NIGHT.start) || null : null
+    const quietEnd = on() ? value(end(), props.data.quietEnd, NIGHT.end) || null : null
     if ((quietStart === null) !== (quietEnd === null)) {
-      setError(t`Set both a start and an end time, or clear both.`)
+      setError(t`Set both a start and an end time.`)
       return
     }
     setError(undefined)
@@ -166,7 +173,7 @@ const QuietHours = (props: { data: NotificationSettings; onSaved: () => Promise<
           callApi((api) =>
             api.notifications.updateQuietHours({ payload: { quietStart, quietEnd } }),
           ).then(props.onSaved),
-        t`Quiet hours saved`,
+        quietStart === null ? t`Quiet hours turned off` : t`Quiet hours saved`,
       ),
     )
   }
@@ -187,14 +194,31 @@ const QuietHours = (props: { data: NotificationSettings; onSaved: () => Promise<
           </>
         }
       >
-        <div class="flex flex-wrap gap-x-6 gap-y-3 px-4 py-3">
-          <TimeField
-            label={t`Start`}
-            value={value(start(), props.data.quietStart)}
-            onChange={setStart}
+        <SettingsRow label={t`Pause push and email for a part of the day`}>
+          <Switch
+            label={t`Pause push and email for a part of the day`}
+            hideLabel
+            checked={on()}
+            onChange={(checked) => {
+              setError(undefined)
+              setOn(checked)
+            }}
           />
-          <TimeField label={t`End`} value={value(end(), props.data.quietEnd)} onChange={setEnd} />
-        </div>
+        </SettingsRow>
+        <Show when={on()}>
+          <div class="flex flex-wrap gap-x-6 gap-y-3 px-4 py-3">
+            <TimeField
+              label={t`Start`}
+              value={value(start(), props.data.quietStart, NIGHT.start)}
+              onChange={setStart}
+            />
+            <TimeField
+              label={t`End`}
+              value={value(end(), props.data.quietEnd, NIGHT.end)}
+              onChange={setEnd}
+            />
+          </div>
+        </Show>
       </SettingsSection>
     </form>
   )

@@ -18,10 +18,10 @@ import { chooseTheme, themeChoice } from "../shell/theme.ts"
 import { useSingleKeys } from "../lib/reactive.ts"
 import { applyChange, SettingsScreen, usePending } from "./frame.tsx"
 
-const LANGUAGES: ReadonlyArray<{ value: Locale; label: string }> = [
-  { value: "en", label: "English" },
-  { value: "es", label: "Español" },
-  { value: "pt-BR", label: "Português (Brasil)" },
+const LANGUAGES: ReadonlyArray<{ value: Locale; label: string; lang?: string }> = [
+  { value: "en", label: "English", lang: "en" },
+  { value: "es", label: "Español", lang: "es" },
+  { value: "pt-BR", label: "Português (Brasil)", lang: "pt-BR" },
 ]
 
 const timeZones = (): ReadonlyArray<string> => {
