@@ -20,7 +20,7 @@ test("a submenu stays inside the window and cuts a long name", async ({ page, br
   await openFilters(page, 420)
 
   await page.getByRole("menuitem", { name: "Assignee" }).hover()
-  const person = page.getByRole("menuitemcheckbox", { name: member.name })
+  const person = page.getByRole("menuitemradio", { name: member.name })
   const people = page.getByRole("menu").filter({ has: person })
   await expect(person).toBeAttached()
 
@@ -45,8 +45,13 @@ test("moving to another row closes the submenu that was open", async ({ page }) 
   await expect(page.getByRole("menu")).toHaveCount(2)
 
   const priority = page.getByRole("menuitem", { name: "Priority" })
-  await priority.hover()
-  await expect(priority).toHaveAttribute("aria-expanded", "true")
+  // A pointer that just left a row towards its submenu is let through for a moment; one that
+  // keeps moving on the next row opens that row's submenu.
+  let step = 0
+  await expect(async () => {
+    await priority.hover({ position: { x: 20 + (step++ % 20), y: 10 } })
+    await expect(priority).toHaveAttribute("aria-expanded", "true", { timeout: 250 })
+  }).toPass()
   // Only the row under the pointer has its submenu open: the menu and that one.
   await expect(assignee).toHaveAttribute("aria-expanded", "false")
   await expect(page.getByRole("menu")).toHaveCount(2)

@@ -284,6 +284,12 @@ export const SidebarItem = (props: SidebarItemProps) => {
   const strings = useStrings()
   const subId = createUniqueId()
   const nested = () => props.children !== undefined
+  // With the badge's meaning the row is named "Inbox, 12 unread": a hidden span for it would be
+  // read with a space before its comma.
+  const name = () =>
+    props.badge !== undefined && props.badgeLabel !== undefined
+      ? `${props.label}, ${props.badgeLabel}`
+      : undefined
   const content = (chevron: boolean) => (
     <>
       <Show when={props.icon}>
@@ -303,15 +309,11 @@ export const SidebarItem = (props: SidebarItemProps) => {
           )
         }}
       </Show>
-      {/* The badge's meaning is part of the label's text, so the name reads "Inbox, 12 unread". */}
       <span
         dir="auto"
         class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}
       >
         {props.label}
-        <Show when={props.badge !== undefined && props.badgeLabel}>
-          {(label) => <span class="sr-only">, {label()}</span>}
-        </Show>
       </span>
       <Show when={sidebar.wide() && props.badge !== undefined}>
         <Badge
@@ -335,6 +337,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
     <a
       href={props.href}
       class={sidebar.wide() ? cx(navRow, withToggle && "pe-9") : navRail}
+      aria-label={name()}
       aria-current={props.current ? "page" : undefined}
       onClick={() => props.onClick?.()}
     >
@@ -374,6 +377,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
           <button
             type="button"
             class={sidebar.wide() ? navRow : navRail}
+            aria-label={name()}
             aria-current={props.current ? "page" : undefined}
             aria-expanded={nested() ? props.open === true : undefined}
             aria-controls={nested() && props.open && sidebar.wide() ? subId : undefined}
