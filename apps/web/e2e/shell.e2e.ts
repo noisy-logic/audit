@@ -282,7 +282,7 @@ test.describe("mobile shell", () => {
     const project = await createProject(page, "Drawer project")
     await pinProjects(page, [project.id])
     await page.goto("/projects")
-    const primary = page.getByRole("navigation", { name: "Primary", exact: true })
+    const primary = page.getByRole("navigation", { name: "Tabs", exact: true })
     await expect(primary).toBeVisible()
 
     await primary.getByRole("button", { name: "More", exact: true }).click()
@@ -301,7 +301,7 @@ test.describe("mobile shell", () => {
     await expect(page.getByRole("link", { name: "Back to Projects" })).toBeVisible()
 
     await page
-      .getByRole("navigation", { name: "Primary", exact: true })
+      .getByRole("navigation", { name: "Tabs", exact: true })
       .getByRole("button", { name: "More", exact: true })
       .click()
     const drawer = page.getByRole("dialog")

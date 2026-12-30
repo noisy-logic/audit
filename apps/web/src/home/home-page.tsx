@@ -22,7 +22,7 @@ import { listRows } from "@audit/web-core/tasks/mine"
 import { plural, t } from "@lingui/core/macro"
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/solid-query"
 import { useRouter } from "@tanstack/solid-router"
-import CircleCheck from "lucide-solid/icons/circle-check"
+import Circle from "lucide-solid/icons/circle"
 import FileText from "lucide-solid/icons/file-text"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import { createMemo, For, Show } from "solid-js"
@@ -39,7 +39,7 @@ import { Quiet, Section } from "./home-section.tsx"
 const ROWS = 6
 
 const moreDue = (count: number) =>
-  plural(count, { one: "# more due this week", other: "# more due this week" })
+  plural(count, { one: "# more due soon", other: "# more due soon" })
 
 /**
  * Home: what matters to the person now, at a glance. Their tasks that are late or due this week,
@@ -106,7 +106,8 @@ export const HomePage = (props: { me: () => Me }) => {
         title={greeting()}
         description={
           <>
-            {today()} · <bdi>{props.me().workspace.name}</bdi>
+            {/* The name wraps as a whole, never inside it ("Demo / workspace"). */}
+            {today()} · <bdi class="inline-block">{props.me().workspace.name}</bdi>
           </>
         }
       />
@@ -149,7 +150,7 @@ export const HomePage = (props: { me: () => Me }) => {
                       </Quiet>
                     }
                   >
-                    <ul aria-label={t`Due soon`}>
+                    <ul aria-label={t`Overdue and due soon`}>
                       <For each={dueRows().slice(0, ROWS + 2)}>
                         {(task) => <TaskRow task={task} project={projectName(task.projectId)} />}
                       </For>
@@ -283,4 +284,4 @@ export const HomePage = (props: { me: () => Me }) => {
 }
 
 const hitIcon = (hit: SearchHit): Icon =>
-  hit.type === "task" ? CircleCheck : hit.type === "project" ? FolderKanban : FileText
+  hit.type === "task" ? Circle : hit.type === "project" ? FolderKanban : FileText

@@ -14,7 +14,7 @@ import {
 } from "@audit/web-core/time"
 import type { InboxGroup } from "@audit/web-core/inbox"
 import { plural, t } from "@lingui/core/macro"
-import CircleCheck from "lucide-solid/icons/circle-check"
+import Circle from "lucide-solid/icons/circle"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Pin from "lucide-solid/icons/pin"
 import { Show } from "solid-js"
@@ -50,7 +50,7 @@ export const TaskRow = (props: { task: TaskCard; project: string | undefined }) 
   const late = () => props.task.dueAt !== null && daysUntil(props.task.dueAt) < 0
   return (
     <li class={rowClass}>
-      <CircleCheck size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
+      <Circle size={16} aria-hidden="true" class="shrink-0 text-fg-subtle" />
       <a href={taskPageHref(props.task)} class={rowLink}>
         <bdi>{props.task.title}</bdi>
         <span class="sr-only">, {taskName(props.task)}</span>

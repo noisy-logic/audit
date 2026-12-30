@@ -160,7 +160,7 @@ test.describe("on a phone", () => {
 
   test("the Home and Inbox tabs lead to their pages", async ({ page }) => {
     await page.goto("/projects")
-    const tabs = page.getByRole("navigation", { name: "Primary", exact: true })
+    const tabs = page.getByRole("navigation", { name: "Tabs", exact: true })
     await tabs.getByRole("link", { name: "Inbox", exact: true }).click()
     await expect(page).toHaveURL(/\/inbox$/)
     await tabs.getByRole("link", { name: "Home", exact: true }).click()

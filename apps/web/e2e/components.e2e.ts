@@ -137,7 +137,7 @@ test("its project view is listed with the project's views, in the frame a board 
   // On a phone, the project's navigation behind More lists it too.
   await page.setViewportSize({ width: 375, height: 812 })
   await page
-    .getByRole("navigation", { name: "Primary", exact: true })
+    .getByRole("navigation", { name: "Tabs", exact: true })
     .getByRole("button", { name: "More", exact: true })
     .click()
   const drawer = page.getByRole("dialog")

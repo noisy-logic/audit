@@ -65,8 +65,12 @@ test("a device in Bahia shows the Tokyo profile's day and times, and says so onc
     // Tokyo's Monday, not Bahia's Sunday.
     await expect(bahia.page.getByText("Monday, December 28")).toBeVisible()
     const notice = bahia.page.getByRole("region", { name: "Time zone" })
-    // One line, ending in its answers.
-    await expect(notice.getByText("Times in Tokyo. Use Bahia?")).toBeVisible()
+    // Both clocks in view, ending in its answers.
+    await expect(
+      notice.getByText(
+        /^Times follow your profile's zone, Tokyo \(.+\)\. Switch to this device's zone, Bahia \(.+\)\?$/,
+      ),
+    ).toBeVisible()
     const box = await notice.boundingBox()
     expect(box?.height).toBeLessThan(48)
 

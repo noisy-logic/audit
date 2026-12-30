@@ -11,7 +11,7 @@ import { Banner } from "@audit/kit/banner"
 import { Button, LinkButton } from "@audit/kit/button"
 import { Checkbox } from "@audit/kit/choice"
 import { Field, FieldError, Input } from "@audit/kit/field"
-import { cx, layer, link } from "@audit/kit/recipes.ts"
+import { cx, iconButton, layer, link } from "@audit/kit/recipes.ts"
 import { Spinner } from "@audit/kit/spinner"
 import { callApi } from "@audit/web-core/api"
 import { deviceZone } from "@audit/web-core/time"
@@ -31,6 +31,8 @@ import { clearPendingSignOut, pendingSignOut } from "@audit/web-core/sign-out"
 import { applyAccent } from "@audit/kit/accent.ts"
 import { plural, t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
+import Eye from "lucide-solid/icons/eye"
+import EyeOff from "lucide-solid/icons/eye-off"
 import KeyRound from "lucide-solid/icons/key-round"
 import {
   createEffect,
@@ -43,6 +45,7 @@ import {
   onMount,
   Show,
   Switch,
+  type ComponentProps,
   type JSX,
 } from "solid-js"
 import { usePageTitle } from "./shell/page-title.ts"
@@ -67,7 +70,7 @@ const AuthLayout = (props: {
     >
       <div class="mx-auto flex w-full max-w-auth flex-col gap-6">
         <header class="flex flex-col items-center gap-3 text-center">
-          <WorkspaceMark class="size-10" />
+          <WorkspaceMark class="size-10" logoFileId={setupOf(status)?.logoFileId} />
           <Show when={setupOf(status)?.workspaceName}>
             {(name) => <p class="text-base font-medium text-fg-subtle">{name()}</p>}
           </Show>
@@ -410,21 +413,40 @@ const Methods = (props: {
             }}
           >
             <For each={method().fields}>
-              {(field) => (
-                <Field label={fieldLabel(field.kind)}>
-                  <Input
-                    name={field.name}
-                    type={field.kind === "text" ? "text" : field.kind}
-                    autocomplete={field.autocomplete}
-                    value={field.kind === "password" ? undefined : props.email}
-                    // After a refusal the password is where to start again.
-                    data-step-focus={
-                      props.problem !== undefined && field.kind === "password" ? "" : undefined
-                    }
-                    required
-                  />
-                </Field>
-              )}
+              {(field, index) => {
+                const common = {
+                  name: field.name,
+                  autocomplete: field.autocomplete,
+                  // After a refusal the password is where to start again.
+                  "data-step-focus":
+                    props.problem !== undefined && field.kind === "password" ? "" : undefined,
+                  required: true,
+                }
+                return (
+                  <Field label={fieldLabel(field.kind)}>
+                    <Show
+                      when={field.kind === "password"}
+                      fallback={
+                        <Input
+                          {...common}
+                          type={field.kind === "text" ? "text" : field.kind}
+                          value={props.email}
+                          // With a mouse, the page opens ready to type; on a touch screen focus
+                          // would cover it with the keyboard.
+                          ref={(input) => {
+                            if (index() !== 0 || !matchMedia("(pointer: fine)").matches) return
+                            queueMicrotask(() => {
+                              if (document.activeElement === document.body) input.focus()
+                            })
+                          }}
+                        />
+                      }
+                    >
+                      <PasswordInput {...common} />
+                    </Show>
+                  </Field>
+                )
+              }}
             </For>
             {/* About the pair, not one field: an alert, read out as soon as it shows. */}
             <Show when={props.problem}>
@@ -736,7 +758,26 @@ export const SignupPage = () => {
   )
 }
 
-export const ResetPasswordPage = (props: { token?: string }) => {
+export const ResetPasswordPage = (props: { token?: string }) => (
+  <Show
+    when={props.token}
+    fallback={
+      <AuthLayout
+        title={t`This reset link is not valid`}
+        description={t`Ask the workspace owner to set a new password for you.`}
+        footer={
+          <a href="/sign-in" class={cx(link, "font-normal")}>
+            {t`Back to sign in`}
+          </a>
+        }
+      />
+    }
+  >
+    {(token) => <NewPassword token={token()} />}
+  </Show>
+)
+
+const NewPassword = (props: { token: string }) => {
   const [done, setDone] = createSignal(false)
   const [pending, setPending] = createSignal(false)
   const [failed, setFailed] = createSignal<string>()
@@ -748,9 +789,7 @@ export const ResetPasswordPage = (props: { token?: string }) => {
     setPending(true)
     setFailed(undefined)
     try {
-      await callApi((api) =>
-        api.auth.resetPassword({ payload: { token: props.token ?? "", password } }),
-      )
+      await callApi((api) => api.auth.resetPassword({ payload: { token: props.token, password } }))
       setDone(true)
     } catch (error) {
       setFailed(
@@ -802,6 +841,30 @@ const signInAfter = async (email: string, password: string) => {
   enter(result?._tag === "SignedIn" ? "/" : "/sign-in")
 }
 
+/** A password input with a button that shows what was typed, for checking it before sending. */
+const PasswordInput = (props: Omit<ComponentProps<typeof Input>, "type" | "end">) => {
+  const [shown, setShown] = createSignal(false)
+  return (
+    <Input
+      {...props}
+      type={shown() ? "text" : "password"}
+      end={
+        <button
+          type="button"
+          class={cx(iconButton("ghost", "sm"), "-me-2 text-fg-subtle pointer-coarse:size-11")}
+          aria-label={t`Show password`}
+          aria-pressed={shown()}
+          onClick={() => setShown(!shown())}
+        >
+          <Show when={shown()} fallback={<Eye size={16} aria-hidden="true" />}>
+            <EyeOff size={16} aria-hidden="true" />
+          </Show>
+        </button>
+      }
+    />
+  )
+}
+
 const PasswordField = (props: { error?: string; label?: string }) => {
   const minimum = FIELD_LIMITS.passwordMin
   return (
@@ -810,9 +873,8 @@ const PasswordField = (props: { error?: string; label?: string }) => {
       help={t`At least ${minimum} characters.`}
       error={props.error}
     >
-      <Input
+      <PasswordInput
         name="password"
-        type="password"
         autocomplete="new-password"
         minLength={FIELD_LIMITS.passwordMin}
         required

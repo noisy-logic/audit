@@ -20,7 +20,7 @@ import { componentHref, localized } from "@audit/web-core/extensions/text"
 import { i18n } from "@audit/web-core/i18n"
 import { sharesName } from "@audit/web-core/projects/names"
 import { t } from "@lingui/core/macro"
-import { useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
+import { useBlocker, useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Puzzle from "lucide-solid/icons/puzzle"
 import History from "lucide-solid/icons/rotate-ccw-clock"
@@ -28,7 +28,7 @@ import Search from "lucide-solid/icons/search"
 import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { createRegistry, usePaletteOpen } from "../lib/reactive.ts"
-import { typeIcon, typeLabel } from "../search/search-labels.ts"
+import { typeIcon, typeLabel, typeLabelOne } from "../search/search-labels.ts"
 import { hasScreen, searchableTypes } from "./nav.ts"
 
 /** Commands the open page offers in the palette ("Create task" on a board). */
@@ -73,6 +73,18 @@ export const Palette = (props: PaletteProps) => {
     timer = window.setTimeout(() => setSearched(next.trim()), SEARCH_DELAY_MS)
   }
   onCleanup(() => window.clearTimeout(timer))
+  // The browser's (or a phone's) Back closes the open palette instead of moving the page behind it.
+  useBlocker({
+    shouldBlockFn: ({ action }) => {
+      if (action !== "BACK") return false
+      setCommandPaletteOpen(false)
+      return true
+    },
+    enableBeforeUnload: false,
+    get disabled() {
+      return !open()
+    },
+  })
 
   // With nothing typed the server answers with the recent items. Typed, it is asked only for the
   // types this interface has a page for, so its limit is not spent on results that would be
@@ -148,16 +160,21 @@ export const Palette = (props: PaletteProps) => {
   const projectName = (hit: SearchHit) =>
     props.projects().find((project) => project.id === hit.projectId)?.name
   /**
-   * A task reads as its ref and project ("engineering#24 · Engineering", "#24 · Engineering" inside
-   * it), anything else as its project.
+   * A task reads as its number and project ("#24 · Engineering"; its full ref when the project's
+   * name is not known), anything else as its type and project ("Channel · Engineering"): a row
+   * says what it is wherever it ranks, best match included.
    */
   const hintOf = (hit: SearchHit) => {
+    const project = projectName(hit)
     const task = /^\/p\/([^/]+)\/t\/(\d+)/.exec(hit.url)
-    const ref =
+    const lead =
       task === null
-        ? undefined
-        : displayTaskRef(decodeURIComponent(task[1]!), Number(task[2]), openProject()?.slug)
-    return [ref, projectName(hit)].filter(Boolean).join(" · ") || undefined
+        ? typeLabelOne(hit.type)
+        : displayTaskRef(
+            project === undefined ? decodeURIComponent(task[1]!) : null,
+            Number(task[2]),
+          )
+    return [lead, project].filter(Boolean).join(" · ") || undefined
   }
 
   const local = createMemo(() => {
