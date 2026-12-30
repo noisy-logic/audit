@@ -141,6 +141,7 @@ export const ChatReadsLive = Layer.effect(
         db
           .select({ channelId: channelMembers.channelId })
           .from(channelMembers)
+          .innerJoin(channels, eq(channels.id, channelMembers.channelId))
           .innerJoin(entities, eq(entities.id, channelMembers.channelId))
           .where(
             and(
@@ -149,6 +150,9 @@ export const ChatReadsLive = Layer.effect(
               visibilityCondition(viewer, sql`${channelMembers.channelId}`),
             ),
           )
+          // A stable order: by name, and direct messages (no name) as they were started. Without
+          // it, reading a channel (which updates its membership row) moved it to the end.
+          .orderBy(asc(channels.name), asc(channels.id))
           .pipe(
             Effect.map((rows) => rows.map((row) => row.channelId as ChannelId)),
             Effect.orDie,
