@@ -23,6 +23,10 @@ export const memberActions = (
   const deactivated = member.deactivatedAt !== null
   // The owner changes only through an ownership transfer, never from these actions.
   const manageable = member.role !== "owner"
+  // As the server guards role, deactivation and sign-in resets: never on one's own account, and
+  // only the owner manages an admin.
+  const outranked = member.userId !== me?.userId && (member.role !== "admin" || isOwner)
+  const guarded = ["change-role", "deactivate", "reset-2fa", "reset-link"]
   const invalidate = () => queryClient.invalidateQueries({ queryKey: keys.members })
 
   const roleLabel: Record<ChangeableRole, string> = {
@@ -34,7 +38,6 @@ export const memberActions = (
     id: `role-${role}`,
     label: roleLabel[role],
     disabled: current === role,
-    disabledReason: current === role ? t`Current` : undefined,
     // Admins manage people and settings: promoting someone is confirmed, the rest applies at once.
     confirm:
       role === "admin"
@@ -63,82 +66,85 @@ export const memberActions = (
 
   const admin: ReadonlyArray<EntityAction> =
     isAdmin && manageable
-      ? [
-          {
-            id: "change-role",
-            label: t`Change role`,
-            icon: "shield",
-            children: (["admin", "member", "guest"] as const).map((role) =>
-              roleChoice(role, member.role),
-            ),
-          },
-          {
-            id: "deactivate",
-            label: deactivated ? t`Reactivate` : t`Deactivate`,
-            icon: deactivated ? "shield-check" : "shield-off",
-            variant: deactivated ? "default" : "destructive",
-            confirm: deactivated
-              ? undefined
-              : {
-                  title: t`Deactivate ${member.displayName}?`,
-                  description: t`They lose access until reactivated.`,
-                  confirmLabel: t`Deactivate`,
-                },
-            run: () =>
-              runAction(
-                () =>
-                  deactivated
-                    ? callApi((api) => api.members.reactivate({ params: { userId } }))
-                    : callApi((api) => api.members.deactivate({ params: { userId } })),
-                { invalidate },
+      ? (
+          [
+            {
+              id: "change-role",
+              label: t`Change role`,
+              icon: "shield",
+              // A menu draws these as a choice, the current one checked (its `disabled`).
+              children: (["admin", "member", "guest"] as const).map((role) =>
+                roleChoice(role, member.role),
               ),
-          },
-          {
-            id: "revoke-sessions",
-            label: t`Sign out everywhere`,
-            icon: "log-out",
-            run: () =>
-              runAction(
-                () => callApi((api) => api.members.revokeSessions({ params: { userId } })),
-                { invalidate, after: () => done(t`Sessions revoked`) },
-              ),
-          },
-          {
-            id: "reset-2fa",
-            label: t`Reset two-factor`,
-            icon: "key-round",
-            disabled: !member.twoFactorEnabled,
-            disabledReason: member.twoFactorEnabled ? undefined : t`Two-factor is not enabled`,
-            confirm: {
-              title: t`Reset two-factor for ${member.displayName}?`,
-              description: t`They will set up two-factor again on next sign-in.`,
-              confirmLabel: t`Reset`,
             },
-            run: () =>
-              runAction(
-                () => callApi((api) => api.members.resetTwoFactor({ params: { userId } })),
-                { invalidate, after: () => done(t`Two-factor reset`) },
-              ),
-          },
-          {
-            id: "reset-link",
-            label: t`Create password reset link`,
-            icon: "link-2",
-            run: () =>
-              runAction(
-                async () => {
-                  const issued = await callApi((api) =>
-                    api.members.passwordResetLink({ params: { userId } }),
-                  )
-                  if (issued._tag === "Link") target.onResetLink?.(issued.url)
-                  else done(t`Password reset link emailed to ${member.displayName}`)
-                },
-                { invalidate },
-              ),
-          },
-          { id: "open-channel", label: t`Open private channel`, run: target.onOpenChannel },
-          { id: "open-notes", label: t`Open personal notes`, run: target.onOpenNotes },
-        ]
+            {
+              id: "deactivate",
+              label: deactivated ? t`Reactivate` : t`Deactivate`,
+              icon: deactivated ? "shield-check" : "shield-off",
+              variant: deactivated ? "default" : "destructive",
+              confirm: deactivated
+                ? undefined
+                : {
+                    title: t`Deactivate ${member.displayName}?`,
+                    description: t`They lose access until reactivated.`,
+                    confirmLabel: t`Deactivate`,
+                  },
+              run: () =>
+                runAction(
+                  () =>
+                    deactivated
+                      ? callApi((api) => api.members.reactivate({ params: { userId } }))
+                      : callApi((api) => api.members.deactivate({ params: { userId } })),
+                  { invalidate },
+                ),
+            },
+            {
+              id: "revoke-sessions",
+              label: t`Sign out everywhere`,
+              icon: "log-out",
+              run: () =>
+                runAction(
+                  () => callApi((api) => api.members.revokeSessions({ params: { userId } })),
+                  { invalidate, after: () => done(t`Sessions revoked`) },
+                ),
+            },
+            {
+              id: "reset-2fa",
+              label: t`Reset two-factor`,
+              icon: "key-round",
+              disabled: !member.twoFactorEnabled,
+              disabledReason: member.twoFactorEnabled ? undefined : t`Two-factor is not enabled`,
+              confirm: {
+                title: t`Reset two-factor for ${member.displayName}?`,
+                description: t`They will set up two-factor again on next sign-in.`,
+                confirmLabel: t`Reset`,
+              },
+              run: () =>
+                runAction(
+                  () => callApi((api) => api.members.resetTwoFactor({ params: { userId } })),
+                  { invalidate, after: () => done(t`Two-factor reset`) },
+                ),
+            },
+            {
+              id: "reset-link",
+              label: t`Create password reset link`,
+              icon: "link-2",
+              run: () =>
+                runAction(
+                  async () => {
+                    const issued = await callApi((api) =>
+                      api.members.passwordResetLink({ params: { userId } }),
+                    )
+                    if (issued._tag === "Link") target.onResetLink?.(issued.url)
+                    else done(t`Password reset link emailed to ${member.displayName}`)
+                  },
+                  { invalidate },
+                ),
+            },
+            { id: "open-channel", label: t`Open private channel`, run: target.onOpenChannel },
+            { id: "open-notes", label: t`Open personal notes`, run: target.onOpenNotes },
+          ] satisfies ReadonlyArray<EntityAction>
+        ).filter((action) => outranked || !guarded.includes(action.id))
       : []
 
   const owner: ReadonlyArray<EntityAction> =
