@@ -486,7 +486,7 @@ const Conversation = (
               class="shrink-0 px-4 pb-[max(--spacing(3),var(--safe-bottom))] md:px-5"
             >
               <p class="h-5 truncate text-xs text-fg-subtle">{typing()}</p>
-              <div class="rounded-xl bg-surface shadow-xs ring-1 ring-line focus-within:ring-2 focus-within:ring-focus">
+              <div class="rounded-xl bg-surface shadow-xs ring-1 ring-line has-focus-visible:ring-2 has-focus-visible:ring-focus">
                 <Composer
                   label={t`Message ${title()}`}
                   placeholder={t`Message ${title()}`}

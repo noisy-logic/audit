@@ -147,7 +147,7 @@ export const InboxRow = (props: {
           </Show>
         </p>
       </div>
-      <div class="relative flex shrink-0 items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover/row:opacity-100 md:group-focus-within/row:opacity-100 pointer-coarse:opacity-100">
+      <div class="relative flex shrink-0 items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover/row:opacity-100 md:group-has-focus-visible/row:opacity-100 pointer-coarse:opacity-100">
         <IconButton
           size="sm"
           tabIndex={-1}

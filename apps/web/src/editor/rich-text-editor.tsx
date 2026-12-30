@@ -167,7 +167,7 @@ export const RichTextEditor = (props: RichTextEditorProps) => {
 
   return (
     <div class="flex flex-col gap-2">
-      <div class="rounded-lg bg-surface ring-1 ring-control focus-within:ring-2 focus-within:ring-focus">
+      <div class="rounded-lg bg-surface ring-1 ring-control has-focus-visible:ring-2 has-focus-visible:ring-focus">
         <EditorSurface
           {...props}
           variant="rich"

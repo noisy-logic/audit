@@ -137,7 +137,7 @@ export const BoardColumn = (props: BoardColumnProps) => {
           {/* Add and the menu show under the pointer and with focus, always on touch screens. */}
           <div
             class={cx(
-              "ms-auto flex items-center opacity-0 group-hover/column:opacity-100 group-focus-within/column:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
+              "ms-auto flex items-center opacity-0 group-hover/column:opacity-100 group-has-focus-visible/column:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
               strip && "max-md:hidden",
             )}
           >
@@ -407,7 +407,7 @@ export const BoardCard = (props: BoardCardProps) => {
           <Show when={props.menu}>
             <span
               class={cx(
-                "flex opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
+                "flex opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
                 (props.people?.length ?? 0) > 0 &&
                   "absolute end-full top-1/2 me-1 -translate-y-1/2 pointer-coarse:static pointer-coarse:translate-y-0",
               )}

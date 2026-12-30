@@ -6,6 +6,7 @@ import X from "lucide-solid/icons/x"
 import { createSignal, For, Show, type JSX } from "solid-js"
 import { Avatar } from "./avatar.tsx"
 import { passEscapeWhenClosed } from "./escape.ts"
+import { createTriggerFocus } from "./return-focus.ts"
 import type { Icon } from "./button.tsx"
 import {
   badge,
@@ -81,6 +82,7 @@ export const Select = (props: SelectProps) => {
   const selected = () => props.options.find((option) => option.value === props.value) ?? null
   // Held here because the Escape handler below replaces Kobalte's own, which is what closed it.
   const [open, setOpen] = createSignal(false)
+  const back = createTriggerFocus()
   return (
     <SelectBase<Option>
       open={open()}
@@ -124,6 +126,7 @@ export const Select = (props: SelectProps) => {
         <SelectBase.HiddenSelect />
       </Show>
       <SelectBase.Trigger
+        ref={back.ref}
         data-slot="field"
         aria-invalid={props.error ? true : undefined}
         class={cx(field(props.size), "cursor-default justify-between text-start")}
@@ -159,6 +162,8 @@ export const Select = (props: SelectProps) => {
             the options would be there for the eye only. */}
         <SelectBase.Content
           {...passEscapeWhenClosed(() => setOpen(false))}
+          onInteractOutside={back.onInteractOutside}
+          onCloseAutoFocus={back.onCloseAutoFocus}
           data-kb-top-layer=""
           class={cx(popup, popupWidth)}
         >

@@ -18,7 +18,7 @@ import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
 import { claimActingKey } from "./pressed-keys.ts"
 import { cx, groupLabel, item, popup, separator, shortcut } from "./recipes.ts"
-import { controlAt, focusMovedOn, menuOpeners } from "./return-focus.ts"
+import { controlAt, createTriggerFocus, focusMovedOn, menuOpeners } from "./return-focus.ts"
 
 /**
  * Every menu (dropdown, context menu, row menu, split button) is described by the same entries
@@ -294,6 +294,7 @@ const holdTouchScroll = (content: HTMLElement) => {
 /** A dropdown menu opened by a button. */
 export const Menu = (props: MenuProps) => {
   const closed = passEscapeWhenClosed()
+  const back = createTriggerFocus()
   return (
     <DropdownMenu
       modal={false}
@@ -302,7 +303,7 @@ export const Menu = (props: MenuProps) => {
       open={props.open}
       onOpenChange={props.onOpenChange}
     >
-      <DropdownMenu.Trigger as={(trigger: object) => props.trigger(trigger)} />
+      <DropdownMenu.Trigger ref={back.ref} as={(trigger: object) => props.trigger(trigger)} />
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           ref={(element) => {
@@ -310,7 +311,11 @@ export const Menu = (props: MenuProps) => {
             holdTouchScroll(element)
           }}
           onEscapeKeyDown={closed.onEscapeKeyDown}
-          onCloseAutoFocus={leaveMovedFocus}
+          onInteractOutside={back.onInteractOutside}
+          onCloseAutoFocus={(event: Event) => {
+            back.onCloseAutoFocus(event)
+            leaveMovedFocus(event)
+          }}
           // A top layer for the screen reader too: inside a dialog, which hides what is outside
           // it, the entries would be there for the eye only.
           data-kb-top-layer=""
@@ -363,12 +368,19 @@ export const ContextMenu = (props: ContextMenuProps) => {
   let opener: HTMLElement | null = null
   const closed = passEscapeWhenClosed()
   const [refused, setRefused] = createSignal(false)
+  let open = false
   const ask = (event: Event) =>
     setRefused(
       props.accepts !== undefined &&
         !(event.target instanceof Element && props.accepts(event.target)),
     )
   const openAt = (anchor: HTMLElement, keyboard: boolean) => {
+    // A press inside the area does not close the menu (Kobalte counts the area as its trigger):
+    // clicked again, the "…" closes it, as a menu button does, instead of opening it once more.
+    if (open && !keyboard) {
+      content?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+      return
+    }
     // Kobalte opens a context menu at the point of a `contextmenu` event: under the anchor here.
     const box = anchor.getBoundingClientRect()
     fromKeyboard = keyboard
@@ -383,7 +395,13 @@ export const ContextMenu = (props: ContextMenuProps) => {
   }
   props.opener?.(openAt)
   return (
-    <ContextBase modal={false} onOpenChange={(open) => props.onOpenChange?.(open)}>
+    <ContextBase
+      modal={false}
+      onOpenChange={(next) => {
+        open = next
+        props.onOpenChange?.(next)
+      }}
+    >
       <ContextBase.Trigger
         ref={(element) => (area = element)}
         class={props.class}

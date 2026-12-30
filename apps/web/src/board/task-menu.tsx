@@ -2,6 +2,7 @@ import type { TaskId } from "@audit/domain/ids"
 import type { Label } from "@audit/domain/projects/schema"
 import type { TaskCard } from "@audit/domain/tasks/schema"
 import type { ContextMenuProps, MenuEntry } from "@audit/kit/menu"
+import { giveFocus } from "@audit/kit/return-focus.ts"
 import { entityActions } from "@audit/web-core/actions/entity"
 import { mutate } from "@audit/web-core/actions/run"
 import { updateCardMutation } from "@audit/web-core/board/mutations"
@@ -216,7 +217,7 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
       }
       if (opener?.isConnected === true) {
         requestAnimationFrame(() => {
-          if (opener.isConnected) opener.focus({ preventScroll: true })
+          if (opener.isConnected) giveFocus(opener)
           else keep()
         })
         return

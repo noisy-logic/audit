@@ -90,14 +90,16 @@
   }
 }
 
-/* Fields: a 1 px ring in the 3:1 `control` grey; 1.5 px in the accent on focus, red when invalid. */
+/*
+ * Fields: a 1 px ring in the 3:1 `control` grey; 1.5 px in the accent on focus, red when invalid.
+ * The focus is the one the browser shows (a text field always shows it): a select's trigger given
+ * the focus back by its list after a click shows no ring.
+ */
 @utility field-ring {
   box-shadow: inset 0 0 0 1px var(--control);
-  &:focus-within {
-    box-shadow: inset 0 0 0 1.5px var(--focus);
-  }
   &:has(:focus-visible),
   &:focus-visible {
+    box-shadow: inset 0 0 0 1.5px var(--focus);
     outline: none;
   }
   &[data-invalid],
@@ -105,8 +107,8 @@
     box-shadow: inset 0 0 0 1.5px var(--danger);
   }
   /* Still invalid while focused: a halo outside shows the focus. */
-  &[data-invalid]:focus-within,
-  &:has([aria-invalid="true"]):focus-within {
+  &[data-invalid]:is(:focus-visible, :has(:focus-visible)),
+  &:has([aria-invalid="true"]):is(:focus-visible, :has(:focus-visible)) {
     box-shadow:
       inset 0 0 0 1.5px var(--danger),
       0 0 0 3px var(--danger-tint);
@@ -118,10 +120,10 @@
  * magnifier and the placeholder say what it is. Focus and errors keep `field-ring`'s rings.
  */
 @utility field-soft {
-  &:not(:focus-within):not([data-invalid]):not(:has([aria-invalid="true"])) {
+  &:not(:focus-visible, :has(:focus-visible), [data-invalid], :has([aria-invalid="true"])) {
     box-shadow: inset 0 0 0 1px var(--line);
   }
-  &:not(:focus-within):not([data-invalid]):not(:has([aria-invalid="true"])):hover {
+  &:not(:focus-visible, :has(:focus-visible), [data-invalid], :has([aria-invalid="true"])):hover {
     box-shadow: inset 0 0 0 1px var(--control);
   }
 }
@@ -137,12 +139,10 @@
   &:hover {
     background: var(--tint);
   }
-  &:focus-within {
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1.5px var(--focus);
-  }
   &:has(:focus-visible),
   &:focus-visible {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1.5px var(--focus);
     outline: none;
   }
   &[data-invalid],

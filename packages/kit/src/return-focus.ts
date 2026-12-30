@@ -3,6 +3,49 @@ import { createEffect, createRenderEffect, on } from "solid-js"
 /** How long focus is offered again once an overlay is gone, while the page is still inert. */
 const FRAMES_AFTER = 60
 
+/** Whether the last press was a pointer's (a click, a tap), not a key's: a person's, not a script's. */
+let pointed = false
+if (typeof window !== "undefined") {
+  window.addEventListener("pointerdown", (event) => (pointed ||= event.isTrusted), {
+    capture: true,
+  })
+  window.addEventListener("keydown", (event) => (pointed &&= !event.isTrusted), { capture: true })
+}
+
+/**
+ * Gives `element` the focus an overlay hands back, without scrolling. After a pointer's press it
+ * shows no ring: the browser would carry over the ring of the field that had the focus inside the
+ * overlay, and the control would look keyboard-focused to someone who used only the mouse. After a
+ * key the browser decides, and the ring shows.
+ */
+export const giveFocus = (element: HTMLElement) =>
+  element.focus(pointed ? { preventScroll: true, focusVisible: false } : { preventScroll: true })
+
+/**
+ * An overlay's trigger, for Kobalte's own giving back of the focus as the overlay closes: a press
+ * outside it leaves the focus where it went, anything else (the trigger again, a choice) gives it
+ * to the trigger, which `giveFocus` does first, so Kobalte's own call finds it there and the ring
+ * is the one `giveFocus` chose. Pass `ref` to the trigger, the rest to the content.
+ */
+export const createTriggerFocus = () => {
+  let trigger: HTMLElement | undefined
+  let outside = false
+  return {
+    ref: (element: HTMLElement) => {
+      trigger = element
+    },
+    onInteractOutside: (event: Event) => {
+      if (!(event.target instanceof Node && trigger?.contains(event.target) === true))
+        outside = true
+    },
+    onCloseAutoFocus: (event: Event) => {
+      const back = !outside && !focusMovedOn(event)
+      outside = false
+      if (back && trigger?.isConnected === true) giveFocus(trigger)
+    },
+  }
+}
+
 const FOCUSABLE =
   "a[href], button:not(:disabled), input:not(:disabled):not([type=hidden]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])"
 
@@ -126,7 +169,8 @@ export const createReturnFocus = (
     }
     let waiting = instead() === null
     if (!waiting && target()?.isConnected !== true) return false
-    target()?.focus({ preventScroll: true })
+    const first = target()
+    if (first !== null) giveFocus(first)
     // While the overlay animates out, its focus trap and the inert page behind it can undo this:
     // once it is gone, focus is given again, unless it already holds or has moved on.
     let left = FRAMES_AFTER
@@ -134,12 +178,14 @@ export const createReturnFocus = (
       if (open()) return
       if (waiting && target() !== null) {
         waiting = false
-        if (!movedOnFrom(overlay)) target()?.focus({ preventScroll: true })
+        const now = target()
+        if (now !== null && !movedOnFrom(overlay)) giveFocus(now)
       }
       if (overlay?.isConnected !== true) {
         const active = document.activeElement
         if (active !== null && active !== document.body) return
-        target()?.focus({ preventScroll: true })
+        const now = target()
+        if (now !== null) giveFocus(now)
         // The page may stay inert for a moment longer than the overlay.
         if (document.activeElement !== document.body || --left === 0) return
       }

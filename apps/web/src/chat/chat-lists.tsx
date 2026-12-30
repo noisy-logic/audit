@@ -214,7 +214,7 @@ export const SavedPage = () => {
                           <article
                             data-message-id={message.id}
                             aria-label={`${message.author.name}, ${formatFullDateTime(message.createdAt)}`}
-                            class="relative flex gap-3 rounded-lg px-3 py-3 hover:bg-tint focus-within:bg-tint"
+                            class="relative flex gap-3 rounded-lg px-3 py-3 hover:bg-tint has-focus-visible:bg-tint"
                           >
                             <Avatar name={message.author.name} size="sm" decorative />
                             <div class="min-w-0 flex-1">

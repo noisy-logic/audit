@@ -161,7 +161,7 @@ export const MessageRow = (props: MessageRowProps) => {
       }}
       onFocusIn={() => setShown(true)}
       class={cx(
-        "group/message relative flex gap-3 px-5 focus-inset hover:bg-tint focus-within:bg-tint",
+        "group/message relative flex gap-3 px-5 focus-inset hover:bg-tint focus-visible:bg-tint has-focus-visible:bg-tint",
         props.compact ? "py-0.5" : "pt-2 pb-0.5",
         props.highlighted && "bg-warning-tint hover:bg-warning-tint",
       )}
@@ -173,13 +173,13 @@ export const MessageRow = (props: MessageRowProps) => {
             <>
               <time
                 dateTime={new Date(props.message.createdAt).toISOString()}
-                class="-ms-3 block pt-0.5 text-end text-xs leading-5 whitespace-nowrap text-fg-subtle opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100"
+                class="-ms-3 block pt-0.5 text-end text-xs leading-5 whitespace-nowrap text-fg-subtle opacity-0 group-hover/message:opacity-100 group-focus-visible/message:opacity-100 group-has-focus-visible/message:opacity-100"
               >
                 {time("short")}
               </time>
               {/* A message that continues a group has no name line: its marks stand in the
                   gutter, where its time shows on hover. */}
-              <span class="absolute inset-x-0 top-0 flex h-6 items-center justify-end gap-0.5 group-hover/message:hidden group-focus-within/message:hidden">
+              <span class="absolute inset-x-0 top-0 flex h-6 items-center justify-end gap-0.5 group-hover/message:hidden group-focus-visible/message:hidden group-has-focus-visible/message:hidden">
                 <Marks message={props.message} />
               </span>
             </>
@@ -306,7 +306,7 @@ export const MessageRow = (props: MessageRowProps) => {
             // A tap shows it over the end of the text being acted on: on touch it stands above.
             "pointer-coarse:top-0 pointer-coarse:-translate-y-full",
             // Kept in the tab order: hidden until the message is hovered or holds focus.
-            "opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 focus-within:opacity-100",
+            "opacity-0 group-hover/message:opacity-100 group-focus-visible/message:opacity-100 group-has-focus-visible/message:opacity-100 has-focus-visible:opacity-100",
           )}
         >
           <Show
