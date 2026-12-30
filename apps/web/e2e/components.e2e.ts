@@ -11,7 +11,7 @@ import { expect, test, type Page } from "@playwright/test"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { sidebarEntry, turnOff, turnOnBundled } from "./components-shared.ts"
-import { api, BASE_URL, unique } from "./helpers.ts"
+import { api, BASE_URL, enableCalendar, enableMail, unique } from "./helpers.ts"
 
 const SHOTS = process.env.E2E_SHOTS_DIR ?? ""
 
@@ -504,5 +504,17 @@ test("turned off while its page is open, it says so, and its places are gone", a
   await expect(sidebarEntry(page)).toBeHidden()
 
   await page.goto("/settings/x/probe")
-  await expect(page.getByText("No such settings").first()).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Not found", level: 1 })).toBeVisible()
+})
+
+test("a component without workspace settings has no settings page: it is not found", async ({
+  page,
+}) => {
+  await enableMail(page.request)
+  await enableCalendar(page.request)
+  for (const id of ["mail", "calendar"]) {
+    await page.goto(`/admin/x/${id}`)
+    await expect(page.getByRole("heading", { name: "Not found", level: 1 })).toBeVisible()
+    await expect(page).toHaveTitle(/^Not found · /)
+  }
 })

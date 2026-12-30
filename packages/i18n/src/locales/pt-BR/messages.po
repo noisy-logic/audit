@@ -9996,8 +9996,8 @@ msgstr "Nenhum login vinculado."
 #~ msgstr "Sem subtarefas ainda."
 
 #: ../../apps/web/src/components/component-settings.tsx
-msgid "No such settings"
-msgstr "Essas configurações não existem"
+#~ msgid "No such settings"
+#~ msgstr "Essas configurações não existem"
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "No tags in this document."
@@ -15513,8 +15513,8 @@ msgid "This channel is archived. It can be read, not written in."
 msgstr "Este canal está arquivado. Pode ser lido, mas não receber mensagens."
 
 #: ../../apps/web/src/components/component-settings.tsx
-msgid "This component is not turned on, or has nothing to set here."
-msgstr "Este componente não está ativado ou não tem nada para configurar aqui."
+#~ msgid "This component is not turned on, or has nothing to set here."
+#~ msgstr "Este componente não está ativado ou não tem nada para configurar aqui."
 
 #: ../../apps/web/src/chat/channel-screen.tsx
 msgid "This conversation didn’t load"

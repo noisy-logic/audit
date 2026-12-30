@@ -9891,8 +9891,8 @@ msgstr ""
 #~ msgstr ""
 
 #: ../../apps/web/src/components/component-settings.tsx
-msgid "No such settings"
-msgstr ""
+#~ msgid "No such settings"
+#~ msgstr ""
 
 #: ../../apps/web/src/components/docs/side-panes.tsx
 #~ msgid "No tags in this document."
@@ -15351,8 +15351,8 @@ msgid "This channel is archived. It can be read, not written in."
 msgstr ""
 
 #: ../../apps/web/src/components/component-settings.tsx
-msgid "This component is not turned on, or has nothing to set here."
-msgstr ""
+#~ msgid "This component is not turned on, or has nothing to set here."
+#~ msgstr ""
 
 #: ../../apps/web/src/chat/channel-screen.tsx
 msgid "This conversation didn’t load"
