@@ -8,7 +8,7 @@ import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
-import { createEffect, Match, Suspense, Switch, untrack } from "solid-js"
+import { createEffect, Match, Show, Suspense, Switch, untrack } from "solid-js"
 import { boardColumnsQuery } from "../board/columns-query.ts"
 import { usePageTitle } from "../shell/page-title.ts"
 import { isMissing, NotFound } from "../shell/route-states.tsx"
@@ -79,6 +79,7 @@ export const TaskByIdPage = (props: { taskId: string; comment?: string }) => {
     <div class={cx(page.frame, page.directory, "flex flex-col gap-4")}>
       <h1 class="sr-only" tabIndex={-1} data-route-focus="">
         {name()}
+        <Show when={shown()?.title}>{(title) => `: ${title()}`}</Show>
       </h1>
       <Suspense fallback={<TaskSkeleton />}>
         <StayShown>

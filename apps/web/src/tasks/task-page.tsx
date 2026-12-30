@@ -1,4 +1,4 @@
-import { taskRef } from "@audit/domain/projects/refs"
+import { shortTaskRef, taskRef } from "@audit/domain/projects/refs"
 import { Breadcrumbs } from "@audit/kit/page"
 import { cx, page } from "@audit/kit/recipes.ts"
 import { labelsQuery, membersQuery } from "@audit/web-core/queries"
@@ -11,7 +11,7 @@ import { usePageTitle } from "../shell/page-title.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { StayShown } from "../lib/stay-shown.tsx"
 import { TaskDetailView } from "./task-detail.tsx"
-import { createEffect, createSignal, onCleanup, Suspense } from "solid-js"
+import { createEffect, createSignal, onCleanup, Show, Suspense } from "solid-js"
 import { TaskLoader, TaskSkeleton } from "./task-loader.tsx"
 import { TaskRef } from "./task-ref.tsx"
 
@@ -41,8 +41,9 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
       />
     ),
     phone: {
+      // `#7`, as in the trail: the project's name, the board the back button goes to, would cut it.
       get title() {
-        return ref()
+        return shortTaskRef(props.number)
       },
       get back() {
         return { label: t`Board`, href: `/p/${project().slug!}/board` }
@@ -51,8 +52,10 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
   })
   return (
     <div class={cx(page.frame, page.directory, "flex flex-col gap-4")}>
+      {/* The project, the task's number and its title, as a person names it ("Engineering #256"). */}
       <h1 class="sr-only" tabIndex={-1} data-route-focus="">
-        <TaskRef slug={project().slug!} number={props.number} />
+        {project().name} {shortTaskRef(props.number)}
+        <Show when={title()}>{(shown) => `: ${shown()}`}</Show>
       </h1>
       {/* Solid Query suspends while the task first loads: its outline shows meanwhile. */}
       <Suspense fallback={<TaskSkeleton />}>

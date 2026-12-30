@@ -2290,10 +2290,10 @@ test("a task's activity is folded under its comments and opens on request", asyn
   await page.goto(`/p/${board.slug}/board?task=${task.number}`)
   const toggle = page.getByRole("button", { name: "Activity", exact: true })
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
-  await expect(page.getByText("Created the task")).toHaveCount(0)
+  await expect(page.getByText("created the task")).toHaveCount(0)
   await toggle.click()
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
-  await expect(page.getByText("Created the task")).toBeVisible()
+  await expect(page.getByText("created the task")).toBeVisible()
 })
 
 test("L on a card opens its labels, and the card menu has them too", async ({ page }) => {

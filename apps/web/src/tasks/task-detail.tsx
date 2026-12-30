@@ -55,6 +55,7 @@ import { toast } from "@audit/web-core/toast"
 import { t } from "@lingui/core/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
 import Check from "lucide-solid/icons/check"
+import CircleAlert from "lucide-solid/icons/circle-exclamation-point"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Link2 from "lucide-solid/icons/link-horizontal"
 import Plus from "lucide-solid/icons/plus"
@@ -75,9 +76,12 @@ import { lazy } from "../lib/lazy.ts"
 import { ComponentSections } from "../components/lazy-places.tsx"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { useOnline } from "../lib/reactive.ts"
+import { dueLabel } from "../board/dates.ts"
 import TaskActivity from "./task-activity.tsx"
 import { Comments, Description } from "./task-text.tsx"
 import { TaskGoneContext, unsavedTitleNotice } from "./task-loader.tsx"
+import { PeoplePicker } from "./people-picker.tsx"
+import { HeadingLevel, SectionHeading } from "./section-heading.tsx"
 import { TaskRef } from "./task-ref.tsx"
 import { useOpenItem } from "../lib/open-item.ts"
 
@@ -108,7 +112,7 @@ const Section = (props: {
   <section aria-label={props.bare ? props.title : undefined} class="flex flex-col gap-2">
     <Show when={!props.bare}>
       <div class="flex min-h-6.5 items-center justify-between gap-2">
-        <h3 class="text-sm font-medium text-fg-subtle">{props.title}</h3>
+        <SectionHeading>{props.title}</SectionHeading>
         {props.end}
       </div>
     </Show>
@@ -162,6 +166,7 @@ export const TaskDetailView = (props: TaskDetailProps) => {
   const editable = () => props.projectWritable && roleAtLeast(props.task.myRole, "editor")
   const save = (patch: TaskPatch) => update.mutate(patch)
   const page = () => props.layout === "page"
+  const overdue = () => dueLabel(props.task)?.overdue === true
   // Wherever it shows (its page, the board's panel, beside the inbox), an open task counts as
   // recently opened for home, the sidebar and the palette, as it did in v2.1.0.
   createEffect(() => onCleanup(recordRecentLater(queryClient, props.task.id)))
@@ -178,135 +183,150 @@ export const TaskDetailView = (props: TaskDetailProps) => {
   }
 
   return (
-    <div
-      class={cx(
-        "flex flex-col gap-5",
-        // The properties' column leaves a value 196 px beside its label: a long date ("September
-        // 30, 2027") stands beside "Due date" as the other values do.
-        page() &&
-          "lg:grid lg:grid-cols-[minmax(0,1fr)_--spacing(80)] lg:items-start lg:gap-x-10 lg:gap-y-5",
-      )}
-    >
-      <div class={cx("flex flex-col gap-1", page() && "lg:col-span-2")}>
-        <Show when={props.task.parentNumber}>
-          {(parent) => (
-            <a
-              href={taskPageHref({
-                id: props.task.parentId ?? "",
-                projectSlug: props.task.projectSlug,
-                number: parent(),
-              })}
-              class={cx(link, "self-start text-sm font-normal text-fg-subtle")}
-            >
-              {t`Subtask of ${shortTaskRef(parent())}`}
-            </a>
-          )}
-        </Show>
-        <TitleField
-          value={props.task.title}
-          readOnly={!editable()}
-          online={online()}
-          onSave={(title) => update.mutateAsync({ title })}
-          onLeave={(title) => sendTaskPatchNow(props.task.id, { title })}
-        />
-      </div>
-      <div class={cx("flex flex-col gap-px", page() && "lg:col-start-2 lg:row-start-2")}>
-        <Select
-          label={t`Status`}
-          size="row"
-          readOnly={!editable()}
-          value={props.task.columnId}
-          onChange={(value) => {
-            if (value !== props.task.columnId) moveTo(value)
-          }}
-          options={props.columns.map((column) => ({ value: column.id, label: column.name }))}
-        />
-        <Select
-          label={t`Priority`}
-          size="row"
-          readOnly={!editable()}
-          value={props.task.priority}
-          onChange={(value) => save({ priority: value as Priority })}
-          options={priorityOptions()}
-        />
-        <AssigneesField
-          value={props.task.assignees}
-          members={props.members}
-          readOnly={!editable()}
-          onChange={(assignees) => save({ assignees: assignees as Array<UserId> })}
-        />
-        <DateField
-          label={t`Due date`}
-          size="row"
-          // The date in words is as wide as its text (wider with a reader's own text spacing):
-          // where the row has no room for it, it takes a line of its own under its label instead
-          // of being cut ("January 20, 2").
-          class="[&_[data-slot=field]]:min-w-min [&_input]:min-w-fit [&_input]:field-sizing-content"
-          placeholder={t`No due date`}
-          display={(day) => formatLongDay(fromDayString(day))}
-          readOnly={!editable()}
-          value={props.task.dueAt === null ? "" : toDayString(props.task.dueAt)}
-          onChange={(day) => {
-            const next = day === "" ? null : fromDayString(day)
-            if (next?.getTime() !== props.task.dueAt?.getTime()) save({ dueAt: next })
-          }}
-          locale={i18n.locale}
-        />
-        <Show when={props.labels.length > 0}>
-          <MultiSelect
-            label={t`Labels`}
-            size="row"
-            readOnly={!editable()}
-            placeholder={t`None`}
-            value={props.task.labels}
-            onChange={(value) => save({ labels: value as Array<LabelId> })}
-            options={props.labels.map((label) => ({ value: label.id, label: label.name }))}
-          />
-        </Show>
-        <TagsField
-          tags={props.task.tags}
-          readOnly={!editable()}
-          onChange={(tags) => save({ tags })}
-        />
-      </div>
-      {/* The one rule: between the properties and the body; on the page, space does it. */}
+    <HeadingLevel.Provider value={page() ? "h2" : "h3"}>
       <div
         class={cx(
-          "flex flex-col gap-6 border-t border-hairline pt-5",
-          page() && "lg:col-start-1 lg:row-start-2 lg:border-t-0 lg:pt-0",
+          "flex flex-col gap-5",
+          // The properties' column leaves a value 196 px beside its label: a long date ("September
+          // 30, 2027") stands beside "Due date" as the other values do.
+          page() &&
+            "lg:grid lg:grid-cols-[minmax(0,1fr)_--spacing(80)] lg:items-start lg:gap-x-10 lg:gap-y-5",
         )}
       >
-        <Description
-          task={props.task}
-          editable={editable()}
-          onSave={(description, from) => update.mutateAsync({ description, from })}
-        />
-        <Subtasks
-          task={props.task}
-          columns={props.columns}
-          editable={editable()}
-          online={online()}
-        />
-        <Links task={props.task} editable={editable() && online()} />
-        <LinkedFrom taskId={props.task.id} />
-        {/* Under the task's own headings, a level below its title, as its other parts. */}
-        <ComponentSections
-          on="task"
-          id={props.task.id}
-          projectId={props.task.projectId}
-          frame={(section) => <Section title={section.title}>{section.children}</Section>}
-        />
-        <Comments
-          task={props.task}
-          members={props.members}
-          me={session.data?.userId ?? null}
-          canComment={props.projectWritable && roleAtLeast(props.task.myRole, "commenter")}
-          highlight={props.comment}
-        />
-        {/* With the fields, not after them: a chunk of its own held the whole panel back. */}
-        <TaskActivity entries={props.task.activity} members={props.members} />
+        <div class={cx("flex flex-col gap-1", page() && "lg:col-span-2")}>
+          <Show when={props.task.parentNumber}>
+            {(parent) => (
+              <a
+                href={taskPageHref({
+                  id: props.task.parentId ?? "",
+                  projectSlug: props.task.projectSlug,
+                  number: parent(),
+                })}
+                class={cx(link, "self-start text-sm font-normal text-fg-subtle")}
+              >
+                {t`Subtask of ${shortTaskRef(parent())}`}
+              </a>
+            )}
+          </Show>
+          <TitleField
+            value={props.task.title}
+            readOnly={!editable()}
+            online={online()}
+            onSave={(title) => update.mutateAsync({ title })}
+            onLeave={(title) => sendTaskPatchNow(props.task.id, { title })}
+          />
+        </div>
+        <div class={cx("flex flex-col gap-px", page() && "lg:col-start-2 lg:row-start-2")}>
+          <Select
+            label={t`Status`}
+            size="row"
+            readOnly={!editable()}
+            value={props.task.columnId}
+            onChange={(value) => {
+              if (value !== props.task.columnId) moveTo(value)
+            }}
+            options={props.columns.map((column) => ({ value: column.id, label: column.name }))}
+          />
+          <Select
+            label={t`Priority`}
+            size="row"
+            readOnly={!editable()}
+            value={props.task.priority}
+            onChange={(value) => save({ priority: value as Priority })}
+            options={priorityOptions()}
+          />
+          <AssigneesField
+            value={props.task.assignees}
+            members={props.members}
+            readOnly={!editable()}
+            onChange={(assignees) => save({ assignees: assignees as Array<UserId> })}
+          />
+          <DateField
+            label={t`Due date`}
+            size="row"
+            // The date in words is as wide as its text (wider with a reader's own text spacing):
+            // where the row has no room for it, it takes a line of its own under its label instead
+            // of being cut ("January 20, 2"). Past, on an open task, it is red as on the card.
+            class={cx(
+              "[&_[data-slot=field]]:min-w-min [&_input]:min-w-fit [&_input]:field-sizing-content",
+              overdue() && "[&_input]:font-medium [&_input]:text-danger",
+            )}
+            // Said with the date too (the field's description), and an alert sign for who does not
+            // see the red.
+            help={
+              overdue() ? (
+                <span class="flex items-center gap-1 text-danger">
+                  <CircleAlert size={12} aria-hidden="true" />
+                  {t`Overdue`}
+                </span>
+              ) : undefined
+            }
+            placeholder={t`No due date`}
+            display={(day) => formatLongDay(fromDayString(day))}
+            readOnly={!editable()}
+            value={props.task.dueAt === null ? "" : toDayString(props.task.dueAt)}
+            onChange={(day) => {
+              const next = day === "" ? null : fromDayString(day)
+              if (next?.getTime() !== props.task.dueAt?.getTime()) save({ dueAt: next })
+            }}
+            locale={i18n.locale}
+          />
+          <Show when={props.labels.length > 0}>
+            <MultiSelect
+              label={t`Labels`}
+              size="row"
+              readOnly={!editable()}
+              placeholder={t`None`}
+              value={props.task.labels}
+              onChange={(value) => save({ labels: value as Array<LabelId> })}
+              options={props.labels.map((label) => ({ value: label.id, label: label.name }))}
+            />
+          </Show>
+          <TagsField
+            tags={props.task.tags}
+            readOnly={!editable()}
+            onChange={(tags) => save({ tags })}
+          />
+        </div>
+        {/* The one rule: between the properties and the body; on the page, space does it. */}
+        <div
+          class={cx(
+            "flex flex-col gap-6 border-t border-hairline pt-5",
+            page() && "lg:col-start-1 lg:row-start-2 lg:border-t-0 lg:pt-0",
+          )}
+        >
+          <Description
+            task={props.task}
+            editable={editable()}
+            onSave={(description, from) => update.mutateAsync({ description, from })}
+          />
+          <Subtasks
+            task={props.task}
+            columns={props.columns}
+            editable={editable()}
+            online={online()}
+          />
+          <Links task={props.task} editable={editable() && online()} />
+          <LinkedFrom taskId={props.task.id} />
+          {/* Under the task's own headings, a level below its title, as its other parts. */}
+          <ComponentSections
+            on="task"
+            id={props.task.id}
+            projectId={props.task.projectId}
+            frame={(section) => <Section title={section.title}>{section.children}</Section>}
+          />
+          <Comments
+            task={props.task}
+            members={props.members}
+            me={session.data?.userId ?? null}
+            canComment={props.projectWritable && roleAtLeast(props.task.myRole, "commenter")}
+            highlight={props.comment}
+          />
+          {/* With the fields, not after them: a chunk of its own held the whole panel back. */}
+          <TaskActivity entries={props.task.activity} members={props.members} />
+        </div>
       </div>
-    </div>
+    </HeadingLevel.Provider>
   )
 }
 
@@ -324,33 +344,17 @@ const AssigneesField = (props: {
   onChange: (value: Array<string>) => void
 }) => {
   const id = createUniqueId()
-  const [open, setOpen] = createSignal(false)
-  const [query, setQuery] = createSignal("")
   const people = () =>
     props.value.map(
       (userId) =>
         props.members.find((member) => member.userId === userId)?.displayName ?? t`Someone`,
     )
-  const found = () => {
-    const text = query().trim().toLowerCase()
-    return props.members.filter(
-      (member) =>
-        (member.deactivatedAt === null || props.value.includes(member.userId)) &&
-        (text === "" || member.displayName.toLowerCase().includes(text)),
-    )
-  }
   const toggle = (userId: string) =>
     props.onChange(
       props.value.includes(userId)
         ? props.value.filter((other) => other !== userId)
         : [...props.value, userId],
     )
-  /** The person the arrow keys are on; the first again whenever the search changes. */
-  const [active, setActive] = createSignal(0)
-  const activePerson = () => {
-    const list = found()
-    return list[Math.min(active(), list.length - 1)]
-  }
   const summary = () => (
     <span id={`${id}-value`} class="flex min-w-0 flex-1 items-center gap-2">
       <Show
@@ -383,11 +387,6 @@ const AssigneesField = (props: {
         }
       >
         <Popover
-          open={open()}
-          onOpenChange={(next) => {
-            setOpen(next)
-            if (!next) setQuery("")
-          }}
           placement="bottom-start"
           label={t`Assignees`}
           class="w-72"
@@ -404,90 +403,11 @@ const AssigneesField = (props: {
             </button>
           )}
         >
-          <div class="flex flex-col gap-2">
-            {/* The field keeps focus: arrows move through the people, Enter adds or removes the
-                one they are on (the only one left, after typing). */}
-            <SearchField
-              size="sm"
-              value={query()}
-              onValueChange={(text) => {
-                setQuery(text)
-                setActive(0)
-              }}
-              role="combobox"
-              aria-expanded="true"
-              aria-controls={`${id}-people`}
-              aria-autocomplete="list"
-              aria-activedescendant={
-                activePerson() === undefined ? undefined : `${id}-${activePerson()!.userId}`
-              }
-              aria-label={t`Find a person`}
-              placeholder={t`Find a person`}
-              onKeyDown={(event) => {
-                const count = found().length
-                if (count === 0) return
-                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                  event.preventDefault()
-                  const step = event.key === "ArrowDown" ? 1 : -1
-                  setActive((at) => (Math.min(at, count - 1) + step + count) % count)
-                  document
-                    .getElementById(`${id}-${activePerson()!.userId}`)
-                    ?.scrollIntoView({ block: "nearest" })
-                } else if (event.key === "Enter" && !event.isComposing) {
-                  event.preventDefault()
-                  toggle(activePerson()!.userId)
-                }
-              }}
-            />
-            <div
-              id={`${id}-people`}
-              role="listbox"
-              aria-multiselectable="true"
-              aria-label={t`People`}
-              class="flex max-h-60 flex-col overflow-y-auto"
-            >
-              <For
-                each={found()}
-                fallback={
-                  <p class="px-2 py-3 text-center text-sm text-fg-subtle">{t`Nobody found.`}</p>
-                }
-              >
-                {(member, index) => {
-                  const chosen = () => props.value.includes(member.userId)
-                  return (
-                    // Options are reached from the field (aria-activedescendant), so they take neither focus nor keys.
-                    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus
-                    <div
-                      id={`${id}-${member.userId}`}
-                      role="option"
-                      aria-selected={chosen()}
-                      data-highlighted={activePerson()?.userId === member.userId ? "" : undefined}
-                      class={item}
-                      onPointerMove={() => setActive(index())}
-                      // The field keeps focus, so the keys go on working after a click.
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => toggle(member.userId)}
-                    >
-                      <span
-                        class={cx(
-                          "flex size-4 shrink-0 items-center justify-center rounded-sm ring-1 ring-inset forced-colors:border",
-                          chosen() ? "bg-checked text-checked-fg ring-checked" : "ring-control",
-                        )}
-                      >
-                        <Show when={chosen()}>
-                          <Check size={12} stroke-width={3} aria-hidden="true" />
-                        </Show>
-                      </span>
-                      <Avatar name={member.displayName} size="xs" decorative />
-                      <span class="min-w-0 truncate" dir="auto">
-                        {member.displayName}
-                      </span>
-                    </div>
-                  )
-                }}
-              </For>
-            </div>
-          </div>
+          <PeoplePicker
+            members={props.members}
+            checked={(userId) => props.value.includes(userId)}
+            onToggle={toggle}
+          />
         </Popover>
       </Show>
     </div>
@@ -627,7 +547,7 @@ const TitleField = (props: {
         dir="auto"
         value={draft()}
         readOnly={props.readOnly}
-        aria-label={t`Title`}
+        aria-label={t({ context: "task", message: "Title" })}
         aria-invalid={failed() === undefined ? undefined : true}
         aria-describedby={failed() === undefined ? undefined : `${titleId}-error`}
         maxLength={300}
@@ -753,8 +673,9 @@ const TagsField = (props: {
                   type="button"
                   class={cx(
                     iconButton("ghost", "xs"),
-                    // Small in its chip on touch screens too; the tap target is an invisible 44 px.
-                    "size-4 rounded-full pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
+                    // A 24 px target that takes no more of the chip's height than its text; on
+                    // touch screens an invisible 44 px.
+                    "-my-1 -me-0.5 size-6 rounded-full pointer-coarse:min-h-0! pointer-coarse:min-w-0! touch-hit",
                   )}
                   aria-label={t`Remove ${tag}`}
                   onClick={() => props.onChange(props.tags.filter((other) => other !== tag))}
@@ -772,7 +693,9 @@ const TagsField = (props: {
             value={text()}
             placeholder={props.tags.length === 0 ? t`Add a tag` : t`Add`}
             dir="auto"
-            class={cx(fieldInput, "h-6.5 min-w-24 flex-1 text-base pointer-coarse:h-11")}
+            aria-describedby={text().trim() === "" ? undefined : `${listId}-hint`}
+            // Narrow enough to stay on the chips' line until the text needs more.
+            class={cx(fieldInput, "h-6.5 min-w-16 flex-1 text-base pointer-coarse:h-11")}
             onInput={(event) => setText(event.currentTarget.value)}
             onKeyDown={(event) => {
               if ((event.key === "Enter" || event.key === ",") && text().trim() !== "") {
@@ -786,6 +709,14 @@ const TagsField = (props: {
               {(path) => <option value={path}>{path}</option>}
             </For>
           </datalist>
+          {/* A tag nobody has yet is made by Enter: the suggestions only list existing ones. */}
+          <Show when={text().trim() !== "" ? (normalizeTag(text()) ?? text().trim()) : undefined}>
+            {(tag) => (
+              <span id={`${listId}-hint`} class="basis-full text-xs text-fg-subtle" dir="auto">
+                {t`Press Enter to add #${tag()}`}
+              </span>
+            )}
+          </Show>
         </Show>
         <Show when={props.readOnly && props.tags.length === 0}>
           <span class="text-base text-fg-subtle">{t`None`}</span>
@@ -810,6 +741,8 @@ const Subtasks = (props: {
   const [text, setText] = createSignal("")
   const finished = (card: TaskCard) =>
     card.columnCategory === "done" || card.columnCategory === "canceled"
+  // By number, the order they were added in: their columns' orders do not compare.
+  const sorted = () => (subtasks.data ?? []).toSorted((a, b) => a.number - b.number)
   const done = () => (subtasks.data ?? []).filter(finished).length
   const refresh = () =>
     Promise.all([
@@ -870,7 +803,7 @@ const Subtasks = (props: {
         }
       >
         <ul class="flex flex-col">
-          <For each={subtasks.data ?? []}>
+          <For each={sorted()}>
             {(card) => (
               <li class="group/check flex min-h-8.5 items-center gap-2 rounded-md px-1 hover:bg-tint">
                 <button
@@ -1006,7 +939,8 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
       <Popover
         open={open()}
         onOpenChange={setOpen}
-        placement="bottom-end"
+        // Under its label, which sits at the start of a wide button when nothing is linked yet.
+        placement="bottom-start"
         label={t`Link a task`}
         class="w-80"
         trigger={(trigger) => (
@@ -1024,7 +958,15 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
           </Button>
         )}
       >
+        {/* The search first: the popover's focus goes to its first field, so typing finds. */}
         <div class="flex flex-col gap-2">
+          <SearchField
+            size="sm"
+            value={query()}
+            onValueChange={setQuery}
+            aria-label={t`Find a task by title or #number`}
+            placeholder={t`Find a task by title or #number`}
+          />
           <SegmentedControl
             label={t`Kind of link`}
             fill
@@ -1035,13 +977,6 @@ const Links = (props: { task: TaskDetail; editable: boolean }) => {
               { value: "blocks", label: t`Blocks` },
               { value: "duplicates", label: t`Duplicates` },
             ]}
-          />
-          <SearchField
-            size="sm"
-            value={query()}
-            onValueChange={setQuery}
-            aria-label={t`Find a task by title or #number`}
-            placeholder={t`Find a task by title or #number`}
           />
           <ul class="flex max-h-60 flex-col overflow-y-auto">
             <For
