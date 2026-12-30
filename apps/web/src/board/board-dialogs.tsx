@@ -13,6 +13,10 @@ import { toast } from "@audit/web-core/toast"
 import { serverMessage } from "@audit/web-core/errors"
 import { t } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/solid-query"
+import ArrowLeft from "lucide-solid/icons/arrow-left"
+import ArrowRight from "lucide-solid/icons/arrow-right"
+import Gauge from "lucide-solid/icons/gauge"
+import Pencil from "lucide-solid/icons/pencil"
 import {
   createEffect,
   createMemo,
@@ -108,21 +112,25 @@ export const createBoardDialogs = (options: {
   const columnMenu = (column: BoardColumn, index: number): ReadonlyArray<MenuEntry> => [
     {
       label: t`Rename…`,
+      icon: Pencil,
       onSelect: () => setColumnEdit({ kind: "rename", name: column.name, id: column.id }),
     },
     {
       label: t`Set a limit…`,
+      icon: Gauge,
       onSelect: () =>
         setColumnEdit({ kind: "limit", name: column.name, limit: column.wipLimit, id: column.id }),
     },
     { type: "separator" },
     {
       label: t`Move left`,
+      icon: ArrowLeft,
       disabled: index === 0,
       onSelect: () => void moveColumn(column.id, index - 1),
     },
     {
       label: t`Move right`,
+      icon: ArrowRight,
       disabled: index === data.columns().length - 1,
       onSelect: () => void moveColumn(column.id, index + 1),
     },
@@ -327,7 +335,7 @@ const SaveViewDialog = (props: {
         props.onOpenChange(open)
       }}
       title={props.renaming === undefined ? t`Save view` : t`Rename view`}
-      description={t`Only you see it; switch to it from the board.`}
+      description={t`Only you see it; switch to it from the Views menu.`}
       footer={
         <>
           <Button onClick={() => props.onOpenChange(false)}>{t`Cancel`}</Button>

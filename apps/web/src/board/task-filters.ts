@@ -61,14 +61,16 @@ export const assigneeOptions = (members: ReadonlyArray<Member>, me: string | und
 
 /**
  * The task filters of the board, the list and My tasks: priority, due, tag (when tasks carry
- * any), label (when there are labels: one project's), and on a project's pages its kind of column,
- * open or done, and mentions. The assignee filter is each screen's own.
+ * any), label (when there are labels: one project's), and on a project's pages its status, open
+ * or done, and mentions. The assignee filter is each screen's own.
  */
 export const taskFilters = (options: {
   readonly tags: ReadonlyArray<TagCount>
   readonly labels: ReadonlyArray<Label>
   /** A project's board or list: My tasks is laid out by these already. */
   readonly project?: boolean
+  /** The due filter on now: "Late or due this week" (Home's link) is named only while it is. */
+  readonly due?: string
 }): ReadonlyArray<FilterDefinition> => {
   // Tags carried by tasks, nested ones included (`area/sub` filters `area/sub/…` too).
   const tags = options.tags.filter((tag) => tag.tasks > 0).map((tag) => tag.path)
@@ -87,7 +89,7 @@ export const taskFilters = (options: {
         { value: "overdue", label: t`Overdue` },
         { value: "today", label: t`Today` },
         { value: "week", label: t`Next 7 days` },
-        { value: "soon", label: t`Late or due this week` },
+        ...(options.due === "soon" ? [{ value: "soon", label: t`Late or due this week` }] : []),
         { value: "none", label: t`No due date` },
       ],
     },
@@ -106,7 +108,7 @@ export const taskFilters = (options: {
       : [
           {
             id: "category",
-            label: t`Column type`,
+            label: t`Status`,
             single: true,
             options: Object.entries(categoryNames()).map(([value, label]) => ({ value, label })),
           },

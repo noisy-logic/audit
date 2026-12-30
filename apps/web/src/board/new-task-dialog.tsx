@@ -4,7 +4,7 @@ import type { BoardView, Priority } from "@audit/domain/tasks/schema"
 import { Button } from "@audit/kit/button"
 import { DateField } from "@audit/kit/date"
 import { Dialog } from "@audit/kit/dialog"
-import { Field, Input } from "@audit/kit/field"
+import { Field, Textarea } from "@audit/kit/field"
 import { Select } from "@audit/kit/select"
 import { callApi } from "@audit/web-core/api"
 import { formatLongDay } from "@audit/web-core/time"
@@ -49,7 +49,7 @@ export const NewTaskDialog = (props: {
 }) => {
   const queryClient = useQueryClient()
   const formId = createUniqueId()
-  let titleField: HTMLInputElement | undefined
+  let titleField: HTMLTextAreaElement | undefined
   let dueField: HTMLDivElement | undefined
   /** The typed due date is a date (or empty). */
   const [dueValid, setDueValid] = createSignal(true)
@@ -66,6 +66,8 @@ export const NewTaskDialog = (props: {
   // What was typed stays until the task is created: closing (Escape, Cancel, a dropped connection)
   // and opening again finds it as it was. An empty dialog opens in the column it is opened for;
   // a refetch of the board while it is open (new columns, someone's change) leaves it alone.
+  /** The last opening created its task: the next one starts empty. */
+  let created = false
   const clear = () => {
     setTitle("")
     setAssignee(props.assignee ?? "")
@@ -78,6 +80,10 @@ export const NewTaskDialog = (props: {
       () => props.open,
       (open) => {
         if (!open) return
+        if (created) {
+          created = false
+          clear()
+        }
         setError(undefined)
         setProjectError(undefined)
         if (title() === "") {
@@ -134,10 +140,13 @@ export const NewTaskDialog = (props: {
           },
         }),
       )
-      // The page says it was added (a notice with Open, or the card shown), once.
-      clear()
-      await queryClient.invalidateQueries({ queryKey: ["board", props.boardId, "view"] })
+      // Closed as soon as the task exists, what was typed still in it: it is cleared on the next
+      // opening, never while seen. The page says it was added (a notice with Open, or the card
+      // shown), once, when the board has it.
+      created = true
+      setPending(false)
       props.onOpenChange(false)
+      await queryClient.invalidateQueries({ queryKey: ["board", props.boardId, "view"] })
       props.onCreated?.(task)
     } catch (caught) {
       setError(serverMessage(caught) ?? t`Could not create the task. Try again.`)
@@ -170,18 +179,28 @@ export const NewTaskDialog = (props: {
     >
       <form id={formId} class="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
         <Field label={t`Task title`} error={error()}>
-          <Input
-            ref={(element: HTMLInputElement) => {
+          {/* One line that grows to three as a long title wraps, then scrolls; Enter creates. */}
+          <Textarea
+            ref={(element: HTMLTextAreaElement) => {
               titleField = element
               // The dialog focuses its first control (Close) a task after it opens; the title
               // takes focus after that.
               onMount(() => setTimeout(() => element.focus()))
             }}
+            rows={1}
+            class="[&_textarea]:max-h-[calc(3lh+1rem)] [&_textarea]:min-h-10 [&_textarea]:resize-none [&_textarea]:field-sizing-content pointer-coarse:[&_textarea]:min-h-11"
             dir="auto"
             value={title()}
             maxLength={300}
             autocomplete="off"
-            onInput={(event) => setTitle(event.currentTarget.value)}
+            // A title is one line: a pasted line break becomes a space.
+            onInput={(event) => setTitle(event.currentTarget.value.replace(/\s*[\r\n]+\s*/g, " "))}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.isComposing) {
+                event.preventDefault()
+                event.currentTarget.form?.requestSubmit()
+              }
+            }}
           />
         </Field>
         <div class="grid gap-4 sm:grid-cols-2">
@@ -207,6 +226,9 @@ export const NewTaskDialog = (props: {
             label={t`Status`}
             value={column()}
             onChange={setColumn}
+            // My tasks: no project chosen yet, so no columns to offer.
+            disabled={props.columns.length === 0}
+            placeholder={t`Choose a project first`}
             options={props.columns.map((candidate) => ({
               value: candidate.id,
               label: candidate.name,
