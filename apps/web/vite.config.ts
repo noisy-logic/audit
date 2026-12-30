@@ -167,6 +167,7 @@ export default defineConfig({
         chunkFileNames: ({ facadeModuleId, name }) => {
           // A group shared by pages is named after all of them.
           if (name.startsWith("pages~")) return "assets/pages-[hash].js"
+          if (name.startsWith("writing~")) return "assets/writing-[hash].js"
           const locale = facadeModuleId?.match(/\/locales\/([^/]+)\/messages\.ts$/)?.[1]
           return locale === undefined
             ? "assets/[name]-[hash].js"
@@ -192,6 +193,15 @@ export default defineConfig({
               // Larger ones too (the brand colour): left out, one came with the pages' group it was
               // imported by, and brought the editor's helpers to Projects.
               maxModuleSize: 2 * SHARED_MODULE_MAX,
+            },
+            // The editor's and the chat's own parts, by the pages that write: among the pages' they
+            // came along to lists that have neither (Projects).
+            {
+              name: "writing",
+              test: (id) => sharedByApp.has(id) && /[\\/](editor|chat)[\\/]/.test(id),
+              maxModuleSize: SHARED_MODULE_MAX,
+              entriesAware: true,
+              entriesAwareMergeThreshold: 20 * 1024,
             },
             {
               name: "pages",
