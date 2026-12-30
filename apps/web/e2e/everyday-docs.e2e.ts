@@ -84,7 +84,7 @@ test("a doc without access and a deleted doc", async ({ page, browser }) => {
       const sockets = collabSockets(member.page)
       await member.page.goto(`/docs/${doc.id}`)
       await expect(member.page.getByText("That item no longer exists.")).toHaveCount(0)
-      await expect(member.page.getByText("You can’t open this doc")).toBeVisible()
+      await expect(member.page.getByRole("heading", { name: "Not found" })).toBeVisible()
       await expect(
         member.page.getByRole("navigation", { name: "Open docs" }).getByText("Untitled"),
       ).toHaveCount(0)

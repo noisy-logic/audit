@@ -31,6 +31,7 @@ import {
 } from "solid-js"
 import { fromStore, useOnline } from "../lib/reactive.ts"
 import { componentHost } from "./runtime.ts"
+import { componentListFailed, retryComponentList } from "./watch.ts"
 
 /**
  * What a place says when its code did not load: offline, that it opens once back online, and it
@@ -195,6 +196,8 @@ const Mount = <P,>(props: {
 
 export const ComponentSlot = <P,>(props: ComponentSlotProps<P>) => {
   const current = useComponentState(() => props.componentId)
+  const listFailed = fromStore(componentListFailed)
+  const online = useOnline()
   const ready = () => {
     const { state } = current()
     if (state.status !== "ready") return undefined
@@ -202,6 +205,15 @@ export const ComponentSlot = <P,>(props: ComponentSlotProps<P>) => {
   }
   return (
     <Switch>
+      {/* Which components there are is not known: nothing is said to be off. */}
+      <Match when={!current().listed && (listFailed() || !online())}>
+        <LoadFailed
+          name={props.componentId}
+          error={undefined}
+          size={props.size}
+          retry={retryComponentList}
+        />
+      </Match>
       <Match when={!current().listed || current().state.status === "loading"}>
         <Skeleton class={props.size === "sm" ? "h-10 w-full" : "h-32 w-full"} />
       </Match>

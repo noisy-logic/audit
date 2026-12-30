@@ -60,7 +60,16 @@ export const ComponentPage = (props: {
     const found = match()
     return title() ?? (found === null ? name() : localized(found.page.title, i18n.locale))
   }
-  usePageTitle(pageTitle)
+  // Listed and still not one of its pages, or no component of that id was ever listed: an address
+  // with nothing there. One that was listed and then turned off says so instead.
+  const unknown = () => {
+    const { listed, state } = current()
+    if (!listed) return false
+    return state.status === "off"
+      ? state.name === null
+      : state.status === "ready" && match() === null
+  }
+  usePageTitle(() => (unknown() ? t`Not found` : pageTitle()))
   const home = () => componentHref(props.componentId, "/")
   const icon = () => {
     const { state } = current()
@@ -97,8 +106,6 @@ export const ComponentPage = (props: {
       setTitle: (next) => setTitle(next),
     }
   })
-  // Listed and still not one of its pages: an address it does not have.
-  const unknown = () => current().listed && current().state.status === "ready" && match() === null
   // A full page draws its own header; until it is there (loading, failed, off) the app's frame says
   // what is going on.
   const full = () => match()?.page.layout === "full" && current().state.status === "ready"

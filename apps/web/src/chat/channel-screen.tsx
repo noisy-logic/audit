@@ -9,8 +9,8 @@ import { Banner } from "@audit/kit/banner"
 import { Breadcrumbs } from "@audit/kit/page"
 import { channelHref } from "@audit/web-core/entity-links"
 import MessagesSquare from "lucide-solid/icons/messages-square"
-import { Button, LinkButton } from "@audit/kit/button"
-import { EmptyState, ErrorState } from "@audit/kit/empty"
+import { Button } from "@audit/kit/button"
+import { ErrorState } from "@audit/kit/empty"
 import { createMedia, PHONE } from "@audit/kit/media.ts"
 import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import { cx, page } from "@audit/kit/recipes.ts"
@@ -26,7 +26,6 @@ import { channelQuery, chatKeys, windowsSyncQuery } from "@audit/web-core/chat/q
 import { setStarred, starredChannels } from "@audit/web-core/chat/starred"
 import { typingLabel } from "@audit/web-core/chat/typing"
 import { channelWindow } from "@audit/web-core/chat/window"
-import { errorKind } from "@audit/web-core/errors"
 import { carriesFiles, filesOf } from "@audit/web-core/file-drops"
 import { joinPresence, presenceOf, sendTyping } from "@audit/web-core/realtime/connection"
 import { subscribeScopes } from "@audit/web-core/realtime/scopes"
@@ -35,7 +34,6 @@ import { plural, t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
 import type { Editor } from "@tiptap/core"
-import MessageSquareOff from "lucide-solid/icons/message-square-off"
 import Upload from "lucide-solid/icons/upload"
 import {
   createEffect,
@@ -51,6 +49,7 @@ import { Composer, RichTextScopeContext } from "../editor/index.ts"
 import { fromStore } from "../lib/reactive.ts"
 import { claimConnectionNotice } from "../shell/connection-notice.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
+import { isMissing, NotFound } from "../shell/route-states.tsx"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { markReadLocally, uploadTo, useActionContext, useChannels, useMe } from "./chat-data.ts"
 import { ConversationHeader, PhoneConversationActions } from "./conversation-header.tsx"
@@ -128,7 +127,7 @@ export const ChannelScreen = (props: ChannelScreenProps) => {
       fallback={
         <Show when={header.isError} fallback={<SkeletonText lines={6} class="p-6" />}>
           <Show
-            when={["forbidden", "notFound"].includes(errorKind(header.error))}
+            when={isMissing(header.error)}
             fallback={
               <ErrorState
                 page
@@ -138,13 +137,7 @@ export const ChannelScreen = (props: ChannelScreenProps) => {
             }
           >
             <div class={page.frame}>
-              <EmptyState
-                page
-                icon={MessageSquareOff}
-                title={t`You can’t open this conversation`}
-                description={t`It is private and you are not in it, or it no longer exists.`}
-                actions={<LinkButton href="/chat">{t`Go to Chat`}</LinkButton>}
-              />
+              <NotFound back={{ href: "/chat", label: t`Go to Chat` }} />
             </div>
           </Show>
         </Show>
