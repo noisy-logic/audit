@@ -96,6 +96,8 @@ const en = {
   notUsedText:
     "This workspace no longer lets you connect a GitHub account, so Audit does not use this one.",
   noApps: "GitHub is not set up in this workspace yet. An owner or admin can set it up.",
+  noAppsYet: "GitHub is not set up in this workspace yet.",
+  setUpGitHub: "Set up GitHub",
   mayNotConnect: "This workspace does not let you connect a GitHub account.",
   connected: "GitHub account connected",
   disconnected: "GitHub account disconnected",
@@ -181,7 +183,7 @@ const en = {
   registered: "App registered. Install it on an account next.",
   installed: "Installation confirmed",
   removed: "Removed",
-  enterpriseHint: "GitHub Enterprise Server hosts are added under the component's settings.",
+  enterpriseHint: "Add a GitHub Enterprise Server host in the settings above.",
   needAccountToConfirm: "Connect your own GitHub account first: Audit confirms with it.",
   // Find
   findTitle: "Find on GitHub",

@@ -90,6 +90,8 @@ export const table: Table = {
     "Este espacio de trabajo ya no te permite conectar una cuenta de GitHub, así que Audit no usa esta.",
   noApps:
     "GitHub aún no está configurado en este espacio de trabajo. Un propietario o administrador puede configurarlo.",
+  noAppsYet: "GitHub aún no está configurado en este espacio de trabajo.",
+  setUpGitHub: "Configurar GitHub",
   mayNotConnect: "Este espacio de trabajo no te permite conectar una cuenta de GitHub.",
   connected: "Cuenta de GitHub conectada",
   disconnected: "Cuenta de GitHub desconectada",
@@ -174,7 +176,7 @@ export const table: Table = {
   registered: "App registrada. Ahora instálala en una cuenta.",
   installed: "Instalación confirmada",
   removed: "Quitado",
-  enterpriseHint: "Los hosts de GitHub Enterprise Server se añaden en los ajustes del componente.",
+  enterpriseHint: "Añade un host de GitHub Enterprise Server en los ajustes de arriba.",
   needAccountToConfirm: "Conecta primero tu propia cuenta de GitHub: Audit confirma con ella.",
   findTitle: "Buscar en GitHub",
   findHint:

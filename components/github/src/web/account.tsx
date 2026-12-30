@@ -83,7 +83,31 @@ export const Account = () => {
             <Show
               when={rows().length > 0}
               fallback={
-                <p class="gh-help gh-pad">{data().mayConnect ? t("noApps") : t("mayNotConnect")}</p>
+                <Show
+                  when={data().mayConnect}
+                  fallback={<p class="gh-help gh-pad">{t("mayNotConnect")}</p>}
+                >
+                  {/* Who can set it up gets the way there instead of being told to ask. */}
+                  <Show
+                    when={context.user?.role === "owner" || context.user?.role === "admin"}
+                    fallback={<p class="gh-help gh-pad">{t("noApps")}</p>}
+                  >
+                    <p class="gh-help gh-pad">
+                      {t("noAppsYet")}{" "}
+                      <a
+                        class="gh-link"
+                        href="/admin/x/github"
+                        onClick={(event) => {
+                          if (event.button !== 0 || event.metaKey || event.ctrlKey) return
+                          event.preventDefault()
+                          context.open("/admin/x/github")
+                        }}
+                      >
+                        {t("setUpGitHub")}
+                      </a>
+                    </p>
+                  </Show>
+                </Show>
               }
             >
               <For each={rows()}>
