@@ -157,8 +157,9 @@ export const SchemaSettingsForm = (props: {
                 ? t`How it works for you.`
                 : t`How it works in the workspace.`
           }
+          // Switches and pickers apply at once: without a typed field there is no Save, and no footer.
           footer={
-            <Show when={fields().some((field) => TYPED.has(field.type))}>
+            fields().some((field) => TYPED.has(field.type)) ? (
               <Button
                 type="submit"
                 variant="primary"
@@ -167,7 +168,7 @@ export const SchemaSettingsForm = (props: {
               >
                 {t`Save`}
               </Button>
-            </Show>
+            ) : undefined
           }
         >
           <For each={fields()}>
