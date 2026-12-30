@@ -182,6 +182,29 @@ test("unlinked items hide from the drawing, the list and the count, and stay hid
   await expect(heading).toContainText("3 items")
 })
 
+test("where the browser cannot draw, the view is a list and says why", async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      value(this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        return type === "webgl2" ? null : Reflect.apply(getContext, this, [type, ...rest])
+      },
+    })
+  })
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Graph no WebGL"),
+  })
+  await createDoc(page, project.id, unique("Listed doc"))
+  await page.goto(`/p/${project.slug}/x/graph/graph`)
+  const view = page.getByRole("radiogroup", { name: "View" })
+  await expect(view.getByRole("radio", { name: "List" })).toBeChecked()
+  const drawn = view.getByRole("radio", { name: "Graph (this browser cannot draw it)" })
+  await expect(drawn).toBeDisabled()
+  await expect(drawn).not.toBeChecked()
+  await expect(page.getByText("This browser cannot draw the graph, so it is listed.")).toBeVisible()
+  await expect(page.getByRole("region", { name: "Nodes" }).getByRole("listitem")).toHaveCount(1)
+})
+
 test("the project graph lists the same nodes, finds one, and keeps a saved layout", async ({
   page,
 }) => {
