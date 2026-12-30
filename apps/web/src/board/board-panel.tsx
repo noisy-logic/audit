@@ -184,6 +184,10 @@ export const createBoardPanel = (options: {
       { defer: true },
     ),
   )
+  const cardOf = (key: TaskKey | undefined) => {
+    for (const task of data.tasks().values()) if (shown.keyOf(task) === key) return task
+    return undefined
+  }
   // The card is found by its key once; after that, by its id while it keeps that key.
   let lastShown: TaskCard | undefined
   const shownCard = createMemo(() => {
@@ -192,9 +196,7 @@ export const createBoardPanel = (options: {
     const tasks = data.tasks()
     const known = lastShown === undefined ? undefined : tasks.get(lastShown.id)
     if (known !== undefined && shown.keyOf(known) === key) return (lastShown = known)
-    lastShown = undefined
-    for (const task of tasks.values()) if (shown.keyOf(task) === key) return (lastShown = task)
-    return undefined
+    return (lastShown = cardOf(key))
   })
   const shownRef = () => {
     const key = panelTask()
@@ -245,24 +247,54 @@ export const createBoardPanel = (options: {
    * one asked for, before the address (which the panel follows) names it.
    */
   let shownId: string | undefined
-  /** Up or Down went to another task: closing gives focus to its card, not to the first one's. */
-  const [stepped, setStepped] = createSignal(false)
-  createEffect(on(opened, (isOpen) => void (isOpen && setStepped(false))))
+  /** Cards stepped over faster than the address follows, which names them on its way to the last. */
+  const passed = new Set<string>()
+  /** The task it was opened with. */
+  let openedKey: TaskKey | undefined
+  createEffect(
+    on(opened, (isOpen) => {
+      if (!isOpen) return
+      openedKey = shown.open()
+      shownId = undefined
+      passed.clear()
+    }),
+  )
   // Only as the address moves: a change to the card shown must not undo a step on its way.
   createEffect(
     on(createMemo(openId), (id) => {
-      if (id !== undefined) shownId = id
+      if (id === undefined || passed.delete(id)) return
+      shownId = id
     }),
   )
+  const columnOf = (id: string | undefined) => {
+    const column = id === undefined ? undefined : locate(data.lanes(), id)
+    return column === undefined || selection.collapsed().has(column) ? undefined : column
+  }
   /**
-   * Once the panel has left: focus is on the card it was opened from, else (that card was drawn
-   * anew, in the column a new status put it) on the task's card; then the board goes back to
-   * where it was. Not sooner: the panel gives focus back only after it slid out, and a focus
-   * that scrolls the card into view would undo the way back.
+   * What takes the focus as the panel closes, at once, so the next key acts on it: the card it was
+   * opened from, unless it went on to another task (Up, Down). A card in another column may be out
+   * of view: `afterClose` brings it there.
+   */
+  const closesTo = () => {
+    const card = shownId === undefined ? undefined : data.tasks().get(shownId)
+    const column = columnOf(shownId)
+    if (card === undefined || column === undefined || shown.keyOf(card) === openedKey)
+      return undefined
+    return column === columnOf(cardOf(openedKey)?.id)
+      ? document.getElementById(`board-card-${shownId}`)
+      : null
+  }
+  /**
+   * Once the panel has left: focus that is nowhere goes to the task's card (it was drawn anew, in
+   * the column a new status put it, or the task was opened by its address), else to the board's tab
+   * stop or, with no card, the page's search. Not sooner: a focus that scrolls the card into view
+   * would undo the board's way back.
    */
   const afterClose = (panel: HTMLElement | null | undefined) => {
     const id = shownId
-    shownId = undefined
+    const column = columnOf(id)
+    // Closed before the address followed the last step: its card may not be in view yet.
+    if (id !== undefined && column !== undefined) selection.reveals.get(column)?.(id)
     const leaving = panel?.getAnimations() ?? []
     void Promise.allSettled(leaving.map((animation) => animation.finished)).then(() =>
       // The panel hands focus back in a task of its own after it is gone: after that one.
@@ -270,8 +302,10 @@ export const createBoardPanel = (options: {
         requestAnimationFrame(() => {
           if (open()) return
           const focus = document.activeElement
-          if (id !== undefined && (focus === null || focus === document.body))
-            selection.focusCard(id)
+          if (focus !== null && focus !== document.body) return
+          const next = columnOf(id) === undefined ? selection.tabStop() : id
+          if (next !== undefined) selection.focusCard(next)
+          else document.querySelector<HTMLElement>("main [role=search] input")?.focus()
         }),
       ),
     )
@@ -279,8 +313,10 @@ export const createBoardPanel = (options: {
   // Below 1280 px the panel covers the board: the sidebar gives up its width meanwhile.
   useSidebarRail(open)
   createEffect(
-    on(open, (isOpen) => {
+    on(open, (isOpen, wasOpen) => {
       if (!isOpen) {
+        // Not as the page loads, nor for a filter: nothing closed, and the focus is not its to give.
+        if (wasOpen !== true) return
         // The focus the panel gives back does not scroll, so the board goes back at once.
         restoreScroll()
         setSettled(false)
@@ -374,8 +410,9 @@ export const createBoardPanel = (options: {
         const task = next === undefined ? undefined : data.tasks().get(next)
         if (task === undefined) return
         event.preventDefault()
+        if (shownId === undefined || shownId === id) passed.clear()
+        else passed.add(shownId)
         shownId = next
-        setStepped(true)
         shown.go(shown.keyOf(task), true)
       },
     })
@@ -390,7 +427,7 @@ export const createBoardPanel = (options: {
       }}
       // A comment link focuses that comment once it is drawn, not the panel's first control.
       focusOnOpen={shown.comment() === undefined}
-      returnFocus={!stepped()}
+      returnFocus={closesTo}
       width={width()}
       onWidthChange={(next) => {
         setWidth(next)
@@ -458,6 +495,7 @@ export const createBoardPanel = (options: {
     phone,
     open: (task) => {
       const key = shown.keyOf(task)
+      passed.clear()
       void loadDetail()
       shown.prefetch(queryClient, key)
       shown.go(key)

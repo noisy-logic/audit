@@ -1,4 +1,4 @@
-import { createRenderEffect, on } from "solid-js"
+import { createEffect, createRenderEffect, on } from "solid-js"
 
 /** How long focus is offered again once an overlay is gone, while the page is still inert. */
 const FRAMES_AFTER = 60
@@ -61,19 +61,36 @@ export const inPlace = (place: Place): HTMLElement | null => {
 /**
  * Overlays opened by their `open` prop (not by a Kobalte trigger) give focus back to the element
  * that had it when they opened; when that is gone, to the item now in its place in the list, else
- * the list's section heading. Pass the result as the content's `onCloseAutoFocus`. While `wanted`
- * is false as it closes, the page gives the focus itself.
+ * the list's section heading. Pass the result as the content's `onCloseAutoFocus`.
  */
-export const createReturnFocus = (open: () => boolean, wanted: () => boolean = () => true) => {
+export const createReturnFocus = (
+  open: () => boolean,
+  options: {
+    /**
+     * The overlay, when the page under it can be used while it slides out: focus goes back as it
+     * closes. Kobalte says so only once the content is gone, and keys pressed until then are lost.
+     */
+    readonly overlay?: () => HTMLElement | undefined
+    /**
+     * What takes the focus in the opener's place, asked once it closes: what the overlay went on to
+     * show. `undefined` leaves it to the opener; `null` says it is not drawn yet, or that the page
+     * gives the focus itself.
+     */
+    readonly instead?: () => HTMLElement | null | undefined
+  } = {},
+) => {
+  const instead = () => options.instead?.()
   let opener: HTMLElement | null = null
   let place: Place | null = null
   // A render effect: it runs as `open` turns true, before the overlay mounts and moves focus.
   createRenderEffect(
-    on(open, (isOpen) => {
+    on(open, (isOpen, wasOpen) => {
       if (
         isOpen &&
         document.activeElement instanceof HTMLElement &&
-        document.activeElement !== document.body
+        document.activeElement !== document.body &&
+        // It shows something else now, asked for from inside it: the opener is still the page's.
+        !(wasOpen === true && document.activeElement.closest("[role=dialog]") !== null)
       ) {
         // Opened from a menu's item: the item goes with the menu, so focus goes back to the
         // button that opened the menu (its content is labelled by it).
@@ -87,18 +104,12 @@ export const createReturnFocus = (open: () => boolean, wanted: () => boolean = (
       }
     }),
   )
-  return (event: Event) => {
-    // Kobalte also says so while it sets its focus trap up again under an open overlay. Nothing
-    // closed: focus stays, and the opener is kept for when it does.
-    if (open()) {
-      event.preventDefault()
-      return
-    }
-    if (!wanted() || focusMovedOn(event)) {
+  /** Gives the focus back from `overlay`; `false` when there is nothing to give it to. */
+  const give = (overlay: Node | null): boolean => {
+    if (movedOnFrom(overlay)) {
       opener = null
       place = null
-      event.preventDefault()
-      return
+      return true
     }
     const element = opener
     const where = place
@@ -107,19 +118,24 @@ export const createReturnFocus = (open: () => boolean, wanted: () => boolean = (
     // Redrawn while the overlay was open or on its way out (a list that renders its rows again):
     // its successor, known by the same id, takes focus; else what is now in its place.
     const target = () => {
+      const other = instead()
+      if (other !== undefined) return other
       if (element === null || element.isConnected) return element
       const successor = element.id === "" ? null : document.getElementById(element.id)
       return successor ?? (where === null ? null : inPlace(where))
     }
-    if (target()?.isConnected !== true) return
-    event.preventDefault()
+    let waiting = instead() === null
+    if (!waiting && target()?.isConnected !== true) return false
     target()?.focus({ preventScroll: true })
     // While the overlay animates out, its focus trap and the inert page behind it can undo this:
     // once it is gone, focus is given again, unless it already holds or has moved on.
-    const overlay = event.currentTarget instanceof Node ? event.currentTarget : null
     let left = FRAMES_AFTER
     const settle = () => {
       if (open()) return
+      if (waiting && target() !== null) {
+        waiting = false
+        if (!movedOnFrom(overlay)) target()?.focus({ preventScroll: true })
+      }
       if (overlay?.isConnected !== true) {
         const active = document.activeElement
         if (active !== null && active !== document.body) return
@@ -130,7 +146,26 @@ export const createReturnFocus = (open: () => boolean, wanted: () => boolean = (
       requestAnimationFrame(settle)
     }
     requestAnimationFrame(settle)
+    return true
   }
+  if (options.overlay !== undefined)
+    createEffect(
+      on(open, (isOpen, wasOpen) => {
+        if (!isOpen && wasOpen === true) give(options.overlay?.() ?? null)
+      }),
+    )
+  return (event: Event) => {
+    // Kobalte also says so while it sets its focus trap up again under an open overlay. Nothing
+    // closed: focus stays, and the opener is kept for when it does.
+    if (open() || give(event.currentTarget instanceof Node ? event.currentTarget : null))
+      event.preventDefault()
+  }
+}
+
+/** Whether the focus is on something outside `overlay`. */
+const movedOnFrom = (overlay: Node | null): boolean => {
+  const active = document.activeElement
+  return active !== null && active !== document.body && overlay?.contains(active) !== true
 }
 
 /**
@@ -139,11 +174,6 @@ export const createReturnFocus = (open: () => boolean, wanted: () => boolean = (
  * leaves it there instead of taking it back to its opener.
  */
 export const focusMovedOn = (event: Event): boolean => {
-  const active = document.activeElement
   const overlay = event.currentTarget instanceof Node ? event.currentTarget : event.target
-  return (
-    active !== null &&
-    active !== document.body &&
-    !(overlay instanceof Node && overlay.contains(active))
-  )
+  return movedOnFrom(overlay instanceof Node ? overlay : null)
 }

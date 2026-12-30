@@ -1346,6 +1346,40 @@ test("an open card sits whole beside the panel, the board shows whole columns, a
   await expect.poll(position).toBe(before)
 })
 
+test("closing the panel of a task the search hides leaves the focus on the board", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Hidden task")
+  await createTask(page.request, board, "Kept in view")
+  const second = await createTask(page.request, board, "Taken away")
+  const panel = page.getByRole("dialog")
+  const kept = page.getByRole("button", { name: "Kept in view", exact: true })
+
+  // Opened by its address: no card was pressed for it, and none stands for it.
+  await page.goto(`/p/${board.slug}/board?text=Kept&task=${second.number}`)
+  await expect(page.getByRole("dialog", { name: /Taken away/ })).toBeVisible()
+  await expect(kept).toBeVisible()
+  await panel.focus()
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(kept).toBeFocused()
+
+  // Gone to by Down, then taken off the board by a search: back to the search, used last.
+  await page.goto(`/p/${board.slug}/board`)
+  await kept.click()
+  await expect(page.getByRole("dialog", { name: /Kept in view/ })).toBeVisible()
+  await panel.focus()
+  await page.keyboard.press("ArrowDown")
+  await expect(page.getByRole("dialog", { name: /Taken away/ })).toBeVisible()
+  const search = page.getByPlaceholder("Search tasks")
+  await search.fill("Kept")
+  await expect(page.getByRole("button", { name: "Taken away", exact: true })).toHaveCount(0)
+  await panel.focus()
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(search).toBeFocused()
+})
+
 test("a task added at the end of a long column comes into view", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const board = await projectWithBoard(page.request, "Long column")

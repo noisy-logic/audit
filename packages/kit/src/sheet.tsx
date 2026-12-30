@@ -2,7 +2,7 @@
 // the same root function, so once alert-dialog loads, `Dialog.Content` is the alert one.
 import * as Base from "@kobalte/core/dialog"
 import X from "lucide-solid/icons/x"
-import { createSignal, createUniqueId, Show, type JSX } from "solid-js"
+import { createRenderEffect, createSignal, createUniqueId, on, Show, type JSX } from "solid-js"
 import { IconButton } from "./button.tsx"
 import { createMedia, PHONE } from "./media.ts"
 import { cx } from "./recipes.ts"
@@ -28,10 +28,10 @@ export type SidePanelProps = {
   /** Whether opening it focuses its first control; `false` when the page focuses a part of it. */
   focusOnOpen?: boolean
   /**
-   * Whether closing it gives focus back to what had it as it opened; `false` when what it shows
-   * changed since and the page puts the focus on that.
+   * What takes the focus as it closes, when that is not what had it as it opened: the row of what it
+   * went on to show. `undefined` for the opener, `null` for a row not drawn yet.
    */
-  returnFocus?: boolean
+  returnFocus?: () => HTMLElement | null | undefined
   /** The children fill its body edge to edge and scroll their own parts (a log over a composer). */
   flush?: boolean
 }
@@ -49,9 +49,22 @@ export const SidePanel = (props: SidePanelProps) => {
   const closed = passEscapeWhenClosed()
   const drag = createSheetDrag("y", () => props.onOpenChange(false))
   let heading: HTMLElement | undefined
-  const returnFocus = createReturnFocus(
-    () => props.open,
-    () => props.returnFocus !== false,
+  let content: HTMLElement | undefined
+  const returnFocus = createReturnFocus(() => props.open, {
+    overlay: () => content,
+    instead: () => props.returnFocus?.(),
+  })
+  // Opened again while it slides out: its content is still there, so nothing says it opened.
+  createRenderEffect(
+    on(
+      () => props.open,
+      (isOpen, wasOpen) => {
+        if (!isOpen || wasOpen !== false || heading?.isConnected !== true) return
+        queueMicrotask(() => {
+          if (props.open && props.focusOnOpen !== false) heading?.focus({ preventScroll: true })
+        })
+      },
+    ),
   )
   return (
     <Base.Root
@@ -68,6 +81,7 @@ export const SidePanel = (props: SidePanelProps) => {
           id={id}
           tabIndex={-1}
           ref={(element) => {
+            content = element
             drag.surface(element)
             closed.ref(element)
             keepKeysPressedOutside(element)
@@ -76,9 +90,10 @@ export const SidePanel = (props: SidePanelProps) => {
           // Its heading takes focus, so its name is read and its first control (the resize handle)
           // does not light up. Inside the trap, not on its edge: Shift+Tab from there wraps within
           // the sheet instead of leaving for the page under it. A page that focuses a part opts out.
+          // Kobalte also says so as it closes, when its focus trap goes: only what is open takes it.
           onOpenAutoFocus={(event) => {
             event.preventDefault()
-            if (props.focusOnOpen !== false) heading?.focus({ preventScroll: true })
+            if (props.open && props.focusOnOpen !== false) heading?.focus({ preventScroll: true })
           }}
           onCloseAutoFocus={returnFocus}
           aria-modal={phone() || undefined}

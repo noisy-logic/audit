@@ -182,8 +182,11 @@ test("Down, Down and Escape pressed at once go two rows on and leave the focus t
   await page.goto(`/p/${where.slug}/list`)
   const panel = page.getByRole("dialog")
   const slow = await page.context().newCDPSession(page)
+  // Twice each: opened again, the panel still knows the task the last round ended on.
   for (const [downs, last] of [
     [1, "Quick second"],
+    [1, "Quick second"],
+    [2, "Quick third"],
     [2, "Quick third"],
   ] as const) {
     await page.getByRole("link", { name: "Quick first", exact: true }).click()
@@ -198,6 +201,42 @@ test("Down, Down and Escape pressed at once go two rows on and leave the focus t
     await expect(page.getByRole("link", { name: last, exact: true })).toBeFocused()
     await expect(page).not.toHaveURL(/task=/)
   }
+})
+
+test("a key pressed while the panel slides out acts on the row it went to", async ({ page }) => {
+  const where = await project(page.request, "List next key")
+  await task(page.request, where, "Next first")
+  await task(page.request, where, "Next second")
+  await task(page.request, where, "Next third")
+  await page.goto(`/p/${where.slug}/list`)
+  const named = (title: string) => page.getByRole("dialog", { name: new RegExp(title) })
+  await page.getByRole("link", { name: "Next first", exact: true }).click()
+  await expect(named("Next first")).toBeVisible()
+  await named("Next first").focus()
+  await page.keyboard.press("ArrowDown")
+  await expect(named("Next second")).toBeVisible()
+  // The row has the focus while the panel is still on its way out, not once it is gone.
+  await page.evaluate(() => {
+    document.addEventListener(
+      "focusin",
+      () =>
+        (document.body.dataset["leaving"] = String(
+          document.querySelector("[role=dialog]") !== null,
+        )),
+      { once: true },
+    )
+  })
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("link", { name: "Next second", exact: true })).toBeFocused()
+  await expect(page.locator("body")).toHaveAttribute("data-leaving", "true")
+  // Opened again at once, it takes the focus as any opening does.
+  await page.keyboard.press("Enter")
+  await expect(named("Next second")).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.closest("[role=dialog]") !== null))
+    .toBe(true)
+  await page.keyboard.press("ArrowDown")
+  await expect(named("Next third")).toBeVisible()
 })
 
 test("someone else's change patches the row, and takes it out once it no longer matches", async ({
