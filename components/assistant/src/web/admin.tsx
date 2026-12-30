@@ -409,14 +409,18 @@ const ProviderRow = (props: {
   /** It answers the workspace's questions. */
   readonly answers: boolean
   readonly onChange: () => void
-  /** The row went with its provider: the focus needs another place. */
-  readonly onDeleted: () => void
+  /** The row went with its provider while it held the focus. */
+  readonly onGone: () => void
 }) => {
   const { context, t } = useAssistant()
   const [editing, setEditing] = createSignal(false)
   const [testing, setTesting] = createSignal(false)
   const [picking, setPicking] = createSignal(false)
   let editButton: HTMLButtonElement | undefined
+  let row: HTMLElement | undefined
+  // Deleted, it takes the button that had the focus with it. Gone before the question has closed,
+  // the dialog finds the next row itself.
+  onCleanup(() => row?.contains(document.activeElement) === true && props.onGone())
   /** Back to the row, the focus on the button the form was opened with. */
   const closeEdit = () => {
     setEditing(false)
@@ -487,7 +491,6 @@ const ProviderRow = (props: {
     try {
       await context.api.json("DELETE", `/admin/providers/${props.provider.id}`)
       context.toast({ title: t("providerDeleted"), tone: "success" })
-      props.onDeleted()
     } catch (error) {
       context.toast({
         title: t("providerNotDeleted"),
@@ -501,97 +504,99 @@ const ProviderRow = (props: {
   const kindName = () =>
     t(KINDS.find((kind) => kind.value === props.provider.kind)?.label ?? "kindCompatible")
   return (
-    <SettingsRow
-      stacked={editing()}
-      label={
-        <span class="ai-provider-name">
-          {props.name}
-          <Badge
-            tone={status() === "ok" ? "success" : status() === "failed" ? "danger" : "neutral"}
-          >
-            {t(
-              status() === "ok"
-                ? "providerOk"
-                : status() === "failed"
-                  ? "providerFailed"
-                  : "providerUntested",
-            )}
-          </Badge>
-        </span>
-      }
-      description={
-        <>
-          {[
-            ...(props.name === kindName() ? [] : [kindName()]),
-            ...(props.provider.models.length === 0 && props.provider.chatModel !== ""
-              ? [props.provider.chatModel]
-              : []),
-            props.provider.keyLast4 === null
-              ? t("noKey")
-              : `${t("key")} ••••${props.provider.keyLast4}`,
-          ].join(" · ")}
-          <Show when={status() === "failed" && props.provider.lastTestError}>
-            {(message) => <span class="ai-provider-error">{message()}</span>}
-          </Show>
-        </>
-      }
-    >
-      <Show
-        when={editing()}
-        fallback={
-          <div class="ai-row-actions">
-            <Show when={props.provider.models.length > 0}>
-              <Combobox
-                class="ai-model"
-                label={t("modelOf", { name: props.name })}
-                hideLabel
-                size="sm"
-                placeholder={t("chooseModel")}
-                options={modelOptions(props.provider, "chat", props.provider.chatModel)}
-                value={props.provider.chatModel}
-                disabled={picking()}
-                onChange={(value) => void pick(value)}
-              />
+    <li ref={(element) => (row = element)}>
+      <SettingsRow
+        stacked={editing()}
+        label={
+          <span class="ai-provider-name">
+            {props.name}
+            <Badge
+              tone={status() === "ok" ? "success" : status() === "failed" ? "danger" : "neutral"}
+            >
+              {t(
+                status() === "ok"
+                  ? "providerOk"
+                  : status() === "failed"
+                    ? "providerFailed"
+                    : "providerUntested",
+              )}
+            </Badge>
+          </span>
+        }
+        description={
+          <>
+            {[
+              ...(props.name === kindName() ? [] : [kindName()]),
+              ...(props.provider.models.length === 0 && props.provider.chatModel !== ""
+                ? [props.provider.chatModel]
+                : []),
+              props.provider.keyLast4 === null
+                ? t("noKey")
+                : `${t("key")} ••••${props.provider.keyLast4}`,
+            ].join(" · ")}
+            <Show when={status() === "failed" && props.provider.lastTestError}>
+              {(message) => <span class="ai-provider-error">{message()}</span>}
             </Show>
-            <Button
-              size="sm"
-              variant="secondary"
-              loading={testing() || picking()}
-              aria-label={t("testProvider", { name: props.name })}
-              onClick={() => void test()}
-            >
-              {t("test")}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              ref={(element: HTMLButtonElement) => (editButton = element)}
-              aria-label={t("editProvider", { name: props.name })}
-              onClick={() => setEditing(true)}
-            >
-              {t("edit")}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={t("deleteProvider", { name: props.name })}
-              onClick={() => void remove()}
-            >
-              {t("delete")}
-            </Button>
-          </div>
+          </>
         }
       >
-        <EditProvider
-          provider={props.provider}
-          onDone={() => {
-            closeEdit()
-            props.onChange()
-          }}
-          onCancel={closeEdit}
-        />
-      </Show>
-    </SettingsRow>
+        <Show
+          when={editing()}
+          fallback={
+            <div class="ai-row-actions">
+              <Show when={props.provider.models.length > 0}>
+                <Combobox
+                  class="ai-model"
+                  label={t("modelOf", { name: props.name })}
+                  hideLabel
+                  size="sm"
+                  placeholder={t("chooseModel")}
+                  options={modelOptions(props.provider, "chat", props.provider.chatModel)}
+                  value={props.provider.chatModel}
+                  disabled={picking()}
+                  onChange={(value) => void pick(value)}
+                />
+              </Show>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={testing() || picking()}
+                aria-label={t("testProvider", { name: props.name })}
+                onClick={() => void test()}
+              >
+                {t("test")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                ref={(element: HTMLButtonElement) => (editButton = element)}
+                aria-label={t("editProvider", { name: props.name })}
+                onClick={() => setEditing(true)}
+              >
+                {t("edit")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={t("deleteProvider", { name: props.name })}
+                onClick={() => void remove()}
+              >
+                {t("delete")}
+              </Button>
+            </div>
+          }
+        >
+          <EditProvider
+            provider={props.provider}
+            onDone={() => {
+              closeEdit()
+              props.onChange()
+            }}
+            onCancel={closeEdit}
+          />
+        </Show>
+      </SettingsRow>
+    </li>
   )
 }
 
@@ -835,17 +840,19 @@ const Admin = (_props: SettingsPanelProps) => {
           </Show>
         }
       >
-        <For each={list()}>
-          {(provider) => (
-            <ProviderRow
-              provider={provider}
-              name={names().get(provider.id) ?? provider.name}
-              answers={provider.id === form.defaultProviderId}
-              onDeleted={() => addButton?.focus()}
-              onChange={() => void refresh()}
-            />
-          )}
-        </For>
+        <ul class="divide-y divide-hairline empty:hidden">
+          <For each={list()}>
+            {(provider) => (
+              <ProviderRow
+                provider={provider}
+                name={names().get(provider.id) ?? provider.name}
+                answers={provider.id === form.defaultProviderId}
+                onGone={() => addButton?.focus()}
+                onChange={() => void refresh()}
+              />
+            )}
+          </For>
+        </ul>
         <Show when={adding() || providers().data?.length === 0}>
           <SettingsRow label={t("addProvider")} description={t("addProviderHelp")} stacked>
             <AddProvider
@@ -997,33 +1004,35 @@ const Admin = (_props: SettingsPanelProps) => {
           </Field>
         </div>
         <SettingsRow label={t("usageTotal")} description={t("usageTotalHelp")} stacked>
-          <p class="ai-usage-total">
-            {(() => {
-              const rows = usage().data?.byFeature ?? []
-              const tokens = rows.reduce((sum, row) => sum + row.input + row.output, 0)
-              const budget = settings().data?.monthlyTokenBudget ?? null
-              return budget === null
-                ? t("usedNoBudget", { tokens: number(tokens) })
-                : t("usedOfBudget", { tokens: number(tokens), budget: number(budget) })
-            })()}
-          </p>
-          <div class="ai-usage-tables">
-            <UsageTable
-              title={t("byFeature")}
-              rows={usageRows(usage().data?.byFeature ?? [], featureName)}
-            />
-            <UsageTable
-              title={t("byPerson")}
-              rows={usageRows(usage().data?.byPerson ?? [], (key) => key ?? t("nobody"))}
-            />
-            <UsageTable
-              title={t("byProvider")}
-              rows={usageRows(
-                usage().data?.byProvider ?? [],
-                (key) =>
-                  list().find((provider) => provider.id === key)?.name ?? t("removedProvider"),
-              )}
-            />
+          <div class="flex w-full min-w-0 flex-col gap-3">
+            <p class="ai-usage-total">
+              {(() => {
+                const rows = usage().data?.byFeature ?? []
+                const tokens = rows.reduce((sum, row) => sum + row.input + row.output, 0)
+                const budget = settings().data?.monthlyTokenBudget ?? null
+                return budget === null
+                  ? t("usedNoBudget", { tokens: number(tokens) })
+                  : t("usedOfBudget", { tokens: number(tokens), budget: number(budget) })
+              })()}
+            </p>
+            <div class="ai-usage-tables">
+              <UsageTable
+                title={t("byFeature")}
+                rows={usageRows(usage().data?.byFeature ?? [], featureName)}
+              />
+              <UsageTable
+                title={t("byPerson")}
+                rows={usageRows(usage().data?.byPerson ?? [], (key) => key ?? t("nobody"))}
+              />
+              <UsageTable
+                title={t("byProvider")}
+                rows={usageRows(
+                  usage().data?.byProvider ?? [],
+                  (key) =>
+                    list().find((provider) => provider.id === key)?.name ?? t("removedProvider"),
+                )}
+              />
+            </div>
           </div>
         </SettingsRow>
       </SettingsSection>
