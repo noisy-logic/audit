@@ -36,5 +36,5 @@ test("a change to the same value is not told, and an entry with nothing left is 
     ),
   ).toBe("moved it from Backlog to Done")
   // An entry without changes still says what it was.
-  expect(entryText({ ...entry(undefined), action: "task.created" })).toBe("Created the task")
+  expect(entryText({ ...entry(undefined), action: "task.created" })).toBe("created the task")
 })
