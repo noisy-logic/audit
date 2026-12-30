@@ -162,6 +162,11 @@ export const QuickSwitcher = (props: QuickSwitcherProps) => {
           requestAnimationFrame(wait)
         } else choose(rows()[active()], event.ctrlKey || event.metaKey)
         break
+      // The dialog takes an Escape on an expanded combobox for its list's: this list is the
+      // dialog's whole content, so Escape closes the switcher.
+      case "Escape":
+        setQuickSwitcherOpen(false)
+        break
       default:
         return
     }
@@ -175,6 +180,8 @@ export const QuickSwitcher = (props: QuickSwitcherProps) => {
       title={<span class="sr-only">{t`Quick switcher`}</span>}
       size="lg"
       closeButton={false}
+      // A search, not a draft: Escape or a click outside closes without asking.
+      keepsDraft
     >
       <div class="-mx-2 -mt-2 flex flex-col">
         <input
