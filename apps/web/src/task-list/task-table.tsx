@@ -8,6 +8,7 @@ import { ContextMenu } from "@audit/kit/menu"
 import { cx, iconButton } from "@audit/kit/recipes.ts"
 import { Skeleton } from "@audit/kit/skeleton"
 import { createVirtualRows } from "@audit/kit/virtualizer.ts"
+import { defaultRangeExtractor, type Range } from "@tanstack/solid-virtual"
 import { taskPageHref } from "@audit/web-core/entity-links"
 import type { ListSort } from "@audit/web-core/tasks/mine"
 import { priorityNames } from "@audit/web-core/tasks/labels"
@@ -128,6 +129,21 @@ export const TaskTable = (props: {
     })
     return all
   })
+  // The row of the tab stop stays drawn wherever the list is scrolled (the wheel, Page Down), as a
+  // card does on the board: the focus on it is never dropped with its element.
+  const kept = createMemo(() => {
+    const id = props.selection.tabStop()
+    return id === undefined
+      ? -1
+      : items().findIndex((item) => "task" in item && item.task.id === id)
+  })
+  const rangeExtractor = createMemo(() => {
+    const index = kept()
+    return (range: Range) => {
+      const shown = defaultRangeExtractor(range)
+      return index < 0 || shown.includes(index) ? shown : [...shown, index].sort((a, b) => a - b)
+    }
+  })
   const virtual = createVirtualRows<HTMLDivElement>({
     get count() {
       return items().length
@@ -149,6 +165,9 @@ export const TaskTable = (props: {
             ? `group:${item.heading.key}`
             : item.task.id
       }
+    },
+    get rangeExtractor() {
+      return rangeExtractor()
     },
     overscan: 10,
   })
@@ -319,6 +338,10 @@ export const TaskTable = (props: {
                         {(shown) => {
                           const id = () => shown().id
                           const due = () => dueLabel(shown())
+                          const activate = (shift: boolean) => {
+                            if (props.editable && shift) props.selection.selectRun(id())
+                            else props.onOpen(shown())
+                          }
                           const tags = () => [
                             ...shown().labels.flatMap((label) => props.labelName(label) ?? []),
                             ...shown().tags.map((tag) => `#${tag}`),
@@ -376,13 +399,23 @@ export const TaskTable = (props: {
                                     dir="auto"
                                     class="min-w-0 truncate rounded-sm text-start font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:before:absolute pointer-coarse:before:inset-0 @max-[40rem]:line-clamp-2 @max-[40rem]:whitespace-normal @max-[40rem]:wrap-break-word"
                                     onFocus={() => props.selection.setActive(id())}
-                                    onKeyDown={(event) => props.menu.titleKey(event, id())}
+                                    onKeyDown={(event) => {
+                                      // Space opens the task as Enter does, as on the board, where
+                                      // the title is a button; a link would scroll the page.
+                                      if (
+                                        event.key === " " &&
+                                        !event.ctrlKey &&
+                                        !event.metaKey &&
+                                        !event.altKey
+                                      ) {
+                                        event.preventDefault()
+                                        activate(event.shiftKey)
+                                      } else props.menu.titleKey(event, id())
+                                    }}
                                     onClick={(event) => {
                                       if (event.ctrlKey || event.metaKey || event.altKey) return
                                       event.preventDefault()
-                                      if (props.editable && event.shiftKey)
-                                        props.selection.selectRun(id())
-                                      else props.onOpen(shown())
+                                      activate(event.shiftKey)
                                     }}
                                   >
                                     {shown().title}

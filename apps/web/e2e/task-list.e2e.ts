@@ -291,6 +291,47 @@ test("hundreds of tasks: only the rows in view are drawn, and the rest load on s
   }).toPass({ timeout: 15_000 })
 })
 
+test("Space on a row opens it as Enter does; the focused row stays drawn while the list scrolls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const where = await project(page.request, "List space")
+  for (let start = 0; start < 120; start += 40)
+    await Promise.all(
+      Array.from({ length: 40 }, (_, index) =>
+        task(page.request, where, `Space ${String(start + index).padStart(3, "0")}`),
+      ),
+    )
+  await page.goto(`/p/${where.slug}/list?sort=number`)
+  await expect(table(page, where)).toHaveAttribute("aria-rowcount", "121")
+  const name = (await table(page, where).locator("[data-task-id] a").first().textContent()) ?? ""
+  const link = table(page, where).getByRole("link", { name, exact: true })
+  const scroller = table(page, where).getByRole("rowgroup").nth(1)
+  const scrolled = () => scroller.evaluate((element) => [window.scrollY, element.scrollTop])
+
+  // Space opens the row's panel, and nothing scrolls.
+  await link.focus()
+  const before = await scrolled()
+  await page.keyboard.press("Space")
+  await expect(page.getByRole("dialog", { name: new RegExp(name) })).toBeVisible()
+  expect(await scrolled()).toEqual(before)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toBeHidden()
+  await expect(link).toBeFocused()
+
+  // Scrolled far from it, by the wheel and by Page Down: the row keeps its element and the focus.
+  await scroller.hover()
+  for (let turn = 0; turn < 6; turn++) await page.mouse.wheel(0, 1500)
+  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(2000)
+  await expect(link).toBeFocused()
+  await scroller.evaluate((element) => element.scrollTo(0, 0))
+  for (let press = 0; press < 8; press++) await page.keyboard.press("PageDown")
+  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(2000)
+  await expect(link).toBeFocused()
+  await page.keyboard.press("Space")
+  await expect(page.getByRole("dialog", { name: new RegExp(name) })).toBeVisible()
+})
+
 test("at phone width the list fits; the project switcher keeps the list", async ({ page }) => {
   const where = await project(page.request, "List phone")
   await task(page.request, where, "Phone row")
