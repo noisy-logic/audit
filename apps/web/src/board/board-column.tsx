@@ -96,9 +96,18 @@ export const ColumnView = (props: ColumnViewProps) => {
       return index < 0 || shown.includes(index) ? shown : [...shown, index].sort((a, b) => a - b)
     }
   })
+  // The cards start below the scroll area's top padding (room for the first card's focus ring):
+  // the rows' places are counted from the scroll area's top, as its scroll offset is.
+  const margin = createMemo(() => {
+    const element = attachedScroller()
+    return element === undefined ? 0 : Number.parseFloat(getComputedStyle(element).paddingTop)
+  })
   const virtual = createVirtualRows<HTMLDivElement>({
     get count() {
       return ids().length
+    },
+    get scrollMargin() {
+      return margin()
     },
     getScrollElement: () => attachedScroller() ?? null,
     estimateSize: () => ESTIMATE + (props.withContext ? CONTEXT_LINE : 0) + GAP,
@@ -181,10 +190,10 @@ export const ColumnView = (props: ColumnViewProps) => {
     const before = state.over?.before
     if (before !== null && before !== undefined) {
       const item = virtualizer.measurementsCache.find((candidate) => candidate.key === before)
-      return item === undefined ? undefined : Math.max(0, item.start - GAP / 2 - 1)
+      return item === undefined ? undefined : Math.max(0, item.start - margin() - GAP / 2 - 1)
     }
     const last = items.at(-1)
-    return last === undefined ? 0 : last.end - GAP / 2 - 1
+    return last === undefined ? 0 : last.end - margin() - GAP / 2 - 1
   }
 
   const adding = () => props.editable && !(props.filtered && props.ids.length === 0)
@@ -279,7 +288,7 @@ export const ColumnView = (props: ColumnViewProps) => {
                   aria-posinset={(row()?.index ?? 0) + 1}
                   class="absolute inset-x-0 top-0"
                   style={{
-                    transform: `translateY(${row()?.start ?? 0}px)`,
+                    transform: `translateY(${row() === undefined ? 0 : row()!.start - margin()}px)`,
                     "padding-bottom": `${GAP}px`,
                   }}
                 >
