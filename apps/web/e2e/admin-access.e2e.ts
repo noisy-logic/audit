@@ -91,7 +91,7 @@ test("the owner reaches components and the sign-in provider", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Components", level: 1 })).toBeVisible()
   await page.goto("/admin/security")
   await expect(page.getByRole("heading", { name: "Sign-in provider" })).toBeVisible()
-  await expect(page.getByText(/recovery works only from the server/)).toBeVisible()
+  await expect(page.getByText(/recover on the server with/)).toBeVisible()
 })
 
 test("the sidebar lists the pages of the settings and the admin console, and leads back", async ({

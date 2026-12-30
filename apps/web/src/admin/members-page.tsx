@@ -15,7 +15,7 @@ import { holds, pendingSignupsQuery } from "@audit/web-core/admin"
 import { callApi } from "@audit/web-core/api"
 import { adminMemberChannelsQuery } from "@audit/web-core/chat/queries"
 import { adminMemberDocsQuery } from "@audit/web-core/docs/queries"
-import { formatDate } from "@audit/web-core/time"
+import { dayOf, formatDate, today } from "@audit/web-core/time"
 import { membersQuery, sessionQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -193,7 +193,7 @@ export const AdminMembersPage = () => {
               },
               {
                 id: "status",
-                header: t`Status`,
+                header: t`Last sign-in`,
                 width: "w-32",
                 phone: "labelled",
                 cell: (member) =>
@@ -201,7 +201,11 @@ export const AdminMembersPage = () => {
                     member.lastSeenAt === null ? (
                       <span class="whitespace-nowrap">{t`Never signed in`}</span>
                     ) : (
-                      <span class="whitespace-nowrap">{formatDate(member.lastSeenAt)}</span>
+                      <span class="whitespace-nowrap">
+                        {dayOf(member.lastSeenAt) === today()
+                          ? t`Today`
+                          : formatDate(member.lastSeenAt)}
+                      </span>
                     )
                   ) : (
                     <Badge tone="warning">{t`Deactivated`}</Badge>

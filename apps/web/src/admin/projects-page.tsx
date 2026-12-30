@@ -47,8 +47,9 @@ export const AdminProjectsPage = () => {
                   ) : (
                     <a
                       href={`/p/${project.slug!}/settings`}
-                      class="truncate rounded-sm font-medium text-fg-strong underline-offset-2 hover:underline"
+                      class="block max-w-full min-w-0 truncate rounded-sm font-medium text-fg-strong underline-offset-2 hover:underline"
                       dir="auto"
+                      title={project.name}
                     >
                       {project.name}
                     </a>

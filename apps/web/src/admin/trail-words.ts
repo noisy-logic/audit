@@ -46,6 +46,10 @@ const named = (): Readonly<Record<string, string>> => ({
   "doc.create": t`Doc created`,
   "doc.delete": t`Doc deleted`,
   "doc.restore": t`Doc restored`,
+  "doc.verify": t`Doc verified`,
+  "doc.review": t`Review requested`,
+  "doc.properties": t`Doc properties changed`,
+  "admin.access_inspected": t`Access reviewed`,
   "role.created": t`Role created`,
   "role.updated": t`Role changed`,
   "role.deleted": t`Role deleted`,
@@ -75,16 +79,28 @@ const DONE: Readonly<Record<string, string>> = {
   assign: "assigned",
   restrict: "restricted",
   start: "started",
+  import: "imported",
+  verify: "verified",
+  save: "saved",
+  unarchive: "unarchived",
+  notify: "notified",
+  link: "linked",
 }
 
 /** Subjects the entity column already names: the action needs only its verb. */
 const IMPLIED: Readonly<Record<string, true>> = { auth: true, member: true }
 
-/** An action in words; one not in the list reads from its id ("board.renamed" → "Board renamed"). */
+/**
+ * An action in words; one not in the list reads from its id ("board.renamed" → "Board renamed").
+ * A component's own action reads without its prefix: "component.calendar.event.created" → "Event
+ * created", "component.item.create" → "Item created".
+ */
 export const actionWords = (action: string): string => {
   const known = named()[action]
   if (known !== undefined) return known
-  const [subject = "", ...rest] = action.split(".")
+  const parts = action.split(".")
+  const own = parts[0] === "component" && parts.length > 2
+  const [subject = "", ...rest] = own ? parts.slice(parts.length > 3 ? 2 : 1) : parts
   const words = [
     ...(IMPLIED[subject] === true || rest.length === 0 ? [] : [subject]),
     ...(rest.length === 0 ? [subject] : rest).flatMap((part) => part.split("_")),
@@ -154,7 +170,16 @@ export const entityWords = (
     text(details["name"]) ??
     text(event.diff?.["title"]?.[1]) ??
     text(event.diff?.["name"]?.[1])
-  const kind = typeLabelOne(event.entityType ?? "")
+  const kind = kindWords(event.entityType ?? "")
   if (kept !== undefined) return kind === "" ? kept : `${kind}: ${kept}`
-  return kind === "" ? (event.entityType ?? undefined) : kind
+  // A kind with no name for people ("entity") says nothing: the column shows none.
+  return kind === "" ? undefined : kind
 }
+
+/** The kind of a thing in words: search's kinds, and those of the workspace and the calendar. */
+export const kindWords = (type: string): string =>
+  typeLabelOne(type) ||
+  ({ space: t`Workspace`, calendar: t`Calendar`, event: t`Event` } as Record<string, string>)[
+    type
+  ] ||
+  ""
