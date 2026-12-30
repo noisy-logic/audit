@@ -263,6 +263,8 @@ describe("DateField and Calendar", () => {
     const { screen } = render(() => (
       <Calendar value="2026-03-14" onSelect={() => {}} locale="en-GB" />
     ))
-    expect(screen.getAllByRole("columnheader")[0]?.getAttribute("abbr")).toBe("Monday")
+    // Named by the whole weekday: the two T columns differ.
+    expect(screen.getAllByRole("columnheader")[0]?.textContent).toContain("Monday")
+    expect(screen.getAllByRole("columnheader")[1]?.textContent).toContain("Tuesday")
   })
 })

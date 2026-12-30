@@ -309,7 +309,7 @@ export const TimeField = (props: TimeFieldProps) => {
         icon={Clock}
         inputMode="text"
         autocomplete="off"
-        placeholder="14:30"
+        placeholder="--:--"
         value={text()}
         disabled={props.disabled}
         readOnly={props.readOnly}
@@ -465,8 +465,11 @@ export const Calendar = (props: CalendarProps) => {
           <tr>
             <For each={weekdays()}>
               {(day) => (
-                <th scope="col" abbr={day.long} class="pb-1 text-xs font-medium text-fg-subtle">
-                  {day.short}
+                // Screen readers name the column by its content, not by `abbr`: the whole name,
+                // so the two T and the two S columns differ.
+                <th scope="col" class="pb-1 text-xs font-medium text-fg-subtle">
+                  <span aria-hidden="true">{day.short}</span>
+                  <span class="sr-only">{day.long}</span>
                 </th>
               )}
             </For>
@@ -567,15 +570,16 @@ export const DateField = (props: DateFieldProps) => {
     setText(props.value)
     report(true)
   })
-  /** Read in words while untouched, typed in any form while edited. */
-  const shown = () =>
-    !editing() &&
-    !invalid() &&
-    props.display !== undefined &&
-    text() === props.value &&
-    text() !== ""
+  /**
+   * Read in words while untouched; while edited, the saved date is in the reader's own numbers
+   * ("12/31/2026"), the form the error's example asks for, and typed text stays as typed.
+   */
+  const shown = () => {
+    if (invalid() || text() !== props.value || text() === "") return text()
+    return !editing() && props.display !== undefined
       ? props.display(text())
-      : text()
+      : dateExample(numbers(), text())
+  }
   const commit = () => {
     if (text().trim() === "") {
       setInvalid(false)

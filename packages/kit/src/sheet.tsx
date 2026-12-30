@@ -157,9 +157,9 @@ export const SidePanel = (props: SidePanelProps) => {
             {props.children}
           </div>
           <Show when={props.footer}>
-            <footer class="flex shrink-0 justify-end gap-2 border-t border-hairline p-4">
+            <div class="flex shrink-0 justify-end gap-2 border-t border-hairline p-4">
               {props.footer}
-            </footer>
+            </div>
           </Show>
         </Base.Content>
       </Base.Portal>

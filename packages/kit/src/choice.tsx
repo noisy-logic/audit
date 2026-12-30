@@ -176,12 +176,14 @@ export const Switch = (props: SwitchProps) => (
       data-switch-track=""
       class={cx(
         "inline-flex h-5 w-8 shrink-0 items-center rounded-full bg-control p-0.5 data-checked:bg-accent",
+        // Off and unavailable is a hollow track, so it does not pass for a switch that is only off.
+        "data-disabled:not-data-checked:bg-transparent data-disabled:not-data-checked:ring-1 data-disabled:not-data-checked:ring-control data-disabled:not-data-checked:ring-inset",
         ringOnFocus,
       )}
     >
       <SwitchBase.Thumb
         data-switch-thumb=""
-        class="size-4 rounded-full bg-surface shadow-xs transition-transform duration-150 data-checked:translate-x-3"
+        class="size-4 rounded-full bg-surface shadow-xs transition-transform duration-150 data-checked:translate-x-3 data-disabled:not-data-checked:bg-control data-disabled:not-data-checked:shadow-none data-disabled:not-data-checked:scale-75"
       />
     </SwitchBase.Control>
     <SwitchBase.Label class={cx("text-base text-fg", props.hideLabel && "sr-only")}>
