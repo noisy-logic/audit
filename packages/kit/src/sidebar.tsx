@@ -132,9 +132,11 @@ export const Sidebar = (props: SidebarProps) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPeek(false)
         }}
       >
-        <nav
+        {/* Not a landmark itself: the views in it are the navigation landmarks (one named
+            "Workspace", one a project's), and a landmark around them would nest them. */}
+        <div
           id={id}
-          aria-label={props.label}
+          data-sidebar=""
           data-peek={props.collapsed && peek() ? "" : undefined}
           class={cx(
             "absolute inset-y-0 left-0 z-40 flex flex-col bg-surface",
@@ -158,7 +160,7 @@ export const Sidebar = (props: SidebarProps) => {
               />
             </div>
           </Show>
-        </nav>
+        </div>
       </div>
       <Dialog.Root open={props.mobileOpen} onOpenChange={props.onMobileOpenChange}>
         <Dialog.Portal>
@@ -181,9 +183,7 @@ export const Sidebar = (props: SidebarProps) => {
             onPointerCancel={drag.onPointerCancel}
           >
             <Dialog.Title class="sr-only">{props.label}</Dialog.Title>
-            <nav aria-label={props.label} class="flex min-h-0 flex-1 flex-col">
-              {panel(true)}
-            </nav>
+            <div class="flex min-h-0 flex-1 flex-col">{panel(true)}</div>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -286,12 +286,32 @@ export const SidebarItem = (props: SidebarItemProps) => {
   const nested = () => props.children !== undefined
   const content = (chevron: boolean) => (
     <>
-      {props.icon && <props.icon size={16} aria-hidden="true" class={navIcon} />}
+      <Show when={props.icon}>
+        {(icon) => {
+          const Glyph = icon()
+          return (
+            <span class="relative flex shrink-0">
+              <Glyph size={16} aria-hidden="true" class={navIcon} />
+              {/* The rail has no room for the count: a dot on the icon says there is one. */}
+              <Show when={!sidebar.wide() && props.badge !== undefined && !props.badgeDashed}>
+                <span
+                  class="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-accent ring-2 ring-surface forced-colors:bg-[CanvasText]"
+                  aria-hidden="true"
+                />
+              </Show>
+            </span>
+          )
+        }}
+      </Show>
+      {/* The badge's meaning is part of the label's text, so the name reads "Inbox, 12 unread". */}
       <span
         dir="auto"
         class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}
       >
         {props.label}
+        <Show when={props.badge !== undefined && props.badgeLabel}>
+          {(label) => <span class="sr-only">, {label()}</span>}
+        </Show>
       </span>
       <Show when={sidebar.wide() && props.badge !== undefined}>
         <Badge
@@ -301,9 +321,6 @@ export const SidebarItem = (props: SidebarItemProps) => {
         >
           {props.badge}
         </Badge>
-      </Show>
-      <Show when={props.badge !== undefined && props.badgeLabel}>
-        {(label) => <span class="sr-only">, {label()}</span>}
       </Show>
       <Show when={chevron && sidebar.wide() && nested()}>
         <ChevronRight

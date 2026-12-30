@@ -88,7 +88,7 @@ test("the addresses that lead on open at once, by full load and by click", async
   await expect(page).toHaveURL(new RegExp(`/c/${channel.id}$`))
   await page.goto("/")
   await page
-    .getByRole("navigation", { name: "Primary", exact: true })
+    .getByRole("navigation", { name: "Workspace", exact: true })
     // Chat's own entry, with or without its count: a project named "Chat …" is listed there too.
     .getByRole("link", { name: /^Chat/ })
     .and(page.locator('[href="/chat"]'))

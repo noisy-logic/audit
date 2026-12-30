@@ -46,7 +46,8 @@ const setup = () => {
 describe("Sidebar", () => {
   test("rows are links or disclosure buttons; the current page is marked", async () => {
     const { screen, user, open } = setup()
-    expect(screen.getByRole("navigation", { name: "Main" })).toBeTruthy()
+    // No landmark of its own: the views the app puts in it are the navigation landmarks.
+    expect(screen.queryByRole("navigation")).toBeNull()
     expect(screen.getByRole("group", { name: "Work" })).toBeTruthy()
     expect(screen.getByRole("link", { name: /Home/ }).getAttribute("aria-current")).toBe("page")
     const board = screen.getByRole("button", { name: "Board" })

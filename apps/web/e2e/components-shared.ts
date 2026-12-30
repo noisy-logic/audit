@@ -7,7 +7,7 @@ import { api, BASE_URL, OWNER } from "./helpers.ts"
 
 export const sidebarEntry = (page: Page) =>
   page
-    .getByRole("navigation", { name: "Primary", exact: true })
+    .getByRole("navigation", { name: "Workspace", exact: true })
     .getByRole("link", { name: /^Probe/ })
     // Projects named after the probe are in the sidebar too.
     .and(page.locator('[href="/x/probe"]'))

@@ -185,6 +185,14 @@ export const CommandPalette = (props: CommandPaletteProps) => {
                   class="h-full min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-placeholder"
                 />
                 <kbd class={cx(kbd, "pointer-coarse:hidden")}>Esc</kbd>
+                {/* A touch screen has no Escape key: a button closes it there. Named as it reads
+                    (Kobalte would name it "Dismiss"). */}
+                <Base.CloseButton
+                  aria-label={strings.cancel}
+                  class="-me-2 hidden min-h-11 items-center rounded-md px-2 text-base font-medium text-fg pointer-coarse:inline-flex"
+                >
+                  {strings.cancel}
+                </Base.CloseButton>
               </div>
               <div
                 id={`${id}-list`}

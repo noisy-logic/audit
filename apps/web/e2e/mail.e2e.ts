@@ -109,7 +109,7 @@ test("the owner installs Mail", async ({ page }) => {
   // Its navigation entry comes with it.
   await expect(
     page
-      .getByRole("navigation", { name: "Primary", exact: true })
+      .getByRole("navigation", { name: "Workspace", exact: true })
       .getByRole("link", { name: /^Mail/ }),
   ).toBeVisible()
 })
@@ -164,7 +164,7 @@ test("reads a conversation and replies with an attachment", async ({ page }) => 
   // The navigation badge counts unread inbox mail.
   await expect(
     page
-      .getByRole("navigation", { name: "Primary", exact: true })
+      .getByRole("navigation", { name: "Workspace", exact: true })
       .getByRole("link", { name: /^Mail/ }),
   ).toContainText(/\d/)
 
