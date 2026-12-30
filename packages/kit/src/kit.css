@@ -40,6 +40,12 @@
     font-size: 0.9em;
   }
 
+  /* A cut text takes the direction of its own first letters, as `dir="auto"` would: a title that
+     starts in Arabic keeps its start in view and loses its end, not the other way round. */
+  .truncate {
+    unicode-bidi: plaintext;
+  }
+
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
     cursor: default;

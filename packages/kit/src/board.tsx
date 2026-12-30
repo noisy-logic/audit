@@ -127,7 +127,8 @@ export const BoardColumn = (props: BoardColumnProps) => {
           <span
             class={cx(
               // A plain number beside the name, the same in both themes; past the limit, a red pill.
-              "rounded-full text-xs leading-5",
+              // It stays whole on one line ("5 / 3"): the name gives way instead.
+              "shrink-0 rounded-full text-xs leading-5 whitespace-nowrap",
               strip && "max-md:hidden",
               over() && "bg-danger-tint px-1.5",
             )}
@@ -178,7 +179,7 @@ export const BoardColumn = (props: BoardColumnProps) => {
         <div
           ref={(element) => props.scrollRef?.(element)}
           tabIndex={-1}
-          class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-x-hidden overflow-y-auto px-2 pt-0.5 pb-2 outline-none"
+          class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-x-hidden overflow-y-auto px-2 pt-1 pb-2 outline-none"
         >
           <Show
             when={props.count > 0}
@@ -331,7 +332,12 @@ export const BoardCard = (props: BoardCardProps) => {
         </Show>
       </h3>
       <Show when={props.grip}>
-        <div class="absolute end-1.5 top-1.5 z-10 has-focus-visible:rounded-md has-focus-visible:bg-surface has-focus-visible:shadow-lg has-focus-visible:ring-1 has-focus-visible:ring-line">
+        <div
+          class={cx(
+            "absolute end-1.5 top-1.5 z-10 has-focus-visible:rounded-md has-focus-visible:bg-surface has-focus-visible:shadow-lg has-focus-visible:ring-1 has-focus-visible:ring-line",
+            cardControl,
+          )}
+        >
           {props.grip}
         </div>
       </Show>
@@ -408,6 +414,7 @@ export const BoardCard = (props: BoardCardProps) => {
             <span
               class={cx(
                 "flex opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
+                cardControl,
                 (props.people?.length ?? 0) > 0 &&
                   "absolute end-full top-1/2 me-1 -translate-y-1/2 pointer-coarse:static pointer-coarse:translate-y-0",
               )}
@@ -426,6 +433,10 @@ export const BoardCard = (props: BoardCardProps) => {
     </article>
   )
 }
+
+// The grip and the "…" are 24 px targets whatever size their buttons are drawn at (WCAG 2.5.8);
+// on touch screens `touch-hit` makes their tap area 44 px.
+const cardControl = "*:size-6"
 
 // `wrap-anywhere`, not `wrap-break-word`: only it lets a long word (a pasted address) shrink the
 // title's own width, so the card stays its column's width instead of growing to the word.
