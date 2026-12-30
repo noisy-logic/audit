@@ -149,8 +149,14 @@ export const GraphScreen = (props: {
       return t(count === 1 ? "matchCount" : "matchesCount", { count: app.count(count) })
     return t("matchOf", { index: app.count(at + 1), count: app.count(count) })
   }
-  // Typing moves nothing: Enter goes to the first match.
-  createEffect(on(matches, () => setMatchIndex(null)))
+  // Typing moves nothing: Enter goes to the first match. An older match is not brought back into
+  // view when the drawing is drawn again.
+  createEffect(
+    on(matches, () => {
+      setMatchIndex(null)
+      setReveal(undefined)
+    }),
+  )
   /** Centres and selects the next match (`1`) or the one before (`-1`). */
   const stepMatch = (by: 1 | -1) => {
     const list = matches()
