@@ -418,8 +418,9 @@ const Methods = (props: {
                   name: field.name,
                   autocomplete: field.autocomplete,
                   // After a refusal the password is where to start again.
-                  "data-step-focus":
-                    props.problem !== undefined && field.kind === "password" ? "" : undefined,
+                  get "data-step-focus"() {
+                    return props.problem !== undefined && field.kind === "password" ? "" : undefined
+                  },
                   required: true,
                 }
                 return (

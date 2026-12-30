@@ -121,12 +121,16 @@ export const InboxRow = (props: {
           <Show when={place()}>
             {(where) => (
               <>
-                <span class="flex max-w-48 min-w-10 shrink-100 gap-1" aria-hidden="true">
+                <span class="flex max-w-48 min-w-10 shrink-100" aria-hidden="true">
                   <Show when={where().project}>
                     {(project) => <bdi class="min-w-0 truncate">{project()}</bdi>}
                   </Show>
                   <Show when={where().number}>
-                    {(number) => <bdi class="shrink-0">{number()}</bdi>}
+                    {(number) => (
+                      <bdi class="shrink-0 whitespace-pre">
+                        {where().project === undefined ? number() : ` ${number()}`}
+                      </bdi>
+                    )}
                   </Show>
                 </span>
                 <span aria-hidden="true">·</span>
