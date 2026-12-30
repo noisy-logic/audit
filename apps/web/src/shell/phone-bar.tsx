@@ -9,9 +9,9 @@ import { badgeLabel, badgeText, EntryBadge } from "./entry-badge.tsx"
 import { navIcon } from "./nav.ts"
 import { notFoundShown } from "./route-states.tsx"
 
-// Below 400 px six labels share the row: a step smaller and tighter, so "Proyectos" fits whole.
+// Below 400 px six labels share the row: set tighter, without a margin, so "Proyectos" fits whole.
 const tab =
-  "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[0.6875rem] font-medium tracking-tight text-fg-subtle min-[25rem]:px-1 min-[25rem]:text-xs min-[25rem]:tracking-normal aria-[current=page]:text-fg-strong"
+  "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0 text-xs font-medium tracking-tighter text-fg-subtle min-[25rem]:px-1 min-[25rem]:tracking-normal aria-[current=page]:text-fg-strong"
 
 /**
  * The phone's bottom bar: the main places, search, and More, which opens the sidebar as a
