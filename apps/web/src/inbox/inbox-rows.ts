@@ -42,10 +42,15 @@ export const taskOf = (notification: Notification) => {
   return named === null ? undefined : { id: notification.entityId as string as TaskId, ...named }
 }
 
-/** A day's heading: Today, Yesterday, else the date. */
+/** A day's heading: Today, Yesterday, else the weekday and date ("Sat, Dec 27"), with its year when past. */
 export const dayLabel = (date: string, now: Date = new Date()) => {
   const current = today(now)
   if (date === current) return t`Today`
   if (date === addDays(current, -1)) return t`Yesterday`
-  return formatDay(date, { dateStyle: "medium" })
+  return formatDay(date, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(date.slice(0, 4) === current.slice(0, 4) ? {} : { year: "numeric" }),
+  })
 }

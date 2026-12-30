@@ -10,6 +10,7 @@ import Mail from "lucide-solid/icons/mail"
 import MailOpen from "lucide-solid/icons/mail-open"
 import { Show } from "solid-js"
 import { Dynamic } from "solid-js/web"
+import { useSingleKeys } from "../lib/reactive.ts"
 import { kindIcon, kindLabel } from "./kind.ts"
 import { NotificationSubject } from "./notification-subject.tsx"
 
@@ -35,17 +36,25 @@ export const InboxRow = (props: {
   const actor = () => (latest().actorId === null ? undefined : props.actor(latest().actorId!))
   const snippet = () => snippetOf(latest())
   const unread = () => props.group.unread > 0
-  /** Where it is, in the quiet line: the project's name and the task's number, else its ref. */
+  const singleKeys = useSingleKeys()
+  /**
+   * Where it is, in the quiet line: the project's name and the task's number, else its ref. Only
+   * the project's name gives way on a narrow row, never the number.
+   */
   const place = () => {
     const { ref, title } = subjectParts(latest())
     const projectId = latest().payload["projectId"]
     const project = typeof projectId === "string" ? props.project(projectId) : undefined
     // Without a title the ref is the subject itself.
-    if (title === null) return project
+    if (title === null) return project === undefined ? undefined : { project, number: undefined }
     const number = latest().payload["number"]
-    if (project !== undefined && typeof number === "number") return `${project} #${number}`
-    return ref ?? project
+    if (project !== undefined && typeof number === "number")
+      return { project, number: `#${number}` }
+    if (ref !== null) return { project: undefined, number: ref }
+    return project === undefined ? undefined : { project, number: undefined }
   }
+  const placeText = () =>
+    [place()?.project, place()?.number].filter((part) => part !== undefined).join(" ")
   // Under Today the time is how long ago; under an earlier day's heading, the time of day.
   const when = () =>
     dayOf(latest().createdAt) === today()
@@ -83,6 +92,14 @@ export const InboxRow = (props: {
             "truncate max-sm:line-clamp-2 max-sm:whitespace-normal",
             unread() ? "font-medium text-fg-strong" : "text-fg",
           )}
+          // What it is about, what kind, whether it is read, then where it is, in one name: a
+          // hidden part of its own would be heard with a pause before its comma.
+          aria-label={[
+            subjectParts(latest()).title ?? subjectParts(latest()).ref ?? kindLabel(latest()),
+            kindLabel(latest()),
+            ...(unread() ? [t`unread`] : []),
+            ...(placeText() === "" ? [] : [placeText()]),
+          ].join(", ")}
           onFocus={() => props.onFocus()}
           onClick={(event) => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
@@ -90,25 +107,28 @@ export const InboxRow = (props: {
             props.onOpen()
           }}
         >
-          {/* What it is about first; its kind and where it is follow in the line under it. */}
-          <NotificationSubject notification={latest()} quietRef />
-          <span class="sr-only">{`, ${kindLabel(latest())}`}</span>
-          <Show when={unread()}>
-            <span class="sr-only">{`, ${t`unread`}`}</span>
-          </Show>
+          <NotificationSubject notification={latest()} noRef />
         </a>
-        {/* On a narrow row the place gives way first, to an ellipsis, then the kind; the time never. */}
+        {/* On a narrow row the place gives way first, to an ellipsis, then the kind; the time never.
+            A phone keeps the place and the time: the kind's icon says the rest. */}
         <p class="flex min-w-0 items-baseline gap-1.5 text-sm text-fg-subtle">
-          <span class="min-w-0 truncate" aria-hidden="true">
+          <span class="min-w-0 truncate max-sm:hidden" aria-hidden="true">
             {kindLabel(latest())}
           </span>
-          <span aria-hidden="true">·</span>
+          <span class="max-sm:hidden" aria-hidden="true">
+            ·
+          </span>
           <Show when={place()}>
             {(where) => (
               <>
-                <bdi class="max-w-48 min-w-10 shrink-100 truncate" aria-hidden="true">
-                  {where()}
-                </bdi>
+                <span class="flex max-w-48 min-w-10 shrink-100 gap-1" aria-hidden="true">
+                  <Show when={where().project}>
+                    {(project) => <bdi class="min-w-0 truncate">{project()}</bdi>}
+                  </Show>
+                  <Show when={where().number}>
+                    {(number) => <bdi class="shrink-0">{number()}</bdi>}
+                  </Show>
+                </span>
                 <span aria-hidden="true">·</span>
               </>
             )}
@@ -116,8 +136,10 @@ export const InboxRow = (props: {
           <Show when={actor()}>
             {(name) => (
               <>
-                <bdi class="max-w-40 min-w-10 shrink-10 truncate">{name()}</bdi>
-                <span aria-hidden="true">·</span>
+                <bdi class="max-w-40 min-w-10 shrink-10 truncate max-sm:hidden">{name()}</bdi>
+                <span class="max-sm:hidden" aria-hidden="true">
+                  ·
+                </span>
               </>
             )}
           </Show>
@@ -129,9 +151,11 @@ export const InboxRow = (props: {
             {when()}
           </time>
           <Show when={props.group.items.length > 1}>
-            <span aria-hidden="true">·</span>
+            <span class="max-sm:hidden" aria-hidden="true">
+              ·
+            </span>
             {/* Gives way with the others, down to its number. */}
-            <span class="min-w-6 shrink-100 truncate tabular-nums">
+            <span class="min-w-6 shrink-100 truncate tabular-nums max-sm:hidden">
               {plural(props.group.items.length, {
                 one: "# notification",
                 other: "# notifications",
@@ -139,9 +163,11 @@ export const InboxRow = (props: {
             </span>
           </Show>
           <Show when={snippet() !== ""}>
-            <span aria-hidden="true">·</span>
+            <span class="max-sm:hidden" aria-hidden="true">
+              ·
+            </span>
             {/* The first to give way. */}
-            <span dir="auto" class="min-w-0 shrink-1000 truncate">
+            <span dir="auto" class="min-w-0 shrink-1000 truncate max-sm:hidden">
               {snippet()}
             </span>
           </Show>
@@ -150,18 +176,20 @@ export const InboxRow = (props: {
       <div class="relative flex shrink-0 items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover/row:opacity-100 md:group-has-focus-visible/row:opacity-100 pointer-coarse:opacity-100">
         <IconButton
           size="sm"
+          class="pointer-coarse:size-11"
           tabIndex={-1}
           icon={unread() ? MailOpen : Mail}
           label={unread() ? t`Mark as read` : t`Mark as unread`}
-          shortcut="R"
+          shortcut={singleKeys() ? "R" : undefined}
           onClick={() => props.onToggleRead()}
         />
         <IconButton
           size="sm"
+          class="pointer-coarse:size-11"
           tabIndex={-1}
           icon={props.archived ? ArchiveRestore : Archive}
           label={props.archived ? t`Unarchive` : t`Archive`}
-          shortcut="E"
+          shortcut={singleKeys() ? "E" : undefined}
           onClick={() => props.onToggleArchived()}
         />
       </div>
