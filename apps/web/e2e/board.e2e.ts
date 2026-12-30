@@ -264,7 +264,9 @@ test("a missing task says so at once, and a name in any case leads to the projec
   await page.goto(`/p/${slug}/t/999`)
   // Without retries the answer comes in well under the first retry's delay. A second view
   // of the task mounting may ask once more; a retrying client asks four times.
-  await expect(page.getByRole("heading", { name: "Not found", exact: true })).toBeVisible({ timeout: 3_000 })
+  await expect(page.getByRole("heading", { name: "Not found", exact: true })).toBeVisible({
+    timeout: 3_000,
+  })
   expect(missing.length).toBeLessThanOrEqual(2)
 
   await page.goto(`/p/${slug.toUpperCase()}/board`)
