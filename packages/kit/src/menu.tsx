@@ -12,6 +12,7 @@ import {
   Show,
   Switch,
   type JSX,
+  type Signal,
 } from "solid-js"
 import type { Icon } from "./button.tsx"
 import { passEscapeWhenClosed } from "./escape.ts"
@@ -122,12 +123,33 @@ const createRowIds = () => {
   }
 }
 
+/** The submenu open in one menu (its groups included), named by its row. */
+type OpenSub = Signal<object | undefined>
+
+// A submenu of many entries (thirty people) scrolls instead of running off the screen, and a long
+// name is cut instead of widening it over the page.
+const subLimits =
+  "max-h-(--kb-popper-content-available-height) max-w-[min(var(--container-submenu),var(--kb-popper-content-available-width))] overflow-y-auto"
+
 // Entries are rebuilt whenever the state they show changes (a check, a radio value), and an open
 // menu gains some (a component's code arrives): each keeps its element, so the entry the keyboard
 // is on keeps its focus and Enter never runs the one that took its place.
-const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?: boolean }) => {
+const Entries = (props: {
+  parts: Parts
+  entries: ReadonlyArray<MenuEntry>
+  slot?: boolean
+  openSub?: OpenSub
+}) => {
   const P = props.parts
   const idsOf = createRowIds()
+  // Kobalte closes a submenu once focus leaves it, but our menus are a top layer (see `Menu`), and
+  // focus within a top layer never counts as leaving: every submenu passed over stayed open. So a
+  // row of this menu taking focus (hovered, or reached with the arrows) closes the others' submenus.
+  const [ownSub, setOwnSub] = createSignal<object>()
+  const [openSub, setOpenSub] = props.openSub ?? [ownSub, setOwnSub]
+  const leaveSubs = (row?: object) => {
+    if (openSub() !== row) setOpenSub(undefined)
+  }
   const rows = createMemo(() => {
     const ids = idsOf(props.entries)
     return new Map(props.entries.map((entry, index) => [ids[index]!, entry]))
@@ -139,6 +161,7 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
       {(id) => {
         // An entry that left is read once more before its element goes.
         const entry = createMemo((shown: MenuEntry) => rows().get(id) ?? shown, rows().get(id)!)
+        const row = {}
         return (
           <Switch>
             <Match when={entry().type === "separator"}>
@@ -148,7 +171,12 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
               {(group) => (
                 <P.Group>
                   <P.GroupLabel class={groupLabel}>{group().label}</P.GroupLabel>
-                  <Entries parts={P} entries={group().entries} slot={indent()} />
+                  <Entries
+                    parts={P}
+                    entries={group().entries}
+                    slot={indent()}
+                    openSub={[openSub, setOpenSub]}
+                  />
                 </P.Group>
               )}
             </Match>
@@ -161,6 +189,7 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
                   disabled={box().disabled}
                   closeOnSelect={false}
                   onKeyDown={claimActingKey}
+                  onFocus={() => leaveSubs()}
                 >
                   <span class={slot}>
                     <P.ItemIndicator class={slot}>
@@ -193,6 +222,7 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
                         value={option().value}
                         closeOnSelect={radio().closeOnSelect === true}
                         onKeyDown={claimActingKey}
+                        onFocus={() => leaveSubs()}
                       >
                         <span class={slot}>
                           <P.ItemIndicator class="size-1.5 rounded-full bg-current" />
@@ -206,8 +236,19 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
             </Match>
             <Match when={kind(entry(), "submenu")}>
               {(sub) => (
-                <P.Sub overlap gutter={4}>
-                  <P.SubTrigger class={cx(item, "data-expanded:bg-tint")}>
+                <P.Sub
+                  overlap
+                  gutter={4}
+                  open={openSub() === row}
+                  onOpenChange={(open) => {
+                    if (open) setOpenSub(row)
+                    else if (openSub() === row) setOpenSub(undefined)
+                  }}
+                >
+                  <P.SubTrigger
+                    class={cx(item, "data-expanded:bg-tint")}
+                    onFocus={() => leaveSubs(row)}
+                  >
                     <Show when={sub().icon} fallback={indent() && <span class="size-4 shrink-0" />}>
                       {(icon) => {
                         const Glyph = icon()
@@ -223,7 +264,7 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
                     <ChevronRight size={16} aria-hidden="true" class="ms-auto opacity-40" />
                   </P.SubTrigger>
                   <P.Portal>
-                    <P.SubContent {...passEscapeWhenClosed()} class={popup}>
+                    <P.SubContent {...passEscapeWhenClosed()} class={cx(popup, subLimits)}>
                       <Entries parts={P} entries={sub().entries} />
                     </P.SubContent>
                   </P.Portal>
@@ -237,6 +278,7 @@ const Entries = (props: { parts: Parts; entries: ReadonlyArray<MenuEntry>; slot?
                   disabled={action().disabled}
                   onSelect={() => action().onSelect()}
                   onKeyDown={claimActingKey}
+                  onFocus={() => leaveSubs()}
                 >
                   <Show
                     when={action().icon}
