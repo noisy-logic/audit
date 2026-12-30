@@ -22,6 +22,8 @@ interface Script {
   readonly pauseMs?: number
   /** Refuse chat requests with this HTTP status, as a provider that rejects the key would. */
   readonly refuse?: number
+  /** Answer `GET /v1/models` with 404, as a server without a list. */
+  readonly noList?: boolean
 }
 
 interface ChatMessage {
@@ -52,7 +54,7 @@ interface EmbeddingRequest {
   readonly dimensions?: number
 }
 
-const MODEL = "mock-chat"
+const MODELS = ["mock-chat", "mock-chat-large", "mock-embed"]
 const DEFAULT_DIMENSIONS = 8
 const TOOL_NAME = "create_task"
 
@@ -267,10 +269,11 @@ export const startMockOpenAi = () => {
       if (req.method === "POST" && pathname === "/v1/embeddings") {
         return embeddings((await req.json()) as EmbeddingRequest)
       }
-      if (req.method === "GET" && pathname === "/v1/models") {
+      if (req.method === "GET" && pathname === "/v1/models" && script.noList !== true) {
+        if (script.refuse === 401) return Response.json({ error: {} }, { status: 401 })
         return Response.json({
           object: "list",
-          data: [{ id: MODEL, object: "model", created: 0, owned_by: "mock" }],
+          data: MODELS.map((id) => ({ id, object: "model", created: 0, owned_by: "mock" })),
         })
       }
       return Response.json(

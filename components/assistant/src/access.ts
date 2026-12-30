@@ -167,7 +167,11 @@ export const createAccess = (host: ServerHost, config: Config): Access => {
     const id = crypto.randomUUID()
     const userId = entry.userId
     if (userId !== null) checkRate(userId)
-    const budget = userId === null ? null : (await config.settings()).monthlyTokenBudget
+    // Trying a provider is setting AI up, not using it: a used up budget never locks an admin out.
+    const budget =
+      userId === null || entry.feature === "connection_test"
+        ? null
+        : (await config.settings()).monthlyTokenBudget
     await host.db.transaction(async (tx) => {
       if (userId !== null && budget !== null) {
         // One person's reservations one at a time: concurrent turns cannot together pass the

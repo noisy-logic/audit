@@ -76,7 +76,7 @@ test("a model server on the own network is reached only where the operator liste
   const views = await json<ReadonlyArray<{ id: string; status: string; lastTestError: string }>>(
     await owner("GET", `${BASE}/admin/providers`),
   )
-  expect(views.find((view) => view.id === good.id)?.status).toBe("untested")
+  expect(views.find((view) => view.id === good.id)?.status).toBe("ok")
   const saved = views.find((view) => view.id === bad.id)
   expect(saved?.status).toBe("failed")
   expect(saved?.lastTestError).toContain("COMPONENT_PRIVATE_HOSTS")

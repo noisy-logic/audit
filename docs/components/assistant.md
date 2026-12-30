@@ -11,13 +11,15 @@ owner manages is in the [admin guide](../admin/assistant.md).
 ```text
 components/assistant/
   audit-component.json    the manifest
-  migrations/             0001_assistant.sql, 0002_personal_switch.sql (each person's AI switch)
+  migrations/             0001_assistant.sql, 0002_personal_switch.sql (each person's AI switch),
+                          0003_provider_models.sql (the models a provider listed)
   src/
     server.ts             the package's server entry
     component.ts          register: routes, tools, index, jobs, export
     routes.ts             its routes
     access.ts             whether there is AI for a person, budgets, usage
     config.ts             settings, providers (keys are secrets), preferences
+    connect.ts            connecting a provider with its key: its models, the one to use, the test
     models.ts             the providers' models, through host.net.fetch
     chat.ts, actions.ts   turns of a conversation, one-shot actions
     proposals.ts          changes the person accepts first
@@ -132,7 +134,19 @@ Every model call goes through `host.net.fetch`: https to public addresses, or a 
 own network only where the operator lists it for the assistant in `COMPONENT_PRIVATE_HOSTS`, such
 as `assistant=ollama:11434` (plain http is then allowed to that host and port only). A provider's
 key is a component secret, `provider.<id>`, sealed for the assistant; its tables keep only the last
-four characters. Moving a provider to another address needs its key again. A provider's refusal
+four characters. Moving a provider to another address needs its key again.
+
+`POST /admin/providers` needs a `kind` and, but for some own servers, an `apiKey` (and the
+`baseUrl` of an `openai_compatible` one). The server reads the provider's own list of models and
+keeps it with the provider (`models`), picks a chat model unless `chatModel` names one, and tries it
+as a conversation calls it: streamed, with every tool on offer. The first provider that works
+becomes the default one and turns AI on. A key the provider refuses answers 400 `key_refused`, a
+server without a list 400 `model_needed`, one that cannot be reached 400 `not_connected`; none of
+them stores anything, unless `chatModel` names a model: then it is kept, marked as failing. A change of the key, the address
+or the model is tried the same way, and `POST …/test` reads the list again.
+
+Tools are never sent as strict ones: a tool's JSON Schema may have optional fields, which
+providers refuse in strict mode. A provider's refusal
 is reported by its kind and HTTP status, never by the body it answered.
 
 ## Offering it tools: `assistant.tools`

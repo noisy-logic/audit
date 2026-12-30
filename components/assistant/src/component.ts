@@ -11,6 +11,7 @@ import { createAccess } from "./access.ts"
 import { createActions } from "./actions.ts"
 import { createChat } from "./chat.ts"
 import { createConfig } from "./config.ts"
+import { createConnect } from "./connect.ts"
 import { createConversations } from "./conversations.ts"
 import { createDigests, DIGEST_JOB } from "./digests.ts"
 import { createModels, type Models } from "./models.ts"
@@ -67,6 +68,7 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
       toolbox,
       async (userId) => (await config.preferences(userId)).autoApproveTools,
     )
+    const connect = createConnect({ host, config, access, models, toolbox })
     const chat = createChat({ host, access, models, conversations, proposals, toolbox })
     const actions = createActions({ host, access, models, conversations, proposals, toolbox })
     const digests = createDigests({ host, access, models })
@@ -83,7 +85,7 @@ export const createAssistantServer = (options: AssistantOptions = {}): Component
       host,
       config,
       access,
-      models,
+      connect,
       conversations,
       proposals,
       chat,

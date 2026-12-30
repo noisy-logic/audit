@@ -22,12 +22,28 @@ import type * as Prompt from "effect/ai/Prompt"
 import * as Tool from "effect/ai/Tool"
 import * as Toolkit from "effect/ai/Toolkit"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
-import type { ProviderConfig } from "./config.ts"
+import { GOOGLE_BASE_URL, type ProviderConfig, type ProviderKind } from "./config.ts"
+import { messageOf } from "./http.ts"
 
 const OPENROUTER_REFERRER = "https://github.com/audit"
 
 /** A model call that cannot be made or failed; its message is safe to show. */
-export class ModelUnavailable extends Error {}
+export class ModelUnavailable extends Error {
+  constructor(
+    message: string,
+    /** The provider did not take the key. */
+    readonly key = false,
+  ) {
+    super(message)
+  }
+}
+
+/** One of a provider's models, as its own list names it. */
+export interface ModelInfo {
+  readonly id: string
+  readonly name: string
+  readonly use: "chat" | "embedding"
+}
 
 /** How a failure to reach the provider at all begins; the browser tells it apart by it. */
 export const UNREACHABLE = "The assistant cannot reach its provider"
@@ -86,6 +102,11 @@ export type ModelPart =
   | { readonly type: "usage"; readonly inputTokens: number; readonly outputTokens: number }
 
 export interface Models {
+  /**
+   * The models the provider lists for this key, its newest or most used first; `null` when it has
+   * no list (some self-hosted servers).
+   */
+  readonly list: (config: ProviderConfig) => Promise<ReadonlyArray<ModelInfo> | null>
   /** One model step, streamed; it stops reaching the provider when `signal` aborts. */
   readonly stream: (
     config: ProviderConfig,
@@ -119,6 +140,48 @@ const apiKeyOption = (config: ProviderConfig) =>
 const baseUrlOption = (config: ProviderConfig) =>
   config.baseUrl === null ? {} : { apiUrl: config.baseUrl }
 
+/** Where each provider answers when no address is given, as its client has it. */
+const DEFAULT_URL: Readonly<Record<ProviderKind, string>> = {
+  openai: "https://api.openai.com/v1",
+  anthropic: "https://api.anthropic.com/v1",
+  google: GOOGLE_BASE_URL,
+  openrouter: "https://openrouter.ai/api/v1",
+  openai_compatible: "",
+}
+
+const LIST_TIMEOUT_MS = 20_000
+const MAX_LIST_BYTES = 10 * 1024 * 1024
+
+/** Models that neither chat nor embed, by the words providers put in their names. */
+const OTHER_USES =
+  /whisper|tts|audio|realtime|-live|transcri|speech|image|dall-e|sora|^veo|lyria|moderation|guard|rerank|^aqa|deep-research|-search\b|gpt-3\.5-turbo-instruct/i
+
+const modelsOf = (kind: ProviderKind, body: unknown): ReadonlyArray<ModelInfo> | null => {
+  const data = fieldOf(body, "data")
+  if (!Array.isArray(data)) return null
+  const models = data.flatMap((entry: unknown): ReadonlyArray<ModelInfo & { created: number }> => {
+    const listed = fieldOf(entry, "id")
+    if (typeof listed !== "string" || listed === "") return []
+    const id = listed.replace(/^models\//, "")
+    const use = /embed/i.test(id) ? "embedding" : "chat"
+    if (use === "chat" && OTHER_USES.test(id)) return []
+    if (use === "chat" && kind === "openai" && !/^(gpt-|chatgpt-|o\d)/.test(id)) return []
+    const name = fieldOf(entry, "display_name") ?? fieldOf(entry, "name")
+    const created = fieldOf(entry, "created")
+    return [
+      {
+        id,
+        name: typeof name === "string" && name !== "" ? name.replace(/^models\//, "") : id,
+        use,
+        created: typeof created === "number" ? created : 0,
+      },
+    ]
+  })
+  // OpenAI lists in no order; the others put the newest or most used first themselves.
+  if (kind === "openai") models.sort((a, b) => b.created - a.created)
+  return models.map(({ id, name, use }) => ({ id, name, use }))
+}
+
 /** Model answers are long and slow; the host's limits apply above these. */
 const CALL_TIMEOUT_MS = 5 * 60 * 1000
 const MAX_ANSWER_BYTES = 50 * 1024 * 1024
@@ -148,6 +211,46 @@ export const createModels = (host: ServerHost): Models => {
   const http = FetchHttpClient.layer.pipe(
     Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchThroughHost)),
   )
+
+  const list: Models["list"] = async (config) => {
+    // Anthropic's client takes the address without its version; every other one with it.
+    const base =
+      config.baseUrl === null
+        ? DEFAULT_URL[config.kind]
+        : `${config.baseUrl.replace(/\/+$/, "")}${config.kind === "anthropic" ? "/v1" : ""}`
+    const query =
+      config.kind === "anthropic"
+        ? "?limit=1000"
+        : config.kind === "openrouter"
+          ? "?supported_parameters=tools&sort=most-popular"
+          : ""
+    let response: Response
+    try {
+      response = await host.net.fetch(`${base.replace(/\/+$/, "")}/models${query}`, {
+        headers: {
+          accept: "application/json",
+          ...(config.apiKey === null
+            ? {}
+            : config.kind === "anthropic"
+              ? { "x-api-key": config.apiKey }
+              : { authorization: `Bearer ${config.apiKey}` }),
+          ...(config.kind === "anthropic" ? { "anthropic-version": "2023-06-01" } : {}),
+        },
+        timeoutMs: LIST_TIMEOUT_MS,
+        maxBytes: MAX_LIST_BYTES,
+      })
+    } catch (error) {
+      throw new ModelUnavailable(`${UNREACHABLE}: ${messageOf(error).slice(0, 300)}`)
+    }
+    const { status } = response
+    if (response.ok) return modelsOf(config.kind, await response.json().catch(() => null))
+    await response.body?.cancel()
+    // Google answers a key it does not know with 400.
+    if (status === 401 || status === 403 || (status === 400 && config.kind === "google"))
+      throw new ModelUnavailable(`The provider refused the key, HTTP ${status}`, true)
+    if (status === 404 || status === 405 || status === 501) return null
+    throw new ModelUnavailable(`The provider refused the call, HTTP ${status}`)
+  }
 
   const languageModel = (config: ProviderConfig) => {
     switch (config.kind) {
@@ -180,12 +283,15 @@ export const createModels = (host: ServerHost): Models => {
   }
 
   const embeddingModel = (config: ProviderConfig) => {
-    if (config.embeddingModel === null || config.embeddingDimensions === null) {
+    if (config.embeddingModel === null) {
       throw new ModelUnavailable("No embedding model is configured")
     }
     const options = {
       model: config.embeddingModel,
-      config: { dimensions: config.embeddingDimensions },
+      // Without a size the model answers with its own.
+      ...(config.embeddingDimensions === null
+        ? {}
+        : { config: { dimensions: config.embeddingDimensions } }),
     }
     switch (config.kind) {
       case "openai":
@@ -203,12 +309,21 @@ export const createModels = (host: ServerHost): Models => {
     }
   }
 
-  const failure = (error: unknown) => new ModelUnavailable(failureMessage(error))
+  const failure = (error: unknown) =>
+    new ModelUnavailable(
+      failureMessage(error),
+      fieldOf(fieldOf(error, "reason"), "_tag") === "AuthenticationError",
+    )
 
   const stream: Models["stream"] = (config, request) => {
     const toolkit = Toolkit.make(
       ...request.tools.map((tool) =>
-        Tool.dynamic(tool.name, { description: tool.description, parameters: tool.input }),
+        // Not strict, the clients' default: providers then refuse any schema with an optional field
+        // or without `additionalProperties: false`, and a component writes its tools' own.
+        Tool.dynamic(tool.name, {
+          description: tool.description,
+          parameters: tool.input,
+        }).annotate(Tool.Strict, false),
       ),
     )
     const parts = LanguageModel.streamText({
@@ -272,7 +387,7 @@ export const createModels = (host: ServerHost): Models => {
       ),
     )
 
-  return { stream, generate, embed }
+  return { list, stream, generate, embed }
 }
 
 /** Completes when `signal` aborts: the stream stops pulling, and the provider call with it. */

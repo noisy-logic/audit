@@ -10,18 +10,17 @@ import { Schema } from "effect"
 import type { Access } from "./access.ts"
 import { ActionInput, type Actions } from "./actions.ts"
 import type { Chat } from "./chat.ts"
+import type { Connect } from "./connect.ts"
 import {
   type Config,
   PreferencesInput,
-  privateRefusal,
   ProviderInput,
   ProviderPatch,
   SettingsInput,
 } from "./config.ts"
 import type { Conversations } from "./conversations.ts"
 import type { Digests } from "./digests.ts"
-import { body, forbidden, guarded, invalid, json, messageOf } from "./http.ts"
-import type { Models } from "./models.ts"
+import { body, forbidden, guarded, invalid, json } from "./http.ts"
 import type { Proposals, ProposalStatus } from "./proposals.ts"
 import type { Toolbox } from "./toolbox.ts"
 import type { Upkeep } from "./upkeep.ts"
@@ -69,7 +68,7 @@ export interface RouteDeps {
   readonly host: ServerHost
   readonly config: Config
   readonly access: Access
-  readonly models: Models
+  readonly connect: Connect
   readonly conversations: Conversations
   readonly proposals: Proposals
   readonly chat: Chat
@@ -87,7 +86,7 @@ export interface RouteDeps {
 }
 
 export const assistantRoutes = (deps: RouteDeps) => {
-  const { host, config, access, models, conversations, proposals, chat, announce } = deps
+  const { host, config, access, connect, conversations, proposals, chat, announce } = deps
   const route = (
     method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
     path: string,
@@ -229,13 +228,14 @@ export const assistantRoutes = (deps: RouteDeps) => {
     return json(saved)
   })
   configure("GET", "/admin/providers", async () => json(await config.providers()))
-  configure("POST", "/admin/providers", async ({ request }) => {
-    const created = await config.createProvider(await body(request, ProviderInput))
+  configure("POST", "/admin/providers", async ({ request, user }) => {
+    const created = await connect.add(user.id, await body(request, ProviderInput))
     await announce()
     return json(created, 201)
   })
-  configure("PATCH", "/admin/providers/:providerId", async ({ params, request }) => {
-    const updated = await config.updateProvider(
+  configure("PATCH", "/admin/providers/:providerId", async ({ params, request, user }) => {
+    const updated = await connect.change(
+      user.id,
       params.providerId ?? "",
       await body(request, ProviderPatch),
     )
@@ -248,36 +248,9 @@ export const assistantRoutes = (deps: RouteDeps) => {
     return new Response(null, { status: 204 })
   })
   configure("POST", "/admin/providers/:providerId/test", async ({ params, user }) => {
-    const provider = await config.providerConfig(params.providerId ?? "")
-    if (provider === null) return json({ error: { code: "not_found", message: "Not found" } }, 404)
-    const refusal = await privateRefusal(host.net, provider.baseUrl ?? "")
-    if (refusal !== null) {
-      await config.recordTest(provider.id, false, refusal)
-      return json({ ok: false, message: refusal, latencyMs: 0 })
-    }
-    const started = performance.now()
-    const usage = await access.reserve({
-      userId: user.id,
-      providerId: provider.id,
-      feature: "connection_test",
-      model: provider.chatModel,
-      estimate: 8,
-    })
-    try {
-      const answer = await models.generate(provider, "Reply with the single word OK.")
-      await usage.settle(answer)
-      await config.recordTest(provider.id, true, null)
-      return json({
-        ok: true,
-        message: answer.text.trim().slice(0, 200) || "Connected",
-        latencyMs: Math.round(performance.now() - started),
-      })
-    } catch (error) {
-      await usage.settle({ inputTokens: 0, outputTokens: 0 })
-      const message = messageOf(error)
-      await config.recordTest(provider.id, false, message)
-      return json({ ok: false, message, latencyMs: 0 })
-    }
+    const tested = await connect.test(user.id, params.providerId ?? "")
+    await announce()
+    return json(tested)
   })
   configure("GET", "/admin/usage", async ({ query }) => {
     const month = query.get("month") ?? new Date().toISOString().slice(0, 7)

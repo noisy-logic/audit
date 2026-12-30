@@ -159,6 +159,8 @@ test("nothing of AI shows until it works for the person; then each action comes 
 }) => {
   const ai = await setUp(page)
   try {
+    // Connecting the provider tried it.
+    const asked = await prompts(ai.mock)
     const off = { ...ai.on, enabled: false }
     await ai.settle(off)
     const doc = await docWith(page, `${FIRST}\n\n${SECOND}`)
@@ -195,7 +197,7 @@ test("nothing of AI shows until it works for the person; then each action comes 
     await expect(page.getByRole("button", { name: "Assistant", exact: true })).toBeVisible()
 
     // Nothing above asked the provider anything.
-    expect(await prompts(ai.mock)).toEqual([])
+    expect(await prompts(ai.mock)).toEqual(asked)
   } finally {
     await api(page.request, "PATCH", `${ASSISTANT_API}/preferences`, { enabled: true })
     await ai.restore()

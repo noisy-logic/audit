@@ -97,6 +97,7 @@ test("nothing of AI shows without a usable provider or with AI off for the works
       features: { ...previous.features, assistant: true },
       ...change,
     })
+  const requests = async () => (await fetch(`${mock.url}/__requests`)).json()
   const personal = (enabled: boolean) =>
     api(page.request, "PATCH", `${ASSISTANT_API}/preferences`, { enabled })
   try {
@@ -137,7 +138,9 @@ test("nothing of AI shows without a usable provider or with AI off for the works
     await expectNotInPalette(page)
     // The admin page that connects a provider stays; it says what is missing.
     await page.goto("/admin/x/assistant")
-    await expect(page.getByRole("button", { name: "Add provider", exact: true })).toBeVisible()
+    await expect(
+      page.getByRole("button", { name: /^(Connect|Add provider)$/ }).first(),
+    ).toBeVisible()
     await shoot(page, "admin-no-provider")
     // The person's own settings are not offered while there is nothing to use.
     await page.goto("/settings")
@@ -159,6 +162,7 @@ test("nothing of AI shows without a usable provider or with AI off for the works
       },
     )
     providerId = provider.id
+    const connected = await requests()
     await settings({ enabled: true, defaultProviderId: provider.id })
     await expect(toggle(page)).toBeVisible()
     await toggle(page).click()
@@ -198,7 +202,7 @@ test("nothing of AI shows without a usable provider or with AI off for the works
     await expect(toggle(page)).toBeVisible()
 
     // Nothing above was a question: the provider was never called.
-    expect(await (await fetch(`${mock.url}/__requests`)).json()).toBe(0)
+    expect(await requests()).toBe(connected)
   } finally {
     await personal(true)
     await api(page.request, "PUT", `${ASSISTANT_API}/admin/settings`, previous)

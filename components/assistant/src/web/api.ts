@@ -5,12 +5,13 @@
 import { ComponentApiError, type WebContext } from "@audit/component-sdk/web"
 import type { Availability } from "../access.ts"
 import type { Preferences, ProviderView, Settings } from "../config.ts"
+import type { ConnectionTest } from "../connect.ts"
 import type { Conversation, Message } from "../conversations.ts"
 import type { Proposal } from "../proposals.ts"
 import type { ReembedStatus } from "../routes.ts"
 
 export type { Availability, Conversation, Message, Preferences, Proposal, ProviderView, Settings }
-export type { ReembedStatus }
+export type { ConnectionTest, ReembedStatus }
 
 /** A month's use, by feature, person and provider. */
 export interface Usage {
@@ -25,12 +26,6 @@ export interface UsageRow {
   readonly calls: number
   readonly input: number
   readonly output: number
-}
-
-export interface ConnectionTest {
-  readonly ok: boolean
-  readonly message: string
-  readonly latencyMs: number
 }
 
 /** The query keys of its reads, under its own id. */

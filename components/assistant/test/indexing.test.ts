@@ -59,8 +59,10 @@ test("an unchanged passage is not embedded again; one embedded by another model 
       })
     ).status,
   ).toBe(200)
+  // One more asked the new model how long its vectors are.
+  const changed = embeddingRequests()
   await indexed(doc)
-  expect(embeddingRequests()).toBe(first + 1)
+  expect(embeddingRequests()).toBe(changed + 1)
   expect(
     await world.host.sql`select distinct model from embeddings where entity_id = ${doc}`,
   ).toEqual([{ model: "test-embed-2" }])

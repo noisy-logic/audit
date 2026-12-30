@@ -612,6 +612,28 @@
   grid-column: 1 / -1;
 }
 
+.ai-form-status {
+  align-self: center;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+}
+
+.ai-provider-form > .ai-proposal-refusal {
+  grid-column: 1 / -1;
+}
+
+/* A model's name is long: the picker takes the line on a phone, a fixed width beside its row. */
+.ai-model {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+@media (width < 640px) {
+  .ai-model {
+    flex-basis: 100%;
+  }
+}
+
 .ai-provider-name {
   display: inline-flex;
   flex-wrap: wrap;
@@ -627,6 +649,7 @@
 .ai-row-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
 }
 

@@ -1,20 +1,21 @@
 /**
  * The workspace's assistant, for those who configure it: while no provider works, connecting one
- * comes first and is the only thing this page asks; then AI's switch and its providers (keys are
- * written, never read back: only their last four characters show), who may use it, each feature,
+ * comes first and is the only thing this page asks, with a key and nothing else; then its
+ * providers, each with its model to pick (keys are written, never read back: only their last four
+ * characters show), AI's switch, who may use it, each feature,
  * generated answers, the monthly budget and the month's use, and embedding everything again. Each
  * topic's title is above its rows.
  */
-import type { SettingsPanelProps } from "@audit/component-sdk/web"
+import { ComponentApiError, type SettingsPanelProps } from "@audit/component-sdk/web"
 import { solid } from "@audit/component-sdk/web/solid"
 import { Badge } from "@audit/kit/badge"
 import { Banner } from "@audit/kit/banner"
 import { Button } from "@audit/kit/button"
 import { Checkbox, Switch as Toggle } from "@audit/kit/choice"
 import { Field, Input, NumberField } from "@audit/kit/field"
-import { Select } from "@audit/kit/select"
+import { Combobox, type Option, Select } from "@audit/kit/select"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import {
   type ConnectionTest,
@@ -25,7 +26,7 @@ import {
   type Usage,
 } from "./api.ts"
 import { providerNames } from "./provider-names.ts"
-import { createQuery, useAssistant } from "./app.tsx"
+import { createQuery, type Translate, useAssistant } from "./app.tsx"
 import type { Word } from "./i18n.ts"
 
 const KINDS: ReadonlyArray<{ readonly value: ProviderView["kind"]; readonly label: Word }> = [
@@ -72,64 +73,184 @@ const draftOf = (settings: Settings): Draft => ({
   features: { ...settings.features },
 })
 
-/** The form that adds a provider, or changes one (`provider`); a key left empty is kept. */
-const ProviderForm = (props: {
-  readonly provider?: ProviderView
-  readonly onDone: () => void
+/** Why saving a provider was refused, in the reader's words where the form can say what to do. */
+const refusal = (error: unknown, t: Translate) => {
+  const body = error instanceof ComponentApiError ? error.body : undefined
+  const code = (body as { error?: { code?: string } } | undefined)?.error?.code
+  if (code === "key_refused") return { needsModel: false, text: t("keyRefused") }
+  if (code === "model_needed") return { needsModel: true, text: t("modelNeeded") }
+  return { needsModel: false, text: errorText(error) }
+}
+
+/** The focus on a form's first field: the button that opened it is gone. */
+const focusFirst = (form: HTMLElement | undefined) =>
+  form?.querySelector<HTMLElement>("button, input")?.focus()
+
+const Refusal = (props: { readonly text: string | null }) => (
+  <Show when={props.text}>
+    {(message) => (
+      <p class="ai-proposal-refusal" role="alert">
+        {message()}
+      </p>
+    )}
+  </Show>
+)
+
+/**
+ * Connects a provider with what only the person knows: where, and its key. The server reads its
+ * models and tries one, so what is saved works; a model is asked for only where there is no list.
+ */
+const AddProvider = (props: {
+  /** Opened by a press: the focus goes to its first field. */
+  readonly takesFocus: boolean
+  readonly onAdded: (provider: ProviderView) => void
   readonly onCancel?: () => void
 }) => {
   const { context, t } = useAssistant()
-  const [kind, setKind] = createSignal<ProviderView["kind"]>(props.provider?.kind ?? "openai")
-  const [name, setName] = createSignal(props.provider?.name ?? "")
-  const [baseUrl, setBaseUrl] = createSignal(props.provider?.baseUrl ?? "")
+  const [kind, setKind] = createSignal<ProviderView["kind"]>("openai")
+  const [baseUrl, setBaseUrl] = createSignal("")
   const [apiKey, setApiKey] = createSignal("")
-  const [chatModel, setChatModel] = createSignal(props.provider?.chatModel ?? "")
-  const [embeddingModel, setEmbeddingModel] = createSignal(props.provider?.embeddingModel ?? "")
+  const [needsModel, setNeedsModel] = createSignal(false)
+  const [chatModel, setChatModel] = createSignal("")
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
+  const ownServer = () => kind() === "openai_compatible"
+  let form: HTMLFormElement | undefined
+  onMount(() => props.takesFocus && focusFirst(form))
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
     setBusy(true)
     setError(null)
-    const body = {
-      name: name().trim(),
-      chatModel: chatModel().trim(),
-      ...(baseUrl().trim() === "" ? {} : { baseUrl: baseUrl().trim() }),
-      ...(apiKey() === "" ? {} : { apiKey: apiKey() }),
-      ...(embeddingModel().trim() === "" ? {} : { embeddingModel: embeddingModel().trim() }),
-    }
     try {
-      if (props.provider === undefined)
-        await context.api.json("POST", "/admin/providers", { kind: kind(), ...body })
-      else await context.api.json("PATCH", `/admin/providers/${props.provider.id}`, body)
-      context.toast({
-        title: props.provider === undefined ? t("providerAdded") : t("providerSaved"),
-        tone: "success",
+      const provider = await context.api.json<ProviderView>("POST", "/admin/providers", {
+        kind: kind(),
+        ...(ownServer() ? { baseUrl: baseUrl().trim() } : {}),
+        ...(apiKey().trim() === "" ? {} : { apiKey: apiKey().trim() }),
+        ...(needsModel() && chatModel().trim() !== "" ? { chatModel: chatModel().trim() } : {}),
       })
       setApiKey("")
-      if (props.provider === undefined) {
-        setName("")
-        setChatModel("")
-        setBaseUrl("")
-        setEmbeddingModel("")
-      }
-      props.onDone()
+      setBaseUrl("")
+      setChatModel("")
+      setNeedsModel(false)
+      props.onAdded(provider)
     } catch (failure) {
-      setError(errorText(failure))
+      const refused = refusal(failure, t)
+      if (refused.needsModel) setNeedsModel(true)
+      setError(refused.text)
     } finally {
       setBusy(false)
     }
   }
   return (
-    <form class="ai-provider-form" onSubmit={(event) => void submit(event)}>
-      <Show when={props.provider === undefined}>
-        <Select
-          label={t("kind")}
-          options={KINDS.map((option) => ({ value: option.value, label: t(option.label) }))}
-          value={kind()}
-          onChange={(value) => setKind(value as ProviderView["kind"])}
-        />
+    <form
+      ref={(element) => (form = element)}
+      class="ai-provider-form"
+      onSubmit={(event) => void submit(event)}
+    >
+      <Select
+        label={t("kind")}
+        options={KINDS.map((option) => ({ value: option.value, label: t(option.label) }))}
+        value={kind()}
+        onChange={(value) => {
+          setKind(value as ProviderView["kind"])
+          setNeedsModel(false)
+          setError(null)
+        }}
+      />
+      <Show when={ownServer()}>
+        <Field label={t("baseUrl")} help={t("ownServerHelp")}>
+          <Input
+            type="url"
+            value={baseUrl()}
+            required
+            maxLength={500}
+            placeholder="https://models.example.com/v1"
+            onInput={(event) => setBaseUrl(event.currentTarget.value)}
+          />
+        </Field>
       </Show>
+      <Field label={t(ownServer() ? "apiKeyOptional" : "apiKey")} help={t("apiKeyHelp")}>
+        <Input
+          type="password"
+          autocomplete="off"
+          value={apiKey()}
+          required={!ownServer()}
+          maxLength={500}
+          onInput={(event) => setApiKey(event.currentTarget.value)}
+        />
+      </Field>
+      <Show when={needsModel()}>
+        <Field label={t("chatModel")}>
+          <Input
+            value={chatModel()}
+            required
+            maxLength={200}
+            onInput={(event) => setChatModel(event.currentTarget.value)}
+          />
+        </Field>
+      </Show>
+      <Refusal text={error()} />
+      <div class="ai-form-actions">
+        <Button type="submit" variant="primary" loading={busy()}>
+          {t("connect")}
+        </Button>
+        <Show when={props.onCancel}>
+          {(cancel) => (
+            <Button type="button" variant="ghost" disabled={busy()} onClick={cancel()}>
+              {t("cancel")}
+            </Button>
+          )}
+        </Show>
+        <output class="ai-form-status">{busy() ? t("connecting") : ""}</output>
+      </div>
+    </form>
+  )
+}
+
+/** Changes a provider; a key left empty is kept. Its chat model is picked on its row. */
+const EditProvider = (props: {
+  readonly provider: ProviderView
+  readonly onDone: () => void
+  readonly onCancel: () => void
+}) => {
+  const { context, t } = useAssistant()
+  const [name, setName] = createSignal(props.provider.name)
+  const [baseUrl, setBaseUrl] = createSignal(props.provider.baseUrl)
+  const [apiKey, setApiKey] = createSignal("")
+  const [chatModel, setChatModel] = createSignal(props.provider.chatModel)
+  const [embeddingModel, setEmbeddingModel] = createSignal(props.provider.embeddingModel)
+  const [busy, setBusy] = createSignal(false)
+  const [error, setError] = createSignal<string | null>(null)
+  const listed = () => props.provider.models.length > 0
+  let form: HTMLFormElement | undefined
+  onMount(() => focusFirst(form))
+  const embedders = () => modelOptions(props.provider, "embedding", props.provider.embeddingModel)
+  const submit = async (event: SubmitEvent) => {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await context.api.json("PATCH", `/admin/providers/${props.provider.id}`, {
+        name: name().trim(),
+        baseUrl: baseUrl().trim(),
+        ...(apiKey().trim() === "" ? {} : { apiKey: apiKey().trim() }),
+        ...(listed() ? {} : { chatModel: chatModel().trim() }),
+        embeddingModel: embeddingModel().trim(),
+      })
+      context.toast({ title: t("providerSaved"), tone: "success" })
+      props.onDone()
+    } catch (failure) {
+      setError(refusal(failure, t).text)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form
+      ref={(element) => (form = element)}
+      class="ai-provider-form"
+      onSubmit={(event) => void submit(event)}
+    >
       <Field label={t("providerName")}>
         <Input
           value={name()}
@@ -138,20 +259,26 @@ const ProviderForm = (props: {
           onInput={(event) => setName(event.currentTarget.value)}
         />
       </Field>
-      <Field label={t("baseUrlOptional")} help={t("baseUrlHelp")}>
-        <Input
-          type="url"
-          value={baseUrl()}
-          maxLength={500}
-          onInput={(event) => setBaseUrl(event.currentTarget.value)}
-        />
-      </Field>
+      <Show when={props.provider.kind !== "google"}>
+        <Field
+          label={t(props.provider.kind === "openai_compatible" ? "baseUrl" : "baseUrlOptional")}
+          help={t(props.provider.kind === "openai_compatible" ? "ownServerHelp" : "baseUrlHelp")}
+        >
+          <Input
+            type="url"
+            value={baseUrl()}
+            required={props.provider.kind === "openai_compatible"}
+            maxLength={500}
+            onInput={(event) => setBaseUrl(event.currentTarget.value)}
+          />
+        </Field>
+      </Show>
       <Field
         label={t("apiKey")}
         help={
-          props.provider?.keyLast4 !== null && props.provider?.keyLast4 !== undefined
-            ? t("apiKeyKept", { last4: `••••${props.provider.keyLast4}` })
-            : t("apiKeyHelp")
+          props.provider.keyLast4 === null
+            ? t("apiKeyHelp")
+            : t("apiKeyKept", { last4: `••••${props.provider.keyLast4}` })
         }
       >
         <Input
@@ -162,53 +289,89 @@ const ProviderForm = (props: {
           onInput={(event) => setApiKey(event.currentTarget.value)}
         />
       </Field>
-      <Field label={t("chatModel")}>
-        <Input
-          value={chatModel()}
-          required
-          maxLength={200}
-          onInput={(event) => setChatModel(event.currentTarget.value)}
-        />
-      </Field>
-      <Field label={t("embeddingModelOptional")} help={t("embeddingModelHelp")}>
-        <Input
-          value={embeddingModel()}
-          maxLength={200}
-          onInput={(event) => setEmbeddingModel(event.currentTarget.value)}
-        />
-      </Field>
-      <Show when={error()}>
-        {(message) => (
-          <p class="ai-proposal-refusal" role="alert">
-            {message()}
-          </p>
-        )}
+      <Show when={!listed()}>
+        <Field label={t("chatModel")} help={t("modelNeeded")}>
+          <Input
+            value={chatModel()}
+            required
+            maxLength={200}
+            onInput={(event) => setChatModel(event.currentTarget.value)}
+          />
+        </Field>
       </Show>
+      <Show
+        when={listed()}
+        fallback={
+          <Field label={t("embeddingModelOptional")} help={t("embeddingModelHelp")}>
+            <Input
+              value={embeddingModel()}
+              maxLength={200}
+              onInput={(event) => setEmbeddingModel(event.currentTarget.value)}
+            />
+          </Field>
+        }
+      >
+        <Show when={embedders().length > 0}>
+          <Select
+            label={t("embeddingModel")}
+            help={t("embeddingModelHelp")}
+            options={[{ value: "", label: t("noProvider") }, ...embedders()]}
+            value={embeddingModel()}
+            onChange={setEmbeddingModel}
+          />
+        </Show>
+      </Show>
+      <Refusal text={error()} />
       <div class="ai-form-actions">
         <Button type="submit" variant="primary" loading={busy()}>
-          {props.provider === undefined ? t("addProvider") : t("saveProvider")}
+          {t("saveProvider")}
         </Button>
-        <Show when={props.onCancel}>
-          {(cancel) => (
-            <Button type="button" variant="ghost" onClick={cancel()}>
-              {t("cancel")}
-            </Button>
-          )}
-        </Show>
+        <Button type="button" variant="ghost" disabled={busy()} onClick={props.onCancel}>
+          {t("cancel")}
+        </Button>
       </div>
     </form>
   )
 }
 
+/** The models a picker offers; the one in use stays there when the provider lists it no more. */
+const modelOptions = (
+  provider: ProviderView,
+  use: ProviderView["models"][number]["use"],
+  current: string,
+): ReadonlyArray<Option> => {
+  const listed = provider.models.filter((model) => model.use === use)
+  const gone = current !== "" && !listed.some((model) => model.id === current)
+  return [...(gone ? [{ id: current, name: current }] : []), ...listed].map((model) => ({
+    value: model.id,
+    label: model.name,
+    ...(model.name === model.id ? {} : { description: model.id }),
+  }))
+}
+
+const modelName = (provider: ProviderView) =>
+  provider.models.find((model) => model.id === provider.chatModel)?.name ?? provider.chatModel
+
 const ProviderRow = (props: {
   readonly provider: ProviderView
   /** The provider's name, told apart from others of the same name. */
   readonly name: string
+  /** It answers the workspace's questions. */
+  readonly answers: boolean
   readonly onChange: () => void
+  /** The row went with its provider: the focus needs another place. */
+  readonly onDeleted: () => void
 }) => {
   const { context, t } = useAssistant()
   const [editing, setEditing] = createSignal(false)
   const [testing, setTesting] = createSignal(false)
+  const [picking, setPicking] = createSignal(false)
+  let editButton: HTMLButtonElement | undefined
+  /** Back to the row, the focus on the button the form was opened with. */
+  const closeEdit = () => {
+    setEditing(false)
+    editButton?.focus()
+  }
   const test = async () => {
     setTesting(true)
     try {
@@ -228,6 +391,41 @@ const ProviderRow = (props: {
       props.onChange()
     }
   }
+  /** The picked model is tried before it answers anyone: the row then says whether it works. */
+  const pick = async (chatModel: string | undefined) => {
+    if (chatModel === undefined || chatModel === props.provider.chatModel) return
+    setPicking(true)
+    try {
+      const saved = await context.api.json<ProviderView>(
+        "PATCH",
+        `/admin/providers/${props.provider.id}`,
+        { chatModel },
+      )
+      context.toast(
+        saved.status === "ok"
+          ? {
+              title: t(props.answers ? "answersFrom" : "notDefaultYet", {
+                model: modelName(saved),
+              }),
+              tone: "success",
+            }
+          : {
+              title: t("testFailed"),
+              ...(saved.lastTestError === null ? {} : { description: saved.lastTestError }),
+              tone: "error",
+            },
+      )
+    } catch (error) {
+      context.toast({
+        title: t("settingsNotSaved"),
+        description: refusal(error, t).text,
+        tone: "error",
+      })
+    } finally {
+      setPicking(false)
+      props.onChange()
+    }
+  }
   const remove = async () => {
     const sure = await context.confirm({
       title: t("deleteProviderTitle", { name: props.name }),
@@ -239,6 +437,7 @@ const ProviderRow = (props: {
     try {
       await context.api.json("DELETE", `/admin/providers/${props.provider.id}`)
       context.toast({ title: t("providerDeleted"), tone: "success" })
+      props.onDeleted()
     } catch (error) {
       context.toast({
         title: t("providerNotDeleted"),
@@ -249,6 +448,8 @@ const ProviderRow = (props: {
     props.onChange()
   }
   const status = () => props.provider.status
+  const kindName = () =>
+    t(KINDS.find((kind) => kind.value === props.provider.kind)?.label ?? "kindCompatible")
   return (
     <SettingsRow
       stacked={editing()}
@@ -270,10 +471,15 @@ const ProviderRow = (props: {
       }
       description={
         <>
-          {`${t(KINDS.find((kind) => kind.value === props.provider.kind)?.label ?? "kindCompatible")} · ${props.provider.chatModel}`}
-          {props.provider.keyLast4 === null
-            ? ` · ${t("noKey")}`
-            : ` · ${t("key")} ••••${props.provider.keyLast4}`}
+          {[
+            ...(props.name === kindName() ? [] : [kindName()]),
+            ...(props.provider.models.length === 0 && props.provider.chatModel !== ""
+              ? [props.provider.chatModel]
+              : []),
+            props.provider.keyLast4 === null
+              ? t("noKey")
+              : `${t("key")} ••••${props.provider.keyLast4}`,
+          ].join(" · ")}
           <Show when={status() === "failed" && props.provider.lastTestError}>
             {(message) => <span class="ai-provider-error">{message()}</span>}
           </Show>
@@ -284,10 +490,23 @@ const ProviderRow = (props: {
         when={editing()}
         fallback={
           <div class="ai-row-actions">
+            <Show when={props.provider.models.length > 0}>
+              <Combobox
+                class="ai-model"
+                label={t("modelOf", { name: props.name })}
+                hideLabel
+                size="sm"
+                placeholder={t("chooseModel")}
+                options={modelOptions(props.provider, "chat", props.provider.chatModel)}
+                value={props.provider.chatModel}
+                disabled={picking()}
+                onChange={(value) => void pick(value)}
+              />
+            </Show>
             <Button
               size="sm"
               variant="secondary"
-              loading={testing()}
+              loading={testing() || picking()}
               aria-label={t("testProvider", { name: props.name })}
               onClick={() => void test()}
             >
@@ -296,6 +515,7 @@ const ProviderRow = (props: {
             <Button
               size="sm"
               variant="ghost"
+              ref={(element: HTMLButtonElement) => (editButton = element)}
               aria-label={t("editProvider", { name: props.name })}
               onClick={() => setEditing(true)}
             >
@@ -312,13 +532,13 @@ const ProviderRow = (props: {
           </div>
         }
       >
-        <ProviderForm
+        <EditProvider
           provider={props.provider}
           onDone={() => {
-            setEditing(false)
+            closeEdit()
             props.onChange()
           }}
-          onCancel={() => setEditing(false)}
+          onCancel={closeEdit}
         />
       </Show>
     </SettingsRow>
@@ -421,9 +641,50 @@ const Admin = (_props: SettingsPanelProps) => {
     setStored(draftOf(data))
   })
   const [saving, setSaving] = createSignal(false)
-  const refreshProviders = () => {
+  /** After a provider changed: the first that works answers and turns AI on, a deleted one stops. */
+  const refresh = async () => {
     void context.queryClient.invalidateQueries({ queryKey: keys.providers })
     void context.queryClient.invalidateQueries({ queryKey: keys.availability })
+    const { data } = await settings().refetch()
+    if (data === undefined) return undefined
+    setStored(draftOf(data))
+    setForm({
+      enabled: data.enabled,
+      defaultProviderId: data.defaultProviderId,
+      embeddingProviderId: data.embeddingProviderId,
+    })
+    return data
+  }
+  const [adding, setAdding] = createSignal(false)
+  let addButton: HTMLButtonElement | undefined
+  const closeAdd = () => {
+    setAdding(false)
+    addButton?.focus()
+  }
+  const added = async (provider: ProviderView) => {
+    context.queryClient.setQueryData<ReadonlyArray<ProviderView>>(keys.providers, (now = []) => [
+      ...now.filter((other) => other.id !== provider.id),
+      provider,
+    ])
+    closeAdd()
+    const now = await refresh()
+    if (provider.status !== "ok") {
+      context.toast({
+        title: t("providerNotWorking"),
+        ...(provider.lastTestError === null ? {} : { description: provider.lastTestError }),
+        tone: "error",
+      })
+      return
+    }
+    const answers = now?.enabled === true && now.defaultProviderId === provider.id
+    context.toast({
+      title: t("providerConnected"),
+      description: t(answers ? "answersFrom" : "notDefaultYet", { model: modelName(provider) }),
+      tone: "success",
+      ...(answers
+        ? { action: { label: t("startChatting"), onClick: () => context.panels.open("chat") } }
+        : {}),
+    })
   }
   /** Saves run one after another, each on what the one before stored. */
   let queue = Promise.resolve()
@@ -476,9 +737,9 @@ const Admin = (_props: SettingsPanelProps) => {
   const list = () => providers().data ?? []
   const working = () => list().some((provider) => provider.status !== "failed")
   const names = createMemo(() => providerNames(list()))
-  const providerOptions = (empty: Word) => [
+  const providerOptions = (empty: Word, offered = list()) => [
     { value: "", label: t(empty) },
-    ...list().map((provider) => ({
+    ...offered.map((provider) => ({
       value: provider.id,
       label: names().get(provider.id) ?? provider.name,
     })),
@@ -492,19 +753,42 @@ const Admin = (_props: SettingsPanelProps) => {
           {t("connectDescription")}
         </Banner>
       </Show>
-      <SettingsSection title={t("providers")} description={t("providersDescription")}>
+      <SettingsSection
+        title={t("providers")}
+        description={t("providersDescription")}
+        action={
+          <Show when={list().length > 0 && !adding()}>
+            <Button
+              ref={(element: HTMLButtonElement) => (addButton = element)}
+              size="sm"
+              variant="secondary"
+              onClick={() => setAdding(true)}
+            >
+              {t("addProvider")}
+            </Button>
+          </Show>
+        }
+      >
         <For each={list()}>
           {(provider) => (
             <ProviderRow
               provider={provider}
               name={names().get(provider.id) ?? provider.name}
-              onChange={refreshProviders}
+              answers={provider.id === form.defaultProviderId}
+              onDeleted={() => addButton?.focus()}
+              onChange={() => void refresh()}
             />
           )}
         </For>
-        <SettingsRow label={t("addProvider")} description={t("addProviderHelp")} stacked>
-          <ProviderForm onDone={refreshProviders} />
-        </SettingsRow>
+        <Show when={adding() || providers().data?.length === 0}>
+          <SettingsRow label={t("addProvider")} description={t("addProviderHelp")} stacked>
+            <AddProvider
+              takesFocus={adding()}
+              onAdded={(provider) => void added(provider)}
+              {...(list().length > 0 ? { onCancel: closeAdd } : {})}
+            />
+          </SettingsRow>
+        </Show>
       </SettingsSection>
       <SettingsSection title={t("aiSection")} description={t("aiSectionDescription")}>
         <SettingsRow label={t("aiEnabled")} description={t("aiEnabledHelp")}>
@@ -530,7 +814,10 @@ const Admin = (_props: SettingsPanelProps) => {
           <Select
             label={t("embeddingProvider")}
             hideLabel
-            options={providerOptions("noEmbedding")}
+            options={providerOptions(
+              "noEmbedding",
+              list().filter((provider) => provider.embeddingModel !== ""),
+            )}
             value={form.embeddingProviderId ?? ""}
             disabled={!loaded()}
             onChange={(value) => apply({ embeddingProviderId: value === "" ? null : value })}
