@@ -1386,10 +1386,21 @@ time {
   max-width: 384px;
 }
 
-.mail-form > .mail-notice,
 .mail-form > .mail-details,
 .mail-form > .mail-form-actions {
   max-width: none;
+}
+
+/* What is known about the address: as wide as the fields it speaks of. */
+.mail-form > .mail-notice {
+  max-width: 384px;
+}
+
+/* A note under a group of fields, as the fields' own help reads. */
+.mail-hint {
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
 }
 
 .mail-fieldset {

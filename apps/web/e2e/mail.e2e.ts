@@ -132,12 +132,23 @@ test("a first visit leads to connecting an account, and a wrong password is expl
   await page.getByLabel("Password", { exact: true }).fill("not the password")
   // mail.test has no known settings: the servers are asked for.
   await expect(page.getByText("No settings known for mail.test")).toBeVisible({ timeout: 15_000 })
-  await page.getByLabel("Incoming (IMAP) server").fill("imap.mail.test")
+  // An address the server refuses is said under its field, in words, and focus goes there.
+  const incoming = page.getByLabel("Incoming (IMAP) server")
+  await incoming.fill("127.0.0.1")
   await page.getByLabel("Outgoing (SMTP) server").fill("smtp.mail.test")
+  await page.getByRole("button", { name: "Connect" }).click()
+  await expect(incoming).toBeFocused()
+  await expect(incoming).toHaveAttribute("aria-invalid", "true")
+  await expect(incoming).toHaveAccessibleDescription(
+    "Enter a server name, like imap.example.com, not an IP address.",
+  )
+  await incoming.fill("imap.mail.test")
   await page.getByRole("button", { name: "Connect" }).click()
   await expect(
     page.getByText("The server refused the address or password. Check them and try again."),
   ).toBeVisible({ timeout: 30_000 })
+  // Back on the password, not on the page.
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused()
   await shoot(page, "connect-error")
 
   await page.getByLabel("Password", { exact: true }).fill(MAIL_PASSWORD)

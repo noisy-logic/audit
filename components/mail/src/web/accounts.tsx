@@ -41,6 +41,7 @@ import {
   discoveryQuery,
   errorText,
   IMAP_PORTS,
+  serverFieldError,
   SMTP_PORTS,
 } from "./model.ts"
 import type { Account, Discovery, Endpoint } from "./types.ts"
@@ -190,7 +191,8 @@ const checkFields = (
   t: Translate,
   fields: ReadonlyArray<{
     readonly key: string
-    readonly label: string
+    /** What to say when it is empty. */
+    readonly missing: TextKey
     readonly value: string
     readonly email?: boolean
   }>,
@@ -198,7 +200,7 @@ const checkFields = (
   const errors: Record<string, string> = {}
   for (const field of fields) {
     const value = field.value.trim()
-    if (value === "") errors[field.key] = t("fieldMissing", { label: field.label })
+    if (value === "") errors[field.key] = t(field.missing)
     else if (field.email === true && !ADDRESS.test(value)) errors[field.key] = t("fieldEmail")
   }
   return errors
@@ -244,6 +246,8 @@ const ConnectForm = (props: {
   }
   const blocked = () => discovery()?.settings.passwords === "oauth-only"
   let usernameInput: HTMLInputElement | undefined
+  let passwordInput: HTMLInputElement | undefined
+  let form: HTMLFormElement | undefined
   const chooseManual = () => {
     setManual(true)
     queueMicrotask(() => usernameInput?.focus())
@@ -251,6 +255,8 @@ const ConnectForm = (props: {
   const connect = async (servers: { imap: Endpoint; smtp: Endpoint } | null) => {
     setBusy(true)
     setError(null)
+    // Connect is disabled while it tests, which drops focus: where it goes after a refusal.
+    let focus = (): void => form?.querySelector<HTMLElement>("button[type=submit]")?.focus()
     try {
       const { account } = await send<{ account: Account }>(host, "POST", "/accounts", {
         email: typed(),
@@ -277,24 +283,37 @@ const ConnectForm = (props: {
           return
         }
       }
-      if (failure instanceof ApiError && failure.code === "settings_required") setManual(true)
-      setError(
-        connectErrorText(failure, t, { imap: imap().host, smtp: smtp().host }, discovery() ?? null),
-      )
+      const servers = { imap: imap().host, smtp: smtp().host }
+      const refused = serverFieldError(failure, t, servers)
+      if (refused !== undefined) {
+        setErrors((current) => ({ ...current, [refused.key]: refused.message }))
+        focus = () => form?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus()
+        return
+      }
+      if (failure instanceof ApiError && failure.code === "settings_required") {
+        setManual(true)
+        focus = () => usernameInput?.focus()
+        // The note under the address says so already.
+        if (discovery() === null) return
+      }
+      if (failure instanceof ApiError && failure.code.endsWith("_auth_failed"))
+        focus = () => passwordInput?.focus()
+      setError(connectErrorText(failure, t, servers, discovery() ?? null))
     } finally {
       setBusy(false)
+      queueMicrotask(focus)
     }
   }
   const submit = (event: SubmitEvent) => {
     event.preventDefault()
     if (blocked()) return
     const next = checkFields(t, [
-      { key: "email", label: t("emailAddress"), value: email(), email: true },
-      { key: "password", label: t("password"), value: password() },
+      { key: "email", missing: "emailMissing", value: email(), email: true },
+      { key: "password", missing: "passwordMissing", value: password() },
       ...(manual()
         ? [
-            { key: "imap", label: t("imapServer"), value: imap().host },
-            { key: "smtp", label: t("smtpServer"), value: smtp().host },
+            { key: "imap", missing: "imapMissing", value: imap().host } as const,
+            { key: "smtp", missing: "smtpMissing", value: smtp().host } as const,
           ]
         : []),
     ])
@@ -317,11 +336,19 @@ const ConnectForm = (props: {
     <Show
       when={confirming()}
       fallback={
-        <form class="mail-form" onSubmit={submit} novalidate aria-busy={busy()}>
+        <form
+          ref={(node) => (form = node)}
+          class="mail-form"
+          onSubmit={submit}
+          novalidate
+          aria-busy={busy()}
+        >
           <Field label={t("emailAddress")} error={errors()["email"]}>
             <Input
               type="email"
               autocomplete="username"
+              autocapitalize="none"
+              spellcheck={false}
               value={email()}
               onInput={(event) => {
                 setErrors((current) => ({ ...current, email: "" }))
@@ -340,6 +367,7 @@ const ConnectForm = (props: {
             error={errors()["password"]}
           >
             <Input
+              ref={(node) => (passwordInput = node)}
               type="password"
               autocomplete="current-password"
               disabled={blocked()}
@@ -352,6 +380,7 @@ const ConnectForm = (props: {
           </Field>
           <Field label={t("yourName")} help={t("yourNameHelp")}>
             <Input
+              autocomplete="name"
               value={name()}
               maxLength={200}
               onInput={(event) => setName(event.currentTarget.value)}
@@ -371,8 +400,8 @@ const ConnectForm = (props: {
                 <Input
                   ref={(node) => (usernameInput = node)}
                   value={username()}
-                  placeholder={email()}
                   autocapitalize="none"
+                  spellcheck={false}
                   onInput={(event) => setUsername(event.currentTarget.value)}
                 />
               </Field>
@@ -383,7 +412,7 @@ const ConnectForm = (props: {
                 onSmtp={setSmtp}
                 errors={errors()}
               />
-              <p class="mail-muted">{t("encryptedOnly")}</p>
+              <p class="mail-hint">{t("encryptedOnly")}</p>
             </fieldset>
           </Show>
           <Show when={error()}>
@@ -527,11 +556,13 @@ const AccountCard = (props: { readonly account: Account }) => {
     const next = checkFields(t, [
       ...(servers()
         ? [
-            { key: "imap", label: t("imapServer"), value: imap().host },
-            { key: "smtp", label: t("smtpServer"), value: smtp().host },
+            { key: "imap", missing: "imapMissing", value: imap().host } as const,
+            { key: "smtp", missing: "smtpMissing", value: smtp().host } as const,
           ]
         : []),
-      ...(hostChanged() ? [{ key: "password", label: t("newPassword"), value: password() }] : []),
+      ...(hostChanged()
+        ? [{ key: "password", missing: "newPasswordMissing", value: password() } as const]
+        : []),
     ])
     setErrors(next)
     if (Object.keys(next).length > 0) return
@@ -555,7 +586,10 @@ const AccountCard = (props: { readonly account: Account }) => {
       await context.queryClient.invalidateQueries({ queryKey: keys.accounts })
       host.toast.success(t("accountSaved"))
     } catch (failure) {
-      setError(connectErrorText(failure, t, { imap: imap().host, smtp: smtp().host }, null))
+      const servers = { imap: imap().host, smtp: smtp().host }
+      const refused = serverFieldError(failure, t, servers)
+      if (refused === undefined) setError(connectErrorText(failure, t, servers, null))
+      else setErrors((current) => ({ ...current, [refused.key]: refused.message }))
     } finally {
       setSaving(false)
     }
