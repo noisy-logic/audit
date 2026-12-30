@@ -188,9 +188,11 @@ const QuietHours = (props: { data: NotificationSettings; onSaved: () => Promise<
             <Show when={error()}>
               <FieldError>{error()}</FieldError>
             </Show>
-            <Button type="submit" variant="primary" loading={pending()}>
-              {t`Save quiet hours`}
-            </Button>
+            <Show when={on() || props.data.quietStart !== null}>
+              <Button type="submit" variant="primary" loading={pending()}>
+                {t`Save quiet hours`}
+              </Button>
+            </Show>
           </>
         }
       >

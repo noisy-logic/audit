@@ -43,6 +43,8 @@ const named = (): Readonly<Record<string, string>> => ({
   "task.updated": t`Task changed`,
   "task.moved": t`Task moved`,
   "task.delete": t`Task deleted`,
+  "tasks.remind_due_soon": t`Due-soon reminders sent`,
+  "tasks.remind_overdue": t`Overdue reminders sent`,
   "doc.create": t`Doc created`,
   "doc.delete": t`Doc deleted`,
   "doc.restore": t`Doc restored`,

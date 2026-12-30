@@ -528,7 +528,7 @@ const SessionsSection = () => {
             from: "lg",
             cell: (entry) =>
               entry.ipAddress !== null && LOOPBACK.test(entry.ipAddress) ? (
-                t`This server`
+                <span class="whitespace-nowrap">{t`This server`}</span>
               ) : (
                 <bdi>{entry.ipAddress ?? "—"}</bdi>
               ),

@@ -11,7 +11,7 @@ import { notFoundShown } from "./route-states.tsx"
 
 // Below 400 px six labels share the row: set tighter, without a margin, so "Proyectos" fits whole.
 const tab =
-  "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0 text-xs font-medium tracking-tighter text-fg-subtle min-[25rem]:px-1 min-[25rem]:tracking-normal aria-[current=page]:text-fg-strong"
+  "relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0 text-xs font-medium tracking-tighter text-fg-subtle min-[25rem]:px-1 min-[25rem]:tracking-normal aria-[current=page]:text-fg-strong"
 
 /**
  * The phone's bottom bar: the main places, search, and More, which opens the sidebar as a
@@ -55,24 +55,23 @@ export const PhoneBar = (props: {
                       : undefined
                   }
                 >
-                  {/* The count sits beside the icon, never over it: the tab is known by it. */}
-                  <span class="relative">
-                    <Glyph size={20} aria-hidden="true" />
-                    <Show when={count() > 0}>
-                      <span
-                        aria-hidden="true"
-                        class={cx(
-                          badge(),
-                          "absolute start-full -top-1.5 ms-0.5 h-4 px-1.5 tabular-nums",
-                        )}
-                      >
-                        {badgeText(count())}
-                      </span>
-                    </Show>
-                  </span>
+                  <Glyph size={20} aria-hidden="true" />
                   <span class="max-w-full truncate short:sr-only">
                     {(entry.tabLabel ?? entry.label)()}
                   </span>
+                  {/* Beside the icon, never over it: the tab is known by it. */}
+                  <Show when={count() > 0}>
+                    {" "}
+                    <span
+                      aria-hidden="true"
+                      class={cx(
+                        badge(),
+                        "absolute start-[calc(50%+--spacing(3))] top-0 h-4 max-w-none px-1.5 tabular-nums",
+                      )}
+                    >
+                      {badgeText(count())}
+                    </span>
+                  </Show>
                 </a>
               )}
             </EntryBadge>

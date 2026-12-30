@@ -264,7 +264,7 @@ test("a missing task says so at once, and a name in any case leads to the projec
   await page.goto(`/p/${slug}/t/999`)
   // Without retries the answer comes in well under the first retry's delay. A second view
   // of the task mounting may ask once more; a retrying client asks four times.
-  await expect(page.getByText("Task not found.")).toBeVisible({ timeout: 3_000 })
+  await expect(page.getByRole("heading", { name: "Not found", exact: true })).toBeVisible({ timeout: 3_000 })
   expect(missing.length).toBeLessThanOrEqual(2)
 
   await page.goto(`/p/${slug.toUpperCase()}/board`)
@@ -1138,7 +1138,7 @@ test("a title typed and not yet saved is saved when the page reloads or the brow
   // The same on the task's own page.
   await page.goto(`/p/${board.slug}/t/${task.number}`)
   // The tab names the task by its ref and title.
-  await expect(page).toHaveTitle(new RegExp(`^${task.ref} ${beforeBack} · `))
+  await expect(page).toHaveTitle(new RegExp(`#${task.number}: ${beforeBack} · `))
   const onPage = page.getByRole("textbox", { name: "Title", exact: true })
   const typedOnPage = unique("Typed on the page")
   await onPage.fill(typedOnPage)

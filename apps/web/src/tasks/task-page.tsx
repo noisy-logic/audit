@@ -1,4 +1,4 @@
-import { shortTaskRef, taskRef } from "@audit/domain/projects/refs"
+import { shortTaskRef } from "@audit/domain/projects/refs"
 import { Breadcrumbs } from "@audit/kit/page"
 import { cx, page } from "@audit/kit/recipes.ts"
 import { labelsQuery, membersQuery } from "@audit/web-core/queries"
@@ -25,10 +25,12 @@ export const TaskPage = (props: { number: number; comment?: string }) => {
     ...boardColumnsQuery(project().defaultBoardId ?? ("" as never)),
     enabled: project().defaultBoardId !== null,
   }))
-  const ref = () => taskRef(project().slug!, props.number)
   // The tab reads the task's title once it is in, as the board's open panel does.
   const [title, setTitle] = createSignal("")
-  usePageTitle(() => (title() === "" ? ref() : `${ref()} ${title()}`))
+  usePageTitle(() => {
+    const named = `${project().name} ${shortTaskRef(props.number)}`
+    return title() === "" ? named : `${named}: ${title()}`
+  })
   useTopBar({
     crumbs: () => (
       <Breadcrumbs

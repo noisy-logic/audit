@@ -150,6 +150,7 @@ export const DocReview = (props: { readonly doc: DocDetail }) => {
           <Show when={manager()}>
             {/* Saved as the field is left or Enter pressed: no button comes and goes beside it. */}
             <form
+              noValidate
               class="flex flex-wrap items-center gap-x-2 gap-y-1"
               onSubmit={(event) => {
                 event.preventDefault()

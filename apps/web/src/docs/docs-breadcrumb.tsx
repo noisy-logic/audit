@@ -69,7 +69,7 @@ const DocTrail = (props: { options: DocsTopBarOptions }) => {
             {/* Each folder keeps about 8 characters (a shorter name all of its own), plus "/ ". */}
             <li
               class="flex min-w-0 items-center gap-1.5"
-              style={{ "min-width": `${Math.min(crumb.label.length, 8) + 2}ch` }}
+              style={{ "min-width": `${Math.min(crumb.label.length, 8) * 0.4 + 1.5}em` }}
             >
               <Slash />
               <Show

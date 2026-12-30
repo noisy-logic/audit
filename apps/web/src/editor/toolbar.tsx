@@ -397,7 +397,12 @@ const altOf = (image: NodeSelection): string => {
 /** The address of a new link; Enter applies it, Escape goes back to the text. */
 const LinkField = (props: { readonly onDone: (href: string | null) => void }) => {
   const [value, setValue] = createSignal("")
-  const valid = () => isSafeHref(value().trim())
+  /** "example.com" means the site: without its scheme the link would lead to a page beside this one. */
+  const address = () => {
+    const typed = value().trim()
+    return /^[\w-]+(\.[\w-]+)+([/?#:]|$)/.test(typed) ? `https://${typed}` : typed
+  }
+  const valid = () => isSafeHref(address())
   return (
     <div class={cx(field("sm"), "w-64")}>
       <input
@@ -411,7 +416,7 @@ const LinkField = (props: { readonly onDone: (href: string | null) => void }) =>
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.isComposing) {
             event.preventDefault()
-            if (valid()) props.onDone(value().trim())
+            if (valid()) props.onDone(address())
           } else if (event.key === "Escape") {
             event.preventDefault()
             event.stopPropagation()

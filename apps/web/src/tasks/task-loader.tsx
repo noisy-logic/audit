@@ -24,6 +24,7 @@ import {
   type Accessor,
   type JSX,
 } from "solid-js"
+import { NotFound } from "../shell/route-states.tsx"
 
 /** What the fields of a task learn from its loader when the task goes away under them. */
 interface TaskGone {
@@ -163,16 +164,18 @@ export const TaskLoader = (props: {
         )}
       </Match>
       <Match when={found.isError}>
-        <div role="alert" class="flex flex-col items-center gap-2 py-8 text-center text-base">
-          <p class="text-fg-subtle">
-            {missing() ? t`Task not found.` : t`The task could not load. Check your connection.`}
-          </p>
-          <Show when={missing()}>
-            <p>
-              <Back />
+        <Show
+          when={missing()}
+          fallback={
+            <p role="alert" class="py-8 text-center text-base text-fg-subtle">
+              {t`The task could not load. Check your connection.`}
             </p>
-          </Show>
-        </div>
+          }
+        >
+          <NotFound
+            back={{ href: `/p/${props.project.slug}/board`, label: t`Back to the board` }}
+          />
+        </Show>
       </Match>
       <Match when={true}>
         <TaskSkeleton />

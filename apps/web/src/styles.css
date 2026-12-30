@@ -33,6 +33,6 @@
  */
 :root {
   --task-list-cols: minmax(0, 1fr) 7.5rem;
-  --task-list-cols-mid: 2.5rem minmax(8rem, 1fr) 7rem 7rem 7rem 7.5rem;
+  --task-list-cols-mid: 2.5rem minmax(8rem, 1fr) 6.5rem 5.5rem 5.5rem 6.5rem;
   --task-list-cols-wide: 2.5rem minmax(12rem, 1fr) 4.5rem 8rem 7rem 8.5rem 7.5rem minmax(0, 10rem);
 }
