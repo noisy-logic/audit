@@ -655,7 +655,7 @@ test("assignees are picked from the keyboard, and someone who cannot see the tas
   await expect(find).toBeFocused()
   await page.keyboard.type(OWNER.name.slice(0, 4))
   await page.keyboard.press("Enter")
-  const me = page.getByRole("option", { name: OWNER.name, exact: true })
+  const me = page.getByRole("option", { name: `${OWNER.name} (you)`, exact: true })
   await expect(me).toHaveAttribute("aria-selected", "true")
   await expect(find).toBeFocused()
   await page.keyboard.press("Escape")
