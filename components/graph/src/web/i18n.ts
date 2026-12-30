@@ -48,8 +48,10 @@ const en = {
   // Toolbar
   search: "Search the graph",
   searchPlaceholder: "Find in graph",
-  match: "{title}, {index} of {count}",
-  noMatch: "Nothing in the graph is called that.",
+  matchCount: "{count} match",
+  matchesCount: "{count} matches",
+  matchOf: "{index} of {count}",
+  noMatches: "No matches",
   view: "View",
   viewGraph: "Graph",
   viewGraphOff: "Graph (this browser cannot draw it)",

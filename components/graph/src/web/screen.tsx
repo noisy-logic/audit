@@ -113,35 +113,29 @@ export const GraphScreen = (props: {
     return current === undefined ? [] : rankNodes(current, degree())
   })
   const matches = createMemo(() => findNodes(ranked(), search().q))
-  const [matchIndex, setMatchIndex] = createSignal(0)
+  /** The match Enter went to; `null` until it is pressed for these matches. */
+  const [matchIndex, setMatchIndex] = createSignal<number | null>(null)
   const [reveal, setReveal] = createSignal<{ id: string }>()
   const matchText = () => {
-    const list = matches()
     if (search().q.trim() === "") return ""
-    const node = list[matchIndex() % Math.max(list.length, 1)]
-    return node === undefined
-      ? t("noMatch")
-      : t("match", {
-          title: node.title,
-          index: app.count((matchIndex() % list.length) + 1),
-          count: app.count(list.length),
-        })
+    const count = matches().length
+    const at = matchIndex()
+    if (count === 0) return t("noMatches")
+    if (at === null || view() === "list")
+      return t(count === 1 ? "matchCount" : "matchesCount", { count: app.count(count) })
+    return t("matchOf", { index: app.count(at + 1), count: app.count(count) })
   }
-  // A new search brings its best match into view.
-  createEffect(
-    on([matches, view] as const, ([list, view]) => {
-      setMatchIndex(0)
-      const first = list[0]
-      if (first !== undefined && view === "graph") setReveal({ id: first.id })
-    }),
-  )
-  const nextMatch = () => {
+  // Typing moves nothing: Enter goes to the first match.
+  createEffect(on(matches, () => setMatchIndex(null)))
+  /** Centres and selects the next match (`1`) or the one before (`-1`). */
+  const stepMatch = (by: 1 | -1) => {
     const list = matches()
-    if (list.length === 0) return
-    const index = (matchIndex() + 1) % list.length
+    if (list.length === 0 || view() === "list") return
+    const at = matchIndex()
+    const index =
+      at === null ? (by === 1 ? 0 : list.length - 1) : (at + by + list.length) % list.length
     setMatchIndex(index)
-    const node = list[index]
-    if (node !== undefined) setReveal({ id: node.id })
+    setReveal({ id: list[index]!.id })
   }
 
   const legendTypes = createMemo(() =>
@@ -295,9 +289,13 @@ export const GraphScreen = (props: {
           <div
             class="graph-toolbar"
             onKeyDown={(event) => {
-              if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+              if (
+                event.key === "Enter" &&
+                !event.isComposing &&
+                event.target instanceof HTMLInputElement
+              ) {
                 event.preventDefault()
-                nextMatch()
+                stepMatch(event.shiftKey ? -1 : 1)
               }
             }}
           >
@@ -323,7 +321,7 @@ export const GraphScreen = (props: {
                 })
               }}
             />
-            <output class="x:sr-only">{matchText()}</output>
+            <output class="graph-matches">{matchText()}</output>
           </div>
         }
         actions={

@@ -380,3 +380,16 @@ a.graph-row-title:focus-visible {
 .graph-list-keys {
   display: contents;
 }
+
+/* "1 of 12" after the search; nothing, and no room, without one. */
+.graph-matches {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.graph-matches:not(:empty) {
+  margin-inline-start: 12px;
+}

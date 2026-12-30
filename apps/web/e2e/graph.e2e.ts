@@ -156,7 +156,7 @@ test("the project graph lists the same nodes, finds one, and keeps a saved layou
   })
   const hub = await createDoc(page, project.id, unique("Layout hub"))
   const spoke = await importDoc(page, project.id, unique("Layout spoke"), `See [[${hub.title}]].`)
-  await importDoc(page, project.id, unique("Layout other"), `Also [[${hub.title}]].`)
+  const other = await importDoc(page, project.id, unique("Layout other"), `Also [[${hub.title}]].`)
 
   await page.goto(`/p/${project.slug}/x/graph/graph`)
   await requireWebGL2(page)
@@ -171,18 +171,37 @@ test("the project graph lists the same nodes, finds one, and keeps a saved layou
   await expect(list.getByRole("listitem").first()).toContainText(hub.title)
   await expect(list.getByRole("listitem").first()).toContainText("2 links")
   await expect(list.getByRole("listitem").first()).toContainText(spoke.title)
-  await page.getByRole("searchbox", { name: "Search the graph" }).fill(spoke.title)
+  const find = page.getByRole("searchbox", { name: "Search the graph" })
+  const matches = page.locator("output.graph-matches")
+  await find.fill(spoke.title)
   await expect(list.getByRole("listitem")).toHaveCount(1)
+  await expect(matches).toHaveText("1 match")
+  await find.fill("Nothing like it")
+  await expect(matches).toHaveText("No matches")
 
-  // Drawn again, the search brings its node into view and focuses it.
+  // Drawn again, Enter in the search centres and selects the first match, Enter the next one,
+  // Shift+Enter the one before; typing moves nothing.
   await page
     .getByRole("radiogroup", { name: "View" })
     .locator("label", { hasText: "Graph" })
     .click()
-  await expect(graph).toHaveAttribute("data-focused", spoke.id)
+  await find.fill("Layout")
+  await expect(matches).toHaveText("3 matches")
+  await expect(graph).not.toHaveAttribute("data-focused")
+  await find.press("Enter")
+  await expect(matches).toHaveText("1 of 3")
+  await expect(graph).toHaveAttribute("data-focused", hub.id)
   await expect(
-    page.getByRole("status").filter({ hasText: `Doc: ${spoke.title}, 1 link` }),
+    page.getByRole("status").filter({ hasText: `Doc: ${hub.title}, 2 links` }),
   ).toHaveCount(1)
+  await find.press("Enter")
+  await expect(matches).toHaveText("2 of 3")
+  await expect(graph).toHaveAttribute("data-focused", other.id)
+  await find.press("Shift+Enter")
+  await find.press("Shift+Enter")
+  await expect(matches).toHaveText("3 of 3")
+  await expect(graph).toHaveAttribute("data-focused", spoke.id)
+  await expect(find).toBeFocused()
 
   // A saved layout keeps the filters and the places; it is there after a reload.
   await expect(graph).toHaveAttribute("data-layout", "done")
