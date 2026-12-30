@@ -60,7 +60,7 @@ import {
   taskFiltersPatch,
   useFilterTags,
 } from "../board/task-filters.ts"
-import { useOnline } from "../lib/reactive.ts"
+import { useOnline, useSingleKeys } from "../lib/reactive.ts"
 import { projectRights } from "../projects/project-context.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { usePaletteCommands } from "../shell/palette.tsx"
@@ -84,6 +84,7 @@ type Patch = { readonly [Key in keyof MyTasksSearch]?: MyTasksSearch[Key] | unde
 export const MyTasksPage = (props: MyTasksPageProps) => {
   const queryClient = useQueryClient()
   const online = useOnline()
+  const singleKeys = useSingleKeys()
   const [openTitle, setOpenTitle] = createSignal<string>()
   usePageTitle(() => openTitle() ?? t`My tasks`)
   const session = useQuery(() => ({ ...sessionQuery, enabled: false }))
@@ -150,7 +151,7 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
             id: "create-task",
             label: t`Create task`,
             icon: Plus,
-            shortcut: "N",
+            shortcut: singleKeys() ? "N" : undefined,
             keywords: [t`New task`],
             onSelect: newTask,
           },

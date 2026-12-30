@@ -24,7 +24,7 @@ import {
 } from "solid-js"
 import { holdFocus } from "../lib/hold-focus.ts"
 import { lazy } from "../lib/lazy.ts"
-import { useOnline } from "../lib/reactive.ts"
+import { useOnline, useSingleKeys } from "../lib/reactive.ts"
 import { ArchivedBanner } from "../projects/archived-banner.tsx"
 import { projectRights, ProjectSkeleton, useProject } from "../projects/project-context.tsx"
 import { useProjectTopBar } from "../projects/project-top-bar.tsx"
@@ -111,6 +111,7 @@ const BoardScreen = (
     },
 ) => {
   const online = useOnline()
+  const singleKeys = useSingleKeys()
   const queryClient = useQueryClient()
   const rights = () => projectRights(props.project)
   const boards = useQuery(() => boardsQuery(props.project.id))
@@ -191,7 +192,7 @@ const BoardScreen = (
             id: "create-task",
             label: t`Create task`,
             icon: Plus,
-            shortcut: "N",
+            shortcut: singleKeys() ? "N" : undefined,
             keywords: [t`New task`],
             onSelect: newTask,
           },

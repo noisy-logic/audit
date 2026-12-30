@@ -2,6 +2,7 @@ import { announce } from "@audit/web-core/announce"
 import { waitingDeletes } from "@audit/web-core/board/delete-later"
 import { cardStep, locate } from "@audit/web-core/board/model"
 import { registerBoardShortcuts } from "@audit/web-core/board/shortcuts"
+import { isCharacterKey, singleKeyShortcuts } from "@audit/web-core/shortcuts/keys"
 import { t } from "@lingui/core/macro"
 import { createEffect, on, onCleanup, onMount, type Accessor } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
@@ -42,6 +43,8 @@ export const createBoardKeyboard = (options: {
 
   const titleKey = (event: KeyboardEvent, id: string) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return
+    // The letters are single-key shortcuts, which the person may have turned off; arrows stay.
+    if (!singleKeyShortcuts.get() && isCharacterKey(event)) return
     const step = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]
     if (step.includes(event.key)) {
       event.preventDefault()

@@ -17,6 +17,7 @@ import SquareX from "lucide-solid/icons/square-x"
 import Tag from "lucide-solid/icons/tag"
 import { createMemo, createSelector, createSignal } from "solid-js"
 import { actionEntries } from "../actions/entity-menu.tsx"
+import { useSingleKeys } from "../lib/reactive.ts"
 import type { BoardData } from "./board-data.ts"
 import type { BoardKeyboard } from "./board-keyboard.ts"
 import type { BoardSelection } from "./board-selection.ts"
@@ -49,6 +50,7 @@ export interface TaskMenuOptions {
 export const createTaskMenu = (options: TaskMenuOptions) => {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const singleKeys = useSingleKeys()
 
   const [menuTick, setMenuTick] = createSignal(0)
   /**
@@ -168,7 +170,7 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
                   type: "submenu" as const,
                   label: t`Labels`,
                   icon: Tag,
-                  shortcut: "L",
+                  shortcut: singleKeys() ? "L" : undefined,
                   entries: labelEntries(shown),
                 },
               ]
@@ -236,7 +238,8 @@ export const createTaskMenu = (options: TaskMenuOptions) => {
     openAt: openUnder,
     /** A key on a task's title: `L` opens its labels, the rest are the board's keys. */
     titleKey: (event: KeyboardEvent, id: string) => {
-      if (event.key === "l" && !event.altKey && !event.ctrlKey && !event.metaKey && labelled()) {
+      const plain = !event.altKey && !event.ctrlKey && !event.metaKey
+      if (event.key === "l" && plain && singleKeys() && labelled()) {
         event.preventDefault()
         setMenuFor(id)
         setLabelsOnly(true)

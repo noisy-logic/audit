@@ -38,7 +38,7 @@ import { boardColumnsQuery } from "../board/columns-query.ts"
 import { NewTaskDialog } from "../board/new-task-dialog.tsx"
 import { useFilterTags } from "../board/task-filters.ts"
 import { createTaskMenu } from "../board/task-menu.tsx"
-import { useOnline } from "../lib/reactive.ts"
+import { useOnline, useSingleKeys } from "../lib/reactive.ts"
 import { ArchivedBanner } from "../projects/archived-banner.tsx"
 import { projectRights, useProject } from "../projects/project-context.tsx"
 import { useProjectTopBar } from "../projects/project-top-bar.tsx"
@@ -88,6 +88,7 @@ const ListScreen = (
 ) => {
   const queryClient = useQueryClient()
   const online = useOnline()
+  const singleKeys = useSingleKeys()
   const rights = () => projectRights(props.project)
   const editable = () => rights().write && online()
   const update = (patch: SearchPatch, replace = false) =>
@@ -315,7 +316,7 @@ const ListScreen = (
             id: "create-task",
             label: t`Create task`,
             icon: Plus,
-            shortcut: "N",
+            shortcut: singleKeys() ? "N" : undefined,
             keywords: [t`New task`],
             onSelect: newTask,
           },
