@@ -218,22 +218,66 @@ export const createBoardPanel = (options: {
    */
   let returning: number | undefined
   let returned = 0
-  const restoreScroll = () => {
+  /**
+   * The room the board keeps after the panel closed, while it is scrolled further than it could be
+   * without it: dropped at once, it would cut the scroll short and the columns would jump.
+   */
+  const [kept, setKept] = createSignal(0)
+  let stopKeeping = () => {}
+  onCleanup(() => stopKeeping())
+  /** Where the board's edge was while the panel was open: below 1280 px the sidebar is a rail. */
+  let openLeft: number | undefined
+  /**
+   * The sidebar comes back as the panel goes and moves the board to the right: the board scrolls
+   * as far in the frame it moves, so its columns stay where they are.
+   */
+  const followSidebar = (board: HTMLElement, from: number) => {
+    // The sidebar is drawn again in the same task, after this: the board follows it there, before
+    // any frame shows it moved.
+    queueMicrotask(() => {
+      // Not when it stays: setting the place would stop the way back under way.
+      const shift = board.getBoundingClientRect().left - from
+      if (shift !== 0) board.scrollLeft += shift
+    })
+  }
+  /** The panel closed, with `room` made for it: the board goes back to where it was. */
+  const restoreScroll = (room: number) => {
     const moved = scrolled
     scrolled = undefined
     const board = selection.board()
-    // Only when the board is where it was moved to, or still on its way there: a board scrolled
-    // past either end by hand stays.
-    if (board === undefined || moved === undefined) return
-    const reachable = Math.min(moved.to, board.scrollWidth - board.clientWidth)
+    if (board === undefined) return
+    if (openLeft !== undefined) followSidebar(board, openLeft)
+    openLeft = undefined
     const at = board.scrollLeft
-    if (at < Math.min(moved.from, reachable) - 1 || at > Math.max(moved.from, reachable) + 1) return
-    returning = moved.from
-    // After the board took its full width back, so the way back is not cut short.
-    requestAnimationFrame(() => board.scrollTo({ left: moved.from, behavior: scrollMotion() }))
-    // Each way back has its own time: an earlier one running out must not end this one.
-    window.clearTimeout(returned)
-    returned = window.setTimeout(() => (returning = undefined), SCROLL_BACK_MS)
+    // Where the board can go once the room is gone; a board scrolled further goes back to there.
+    const end = board.scrollWidth - board.clientWidth - room
+    let target = Math.min(at, end)
+    // Back to where it was only when it is where it was moved to, or still on its way there: a
+    // board scrolled past either end by hand stays.
+    const reachable = moved === undefined ? 0 : Math.min(moved.to, end + room)
+    if (
+      moved !== undefined &&
+      at >= Math.min(moved.from, reachable) - 1 &&
+      at <= Math.max(moved.from, reachable) + 1
+    ) {
+      target = moved.from
+      returning = moved.from
+      // Each way back has its own time: an earlier one running out must not end this one.
+      window.clearTimeout(returned)
+      returned = window.setTimeout(() => (returning = undefined), SCROLL_BACK_MS)
+    }
+    if (target !== at) board.scrollTo({ left: target, behavior: scrollMotion() })
+    stopKeeping()
+    if (board.scrollLeft <= end + 1) return
+    setKept(room)
+    const passed = () => {
+      if (board.scrollLeft <= end + 1) stopKeeping()
+    }
+    board.addEventListener("scroll", passed, { passive: true })
+    stopKeeping = () => {
+      board.removeEventListener("scroll", passed)
+      setKept(0)
+    }
   }
   /** The panel's element, found from its title once it is drawn. */
   let panelTitle: HTMLElement | undefined
@@ -318,12 +362,13 @@ export const createBoardPanel = (options: {
         // Not as the page loads, nor for a filter: nothing closed, and the focus is not its to give.
         if (wasOpen !== true) return
         // The focus the panel gives back does not scroll, so the board goes back at once.
-        restoreScroll()
+        restoreScroll(room())
         setSettled(false)
         afterClose(panelTitle?.closest<HTMLElement>("[role='dialog']"))
         return
       }
       requestAnimationFrame(() => {
+        openLeft = selection.board()?.getBoundingClientRect().left
         const panel = panelTitle?.closest<HTMLElement>("[role='dialog']")
         const moving = panel?.getAnimations() ?? []
         void Promise.allSettled(moving.map((animation) => animation.finished)).then(() => {
@@ -332,7 +377,8 @@ export const createBoardPanel = (options: {
       })
     }),
   )
-  const room = () => (wide() && open() && settled() ? width() : 0)
+  // Kept as the panel closes until `restoreScroll` sees where the board is: `settled` goes after.
+  const room = () => (!wide() ? 0 : settled() ? width() : kept())
 
   /**
    * Brings the open card's column fully into view beside the panel, when it is not: the board

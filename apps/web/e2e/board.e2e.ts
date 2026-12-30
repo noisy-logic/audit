@@ -1346,6 +1346,100 @@ test("an open card sits whole beside the panel, the board shows whole columns, a
   await expect.poll(position).toBe(before)
 })
 
+test("closing the panel on a card in the last column moves the board back one way, without a jump", async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  const board = await projectWithBoard(page.request, "Panel jump")
+  const names = [...board.columns.keys()]
+  const last = board.columns.get(names.at(-1)!)
+  // One after another: the column keeps them in that order.
+  const cards: Array<{ readonly id: string }> = []
+  for (let index = 0; index < 3; index++)
+    cards.push(await createTask(page.request, board, `Far ${index}`, last))
+  for (const name of names.slice(0, -1))
+    await createTask(page.request, board, unique(`In ${name}`), board.columns.get(name))
+  const scroller = page.getByRole("region", { name: "Tasks by column", exact: true })
+  /** Where the board is scrolled to, and where its first column is on the screen. */
+  const place = () =>
+    scroller.evaluate((element) => [
+      element.scrollLeft,
+      element.querySelector("[data-column-id]")!.getBoundingClientRect().left,
+    ])
+  /** Both of them in each frame for `ms` milliseconds. */
+  const frames = (ms: number) =>
+    scroller.evaluate((element, ms) => {
+      const { promise, resolve } = Promise.withResolvers<ReadonlyArray<readonly [number, number]>>()
+      const column = element.querySelector("[data-column-id]")!
+      const seen: Array<readonly [number, number]> = []
+      const start = performance.now()
+      const frame = () => {
+        seen.push([element.scrollLeft, column.getBoundingClientRect().left])
+        if (performance.now() - start < ms) requestAnimationFrame(frame)
+        else resolve(seen)
+      }
+      requestAnimationFrame(frame)
+      return promise
+    }, ms)
+  const still = async () => {
+    const first = await place()
+    await page.waitForTimeout(150)
+    return JSON.stringify(await place()) === JSON.stringify(first)
+  }
+  for (const width of [1440, 1280, 1024])
+    for (const steps of [0, 2])
+      for (const reduced of [false, true]) {
+        const round = `${width} px, ${steps} steps${reduced ? ", reduced motion" : ""}`
+        await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" })
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(`/p/${board.slug}/board`)
+        await expect(page.locator(`[data-task-id="${cards[0]!.id}"]`)).toBeVisible()
+        // Scrolled as far right as it goes, to the last columns.
+        await scroller.evaluate((element) => element.scrollTo({ left: element.scrollWidth }))
+        await expect.poll(still).toBe(true)
+        const [, before] = await place()
+        await page.locator(`[data-task-id="${cards[0]!.id}"] [data-card-title]`).click()
+        const panel = page.getByRole("dialog", { name: /Far 0/ })
+        await expect(panel).toBeVisible()
+        for (let step = 1; step <= steps; step++) {
+          await page.getByRole("dialog").focus()
+          await page.keyboard.press("ArrowDown")
+          await expect(page.getByRole("dialog", { name: new RegExp(`Far ${step}`) })).toBeVisible()
+        }
+        // From 1280 px the board makes room for the panel and brings the card beside it.
+        if (width >= 1280)
+          await expect
+            .poll(async () => {
+              const shown = await page
+                .locator(`[data-task-id="${cards[steps]!.id}"] article`)
+                .boundingBox()
+              const side = await page.getByRole("dialog").boundingBox()
+              return shown !== null && side !== null && shown.x + shown.width <= side.x
+            })
+            .toBe(true)
+        await expect.poll(still).toBe(true)
+
+        const [, open] = await place()
+        const seen = frames(1500)
+        await page.keyboard.press("Escape")
+        const lefts = [open!, ...(await seen).map(([, left]) => left)]
+        const final = lefts.at(-1)!
+        const moves = lefts.slice(1).map((left, index) => left - lefts[index]!)
+        const said = `${round}: ${before} then ${lefts.map(Math.round).join(" ")}`
+        // One way only, and back to where the columns were before the panel opened.
+        expect(moves.every((move) => move >= -1) || moves.every((move) => move <= 1), said).toBe(
+          true,
+        )
+        expect(Math.abs(final - before!), said).toBeLessThanOrEqual(1)
+        // No frame jumps: with reduced motion the board may go back at once, but only to its end.
+        const jumps = moves.filter(
+          (move, index) =>
+            Math.abs(move) > 200 && !(reduced && Math.abs(lefts[index + 1]! - final) <= 1),
+        )
+        expect(jumps, said).toEqual([])
+      }
+})
+
 test("closing the panel on a card at the column's end leaves the whole card in view", async ({
   page,
 }) => {
