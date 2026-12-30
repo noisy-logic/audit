@@ -52,6 +52,8 @@ export const GraphScreen = (props: {
   const t = app.t
   const projectId = () => props.project?.id ?? null
   const search = createMemo(() => parseGraphSearch(props.search))
+  /** The view shown: the address's, but a list where this browser cannot draw. */
+  const view = () => (canDraw() ? search().view : "list")
   const set = (patch: Parameters<typeof writeGraphSearch>[1]) =>
     props.go(writeGraphSearch(props.search, patch))
 
@@ -127,7 +129,7 @@ export const GraphScreen = (props: {
   }
   // A new search brings its best match into view.
   createEffect(
-    on([matches, () => search().view] as const, ([list, view]) => {
+    on([matches, view] as const, ([list, view]) => {
       setMatchIndex(0)
       const first = list[0]
       if (first !== undefined && view === "graph") setReveal({ id: first.id })
@@ -205,7 +207,7 @@ export const GraphScreen = (props: {
   const [legendOpen, setLegendOpen] = createSignal(false)
   const legendId = createUniqueId()
   /** A list, asked for or where this browser cannot draw: legend and count head it, in the flow. */
-  const listed = () => search().view === "list" || !canDraw()
+  const listed = () => view() === "list"
   /** How many of the matches show, when not all do, and the way to show more. */
   const shownLine = () => (
     <Show when={data()?.truncated === true}>
@@ -329,10 +331,12 @@ export const GraphScreen = (props: {
             <SegmentedControl
               label={t("view")}
               iconOnly
-              value={search().view}
+              value={view()}
               onChange={(view) => set({ view })}
               options={[
-                { value: "graph", label: t("viewGraph"), icon: Waypoints },
+                canDraw()
+                  ? { value: "graph", label: t("viewGraph"), icon: Waypoints }
+                  : { value: "graph", label: t("viewGraphOff"), icon: Waypoints, disabled: true },
                 { value: "list", label: t("viewList"), icon: List },
               ]}
             />
@@ -356,6 +360,9 @@ export const GraphScreen = (props: {
         {/* Over a list the legend would cover its last rows: there it heads the list. */}
         <Show when={listed()}>
           <div class="graph-legend-bar">
+            <Show when={!canDraw()}>
+              <p class="graph-note">{t("noWebGL")}</p>
+            </Show>
             {legend(false)}
             {shownLine()}
           </div>
@@ -382,7 +389,7 @@ export const GraphScreen = (props: {
               fallback={<p class="graph-empty">{empty()}</p>}
             >
               <Show
-                when={search().view === "graph"}
+                when={view() === "graph"}
                 fallback={
                   <NodeList
                     data={data()!}

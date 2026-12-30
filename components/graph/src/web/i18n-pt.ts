@@ -47,6 +47,7 @@ export const table: Table = {
   noMatch: "Nada no grafo se chama assim.",
   view: "Visualização",
   viewGraph: "Grafo",
+  viewGraphOff: "Grafo (este navegador não consegue desenhá-lo)",
   viewList: "Lista",
   reach: "Alcance",
   depth1: "As ligações dele",

@@ -160,6 +160,10 @@
   background: none;
 }
 
+.graph-legend-bar > .graph-note {
+  padding: 0 0 8px;
+}
+
 /* On a phone: the button, and the legend above it once opened. */
 .graph-legend-fold {
   display: flex;

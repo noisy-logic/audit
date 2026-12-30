@@ -52,6 +52,7 @@ const en = {
   noMatch: "Nothing in the graph is called that.",
   view: "View",
   viewGraph: "Graph",
+  viewGraphOff: "Graph (this browser cannot draw it)",
   viewList: "List",
   reach: "Reach",
   depth1: "Its links",
