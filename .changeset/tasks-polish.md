@@ -10,4 +10,4 @@ Tasks are easier to read and to work with in bulk.
 - Deleting a card moves focus to the next card, or to the column's "Add a task", and only the notice is read out. The count is read only after you change the filters.
 - An archived project can be restored from the banner on its board and list, and the "Project archived" notice offers Undo.
 - New task closes as soon as the task exists; its title grows to three lines on phones; Status waits for a project on My tasks.
-- Smaller fixes: "Status" in the filter menu, clearer bulk bar hint, icons in the column menu, task page headings, "#7" as the task's title on phones, "Título" for a task's title in Spanish and Portuguese, and counts that match what the page shows.
+- Smaller fixes: "Status" in the filter menu, clearer bulk bar hint with icons, task page headings, "#7" as the task's title on phones, "Título" for a task's title in Spanish and Portuguese, and counts that match what the page shows.
