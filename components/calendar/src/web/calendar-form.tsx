@@ -2,6 +2,7 @@
 import { Button } from "@audit/kit/button"
 import { Field, Input } from "@audit/kit/field"
 import { Select } from "@audit/kit/select"
+import { Check, Plus } from "lucide-solid"
 import { For, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { CalendarListing } from "../types.ts"
@@ -23,11 +24,16 @@ const hexOf = (css: string): string => {
 
 const PRESETS = ["blue", "violet", "green", "teal", "red", "amber"] as const
 
-/** A calendar's name and colour: a new one, or one the person manages. */
+/**
+ * A calendar's name and colour: a new one, or one the person manages. `instant` (a project's
+ * settings, where changes apply at once): a colour picked and a name left are saved there and then,
+ * without Save or Cancel.
+ */
 export const CalendarForm = (props: {
   readonly calendar: CalendarListing | null
   readonly projectId?: string | undefined
-  readonly onDone: () => void
+  readonly instant?: boolean
+  readonly onDone?: () => void
 }) => {
   const { context, host, t } = useCalendar()
   const swatches = PRESETS.map((name) => hexOf(context.token(`accent-preset-${name}`))).filter(
@@ -54,8 +60,13 @@ export const CalendarForm = (props: {
     props.calendar === null &&
     props.projectId === undefined &&
     (context.user?.role === "owner" || context.user?.role === "admin")
+  const custom = () => !swatches.includes(state.color.toLowerCase())
+  const pick = (hex: string) => {
+    setState("color", hex)
+    if (props.instant === true) void save()
+  }
   const save = async () => {
-    if (state.name.trim() === "") return setState("error", t("fillIn", { field: t("name") }))
+    if (state.name.trim() === "") return setState("error", t("nameNeeded"))
     setState({ busy: true, error: "" })
     const api = calendarApi(host)
     try {
@@ -75,7 +86,7 @@ export const CalendarForm = (props: {
         })
       }
       await context.queryClient.invalidateQueries({ queryKey: keys.calendars })
-      props.onDone()
+      props.onDone?.()
     } catch (error) {
       setState("error", refusal(t, error))
     } finally {
@@ -96,6 +107,9 @@ export const CalendarForm = (props: {
         <Input
           value={state.name}
           onInput={(event) => setState("name", event.currentTarget.value)}
+          onChange={() => {
+            if (props.instant === true && state.name.trim() !== props.calendar?.name) void save()
+          }}
         />
       </Field>
       <fieldset class="cal-form-group">
@@ -108,17 +122,30 @@ export const CalendarForm = (props: {
                 class="cal-swatch-button"
                 style={{ "--cal-color": hex }}
                 aria-label={t("colorNumber", { number: index() + 1 })}
-                aria-pressed={state.color === hex}
-                onClick={() => setState("color", hex)}
-              />
+                aria-pressed={state.color.toLowerCase() === hex}
+                onClick={() => pick(hex)}
+              >
+                <Show when={state.color.toLowerCase() === hex}>
+                  <Check size={16} aria-hidden="true" />
+                </Show>
+              </button>
             )}
           </For>
-          <label class="cal-swatch-custom">
+          {/* Any other colour: a circle like the others, the browser's picker under it. */}
+          <label
+            class="cal-swatch-button cal-swatch-custom"
+            style={{ "--cal-color": custom() ? state.color : "var(--control)" }}
+            data-selected={custom() ? "" : undefined}
+          >
             <span class="cal-sr">{t("customColor")}</span>
+            <Show when={custom()} fallback={<Plus size={16} aria-hidden="true" />}>
+              <Check size={16} aria-hidden="true" />
+            </Show>
             <input
               type="color"
               value={state.color}
               onInput={(event) => setState("color", event.currentTarget.value)}
+              onChange={(event) => pick(event.currentTarget.value)}
             />
           </label>
         </div>
@@ -136,12 +163,14 @@ export const CalendarForm = (props: {
           onChange={(teamId) => setState("teamId", teamId)}
         />
       </Show>
-      <div class="cal-form-actions">
-        <Button onClick={() => props.onDone()}>{t("cancel")}</Button>
-        <Button variant="primary" type="submit" loading={state.busy}>
-          {props.calendar === null ? t("create") : t("save")}
-        </Button>
-      </div>
+      <Show when={props.instant !== true}>
+        <div class="cal-form-actions">
+          <Button onClick={() => props.onDone?.()}>{t("cancel")}</Button>
+          <Button variant="primary" type="submit" loading={state.busy}>
+            {props.calendar === null ? t("create") : t("save")}
+          </Button>
+        </div>
+      </Show>
     </form>
   )
 }

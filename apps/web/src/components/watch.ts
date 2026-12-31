@@ -12,12 +12,22 @@ import { whenIdle } from "@audit/web-core/idle"
 import { createStore, type Readable } from "@audit/web-core/store"
 import { QueryObserver } from "@tanstack/query-core"
 import { loadPart } from "../lib/lazy.ts"
-import { type AppDeps, setAppDeps } from "./app-deps.ts"
+import { type AppDeps, appDeps, setAppDeps } from "./app-deps.ts"
 
 const list = createStore<ReadonlyArray<EnabledComponent> | undefined>(undefined)
 
 /** The enabled components; `undefined` until the list first arrives. */
 export const enabledComponents: Readable<ReadonlyArray<EnabledComponent> | undefined> = list
+
+const failed = createStore(false)
+
+/** Whether the list could not be read (offline, the server down); it is read again on reconnect. */
+export const componentListFailed: Readable<boolean> = failed
+
+/** Reads the list again after it failed. */
+export const retryComponentList = (): void => {
+  void appDeps().queryClient.refetchQueries({ queryKey: enabledComponentsQuery.queryKey })
+}
 
 /** Starts following the list; the returned function stops. */
 export const watchComponents = (deps: AppDeps): (() => void) => {
@@ -26,6 +36,7 @@ export const watchComponents = (deps: AppDeps): (() => void) => {
   let started = false
   let cancel: (() => void) | undefined
   const stop = observer.subscribe((result) => {
+    failed.set(result.isError && result.data === undefined)
     if (result.data === undefined) return
     list.set(result.data)
     if (started || result.data.length === 0) return

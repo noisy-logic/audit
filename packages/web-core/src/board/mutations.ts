@@ -93,6 +93,7 @@ export type BulkAction =
       readonly _tag: "assign"
       readonly taskIds: ReadonlyArray<TaskId>
       readonly add: ReadonlyArray<UserId>
+      readonly remove: ReadonlyArray<UserId>
     }
   | {
       readonly _tag: "label"
@@ -247,7 +248,11 @@ export const bulkActionMutation = (queryClient: QueryClient, boardId: BoardId | 
         case "assign":
           return callApi((api) =>
             api.tasks.bulkAssign({
-              payload: { taskIds: [...action.taskIds], add: [...action.add], remove: [] },
+              payload: {
+                taskIds: [...action.taskIds],
+                add: [...action.add],
+                remove: [...action.remove],
+              },
             }),
           )
         case "label":

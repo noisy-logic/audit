@@ -8,6 +8,7 @@ import { ContextMenu } from "@audit/kit/menu"
 import { cx, iconButton } from "@audit/kit/recipes.ts"
 import { Skeleton } from "@audit/kit/skeleton"
 import { createVirtualRows } from "@audit/kit/virtualizer.ts"
+import { defaultRangeExtractor, type Range } from "@tanstack/solid-virtual"
 import { taskPageHref } from "@audit/web-core/entity-links"
 import type { ListSort } from "@audit/web-core/tasks/mine"
 import { priorityNames } from "@audit/web-core/tasks/labels"
@@ -15,6 +16,7 @@ import { t } from "@lingui/core/macro"
 import ArrowDown from "lucide-solid/icons/arrow-down"
 import ArrowUp from "lucide-solid/icons/arrow-up"
 import Check from "lucide-solid/icons/check"
+import Minus from "lucide-solid/icons/minus"
 import ChevronsUpDown from "lucide-solid/icons/chevrons-up-down"
 import Ellipsis from "lucide-solid/icons/ellipsis"
 import {
@@ -128,6 +130,21 @@ export const TaskTable = (props: {
     })
     return all
   })
+  // The row of the tab stop stays drawn wherever the list is scrolled (the wheel, Page Down), as a
+  // card does on the board: the focus on it is never dropped with its element.
+  const kept = createMemo(() => {
+    const id = props.selection.tabStop()
+    return id === undefined
+      ? -1
+      : items().findIndex((item) => "task" in item && item.task.id === id)
+  })
+  const rangeExtractor = createMemo(() => {
+    const index = kept()
+    return (range: Range) => {
+      const shown = defaultRangeExtractor(range)
+      return index < 0 || shown.includes(index) ? shown : [...shown, index].sort((a, b) => a - b)
+    }
+  })
   const virtual = createVirtualRows<HTMLDivElement>({
     get count() {
       return items().length
@@ -149,6 +166,9 @@ export const TaskTable = (props: {
             ? `group:${item.heading.key}`
             : item.task.id
       }
+    },
+    get rangeExtractor() {
+      return rangeExtractor()
     },
     overscan: 10,
   })
@@ -174,6 +194,12 @@ export const TaskTable = (props: {
     (id: string, selected) => selected.has(id),
   )
   const selecting = createMemo(() => props.selection.selected().size > 0)
+  /** The header's box: every loaded row selected, some, or none. */
+  const allChecked = createMemo((): boolean | "mixed" => {
+    const selected = props.selection.selected()
+    if (selected.size === 0) return false
+    return rows().every((task) => selected.has(task.id)) ? true : "mixed"
+  })
   const isOpen = createSelector(() => props.openKey)
   const nameOf = (task: TaskCard) =>
     props.projectName === undefined
@@ -198,6 +224,8 @@ export const TaskTable = (props: {
   // What the table has room for, not the window: the side panel and the sidebar take from it too.
   const mid = "@max-[40rem]:hidden"
   const full = "@max-[56rem]:hidden"
+  const box =
+    "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:z-10 pointer-coarse:size-5 touch-hit"
 
   const SortHeader = (header: { column: SortColumn; label: string; class?: string }) => (
     <div role="columnheader" aria-sort={sortOf(header.column)} class={cx(cell, header.class)}>
@@ -237,14 +265,40 @@ export const TaskTable = (props: {
             aria-rowindex={1}
             class={cx(grid, "h-10 border-b border-line text-sm text-fg-subtle pointer-coarse:h-11")}
           >
-            <div role="columnheader" class={cx("px-2", mid)}>
-              <span class="sr-only">{t`Selected`}</span>
+            <div role="columnheader" class={cx("flex justify-center px-2", mid)}>
+              <Show when={props.editable} fallback={<span class="sr-only">{t`Selected`}</span>}>
+                {/* Every row loaded; checked again (or part of them), it clears the selection. */}
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={allChecked()}
+                  aria-label={t`Select all`}
+                  class={cx(
+                    box,
+                    allChecked() === false ? "bg-surface ring-control" : "bg-checked ring-checked",
+                  )}
+                  onClick={() =>
+                    allChecked() === false
+                      ? props.selection.select(rows().map((task) => task.id))
+                      : props.selection.clear()
+                  }
+                >
+                  <Show when={allChecked() !== false}>
+                    {allChecked() === true ? (
+                      <Check size={12} stroke-width={3} aria-hidden="true" />
+                    ) : (
+                      <Minus size={12} stroke-width={3} aria-hidden="true" />
+                    )}
+                  </Show>
+                </button>
+              </Show>
             </div>
             <div role="columnheader" class={cx(cell, "font-semibold text-fg-strong")}>
-              {t`Title`}
+              {t({ context: "task", message: "Title" })}
             </div>
-            <SortHeader column="ref" label={t`Ref`} class={mid} />
-            <div role="columnheader" class={cx(cell, full, "font-semibold text-fg-strong")}>
+            {/* The ref gives way before the status: the status says more of a task. */}
+            <SortHeader column="ref" label={t`Ref`} class={full} />
+            <div role="columnheader" class={cx(cell, mid, "font-semibold text-fg-strong")}>
               {t`Status`}
             </div>
             <SortHeader column="priority" label={t`Priority`} class={mid} />
@@ -319,6 +373,10 @@ export const TaskTable = (props: {
                         {(shown) => {
                           const id = () => shown().id
                           const due = () => dueLabel(shown())
+                          const activate = (shift: boolean) => {
+                            if (props.editable && shift) props.selection.selectRun(id())
+                            else props.onOpen(shown())
+                          }
                           const tags = () => [
                             ...shown().labels.flatMap((label) => props.labelName(label) ?? []),
                             ...shown().tags.map((tag) => `#${tag}`),
@@ -347,7 +405,7 @@ export const TaskTable = (props: {
                                     aria-checked={isSelected(id())}
                                     aria-label={t`Select ${nameOf(shown())}`}
                                     class={cx(
-                                      "flex size-4 items-center justify-center rounded-sm text-checked-fg ring-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus forced-colors:border pointer-coarse:z-10 pointer-coarse:size-5 touch-hit",
+                                      box,
                                       isSelected(id())
                                         ? "bg-checked ring-checked"
                                         : "bg-surface ring-control",
@@ -356,7 +414,12 @@ export const TaskTable = (props: {
                                         // A touch screen has no hover to bring the box up: it shows there always.
                                         "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
                                     )}
-                                    onClick={() => props.selection.toggle(id(), !isSelected(id()))}
+                                    // Shift+click selects the rows from the last one picked.
+                                    onClick={(event) =>
+                                      event.shiftKey
+                                        ? props.selection.selectRun(id())
+                                        : props.selection.toggle(id(), !isSelected(id()))
+                                    }
                                   >
                                     <Show when={isSelected(id())}>
                                       <Check size={12} stroke-width={3} aria-hidden="true" />
@@ -376,13 +439,23 @@ export const TaskTable = (props: {
                                     dir="auto"
                                     class="min-w-0 truncate rounded-sm text-start font-medium text-fg-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:before:absolute pointer-coarse:before:inset-0 @max-[40rem]:line-clamp-2 @max-[40rem]:whitespace-normal @max-[40rem]:wrap-break-word"
                                     onFocus={() => props.selection.setActive(id())}
-                                    onKeyDown={(event) => props.menu.titleKey(event, id())}
+                                    onKeyDown={(event) => {
+                                      // Space opens the task as Enter does, as on the board, where
+                                      // the title is a button; a link would scroll the page.
+                                      if (
+                                        event.key === " " &&
+                                        !event.ctrlKey &&
+                                        !event.metaKey &&
+                                        !event.altKey
+                                      ) {
+                                        event.preventDefault()
+                                        activate(event.shiftKey)
+                                      } else props.menu.titleKey(event, id())
+                                    }}
                                     onClick={(event) => {
                                       if (event.ctrlKey || event.metaKey || event.altKey) return
                                       event.preventDefault()
-                                      if (props.editable && event.shiftKey)
-                                        props.selection.selectRun(id())
-                                      else props.onOpen(shown())
+                                      activate(event.shiftKey)
                                     }}
                                   >
                                     {shown().title}
@@ -419,12 +492,12 @@ export const TaskTable = (props: {
                               </div>
                               <div
                                 role="cell"
-                                class={cx(cell, mid, "font-mono text-fg-subtle tabular-nums")}
+                                class={cx(cell, full, "font-mono text-fg-subtle tabular-nums")}
                               >
                                 {/* Short: where projects are mixed, the project is under the title. */}
                                 {shortTaskRef(shown().number)}
                               </div>
-                              <div role="cell" class={cx(cell, full)}>
+                              <div role="cell" class={cx(cell, mid)}>
                                 {props.status(shown())}
                               </div>
                               <div role="cell" class={cx(cell, mid, "flex items-center gap-1.5")}>

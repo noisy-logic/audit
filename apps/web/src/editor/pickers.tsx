@@ -60,6 +60,7 @@ import { plural, t } from "@lingui/core/macro"
 import type { Editor } from "@tiptap/core"
 import {
   createEffect,
+  createMemo,
   createSignal,
   createUniqueId,
   For,
@@ -392,6 +393,8 @@ export interface WikilinkPickerOptions {
 }
 
 const NO_ANCHORS: ReadonlyArray<DocAnchor> = []
+/** Items the `[[` menu lists for a text, as many as quick find answers. */
+const LINK_ROWS = 20
 
 /** The `[[` (or `![[`) picker of one editor. */
 export const createWikilinkPicker = (options: WikilinkPickerOptions) => {
@@ -445,25 +448,59 @@ export const createWikilinkPicker = (options: WikilinkPickerOptions) => {
       !search().inCurrentDoc &&
       anchorTarget() !== undefined,
   }))
+  const listed = createMemo((): ReadonlyArray<SearchHit> => {
+    const current = parsed()
+    if (current.kind === "project" && scoped()) return inProject.data?.hits ?? NO_HITS
+    if (
+      current.kind === "search" ||
+      (current.kind === "project" && current.otherwise.kind === "search")
+    ) {
+      // Docs first, found as the quick switcher finds them: quick find ranks titles that start
+      // with the text first, so tasks or events starting so filled its 20 places and the doc
+      // wanted ("Spec: the onboarding flow" for "onboarding") was never listed.
+      const hits = found.data ?? NO_HITS
+      const text = search().searchText.toLocaleLowerCase()
+      const docs = new Map<string, SearchHit>()
+      for (const hit of aliased.data ?? []) {
+        // The switcher's looser matches (its letters in order) would crowd out exact tasks.
+        const named = hit.match === "title" && hit.title.toLocaleLowerCase().includes(text)
+        if (!named || docs.has(hit.docId)) continue
+        docs.set(hit.docId, {
+          entityId: hit.docId,
+          type: "doc",
+          title: hit.title,
+          snippet: "",
+          url:
+            hit.projectSlug === null
+              ? `/docs/${hit.docId}`
+              : `/p/${hit.projectSlug}/docs/${hit.docId}`,
+          projectId: hit.projectId,
+          updatedAt: hit.updatedAt,
+        })
+      }
+      for (const hit of hits)
+        if (hit.type === "doc" && !docs.has(hit.entityId)) docs.set(hit.entityId, hit)
+      return [...docs.values(), ...hits.filter((hit) => hit.type !== "doc")].slice(0, LINK_ROWS)
+    }
+    return search().typed ? (typed.data?.hits ?? NO_HITS) : NO_HITS
+  })
+  /** The project of a listed item, to tell same-named tasks and events apart. */
+  const placeOf = (id: string): string | null => {
+    const projectId = listed().find((hit) => hit.entityId === id)?.projectId ?? null
+    return projectId === null
+      ? null
+      : (projects.data?.find((candidate) => candidate.id === projectId)?.name ?? null)
+  }
   const rows = (): ReadonlyArray<WikilinkRow> => {
     if (!open()) return []
     const current = parsed()
-    const hits =
-      current.kind === "project" && scoped()
-        ? (inProject.data?.hits ?? NO_HITS)
-        : current.kind === "search" ||
-            (current.kind === "project" && current.otherwise.kind === "search")
-          ? (found.data ?? NO_HITS)
-          : search().typed
-            ? (typed.data?.hits ?? NO_HITS)
-            : NO_HITS
     const live = options.editor()
     const all = wikilinkRows({
       parsed: current,
       docId: options.docId() ?? "",
       docTitle: options.docTitle(),
       files: options.kind === "embed",
-      hits,
+      hits: listed(),
       aliased: aliased.data ?? [],
       anchorTarget: anchorTarget(),
       anchors: search().inCurrentDoc
@@ -539,7 +576,11 @@ export const createWikilinkPicker = (options: WikilinkPickerOptions) => {
                         <span class="truncate" dir="auto">
                           {target().label}
                         </span>
-                        <Detail>{TYPE_NAMES()[target().type]}</Detail>
+                        <Detail>
+                          {[TYPE_NAMES()[target().type], placeOf(target().item.targetId)]
+                            .filter((part) => part !== null)
+                            .join(" · ")}
+                        </Detail>
                       </>
                     )}
                   </Show>

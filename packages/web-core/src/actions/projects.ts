@@ -1,8 +1,10 @@
 import { plural, t } from "@lingui/core/macro"
 import type { ProjectId } from "@audit/domain/ids"
+import type { QueryClient } from "@tanstack/query-core"
 import { callApi } from "../api.ts"
 import { invalidateProject } from "../projects/invalidate.ts"
 import { keys } from "../queries.ts"
+import { toast } from "../toast.ts"
 import { type ActionContext, absoluteHref, copyText, done, go, runAction } from "./run.ts"
 import type { ActionGroup, EntityAction, TargetOf } from "./types.ts"
 
@@ -28,6 +30,28 @@ export const registerProjectViews = (views: ReadonlyArray<ProjectView>): (() => 
     featureViews = featureViews.filter((view) => !views.includes(view))
   }
 }
+
+/** Brings an archived project back and says so; a refusal becomes an error notice. */
+export const unarchiveProject = (
+  queryClient: QueryClient,
+  projectId: ProjectId,
+  said = t`Project restored`,
+): void =>
+  runAction(() => callApi((api) => api.projects.unarchive({ params: { projectId } })), {
+    invalidate: () => invalidateProject(queryClient, projectId),
+    after: () => done(said),
+  })
+
+/** Says a project was archived, with Undo, which brings it back at once. */
+export const projectArchivedNotice = (queryClient: QueryClient, projectId: ProjectId): void =>
+  toast({
+    title: t`Project archived`,
+    tone: "success",
+    action: {
+      label: t`Undo`,
+      onClick: () => unarchiveProject(queryClient, projectId, t`Project unarchived`),
+    },
+  })
 
 export const projectActions = (
   context: ActionContext,
@@ -84,7 +108,8 @@ export const projectActions = (
                   invalidate,
                   after: async () => {
                     await invalidateProject(queryClient, projectId)
-                    done(archived ? t`Project unarchived` : t`Project archived`)
+                    if (archived) done(t`Project unarchived`)
+                    else projectArchivedNotice(queryClient, projectId)
                   },
                 },
               ),

@@ -63,9 +63,15 @@ const ChannelRow = (props: { channel: ChannelSummary; current: boolean; draft: b
   const muted = () => isMuted(props.channel)
   const unread = () => props.channel.unread > 0 && !muted()
   const title = () => (isRoom(props.channel) ? props.channel.name : channelTitle(props.channel))
+  let link: HTMLAnchorElement | undefined
+  // The open conversation's row is in view, also one just made or opened from elsewhere.
+  createEffect(() => {
+    if (props.current) link?.scrollIntoView({ block: "nearest" })
+  })
   return (
     <li>
       <Link
+        ref={(element: HTMLAnchorElement) => (link = element)}
         to="/c/$channelId"
         params={{ channelId: props.channel.id }}
         data-channel-id={props.channel.id}

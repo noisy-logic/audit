@@ -5,6 +5,7 @@ import { ContextMenu, type MenuEntry } from "@audit/kit/menu"
 import { cx } from "@audit/kit/recipes.ts"
 import { offeredActions } from "@audit/web-core/actions/entity"
 import { t } from "@lingui/core/macro"
+import ChevronsRightLeft from "lucide-solid/icons/chevrons-right-left"
 import Plus from "lucide-solid/icons/plus"
 import { createMemo, createSelector, createSignal, For, onCleanup, Show } from "solid-js"
 import { actionEntries } from "../actions/entity-menu.tsx"
@@ -199,21 +200,21 @@ export const BoardGrid = (props: {
                 keep={selection().tabStop()}
                 collapsed={selection().collapsed().has(columnId)}
                 onCollapsedChange={(value) => selection().setCollapsed(columnId, value)}
-                entries={[
-                  ...(props.columnMenu === undefined
-                    ? []
-                    : [...props.columnMenu(column(), index()), { type: "separator" as const }]),
-                  ...actionEntries([
-                    [
-                      {
-                        id: "collapse",
-                        label: t`Collapse`,
-                        run: () => selection().setCollapsed(columnId, true),
-                      },
-                    ],
-                    columnActions(column()),
-                  ]),
-                ]}
+                entries={(() => {
+                  const offered = actionEntries([columnActions(column())])
+                  return [
+                    ...(props.columnMenu === undefined
+                      ? []
+                      : [...props.columnMenu(column(), index()), { type: "separator" as const }]),
+                    // Every entry with its icon, as the components' actions after it have theirs.
+                    {
+                      label: t`Collapse`,
+                      icon: ChevronsRightLeft,
+                      onSelect: () => selection().setCollapsed(columnId, true),
+                    },
+                    ...(offered.length === 0 ? [] : [{ type: "separator" as const }, ...offered]),
+                  ]
+                })()}
                 onMenuOpenChange={(open) => open && setColumnMenuOpened(true)}
                 editable={props.writable && props.onQuickAdd !== undefined}
                 online={props.online}

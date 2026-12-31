@@ -12,6 +12,7 @@ import { cx } from "@audit/kit/recipes.ts"
 import { callApi } from "@audit/web-core/api"
 import { commentsQuery, docQuery } from "@audit/web-core/docs/queries"
 import { formatDateTime } from "@audit/web-core/time"
+import { toast } from "@audit/web-core/toast"
 import { membersQuery, sessionQuery } from "@audit/web-core/queries"
 import { plural, t } from "@lingui/core/macro"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -118,7 +119,7 @@ export const CommentsView = (props: CommentsViewProps) => {
     },
     onSuccess: async (created, input) => {
       // The field of a selection or a reply goes: the focus stays with what was just written.
-      const next = input.parent ?? (pending() === null ? null : created.id)
+      const next = input.parent ?? created.id
       if (input.parent === null) setPendingComment(null)
       else setReplyingTo(null)
       await refresh()
@@ -140,6 +141,40 @@ export const CommentsView = (props: CommentsViewProps) => {
       callApi((api) => api.docs.deleteComment({ params: { commentId: comment.id } })),
     onSettled: () => void refresh(),
   }))
+
+  let resolvedToggle: HTMLButtonElement | undefined
+  let list: HTMLDivElement | undefined
+  /**
+   * A comment leaving the open list (resolved, deleted) takes the focus with it: it goes to the
+   * next open comment, else the one before, else "Show resolved comments", else the pane.
+   */
+  const focusAfter = (comment: DocComment) => {
+    const at = open().findIndex((other) => other.id === comment.id)
+    if (at === -1) return
+    const near = open()[at + 1] ?? open()[at - 1]
+    // Once the list is read again: "Show resolved comments" may only now be there.
+    void refresh().then(() =>
+      requestAnimationFrame(() => {
+        const target = (near === undefined ? undefined : elements.get(near.id)) ?? resolvedToggle
+        ;(target?.isConnected === true ? target : list)?.focus()
+      }),
+    )
+  }
+  const resolve = (comment: DocComment) => {
+    const resolving = comment.resolvedAt === null
+    update.mutate(comment, {
+      onSuccess: (saved) => {
+        if (!resolving) return
+        focusAfter(comment)
+        toast({
+          tone: "success",
+          title: t`Comment resolved`,
+          action: { label: t`Undo`, onClick: () => update.mutate(saved) },
+        })
+      },
+      onError: () => toast({ tone: "error", title: t`The comment could not be changed.` }),
+    })
+  }
 
   const elements = new Map<string, HTMLElement>()
   const reveal = (id: string): boolean => {
@@ -264,7 +299,7 @@ export const CommentsView = (props: CommentsViewProps) => {
               size="xs"
               variant="ghost"
               disabled={update.isPending}
-              onClick={() => update.mutate(comment())}
+              onClick={() => resolve(comment())}
             >
               {isResolved() ? t`Reopen` : t`Resolve`}
             </Button>
@@ -273,7 +308,13 @@ export const CommentsView = (props: CommentsViewProps) => {
                 size="xs"
                 variant="ghost"
                 disabled={remove.isPending}
-                onClick={() => remove.mutate(comment())}
+                onClick={() =>
+                  remove.mutate(comment(), {
+                    onSuccess: () => focusAfter(comment()),
+                    onError: () =>
+                      toast({ tone: "error", title: t`The comment could not be deleted.` }),
+                  })
+                }
               >
                 {t`Delete`}
               </Button>
@@ -285,7 +326,11 @@ export const CommentsView = (props: CommentsViewProps) => {
   }
 
   return (
-    <div class="flex flex-col gap-3 py-3">
+    <div
+      ref={(element) => (list = element)}
+      tabIndex={-1}
+      class="flex flex-col gap-3 py-3 outline-none"
+    >
       <Show when={canComment()}>
         <Show
           when={pending()}
@@ -309,15 +354,12 @@ export const CommentsView = (props: CommentsViewProps) => {
                 onReady={handTyping}
                 onEscape={() => setPendingComment(null)}
                 onSend={(body) => create.mutateAsync({ body, parent: null })}
+                actions={
+                  <Button size="sm" variant="ghost" onClick={() => setPendingComment(null)}>
+                    {t`Cancel`}
+                  </Button>
+                }
               />
-              <Button
-                size="xs"
-                variant="ghost"
-                class="self-start"
-                onClick={() => setPendingComment(null)}
-              >
-                {t`Cancel`}
-              </Button>
             </section>
           )}
         </Show>
@@ -325,7 +367,7 @@ export const CommentsView = (props: CommentsViewProps) => {
       <Show
         when={comments.isSuccess}
         fallback={
-          <p class="px-2 py-6 text-center text-sm text-fg-subtle">
+          <p class="px-1 py-2 text-sm text-fg-subtle">
             {comments.isError ? t`The comments could not be loaded.` : t`Loading…`}
           </p>
         }
@@ -333,12 +375,15 @@ export const CommentsView = (props: CommentsViewProps) => {
         <Show
           when={open().length > 0}
           fallback={
-            <div class="flex flex-col gap-1 px-2 py-4 text-center text-sm text-fg-subtle">
-              <p>{t`No open comments.`}</p>
-              <Show when={canComment()}>
-                <p class="text-xs">{t`To comment on a passage, select it and press Ctrl Alt M.`}</p>
-              </Show>
-            </div>
+            // Not while a comment on a passage is being written: it is that comment's place.
+            <Show when={pending() === null}>
+              <div class="flex flex-col gap-1 px-1 py-2 text-sm text-fg-subtle">
+                <p>{t`No open comments.`}</p>
+                <Show when={canComment()}>
+                  <p>{t`To comment on a passage, select it and press Ctrl Alt M.`}</p>
+                </Show>
+              </div>
+            </Show>
           }
         >
           <ul aria-label={t`Open comments`} class="flex flex-col gap-2">
@@ -347,6 +392,7 @@ export const CommentsView = (props: CommentsViewProps) => {
         </Show>
         <Show when={resolved().length > 0}>
           <Button
+            ref={(element: HTMLButtonElement) => (resolvedToggle = element)}
             size="xs"
             variant="ghost"
             class="self-start"

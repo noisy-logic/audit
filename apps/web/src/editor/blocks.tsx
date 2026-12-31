@@ -6,7 +6,7 @@
 import type { EmbedContent } from "@audit/domain/docs/schema"
 import type { EntityId, TaskId } from "@audit/domain/ids"
 import type { LinkTone, LinkView } from "@audit/domain/components/links"
-import { badge, cx, type Tone } from "@audit/kit/recipes.ts"
+import { badge, cx, iconButton, type Tone } from "@audit/kit/recipes.ts"
 import { codeGrammar, loadGrammar, loadedGrammar } from "@audit/web-core/editor/code-highlight"
 import { linkCardsQuery } from "@audit/web-core/editor/link-cards"
 import { loadedKatex, loadKatex, renderMath } from "@audit/web-core/editor/math"
@@ -15,10 +15,12 @@ import { embedQuery } from "@audit/web-core/docs/queries"
 import { docAnchorHref, docHref, taskPageHref } from "@audit/web-core/entity-links"
 import { formatLongDay } from "@audit/web-core/time"
 import { subscribeScopes } from "@audit/web-core/realtime/scopes"
+import { toast } from "@audit/web-core/toast"
 import { taskDetailQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import { useNavigate, useRouter } from "@tanstack/solid-router"
+import Copy from "lucide-solid/icons/copy"
 import ExternalLink from "lucide-solid/icons/external-link"
 import Lock from "lucide-solid/icons/lock"
 import Paperclip from "lucide-solid/icons/paperclip"
@@ -267,7 +269,17 @@ export const MermaidDiagram = (props: { readonly source: string }) => {
   )
 }
 
-/** A code block, coloured once its language's grammar has loaded. */
+/** Copies a code block's text, saying so. */
+export const copyCode = (code: string) =>
+  navigator.clipboard.writeText(code).then(
+    () => toast({ title: t`Code copied`, tone: "success" }),
+    () => toast({ title: t`Could not copy`, tone: "error" }),
+  )
+
+/**
+ * A code block, coloured once its language's grammar has loaded, under a bar with its language and
+ * Copy, as the editor draws it (`code-bar.ts`).
+ */
 export const CodeView = (props: { readonly language: string; readonly code: string }) => {
   const grammar = () => codeGrammar(props.language)
   const colourer = createLoaded(grammar, (name) =>
@@ -288,6 +300,17 @@ export const CodeView = (props: { readonly language: string; readonly code: stri
   })
   return (
     <pre>
+      <span class="rich-code-bar" data-language={props.language}>
+        <button
+          type="button"
+          class={iconButton("ghost", "sm")}
+          aria-label={t`Copy code`}
+          title={t`Copy code`}
+          onClick={() => void copyCode(props.code)}
+        >
+          <Copy size={14} aria-hidden="true" />
+        </button>
+      </span>
       <code class={props.language === "" ? undefined : `language-${props.language}`}>
         <Show when={parts()} fallback={props.code}>
           {(list) => (

@@ -8,7 +8,13 @@ import {
   parseTaskRef,
   taskRef,
 } from "@audit/domain/projects/refs"
-import { isSlug, nextFreeSlug, SLUG_MAX, slugify } from "@audit/domain/projects/slug"
+import {
+  isSlug,
+  nextFreeSlug,
+  SLUG_MAX,
+  slugify,
+  slugPartAtWord,
+} from "@audit/domain/projects/slug"
 
 describe("slugify", () => {
   test("Latin letters lose their accents and case", () => {
@@ -54,6 +60,15 @@ describe("slugify", () => {
     }
     expect(isSlug("Engineering")).toBe(false)
     expect(isSlug("-a")).toBe(false)
+  })
+})
+
+describe("slugPartAtWord", () => {
+  test("a long name is cut after its last whole word", () => {
+    const name = "Coordenação de lançamentos internacionais e integrações regionais"
+    expect(slugPartAtWord(name)).toBe("coordenacao-de-lancamentos-internacionais-e-integracoes")
+    expect(slugPartAtWord("short name")).toBe("short-name")
+    expect([...slugPartAtWord("x".repeat(80))].length).toBe(SLUG_MAX)
   })
 })
 

@@ -20,6 +20,10 @@ export interface ScriptedModel {
   readonly prompts: Array<string>
   /** The `authorization` header of each request. */
   readonly authorizations: Array<string | null>
+  /** The models `GET /models` lists; `null` for a server without a list. */
+  models: ReadonlyArray<string> | null
+  /** The one key it takes; any while `null`. */
+  key: string | null
 }
 
 const usage = { prompt_tokens: 12, completion_tokens: 8, total_tokens: 20 }
@@ -79,9 +83,25 @@ export const scriptedModel = (): ScriptedModel => {
     authorizations.push(request.headers.get("authorization"))
     const path = new URL(request.url).pathname
     const text = await request.text()
+    if (model.key !== null && request.headers.get("authorization") !== `Bearer ${model.key}`)
+      return Response.json({ error: { message: "no such key" } }, { status: 401 })
+    if (path.endsWith("/models") && model.models !== null)
+      return Response.json({ object: "list", data: model.models.map((id) => ({ id })) })
     if (path.endsWith("/chat/completions")) {
       prompts.push(text)
-      const body = JSON.parse(text) as { model: string; stream?: boolean }
+      const body = JSON.parse(text) as {
+        model: string
+        stream?: boolean
+        tools?: ReadonlyArray<{ function: { strict?: boolean; parameters?: object } }>
+      }
+      // As the providers do: a strict tool must close its schema.
+      if (
+        body.tools?.some(
+          ({ function: tool }) =>
+            tool.strict === true && !("additionalProperties" in (tool.parameters ?? {})),
+        ) === true
+      )
+        return Response.json({ error: { message: "strict tool schema" } }, { status: 400 })
       const reply = script.shift() ?? { text: "OK" }
       if ("refuse" in reply) {
         return new Response(reply.refuse.body, {
@@ -125,7 +145,15 @@ export const scriptedModel = (): ScriptedModel => {
     }
     return Response.json({ error: { message: `no route ${path}` } }, { status: 404 })
   }
-  return { handle, script, prompts, authorizations }
+  const model: ScriptedModel = {
+    handle,
+    script,
+    prompts,
+    authorizations,
+    models: ["test-chat", "test-embed"],
+    key: null,
+  }
+  return model
 }
 
 /** The events of a streamed turn, parsed. */

@@ -98,25 +98,30 @@ export const ComponentEventsLive = Layer.mergeAll(
             : Effect.void,
         backlog: (componentId) =>
           Effect.gen(function* () {
-            const waiting = (yield* db.execute<{ count: number }>(sql`
-              select count(*)::int as count from component_events
-              where component_id = ${componentId} and failed_at is null`)).rows[0]?.count
-            const failed = (yield* db.execute<{
-              event_id: string
-              type: string
-              item_id: string | null
-              attempts: number
-              last_error: string | null
-              failed_at: string
-              created_at: string
+            // One read: an event that fails between two would be counted as waiting too.
+            const [read] = (yield* db.execute<{
+              waiting: number
+              failed: ReadonlyArray<{
+                event_id: string
+                type: string
+                item_id: string | null
+                attempts: number
+                last_error: string | null
+                failed_at: string
+                created_at: string
+              }>
             }>(sql`
-              select event_id, type, item_id, attempts, last_error, failed_at, created_at
-              from component_events
-              where component_id = ${componentId} and failed_at is not null
-              order by seq limit 100`)).rows
+              select
+                (select count(*)::int from component_events
+                 where component_id = ${componentId} and failed_at is null) as waiting,
+                (select coalesce(json_agg(event), '[]') from (
+                   select event_id, type, item_id, attempts, last_error, failed_at, created_at
+                   from component_events
+                   where component_id = ${componentId} and failed_at is not null
+                   order by seq limit 100) event) as failed`)).rows
             return {
-              waiting: waiting ?? 0,
-              failed: failed.map((row) => ({
+              waiting: read?.waiting ?? 0,
+              failed: (read?.failed ?? []).map((row) => ({
                 eventId: row.event_id,
                 type: row.type,
                 itemId: row.item_id,

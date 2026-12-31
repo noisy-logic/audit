@@ -1,11 +1,12 @@
 import type { Locale } from "@audit/domain/identity/schema"
 import { Button } from "@audit/kit/button"
-import { SegmentedControl } from "@audit/kit/choice"
+import { SegmentedControl, Switch } from "@audit/kit/choice"
 import { Input } from "@audit/kit/field"
 import { Combobox, Select } from "@audit/kit/select"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { callApi } from "@audit/web-core/api"
 import { keys, sessionQuery } from "@audit/web-core/queries"
+import { singleKeyShortcuts } from "@audit/web-core/shortcuts/keys"
 import type { ThemeMode } from "@audit/web-core/theme"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -14,12 +15,13 @@ import Moon from "lucide-solid/icons/moon"
 import Sun from "lucide-solid/icons/sun"
 import { createSignal, createUniqueId, Show } from "solid-js"
 import { chooseTheme, themeChoice } from "../shell/theme.ts"
+import { useSingleKeys } from "../lib/reactive.ts"
 import { applyChange, SettingsScreen, usePending } from "./frame.tsx"
 
-const LANGUAGES: ReadonlyArray<{ value: Locale; label: string }> = [
-  { value: "en", label: "English" },
-  { value: "es", label: "Español" },
-  { value: "pt-BR", label: "Português (Brasil)" },
+const LANGUAGES: ReadonlyArray<{ value: Locale; label: string; lang?: string }> = [
+  { value: "en", label: "English", lang: "en" },
+  { value: "es", label: "Español", lang: "es" },
+  { value: "pt-BR", label: "Português (Brasil)", lang: "pt-BR" },
 ]
 
 const timeZones = (): ReadonlyArray<string> => {
@@ -40,6 +42,7 @@ export const ProfilePage = () => {
   const [name, setName] = createSignal<string | undefined>()
   const [title, setTitle] = createSignal<string | undefined>()
   const [pending, run] = usePending()
+  const singleKeys = useSingleKeys()
 
   const currentName = () => name() ?? me()?.displayName ?? ""
   const currentTitle = () => title() ?? me()?.title ?? ""
@@ -125,6 +128,20 @@ export const ProfilePage = () => {
                     { value: "dark", label: t`Dark`, icon: Moon },
                     { value: "system", label: t`System`, icon: Monitor },
                   ]}
+                />
+              </SettingsRow>
+            </SettingsSection>
+
+            <SettingsSection title={t`Keyboard`} description={t`Stored on this device only.`}>
+              <SettingsRow
+                label={t`Single-key shortcuts`}
+                description={t`Keys such as / to search, G then I for the inbox and N for a new task. Turn them off if you use speech input or press keys by accident.`}
+              >
+                <Switch
+                  label={t`Single-key shortcuts`}
+                  hideLabel
+                  checked={singleKeys()}
+                  onChange={(on) => singleKeyShortcuts.set(on)}
                 />
               </SettingsRow>
             </SettingsSection>

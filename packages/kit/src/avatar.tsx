@@ -13,6 +13,14 @@ const sizes: Record<AvatarSize, string> = {
   lg: "size-10 text-base",
 }
 
+// The "+N" count: as tall as an avatar and as wide as its digits ("+27" needs more than 20 px).
+const pills: Record<AvatarSize, string> = {
+  xs: "h-5 min-w-5 px-1 text-xs",
+  sm: "h-6 min-w-6 px-1 text-xs",
+  base: "h-8 min-w-8 px-1.5 text-sm",
+  lg: "h-10 min-w-10 px-2 text-base",
+}
+
 // Overlap in a group: at most what the ring and the letters' inset leave free, so no letter hides.
 const overlaps: Record<AvatarSize, string> = {
   xs: "-space-x-0.5",
@@ -120,7 +128,7 @@ export const AvatarGroup = (props: AvatarGroupProps) => {
         <span
           class={cx(
             "relative inline-flex shrink-0 items-center justify-center rounded-full bg-tint leading-none font-medium text-fg-subtle ring-2 ring-surface tabular-nums",
-            sizes[size()],
+            pills[size()],
           )}
           role="img"
           aria-label={strings.more(rest())}

@@ -9,6 +9,7 @@ import { navigationEntries } from "@audit/web-core/navigation"
 import { commandPaletteOpen } from "@audit/web-core/palette/store"
 import { reducedMotion as reducedMotionStore } from "@audit/web-core/reduced-motion"
 import { shortcutsHelpOpen } from "@audit/web-core/shortcuts/help-store"
+import { singleKeyShortcuts } from "@audit/web-core/shortcuts/keys"
 import type { Readable } from "@audit/web-core/store"
 import { systemDark as systemDarkStore } from "@audit/web-core/theme"
 import { whenIdle } from "@audit/web-core/idle"
@@ -57,6 +58,8 @@ export const useOnline = () => fromStore(onlineStore)
 export const useNavigationEntries = () => fromStore(navigationEntries)
 export const usePaletteOpen = () => fromStore(commandPaletteOpen)
 export const useShortcutsHelpOpen = () => fromStore(shortcutsHelpOpen)
+/** Whether single-character shortcuts are on (Settings › Profile). */
+export const useSingleKeys = () => fromStore(singleKeyShortcuts)
 export const useAnnouncement = () => fromStore(announcementStore)
 export const useSystemDark = () => fromStore(systemDarkStore)
 export const useReducedMotion = () => fromStore(reducedMotionStore)

@@ -6,6 +6,7 @@
 import type { ServerHost } from "@audit/component-sdk/server"
 import { Schema } from "effect"
 import { invalid, notFound } from "./http.ts"
+import type { ModelInfo } from "./models.ts"
 
 export const PROVIDER_KINDS = [
   "openai",
@@ -30,6 +31,14 @@ export type Feature = (typeof FEATURES)[number]
 export type Features = Readonly<Record<Feature, boolean>>
 
 const ROLES = ["owner", "admin", "member", "guest"] as const
+
+export const KIND_NAMES: Readonly<Record<ProviderKind, string>> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  google: "Google Gemini",
+  openrouter: "OpenRouter",
+  openai_compatible: "OpenAI-compatible",
+}
 
 /** Google's Gemini endpoint, which speaks the OpenAI-compatible protocol. */
 export const GOOGLE_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
@@ -78,10 +87,12 @@ const ApiKey = Schema.String.check(Schema.isMaxLength(500))
 
 export const ProviderInput = Schema.Struct({
   kind: Schema.Literals(PROVIDER_KINDS),
-  name: Name,
+  /** The provider's own when left out. */
+  name: Schema.optionalKey(Name),
   baseUrl: Schema.optionalKey(BaseUrl),
   apiKey: Schema.optionalKey(ApiKey),
-  chatModel: Model,
+  /** Chosen among the provider's models when left out. */
+  chatModel: Schema.optionalKey(Model),
   embeddingModel: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
   embeddingDimensions: Schema.optionalKey(Dimensions),
 })
@@ -137,13 +148,29 @@ export interface Config {
   readonly settings: () => Promise<Settings>
   readonly saveSettings: (input: typeof SettingsInput.Type) => Promise<Settings>
   readonly providers: () => Promise<ReadonlyArray<ProviderView>>
-  readonly createProvider: (input: typeof ProviderInput.Type) => Promise<ProviderView>
+  readonly createProvider: (
+    input: typeof ProviderInput.Type & { readonly name: string },
+  ) => Promise<ProviderView>
   readonly updateProvider: (
     providerId: string,
     patch: typeof ProviderPatch.Type,
   ) => Promise<ProviderView>
   readonly deleteProvider: (providerId: string) => Promise<void>
-  readonly recordTest: (providerId: string, ok: boolean, error: string | null) => Promise<void>
+  /** What calls would need after `patch`, not stored yet. */
+  readonly patched: (
+    providerId: string,
+    patch: typeof ProviderPatch.Type,
+  ) => Promise<ProviderConfig>
+  /** How a test went, with the model it tried and the models the provider listed. */
+  readonly recordTest: (
+    providerId: string,
+    result: {
+      readonly ok: boolean
+      readonly error: string | null
+      readonly chatModel: string
+      readonly models?: ReadonlyArray<ModelInfo>
+    },
+  ) => Promise<void>
   /** What a call to the provider needs, its key opened for the call; `null` when it is gone. */
   readonly providerConfig: (providerId: string) => Promise<ProviderConfig | null>
   readonly preferences: (userId: string) => Promise<Preferences>
@@ -162,6 +189,8 @@ export interface ProviderView {
   readonly chatModel: string
   readonly embeddingModel: string
   readonly embeddingDimensions: number
+  /** What the provider listed at its last test; empty when it has no list. */
+  readonly models: ReadonlyArray<ModelInfo>
   readonly hasKey: boolean
   readonly keyLast4: string | null
   readonly status: "untested" | "ok" | "failed"
@@ -178,6 +207,7 @@ interface ProviderRow {
   readonly chat_model: string
   readonly embedding_model: string
   readonly embedding_dimensions: number
+  readonly models: ReadonlyArray<ModelInfo>
   readonly status: ProviderView["status"]
   readonly last_tested_at: Date | null
   readonly last_test_error: string | null
@@ -191,6 +221,7 @@ const viewOf = (row: ProviderRow): ProviderView => ({
   chatModel: row.chat_model,
   embeddingModel: row.embedding_model,
   embeddingDimensions: row.embedding_dimensions,
+  models: row.models,
   hasKey: row.key_last4 !== null,
   keyLast4: row.key_last4,
   status: row.status,
@@ -333,7 +364,7 @@ export const createConfig = (host: ServerHost): Config => {
       viewOf,
     )
 
-  const createProvider = async (input: typeof ProviderInput.Type): Promise<ProviderView> => {
+  const createProvider: Config["createProvider"] = async (input) => {
     const id = crypto.randomUUID()
     const baseUrl = checkBaseUrl(input.kind, input.baseUrl)
     const apiKey = input.apiKey?.trim() ?? ""
@@ -347,15 +378,41 @@ export const createConfig = (host: ServerHost): Config => {
         input.name,
         baseUrl,
         apiKey === "" ? null : apiKey.slice(-4),
-        input.chatModel,
+        input.chatModel ?? "",
         input.embeddingModel ?? "",
         input.embeddingDimensions ?? 0,
       ],
     )
-    await checkReach(id, baseUrl)
     const row = await providerRow(id)
     if (row === undefined) throw notFound()
     return viewOf(row)
+  }
+
+  /** The address after `patch`. */
+  const movedTo = (row: ProviderRow, patch: typeof ProviderPatch.Type) => {
+    const baseUrl =
+      patch.baseUrl === undefined ? row.base_url : checkBaseUrl(row.kind, patch.baseUrl)
+    // The stored key never follows the provider to another address: whoever moves it gives it again.
+    if (baseUrl !== row.base_url && (patch.apiKey?.trim() ?? "") === "") {
+      throw invalid("Changing the base URL needs the API key again")
+    }
+    return baseUrl
+  }
+
+  const patched: Config["patched"] = async (providerId, patch) => {
+    const row = await providerRow(providerId)
+    if (row === undefined) throw notFound()
+    const apiKey = patch.apiKey?.trim()
+    return configOf(
+      {
+        ...row,
+        base_url: movedTo(row, patch),
+        chat_model: patch.chatModel ?? row.chat_model,
+        embedding_model: patch.embeddingModel ?? row.embedding_model,
+        embedding_dimensions: patch.embeddingDimensions ?? row.embedding_dimensions,
+      },
+      apiKey === undefined ? await keyOf(row) : apiKey === "" ? null : apiKey,
+    )
   }
 
   const updateProvider = async (
@@ -364,12 +421,7 @@ export const createConfig = (host: ServerHost): Config => {
   ): Promise<ProviderView> => {
     const row = await providerRow(providerId)
     if (row === undefined) throw notFound()
-    const baseUrl =
-      patch.baseUrl === undefined ? row.base_url : checkBaseUrl(row.kind, patch.baseUrl)
-    // The stored key never follows the provider to another address: whoever moves it gives it again.
-    if (baseUrl !== row.base_url && (patch.apiKey?.trim() ?? "") === "") {
-      throw invalid("Changing the base URL needs the API key again")
-    }
+    const baseUrl = movedTo(row, patch)
     let last4 = row.key_last4
     if (patch.apiKey !== undefined) {
       const apiKey = patch.apiKey.trim()
@@ -379,8 +431,7 @@ export const createConfig = (host: ServerHost): Config => {
     }
     await host.db.query(
       `update ai_providers set name = $2, base_url = $3, key_last4 = $4, chat_model = $5,
-         embedding_model = $6, embedding_dimensions = $7, status = 'untested',
-         last_test_error = null, updated_at = now() where id = $1`,
+         embedding_model = $6, embedding_dimensions = $7, updated_at = now() where id = $1`,
       [
         providerId,
         patch.name ?? row.name,
@@ -391,7 +442,6 @@ export const createConfig = (host: ServerHost): Config => {
         patch.embeddingDimensions ?? row.embedding_dimensions,
       ],
     )
-    await checkReach(providerId, baseUrl)
     const updated = await providerRow(providerId)
     if (updated === undefined) throw notFound()
     return viewOf(updated)
@@ -403,32 +453,36 @@ export const createConfig = (host: ServerHost): Config => {
     await host.secrets.delete(keyName(providerId))
   }
 
-  const recordTest = async (providerId: string, ok: boolean, error: string | null) => {
+  const recordTest: Config["recordTest"] = async (providerId, result) => {
     await host.db.query(
-      `update ai_providers set status = $2, last_tested_at = now(), last_test_error = $3
-       where id = $1`,
-      [providerId, ok ? "ok" : "failed", error],
+      `update ai_providers set status = $2, last_tested_at = now(), last_test_error = $3,
+         chat_model = $4, models = coalesce($5::text::jsonb, models) where id = $1`,
+      [
+        providerId,
+        result.ok ? "ok" : "failed",
+        result.error,
+        result.chatModel,
+        result.models === undefined ? null : JSON.stringify(result.models),
+      ],
     )
   }
 
-  /** A provider the server will not let it reach is saved, marked failed with the reason. */
-  const checkReach = async (providerId: string, baseUrl: string) => {
-    const refusal = await privateRefusal(host.net, baseUrl)
-    if (refusal !== null) await recordTest(providerId, false, refusal)
-  }
+  const keyOf = async (row: ProviderRow) =>
+    row.key_last4 === null ? null : host.secrets.get(keyName(row.id))
+
+  const configOf = (row: ProviderRow, apiKey: string | null): ProviderConfig => ({
+    id: row.id,
+    kind: row.kind,
+    apiKey,
+    baseUrl: row.kind === "google" ? GOOGLE_BASE_URL : row.base_url === "" ? null : row.base_url,
+    chatModel: row.chat_model,
+    embeddingModel: row.embedding_model === "" ? null : row.embedding_model,
+    embeddingDimensions: row.embedding_dimensions === 0 ? null : row.embedding_dimensions,
+  })
 
   const providerConfig = async (providerId: string): Promise<ProviderConfig | null> => {
     const row = await providerRow(providerId)
-    if (row === undefined) return null
-    return {
-      id: row.id,
-      kind: row.kind,
-      apiKey: row.key_last4 === null ? null : await host.secrets.get(keyName(row.id)),
-      baseUrl: row.kind === "google" ? GOOGLE_BASE_URL : row.base_url === "" ? null : row.base_url,
-      chatModel: row.chat_model,
-      embeddingModel: row.embedding_model === "" ? null : row.embedding_model,
-      embeddingDimensions: row.embedding_dimensions === 0 ? null : row.embedding_dimensions,
-    }
+    return row === undefined ? null : configOf(row, await keyOf(row))
   }
 
   const preferences = async (userId: string): Promise<Preferences> => {
@@ -471,6 +525,7 @@ export const createConfig = (host: ServerHost): Config => {
     createProvider,
     updateProvider,
     deleteProvider,
+    patched,
     recordTest,
     providerConfig,
     preferences,

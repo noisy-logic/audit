@@ -47,7 +47,11 @@ import { navIcon } from "./nav.ts"
 import { WorkspaceMark } from "./workspace-mark.tsx"
 
 /** The sidebar header: the workspace's mark and name, opening the workspace menu. */
-export const WorkspaceMenu = (props: { name: string; entries: ReadonlyArray<MenuEntry> }) => {
+export const WorkspaceMenu = (props: {
+  name: string
+  logoFileId: string | undefined
+  entries: ReadonlyArray<MenuEntry>
+}) => {
   const sidebar = useSidebar()
   return (
     <Menu
@@ -60,7 +64,7 @@ export const WorkspaceMenu = (props: { name: string; entries: ReadonlyArray<Menu
           class="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 text-start hover:bg-tint pointer-coarse:min-h-11"
           aria-label={t`Workspace menu: ${props.name}`}
         >
-          <WorkspaceMark class="size-6" />
+          <WorkspaceMark class="size-6" logoFileId={props.logoFileId} />
           <Show when={sidebar.wide()}>
             <span class="min-w-0 flex-1 truncate text-base font-semibold text-fg-strong">
               {props.name}
@@ -108,7 +112,7 @@ const EntryGroups = (props: {
                             href={entryPath(entry, props.projectSlug)}
                             current={isEntryActive(entry, props.pathname, props.projectSlug)}
                             badge={count() > 0 ? badgeText(count()) : undefined}
-                            badgeLabel={badgeLabel(entry, count())}
+                            badgeLabel={badgeLabel(count())}
                           />
                         }
                       >

@@ -1,4 +1,6 @@
+import type { PersonGrant } from "@audit/domain/admin/schema"
 import type { UserId } from "@audit/domain/ids"
+import type { ResourceRole } from "@audit/domain/roles"
 import { Combobox } from "@audit/kit/select"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { DataTable } from "@audit/kit/table"
@@ -10,14 +12,21 @@ import { useQuery } from "@tanstack/solid-query"
 import Lock from "lucide-solid/icons/lock"
 import { createSignal, Show } from "solid-js"
 import { Allowed, SettingsScreen } from "../settings/frame.tsx"
+import { roleOptions } from "../settings/project-boards.tsx"
+import { roleName } from "./people-shared.tsx"
+import { kindWords } from "./trail-words.ts"
 
-const sourceName = (source: string) =>
-  source === "direct"
+const accessName = (role: ResourceRole) =>
+  roleOptions().find((option) => option.value === role)?.label ?? role
+
+/** Where a grant comes from, naming the team or the workspace role it came through. */
+const sourceName = (grant: PersonGrant) =>
+  grant.source === "direct"
     ? t`Direct`
-    : source === "team"
-      ? t`Through a team`
-      : source === "role"
-        ? t`Through a role`
+    : grant.source === "team"
+      ? t`Team: ${grant.teamName ?? ""}`
+      : grant.source === "role" && grant.principalRole !== null
+        ? t`Role: ${roleName(grant.principalRole)}`
         : t`Inherited`
 
 /** Access review: what one person can reach, or who can reach one project, and why. */
@@ -93,21 +102,25 @@ export const AdminAccessPage = () => {
                   ),
                 },
                 {
+                  id: "type",
+                  header: t`Type`,
+                  width: "w-28",
+                  phone: "labelled",
+                  cell: (grant) => kindWords(grant.entityType) || "—",
+                },
+                {
                   id: "role",
                   header: t`Role`,
                   width: "w-28",
                   phone: "labelled",
-                  cell: (grant) => grant.role,
+                  cell: (grant) => accessName(grant.role),
                 },
                 {
                   id: "source",
                   header: t`Through`,
                   width: "w-44",
                   phone: "labelled",
-                  cell: (grant) =>
-                    grant.teamName === null
-                      ? sourceName(grant.source)
-                      : `${sourceName(grant.source)}: ${grant.teamName}`,
+                  cell: (grant) => <span class="whitespace-nowrap">{sourceName(grant)}</span>,
                 },
               ]}
             />
@@ -140,7 +153,7 @@ export const AdminAccessPage = () => {
                   header: t`Role`,
                   width: "w-32",
                   phone: "labelled",
-                  cell: (entry) => entry.role,
+                  cell: (entry) => accessName(entry.role),
                 },
               ]}
             />

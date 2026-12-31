@@ -403,6 +403,7 @@ export const DetailsPane = (props: DetailsPaneProps) => {
             <MultiSelect
               class="min-w-0 flex-1"
               label={t`Add people`}
+              placeholder={t`Search people…`}
               options={options()}
               value={adding()}
               onChange={setAdding}

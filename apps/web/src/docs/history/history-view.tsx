@@ -107,7 +107,7 @@ export const HistoryView = (props: { readonly docId: DocId }) => {
           </p>
         </Match>
         <Match when={(versions.data ?? []).length === 0}>
-          <p class="px-2 py-6 text-center text-sm text-fg-subtle">
+          <p class="px-1 py-2 text-sm text-fg-subtle">
             {t`No versions yet. While the doc changes, one version a day is kept, one before each edit by the assistant, and those you save here.`}
           </p>
         </Match>

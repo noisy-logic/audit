@@ -83,3 +83,25 @@ test("the quick switcher is listed in the shortcuts help", async ({ page }) => {
     page.getByText("Quick switcher: open a doc by title, alias or heading", { exact: true }),
   ).toBeVisible()
 })
+
+test("Escape and a click outside close the quick switcher, with or without a query", async ({
+  page,
+}) => {
+  await page.goto("/docs")
+  await expect(page.getByRole("button", { name: "New doc" }).first()).toBeVisible()
+  const input = page.getByRole("combobox", { name: "Find a doc" })
+  await page.keyboard.press("ControlOrMeta+o")
+  await expect(input).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(input).toHaveCount(0)
+
+  await page.keyboard.press("ControlOrMeta+o")
+  await input.fill(randomWord())
+  await page.keyboard.press("Escape")
+  await expect(input).toHaveCount(0)
+
+  await page.keyboard.press("ControlOrMeta+o")
+  await input.fill(randomWord())
+  await page.mouse.click(5, 5)
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+})

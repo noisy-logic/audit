@@ -154,7 +154,8 @@ describe("the call rate limit", () => {
         (await call(world, world.owner, "POST", `/admin/providers/${providerId}/test`)).status,
       )
     }
-    expect(statuses.slice(0, 60).every((status) => status === 200)).toBe(true)
+    // What connecting the provider asked counts too.
+    expect(statuses.slice(0, 50).every((status) => status === 200)).toBe(true)
     const refused = await call(world, world.owner, "POST", `/admin/providers/${providerId}/test`)
     expect(refused.status).toBe(429)
     expect(refused.body).toMatchObject({ error: { code: "rate_limited" } })

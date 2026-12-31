@@ -112,6 +112,32 @@ describe("channels and unread state", () => {
     expect(after.lastReadMessageId).toBe(posted.id)
   })
 
+  test("the channel list keeps its order by name when a channel is read", async () => {
+    const vic = await addPerson(database, owner, "Vic", "member")
+    const made = []
+    for (const name of ["order-c", "order-a", "order-b"]) {
+      const channel = await newChannel(name, "public")
+      await runAs(database, vic.actor)(chat.joinChannel.execute({ channelId: channel.id }))
+      made.push(channel)
+    }
+    const names = async () =>
+      (await runAs(database, vic.actor)(chatQueries.sidebar(vic.userId)))
+        .map((channel) => channel.name)
+        .filter((name) => name.startsWith("order-"))
+    expect(await names()).toEqual(["order-a", "order-b", "order-c"])
+    // Reading a channel writes its membership row, which used to move it to the end.
+    const first = made[1]!
+    const posted = await runAs(
+      database,
+      owner.actor,
+    )(chat.postMessage.execute({ channelId: first.id, body: paragraph("hi") }))
+    await runAs(
+      database,
+      vic.actor,
+    )(chat.markRead.execute({ channelId: first.id, messageId: posted.id }))
+    expect(await names()).toEqual(["order-a", "order-b", "order-c"])
+  })
+
   test("the Chat entry's count sums the list's unread and names the channels it follows", async () => {
     const una = await addPerson(database, owner, "Una", "member")
     const loud = await newChannel("unread-loud", "public")

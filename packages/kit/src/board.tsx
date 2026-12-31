@@ -127,7 +127,8 @@ export const BoardColumn = (props: BoardColumnProps) => {
           <span
             class={cx(
               // A plain number beside the name, the same in both themes; past the limit, a red pill.
-              "rounded-full text-xs leading-5",
+              // It stays whole on one line ("5 / 3"): the name gives way instead.
+              "shrink-0 rounded-full text-xs leading-5 whitespace-nowrap",
               strip && "max-md:hidden",
               over() && "bg-danger-tint px-1.5",
             )}
@@ -137,7 +138,7 @@ export const BoardColumn = (props: BoardColumnProps) => {
           {/* Add and the menu show under the pointer and with focus, always on touch screens. */}
           <div
             class={cx(
-              "ms-auto flex items-center opacity-0 group-hover/column:opacity-100 group-focus-within/column:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
+              "ms-auto flex items-center opacity-0 group-hover/column:opacity-100 group-has-focus-visible/column:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
               strip && "max-md:hidden",
             )}
           >
@@ -178,7 +179,7 @@ export const BoardColumn = (props: BoardColumnProps) => {
         <div
           ref={(element) => props.scrollRef?.(element)}
           tabIndex={-1}
-          class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-x-hidden overflow-y-auto px-2 pt-0.5 pb-2 outline-none"
+          class="flex min-h-0 flex-initial flex-col gap-1.5 overflow-x-hidden overflow-y-auto px-2 pt-1 pb-2 outline-none"
         >
           <Show
             when={props.count > 0}
@@ -290,12 +291,22 @@ export type BoardCardProps = {
 /**
  * A task card: white, `line` ring, the smallest shadow, 10 px padding, the 14 px title first (at
  * most three lines; long words break). The title is the card's link and covers the whole card;
- * key, priority and facts share one 20 px line below, the people flush at its end.
+ * key, priority and facts share one 20 px line below, the people flush at its end. The title is
+ * not a heading: a board's headings are its columns, not its hundreds of cards.
  */
 export const BoardCard = (props: BoardCardProps) => {
   const strings = useStrings()
   return (
     <article
+      // The keyboard's focus in the card shows its "…". Marked as the focus comes, not matched with
+      // `:has(:focus-visible)`: the browser checks that again with every card scrolled in.
+      onFocusIn={(event) =>
+        event.currentTarget.toggleAttribute(
+          "data-key-focus",
+          event.target.matches(":focus-visible"),
+        )
+      }
+      onFocusOut={(event) => event.currentTarget.removeAttribute("data-key-focus")}
       data-selected={props.selected || undefined}
       data-dragging={props.dragging || undefined}
       class={cx(
@@ -313,7 +324,7 @@ export const BoardCard = (props: BoardCardProps) => {
           {props.parent}
         </p>
       </Show>
-      <h3 class="min-w-0 text-base font-medium text-fg-strong">
+      <div class="min-w-0 text-base font-medium text-fg-strong">
         {/* The title covers the card, so the whole card opens the task; other controls sit above it. */}
         <Show
           when={props.titleButton}
@@ -329,9 +340,14 @@ export const BoardCard = (props: BoardCardProps) => {
             </button>
           )}
         </Show>
-      </h3>
+      </div>
       <Show when={props.grip}>
-        <div class="absolute end-1.5 top-1.5 z-10 has-focus-visible:rounded-md has-focus-visible:bg-surface has-focus-visible:shadow-lg has-focus-visible:ring-1 has-focus-visible:ring-line">
+        <div
+          class={cx(
+            "absolute end-1.5 top-1.5 z-10 has-focus-visible:rounded-md has-focus-visible:bg-surface has-focus-visible:shadow-lg has-focus-visible:ring-1 has-focus-visible:ring-line",
+            cardControl,
+          )}
+        >
           {props.grip}
         </div>
       </Show>
@@ -407,7 +423,10 @@ export const BoardCard = (props: BoardCardProps) => {
           <Show when={props.menu}>
             <span
               class={cx(
-                "flex opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
+                "flex opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-data-key-focus/card:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
+                // Its 24 px overhang the 20 px line by 2 px each way: the card keeps its height.
+                cardControl,
+                "-my-0.5",
                 (props.people?.length ?? 0) > 0 &&
                   "absolute end-full top-1/2 me-1 -translate-y-1/2 pointer-coarse:static pointer-coarse:translate-y-0",
               )}
@@ -426,6 +445,10 @@ export const BoardCard = (props: BoardCardProps) => {
     </article>
   )
 }
+
+// The grip and the "…" are 24 px targets whatever size their buttons are drawn at (WCAG 2.5.8);
+// on touch screens `touch-hit` makes their tap area 44 px.
+const cardControl = "*:size-6"
 
 // `wrap-anywhere`, not `wrap-break-word`: only it lets a long word (a pasted address) shrink the
 // title's own width, so the card stays its column's width instead of growing to the word.

@@ -24,6 +24,7 @@ export const sharedModules: Readonly<Record<SharedModule, () => Promise<object>>
   "@audit/kit/command": () => import("@audit/kit/command"),
   "@audit/kit/date": () => import("@audit/kit/date"),
   "@audit/kit/dialog": () => import("@audit/kit/dialog"),
+  "@audit/kit/each-by-id": () => import("@audit/kit/each-by-id"),
   "@audit/kit/empty": () => import("@audit/kit/empty"),
   "@audit/kit/escape.ts": () => import("@audit/kit/escape.ts"),
   "@audit/kit/field": () => import("@audit/kit/field"),

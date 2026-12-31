@@ -124,12 +124,47 @@
     height: 1.65em;
     user-select: none;
   }
+  /* The box is drawn 1em wide but takes presses 24 px wide (44 on touch): a transparent border
+     around it, taken back by a negative margin, so the text stays where it was. */
   .rich-text ul[data-type="taskList"] li > :is(label, [data-task-check]) input {
+    --hit: max(0px, (24px - 1em) / 2);
+    display: grid;
+    place-content: center;
+    box-sizing: content-box;
     width: 1em;
     height: 1em;
-    margin: 0;
-    accent-color: var(--accent);
+    margin: calc(-1 * var(--hit));
+    border: var(--hit) solid transparent;
+    border-radius: calc(var(--hit) + var(--radius-sm));
+    background: var(--surface) padding-box;
+    appearance: none;
     cursor: pointer;
+  }
+  .rich-text ul[data-type="taskList"] li > :is(label, [data-task-check]) input:not(:checked) {
+    box-shadow: inset 0 0 0 1px var(--control);
+  }
+  @media (pointer: coarse) {
+    .rich-text ul[data-type="taskList"] li > :is(label, [data-task-check]) input {
+      --hit: max(0px, (44px - 1em) / 2);
+    }
+  }
+  .rich-text ul[data-type="taskList"] li > :is(label, [data-task-check]) input::before {
+    width: 0.625em;
+    height: 0.625em;
+    box-shadow: inset 1em 1em var(--accent-fg);
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    content: "";
+    visibility: hidden;
+  }
+  .rich-text ul[data-type="taskList"] li > :is(label, [data-task-check]) input:checked {
+    background-color: var(--accent);
+  }
+  .rich-text ul[data-type="taskList"] li > :is(label, [data-task-check]) input:checked::before {
+    visibility: visible;
+  }
+  .rich-text ul[data-type="taskList"] li > :is(label, [data-task-check]) input:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: calc(2px - var(--hit));
   }
   .rich-text ul[data-type="taskList"] li > :is(label, [data-task-check]) input:disabled {
     cursor: default;
@@ -159,18 +194,74 @@
     font-family: var(--font-mono);
     font-size: 0.875em;
   }
+  /* Code keeps its lines: long ones scroll sideways, the code and not the block, so the bar on
+     top stays (see the editor's rule at the end too). */
   .rich-text pre {
-    overflow-x: auto;
+    position: relative;
     border-radius: var(--radius-lg);
     background: var(--elevated);
     box-shadow: inset 0 0 0 1px var(--hairline);
-    padding: 0.75em 1em;
+    padding-top: 2rem;
     line-height: 1.5;
     white-space: pre;
   }
+  /* Room for the bar's 44 px Copy on touch, which would otherwise take presses meant for code. */
+  @media (pointer: coarse) {
+    .rich-text pre {
+      padding-top: 3rem;
+    }
+  }
   .rich-text pre code {
+    display: block;
+    overflow-x: auto;
     background: none;
-    padding: 0;
+    padding: 0 1em 0.75em;
+  }
+  /* A code block's bar, over its code, the same written and read: its language (a field while
+     written) and Copy (`code-bar.ts`, `CodeView`). The language read is drawn, not text: it is
+     neither copied with the code nor part of the code's text. */
+  .rich-text .rich-code-bar {
+    position: absolute;
+    top: 0.25rem;
+    inset-inline: 0.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding-inline-start: 0.75em;
+    color: var(--fg-subtle);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    line-height: 1;
+    white-space: normal;
+  }
+  .rich-text .rich-code-bar::before {
+    content: attr(data-language);
+  }
+  .rich-text .rich-code-bar > button {
+    margin-inline-start: auto;
+  }
+  .rich-text .rich-code-input {
+    width: 9rem;
+    height: 1.5rem;
+    margin-inline-start: -0.375rem;
+    border-radius: var(--radius-sm);
+    padding-inline: 0.375rem;
+    outline: none;
+  }
+  .rich-text .rich-code-input:is(:hover, :focus) {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--fg);
+  }
+  .rich-text .rich-code-input:focus-visible {
+    box-shadow: 0 0 0 2px var(--focus);
+  }
+  /* Written, the field says the language; read, the drawn label does. */
+  .rich-text[contenteditable="true"] .rich-code-bar::before {
+    content: none;
+  }
+  .rich-text:not([contenteditable="true"]) .rich-code-input {
+    display: none;
   }
 
   /* Code colours (Lezer's `tok-*` classes), in tokens that keep 4.5:1 in both themes. */
@@ -806,8 +897,22 @@
   box-shadow: 0 1px 0 var(--color-focus);
 }
 
+/* Unlayered, as TipTap's own `.ProseMirror pre { white-space: pre-wrap }` is: code lines in the
+   editor scroll sideways as saved ones do, instead of wrapping mid-word. */
+.rich-text.ProseMirror pre {
+  white-space: pre;
+}
+
 @media (forced-colors: active) {
   .text-offer-range {
     outline: 1px solid Highlight;
+  }
+  /* Shadows are not drawn in these colours: the checklist box and its check need a line. */
+  .rich-text ul[data-type="taskList"] li > :is(label, [data-task-check]) input {
+    outline: 1px solid CanvasText;
+    outline-offset: calc(-1 * var(--hit));
+  }
+  .rich-text ul[data-type="taskList"] li > :is(label, [data-task-check]) input::before {
+    background: CanvasText;
   }
 }

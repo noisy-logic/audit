@@ -25,6 +25,11 @@
   min-width: 0;
 }
 
+/* A long title ends in "…" instead of being cut mid-word. */
+.ai-panel-pick input {
+  text-overflow: ellipsis;
+}
+
 .ai-waiting {
   display: block;
   padding: 8px 16px;
@@ -112,8 +117,7 @@
 .ai-answer-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-inline-start: -8px;
+  gap: 8px;
 }
 
 .ai-failure {
@@ -199,15 +203,45 @@
   outline-offset: 1px;
 }
 
+/* One box, the send button inside it at the end, as the chat's composer. */
 .ai-compose-row {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: 4px;
+  padding: 2px;
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
 }
 
+.ai-compose-row:has(:focus-visible) {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+/* It grows with the text up to a limit, then scrolls; no handle to drag. */
 .ai-compose-field {
   flex: 1;
   min-width: 0;
+  min-height: 36px;
+  max-height: 240px;
+  field-sizing: content;
+  resize: none;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  outline: none;
+}
+
+.ai-compose-field::placeholder {
+  color: var(--fg-placeholder);
+}
+
+.ai-compose-field:disabled {
+  opacity: 0.5;
 }
 
 .ai-compose-hint {
@@ -253,9 +287,22 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* One table under the other: side by side they were too narrow for their numbers. */
+.ai-usage-tables {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
 .ai-table-wrap {
   max-width: 100%;
   overflow-x: auto;
+}
+
+.ai-table-wrap:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .ai-table {
@@ -269,6 +316,16 @@
   padding-bottom: 4px;
   color: var(--fg-subtle);
   text-align: start;
+}
+
+/* A usage table's first column header names it on screen; its caption, to screen readers. */
+.ai-usage-tables .ai-table caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .ai-table th,
@@ -288,9 +345,10 @@
   font-weight: var(--font-weight-medium);
 }
 
-.ai-num {
+.ai-table .ai-num {
   text-align: end;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .ai-figures {
@@ -612,6 +670,28 @@
   grid-column: 1 / -1;
 }
 
+.ai-form-status {
+  align-self: center;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+}
+
+.ai-provider-form > .ai-proposal-refusal {
+  grid-column: 1 / -1;
+}
+
+/* A model's name is long: the picker takes the line on a phone, a fixed width beside its row. */
+.ai-model {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+@media (width < 640px) {
+  .ai-model {
+    flex-basis: 100%;
+  }
+}
+
 .ai-provider-name {
   display: inline-flex;
   flex-wrap: wrap;
@@ -627,6 +707,7 @@
 .ai-row-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
 }
 

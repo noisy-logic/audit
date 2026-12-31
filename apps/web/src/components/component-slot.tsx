@@ -18,6 +18,7 @@ import {
   catchError,
   createComponent,
   createEffect,
+  createMemo,
   createSignal,
   getOwner,
   type JSX,
@@ -31,6 +32,7 @@ import {
 } from "solid-js"
 import { fromStore, useOnline } from "../lib/reactive.ts"
 import { componentHost } from "./runtime.ts"
+import { componentListFailed, retryComponentList } from "./watch.ts"
 
 /**
  * What a place says when its code did not load: offline, that it opens once back online, and it
@@ -195,13 +197,30 @@ const Mount = <P,>(props: {
 
 export const ComponentSlot = <P,>(props: ComponentSlotProps<P>) => {
   const current = useComponentState(() => props.componentId)
-  const ready = () => {
-    const { state } = current()
-    if (state.status !== "ready") return undefined
-    return state.available || props.unavailable?.(state) === true ? state : undefined
-  }
+  const listFailed = fromStore(componentListFailed)
+  const online = useOnline()
+  // One context for each start of the component: with the same one the slot stays as it is. Its
+  // settings page is not drawn again, with what is being typed in it, as they make it available.
+  const ready = createMemo(
+    () => {
+      const { state } = current()
+      if (state.status !== "ready") return undefined
+      return state.available || props.unavailable?.(state) === true ? state : undefined
+    },
+    undefined,
+    { equals: (before, now) => before?.context === now?.context },
+  )
   return (
     <Switch>
+      {/* Which components there are is not known: nothing is said to be off. */}
+      <Match when={!current().listed && (listFailed() || !online())}>
+        <LoadFailed
+          name={props.componentId}
+          error={undefined}
+          size={props.size}
+          retry={retryComponentList}
+        />
+      </Match>
       <Match when={!current().listed || current().state.status === "loading"}>
         <Skeleton class={props.size === "sm" ? "h-10 w-full" : "h-32 w-full"} />
       </Match>

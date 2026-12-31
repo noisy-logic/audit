@@ -1,5 +1,5 @@
 import { announce } from "@audit/web-core/announce"
-import { sessionQuery } from "@audit/web-core/queries"
+import { sessionQuery, setupStatusQuery } from "@audit/web-core/queries"
 import { useQuery } from "@tanstack/solid-query"
 import { useRouter } from "@tanstack/solid-router"
 import { createEffect, onCleanup, onMount, untrack, type Accessor } from "solid-js"
@@ -85,13 +85,18 @@ const focusHeading = (opener: Element | null) => {
 /**
  * Names the page: the tab reads `<page> · <workspace>`, and the page claims the navigation that
  * led to it (focus on its heading, its name announced). Every page calls it once, at its top. The
- * workspace comes from the session already loaded (nothing is fetched for it).
+ * workspace comes from the session already loaded, signed out from the setup status the page
+ * read (nothing is fetched for it).
  */
 export const usePageTitle = (page: Accessor<string>) => {
   const session = useQuery(() => ({ ...sessionQuery, enabled: false }))
+  const setup = useQuery(() => ({ ...setupStatusQuery, enabled: false }))
   createEffect(() => {
     const name = page()
-    const workspace = session.data?.workspace.name
+    const workspace =
+      session.data?.workspace.name ??
+      (setup.isSuccess ? setup.data.workspaceName : null) ??
+      undefined
     document.title = workspace === undefined ? name : `${name} · ${workspace}`
   })
   onMount(() => claimNavigation(untrack(page)))

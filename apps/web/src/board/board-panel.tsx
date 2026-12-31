@@ -184,6 +184,10 @@ export const createBoardPanel = (options: {
       { defer: true },
     ),
   )
+  const cardOf = (key: TaskKey | undefined) => {
+    for (const task of data.tasks().values()) if (shown.keyOf(task) === key) return task
+    return undefined
+  }
   // The card is found by its key once; after that, by its id while it keeps that key.
   let lastShown: TaskCard | undefined
   const shownCard = createMemo(() => {
@@ -192,9 +196,7 @@ export const createBoardPanel = (options: {
     const tasks = data.tasks()
     const known = lastShown === undefined ? undefined : tasks.get(lastShown.id)
     if (known !== undefined && shown.keyOf(known) === key) return (lastShown = known)
-    lastShown = undefined
-    for (const task of tasks.values()) if (shown.keyOf(task) === key) return (lastShown = task)
-    return undefined
+    return (lastShown = cardOf(key))
   })
   const shownRef = () => {
     const key = panelTask()
@@ -216,22 +218,66 @@ export const createBoardPanel = (options: {
    */
   let returning: number | undefined
   let returned = 0
-  const restoreScroll = () => {
+  /**
+   * The room the board keeps after the panel closed, while it is scrolled further than it could be
+   * without it: dropped at once, it would cut the scroll short and the columns would jump.
+   */
+  const [kept, setKept] = createSignal(0)
+  let stopKeeping = () => {}
+  onCleanup(() => stopKeeping())
+  /** Where the board's edge was while the panel was open: below 1280 px the sidebar is a rail. */
+  let openLeft: number | undefined
+  /**
+   * The sidebar comes back as the panel goes and moves the board to the right: the board scrolls
+   * as far in the frame it moves, so its columns stay where they are.
+   */
+  const followSidebar = (board: HTMLElement, from: number) => {
+    // The sidebar is drawn again in the same task, after this: the board follows it there, before
+    // any frame shows it moved.
+    queueMicrotask(() => {
+      // Not when it stays: setting the place would stop the way back under way.
+      const shift = board.getBoundingClientRect().left - from
+      if (shift !== 0) board.scrollLeft += shift
+    })
+  }
+  /** The panel closed, with `room` made for it: the board goes back to where it was. */
+  const restoreScroll = (room: number) => {
     const moved = scrolled
     scrolled = undefined
     const board = selection.board()
-    // Only when the board is where it was moved to, or still on its way there: a board scrolled
-    // past either end by hand stays.
-    if (board === undefined || moved === undefined) return
-    const reachable = Math.min(moved.to, board.scrollWidth - board.clientWidth)
+    if (board === undefined) return
+    if (openLeft !== undefined) followSidebar(board, openLeft)
+    openLeft = undefined
     const at = board.scrollLeft
-    if (at < Math.min(moved.from, reachable) - 1 || at > Math.max(moved.from, reachable) + 1) return
-    returning = moved.from
-    // After the board took its full width back, so the way back is not cut short.
-    requestAnimationFrame(() => board.scrollTo({ left: moved.from, behavior: scrollMotion() }))
-    // Each way back has its own time: an earlier one running out must not end this one.
-    window.clearTimeout(returned)
-    returned = window.setTimeout(() => (returning = undefined), SCROLL_BACK_MS)
+    // Where the board can go once the room is gone; a board scrolled further goes back to there.
+    const end = board.scrollWidth - board.clientWidth - room
+    let target = Math.min(at, end)
+    // Back to where it was only when it is where it was moved to, or still on its way there: a
+    // board scrolled past either end by hand stays.
+    const reachable = moved === undefined ? 0 : Math.min(moved.to, end + room)
+    if (
+      moved !== undefined &&
+      at >= Math.min(moved.from, reachable) - 1 &&
+      at <= Math.max(moved.from, reachable) + 1
+    ) {
+      target = moved.from
+      returning = moved.from
+      // Each way back has its own time: an earlier one running out must not end this one.
+      window.clearTimeout(returned)
+      returned = window.setTimeout(() => (returning = undefined), SCROLL_BACK_MS)
+    }
+    if (target !== at) board.scrollTo({ left: target, behavior: scrollMotion() })
+    stopKeeping()
+    if (board.scrollLeft <= end + 1) return
+    setKept(room)
+    const passed = () => {
+      if (board.scrollLeft <= end + 1) stopKeeping()
+    }
+    board.addEventListener("scroll", passed, { passive: true })
+    stopKeeping = () => {
+      board.removeEventListener("scroll", passed)
+      setKept(0)
+    }
   }
   /** The panel's element, found from its title once it is drawn. */
   let panelTitle: HTMLElement | undefined
@@ -240,21 +286,59 @@ export const createBoardPanel = (options: {
    * width: making room at once would leave an empty strip where the panel has not arrived yet.
    */
   const [settled, setSettled] = createSignal(false)
-  /** The card of the task the panel shows, wherever it now is on the board. */
-  let shownId: string | undefined
-  createEffect(() => {
-    const id = openId()
-    if (id !== undefined) shownId = id
-  })
   /**
-   * Once the panel has left: focus is on the card it was opened from, else (that card was drawn
-   * anew, in the column a new status put it) on the task's card; then the board goes back to
-   * where it was. Not sooner: the panel gives focus back only after it slid out, and a focus
-   * that scrolls the card into view would undo the way back.
+   * The card of the task the panel shows, wherever it now is on the board; after Up or Down, the
+   * one asked for, before the address (which the panel follows) names it.
+   */
+  let shownId: string | undefined
+  /** Cards stepped over faster than the address follows, which names them on its way to the last. */
+  const passed = new Set<string>()
+  /** The task it was opened with. */
+  let openedKey: TaskKey | undefined
+  createEffect(
+    on(opened, (isOpen) => {
+      if (!isOpen) return
+      openedKey = shown.open()
+      shownId = undefined
+      passed.clear()
+    }),
+  )
+  // Only as the address moves: a change to the card shown must not undo a step on its way.
+  createEffect(
+    on(createMemo(openId), (id) => {
+      if (id === undefined || passed.delete(id)) return
+      shownId = id
+    }),
+  )
+  const columnOf = (id: string | undefined) => {
+    const column = id === undefined ? undefined : locate(data.lanes(), id)
+    return column === undefined || selection.collapsed().has(column) ? undefined : column
+  }
+  /**
+   * What takes the focus as the panel closes, at once, so the next key acts on it: the card it was
+   * opened from, unless it went on to another task (Up, Down). A card in another column may be out
+   * of view: `afterClose` brings it there.
+   */
+  const closesTo = () => {
+    const card = shownId === undefined ? undefined : data.tasks().get(shownId)
+    const column = columnOf(shownId)
+    if (card === undefined || column === undefined || shown.keyOf(card) === openedKey)
+      return undefined
+    return column === columnOf(cardOf(openedKey)?.id)
+      ? document.getElementById(`board-card-${shownId}`)
+      : null
+  }
+  /**
+   * Once the panel has left: focus that is nowhere goes to the task's card (it was drawn anew, in
+   * the column a new status put it, or the task was opened by its address), else to the board's tab
+   * stop or, with no card, the page's search. Not sooner: a focus that scrolls the card into view
+   * would undo the board's way back.
    */
   const afterClose = (panel: HTMLElement | null | undefined) => {
     const id = shownId
-    shownId = undefined
+    const column = columnOf(id)
+    // Closed before the address followed the last step: its card may not be in view yet.
+    if (id !== undefined && column !== undefined) selection.reveals.get(column)?.(id)
     const leaving = panel?.getAnimations() ?? []
     void Promise.allSettled(leaving.map((animation) => animation.finished)).then(() =>
       // The panel hands focus back in a task of its own after it is gone: after that one.
@@ -262,8 +346,10 @@ export const createBoardPanel = (options: {
         requestAnimationFrame(() => {
           if (open()) return
           const focus = document.activeElement
-          if (id !== undefined && (focus === null || focus === document.body))
-            selection.focusCard(id)
+          if (focus !== null && focus !== document.body) return
+          const next = columnOf(id) === undefined ? selection.tabStop() : id
+          if (next !== undefined) selection.focusCard(next)
+          else document.querySelector<HTMLElement>("main [role=search] input")?.focus()
         }),
       ),
     )
@@ -271,15 +357,18 @@ export const createBoardPanel = (options: {
   // Below 1280 px the panel covers the board: the sidebar gives up its width meanwhile.
   useSidebarRail(open)
   createEffect(
-    on(open, (isOpen) => {
+    on(open, (isOpen, wasOpen) => {
       if (!isOpen) {
+        // Not as the page loads, nor for a filter: nothing closed, and the focus is not its to give.
+        if (wasOpen !== true) return
         // The focus the panel gives back does not scroll, so the board goes back at once.
-        restoreScroll()
+        restoreScroll(room())
         setSettled(false)
         afterClose(panelTitle?.closest<HTMLElement>("[role='dialog']"))
         return
       }
       requestAnimationFrame(() => {
+        openLeft = selection.board()?.getBoundingClientRect().left
         const panel = panelTitle?.closest<HTMLElement>("[role='dialog']")
         const moving = panel?.getAnimations() ?? []
         void Promise.allSettled(moving.map((animation) => animation.finished)).then(() => {
@@ -288,7 +377,8 @@ export const createBoardPanel = (options: {
       })
     }),
   )
-  const room = () => (wide() && open() && settled() ? width() : 0)
+  // Kept as the panel closes until `restoreScroll` sees where the board is: `settled` goes after.
+  const room = () => (!wide() ? 0 : settled() ? width() : kept())
 
   /**
    * Brings the open card's column fully into view beside the panel, when it is not: the board
@@ -361,10 +451,14 @@ export const createBoardPanel = (options: {
       run: (event) => {
         const id = openId()
         if (id === undefined) return
-        const next = cardStep(data.lanes(), selection.collapsed(), id, event.key)
+        // From the last one asked for: pressed again before the address follows, it goes on.
+        const next = cardStep(data.lanes(), selection.collapsed(), shownId ?? id, event.key)
         const task = next === undefined ? undefined : data.tasks().get(next)
         if (task === undefined) return
         event.preventDefault()
+        if (shownId === undefined || shownId === id) passed.clear()
+        else passed.add(shownId)
+        shownId = next
         shown.go(shown.keyOf(task), true)
       },
     })
@@ -379,6 +473,7 @@ export const createBoardPanel = (options: {
       }}
       // A comment link focuses that comment once it is drawn, not the panel's first control.
       focusOnOpen={shown.comment() === undefined}
+      returnFocus={closesTo}
       width={width()}
       onWidthChange={(next) => {
         setWidth(next)
@@ -446,6 +541,7 @@ export const createBoardPanel = (options: {
     phone,
     open: (task) => {
       const key = shown.keyOf(task)
+      passed.clear()
       void loadDetail()
       shown.prefetch(queryClient, key)
       shown.go(key)

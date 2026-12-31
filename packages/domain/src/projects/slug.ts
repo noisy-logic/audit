@@ -34,8 +34,8 @@ const NOT_ASCII_ALNUM = /[^a-z0-9]/g
 const KEPT = /^[\p{Alphabetic}\p{Nd}]$/u
 const MARK = /^\p{M}$/u
 
-/** The slug's characters without the fallback: `""` when the text has no letter or digit. */
-export const slugPart = (text: string): string => {
+/** Every character of the slug, uncut, with no dash at either end. */
+const slugWords = (text: string): string => {
   let out = ""
   // Whether the last character written was a kept letter, so a following mark belongs to it.
   let inWord = false
@@ -55,8 +55,23 @@ export const slugPart = (text: string): string => {
       inWord = false
     }
   }
-  const cut = [...out].slice(0, SLUG_MAX).join("")
-  return cut.replace(/^-+|-+$/g, "")
+  return out.replace(/^-+|-+$/g, "")
+}
+
+/** The slug's characters without the fallback: `""` when the text has no letter or digit. */
+export const slugPart = (text: string): string =>
+  [...slugWords(text)].slice(0, SLUG_MAX).join("").replace(/-+$/, "")
+
+/**
+ * `slugPart`, cut at the last whole word that fits in 60 characters (`…-e-inte` → `…-e`): a
+ * channel's name, read as words. A first word longer than that is cut where it must.
+ */
+export const slugPartAtWord = (text: string): string => {
+  const chars = [...slugWords(text)]
+  if (chars.length <= SLUG_MAX) return chars.join("")
+  const head = chars.slice(0, SLUG_MAX + 1).join("")
+  const end = head.lastIndexOf("-")
+  return end > 0 ? head.slice(0, end) : slugPart(text)
 }
 
 /** The address a project named `name` asks for, before uniqueness. */

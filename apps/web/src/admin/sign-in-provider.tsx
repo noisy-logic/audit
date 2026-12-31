@@ -122,6 +122,12 @@ const stepText = (step: SwitchStep, label: string) => {
   }
 }
 
+/** A provider by name; the built-in one says what it is instead of its id. */
+const providerName = (provider: ProviderInfo) =>
+  provider.id === BUILTIN_PROVIDER
+    ? t`Built-in sign-in (email and password)`
+    : localized(provider.label, i18n.locale)
+
 /**
  * The sign-in provider, for the owner: choose one, fill in and save its settings, check the
  * connection, sign in once as a test, see who would match, and switch. A test by redirect comes
@@ -139,7 +145,6 @@ export const SignInProvider = (props: { returnedFor?: string }) => {
   }
   const providerId = () => chosen() ?? overview.data?.provider
   const provider = () => overview.data?.providers.find((entry) => entry.id === providerId())
-  const text = (value: ProviderInfo["label"]) => localized(value, i18n.locale)
 
   return (
     <>
@@ -150,7 +155,12 @@ export const SignInProvider = (props: { returnedFor?: string }) => {
       </Show>
       <SettingsSection
         title={t`Sign-in provider`}
-        description={t`Where people sign in. If it ever locks you out, recovery works only from the server: run audit auth recover there.`}
+        description={
+          <>
+            {t`Where people sign in. If it ever locks you out, recover on the server with:`}{" "}
+            <code class="rounded-sm bg-fill px-1 font-mono text-fg">audit auth recover</code>
+          </>
+        }
       >
         <Show when={overview.data}>
           {(data) => (
@@ -161,7 +171,9 @@ export const SignInProvider = (props: { returnedFor?: string }) => {
                 onChange={setChosen}
                 options={data().providers.map((entry) => ({
                   value: entry.id,
-                  label: entry.active ? `${text(entry.label)} · ${t`In use`}` : text(entry.label),
+                  label: entry.active
+                    ? `${providerName(entry)} · ${t`In use`}`
+                    : providerName(entry),
                 }))}
               />
             </div>
@@ -207,7 +219,7 @@ const ProviderSteps = (props: {
   const stepsId = createUniqueId()
   const id = () => props.provider.id as never
   const text = (value: ProviderInfo["label"]) => localized(value, i18n.locale)
-  const label = () => text(props.provider.label)
+  const label = () => providerName(props.provider)
   const valueOf = (name: string) => values()[name] ?? props.provider.settings[name]
   const unsaved = () =>
     Object.keys(values()).length > 0 || linkByEmail() !== props.provider.linkByEmail
@@ -325,7 +337,7 @@ const ProviderSteps = (props: {
     }
     return byForm()
       ? builtin()
-        ? t`Choose your new password: the test signs nobody in, and the switch sets it as yours.`
+        ? t`Pick a password to try the provider. Nobody else is signed in; switching makes it your password.`
         : t`Sign in with your own account at ${label()}. It signs nobody in and counts for 15 minutes.`
       : t`You go to ${label()}, sign in with your own account and come back here. It signs nobody in and counts for 15 minutes.`
   }

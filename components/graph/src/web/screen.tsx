@@ -4,7 +4,7 @@
  * checkboxes choose the types) and, when the graph was cut, how much it shows and how to ask for
  * more. Everything it shows is in the address.
  */
-import { SegmentedControl } from "@audit/kit/choice"
+import { SegmentedControl, Switch } from "@audit/kit/choice"
 import { FilterBar, type FilterDefinition } from "@audit/kit/filter-bar"
 import { PageHeader } from "@audit/kit/page"
 import { Button } from "@audit/kit/button"
@@ -28,7 +28,7 @@ import { ApiError } from "./api.ts"
 import { createQuery, keys, useGraph } from "./app.tsx"
 import type { Placement } from "./canvas.ts"
 import { LayoutMenu, placementOf } from "./layouts.tsx"
-import { findNodes, nodeDegrees, orderTypes, rankNodes, typeCounts } from "./model.ts"
+import { findNodes, linkedOnly, nodeDegrees, orderTypes, rankNodes, typeCounts } from "./model.ts"
 import {
   DAY_CHOICES,
   graphParams,
@@ -43,6 +43,22 @@ import { canDraw, GraphView, Legend, NodeList } from "./view.tsx"
 /** How long the graph waits after a change of its links before it asks again. */
 const LIVE_DELAY_MS = 1500
 
+const remembered = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+const remember = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Storage blocked: the choice holds for this visit.
+  }
+}
+
 export const GraphScreen = (props: {
   readonly project?: { readonly id: string; readonly slug: string } | undefined
   readonly search: URLSearchParams
@@ -52,6 +68,8 @@ export const GraphScreen = (props: {
   const t = app.t
   const projectId = () => props.project?.id ?? null
   const search = createMemo(() => parseGraphSearch(props.search))
+  /** The view shown: the address's, but a list where this browser cannot draw. */
+  const view = () => (canDraw() ? search().view : "list")
   const set = (patch: Parameters<typeof writeGraphSearch>[1]) =>
     props.go(writeGraphSearch(props.search, patch))
 
@@ -101,7 +119,15 @@ export const GraphScreen = (props: {
   let drawn: (() => Placement) | undefined
   const [, setDrawnVersion] = createSignal(0)
 
-  const data = (): Graph | undefined => graph().data
+  // Kept per person: several people may share a browser.
+  const hideKey = `audit.graph.hideUnlinked.${app.context.user!.id}`
+  const [hideUnlinked, setHideUnlinked] = createSignal(remembered(hideKey) === "true")
+  /** What the graph route answered; `data` is what of it is shown. */
+  const fetched = (): Graph | undefined => graph().data
+  const data = createMemo(() => {
+    const current = fetched()
+    return current === undefined || !hideUnlinked() ? current : linkedOnly(current)
+  })
   const degree = createMemo(() => {
     const current = data()
     return current === undefined ? new Map<string, number>() : nodeDegrees(current)
@@ -111,35 +137,35 @@ export const GraphScreen = (props: {
     return current === undefined ? [] : rankNodes(current, degree())
   })
   const matches = createMemo(() => findNodes(ranked(), search().q))
-  const [matchIndex, setMatchIndex] = createSignal(0)
+  /** The match Enter went to; `null` until it is pressed for these matches. */
+  const [matchIndex, setMatchIndex] = createSignal<number | null>(null)
   const [reveal, setReveal] = createSignal<{ id: string }>()
   const matchText = () => {
-    const list = matches()
     if (search().q.trim() === "") return ""
-    const node = list[matchIndex() % Math.max(list.length, 1)]
-    return node === undefined
-      ? t("noMatch")
-      : t("match", {
-          title: node.title,
-          index: app.count((matchIndex() % list.length) + 1),
-          count: app.count(list.length),
-        })
+    const count = matches().length
+    const at = matchIndex()
+    if (count === 0) return t("noMatches")
+    if (at === null || view() === "list")
+      return t(count === 1 ? "matchCount" : "matchesCount", { count: app.count(count) })
+    return t("matchOf", { index: app.count(at + 1), count: app.count(count) })
   }
-  // A new search brings its best match into view.
+  // Typing moves nothing: Enter goes to the first match. An older match is not brought back into
+  // view when the drawing is drawn again.
   createEffect(
-    on([matches, () => search().view] as const, ([list, view]) => {
-      setMatchIndex(0)
-      const first = list[0]
-      if (first !== undefined && view === "graph") setReveal({ id: first.id })
+    on(matches, () => {
+      setMatchIndex(null)
+      setReveal(undefined)
     }),
   )
-  const nextMatch = () => {
+  /** Centres and selects the next match (`1`) or the one before (`-1`). */
+  const stepMatch = (by: 1 | -1) => {
     const list = matches()
-    if (list.length === 0) return
-    const index = (matchIndex() + 1) % list.length
+    if (list.length === 0 || view() === "list") return
+    const at = matchIndex()
+    const index =
+      at === null ? (by === 1 ? 0 : list.length - 1) : (at + by + list.length) % list.length
     setMatchIndex(index)
-    const node = list[index]
-    if (node !== undefined) setReveal({ id: node.id })
+    setReveal({ id: list[index]!.id })
   }
 
   const legendTypes = createMemo(() =>
@@ -160,7 +186,7 @@ export const GraphScreen = (props: {
 
   const tagOptions = createMemo(() => {
     const tags = new Set(
-      (data()?.nodes ?? []).filter((node) => node.type === "tag").map((node) => node.title),
+      (fetched()?.nodes ?? []).filter((node) => node.type === "tag").map((node) => node.title),
     )
     const chosen = search().tag
     if (chosen !== undefined) tags.add(chosen)
@@ -205,16 +231,16 @@ export const GraphScreen = (props: {
   const [legendOpen, setLegendOpen] = createSignal(false)
   const legendId = createUniqueId()
   /** A list, asked for or where this browser cannot draw: legend and count head it, in the flow. */
-  const listed = () => search().view === "list" || !canDraw()
+  const listed = () => view() === "list"
   /** How many of the matches show, when not all do, and the way to show more. */
   const shownLine = () => (
-    <Show when={data()?.truncated === true}>
+    <Show when={fetched()?.truncated === true}>
       <p class="graph-shown">
-        {data()!.matched === undefined
+        {fetched()!.matched === undefined
           ? null
-          : t(data()!.matched!.exact ? "shown" : "shownMore", {
-              shown: app.count(data()!.nodes.length),
-              total: app.count(data()!.matched!.count),
+          : t(fetched()!.matched!.exact ? "shown" : "shownMore", {
+              shown: app.count(fetched()!.nodes.length),
+              total: app.count(fetched()!.matched!.count),
             })}
         <Show when={search().limit < MAX_LIMIT}>
           {" "}
@@ -228,8 +254,25 @@ export const GraphScreen = (props: {
   /** The legend; on a phone behind its button, opening up over the graph or down over a list. */
   const legend = (opensUp: boolean) => (
     // An empty graph of the default types has nothing to tell apart or to choose back.
-    <Show when={(data()?.nodes.length ?? 0) > 0 || search().types !== undefined}>
+    <Show when={(fetched()?.nodes.length ?? 0) > 0 || search().types !== undefined}>
       {legendBody(opensUp)}
+    </Show>
+  )
+  /** The switch for unlinked items, and how many show when not all do. */
+  const barEnd = () => (
+    <Show when={(fetched()?.nodes.length ?? 0) > 0}>
+      <div class="graph-bar-end">
+        <Switch
+          class="graph-unlinked"
+          label={t("hideUnlinked")}
+          checked={hideUnlinked()}
+          onChange={(hide) => {
+            setHideUnlinked(hide)
+            remember(hideKey, String(hide))
+          }}
+        />
+        {shownLine()}
+      </div>
     </Show>
   )
   const legendBody = (opensUp: boolean) => (
@@ -267,6 +310,7 @@ export const GraphScreen = (props: {
     props.project === undefined ? t("workspaceGraph") : t("graphOf", { name: props.project.slug })
   const empty = () => {
     if (search().types !== undefined && search().types!.length === 0) return t("noTypes")
+    if ((fetched()?.nodes.length ?? 0) > 0) return t("nothingLinked")
     const filtered =
       search().folder !== undefined ||
       search().tag !== undefined ||
@@ -281,15 +325,25 @@ export const GraphScreen = (props: {
         size="compact"
         phoneTitle={false}
         title={title()}
-        count={data() === undefined ? undefined : app.count(data()!.nodes.length)}
+        count={
+          data() === undefined
+            ? undefined
+            : t(data()!.nodes.length === 1 ? "nodeCount" : "nodesCount", {
+                count: app.count(data()!.nodes.length),
+              })
+        }
         toolbar={
           // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Enter in the search inside goes to the next match
           <div
             class="graph-toolbar"
             onKeyDown={(event) => {
-              if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+              if (
+                event.key === "Enter" &&
+                !event.isComposing &&
+                event.target instanceof HTMLInputElement
+              ) {
                 event.preventDefault()
-                nextMatch()
+                stepMatch(event.shiftKey ? -1 : 1)
               }
             }}
           >
@@ -315,7 +369,7 @@ export const GraphScreen = (props: {
                 })
               }}
             />
-            <output class="x:sr-only">{matchText()}</output>
+            <output class="graph-matches">{matchText()}</output>
           </div>
         }
         actions={
@@ -323,10 +377,12 @@ export const GraphScreen = (props: {
             <SegmentedControl
               label={t("view")}
               iconOnly
-              value={search().view}
-              onChange={(view) => set({ view })}
+              value={view()}
+              onChange={(chosen) => set({ view: chosen })}
               options={[
-                { value: "graph", label: t("viewGraph"), icon: Waypoints },
+                canDraw()
+                  ? { value: "graph", label: t("viewGraph"), icon: Waypoints }
+                  : { value: "graph", label: t("viewGraphOff"), icon: Waypoints, disabled: true },
                 { value: "list", label: t("viewList"), icon: List },
               ]}
             />
@@ -350,8 +406,11 @@ export const GraphScreen = (props: {
         {/* Over a list the legend would cover its last rows: there it heads the list. */}
         <Show when={listed()}>
           <div class="graph-legend-bar">
+            <Show when={!canDraw()}>
+              <p class="graph-note">{t("noWebGL")}</p>
+            </Show>
             {legend(false)}
-            {shownLine()}
+            {barEnd()}
           </div>
         </Show>
         <Show
@@ -376,7 +435,7 @@ export const GraphScreen = (props: {
               fallback={<p class="graph-empty">{empty()}</p>}
             >
               <Show
-                when={search().view === "graph"}
+                when={view() === "graph"}
                 fallback={
                   <NodeList
                     data={data()!}
@@ -402,7 +461,7 @@ export const GraphScreen = (props: {
           <div class="graph-overlay">
             <Show when={!listed()}>
               {legend(true)}
-              {shownLine()}
+              {barEnd()}
             </Show>
           </div>
         </Show>

@@ -10,6 +10,8 @@ import { type CalendarView, isCalendarView, parseCalendarSearch } from "./search
 
 /** The view last picked on this device. */
 export const VIEW_KEY = "audit.calendar.view"
+/** The calendar the last new event went into on this device: the next one starts there. */
+export const LAST_CALENDAR_KEY = "audit.calendar.lastCalendar"
 
 export const remembered = (key: string): string | null => {
   try {

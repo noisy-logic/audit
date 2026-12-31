@@ -41,18 +41,15 @@ const ZoneLine = (props: { readonly zone: string }) => {
   }
   return (
     <Show when={!answered()}>
-      {/* One line at every width, ending in its answers: on a phone or at 400 % zoom it leaves
-          the page its room. The whole story (both clocks) is the line's tooltip. */}
+      {/* The whole story in view, both clocks included (a tooltip reaches neither touch nor
+          keyboard); on a narrow window the answers wrap under it. */}
       <section
         ref={(element) => (line = element)}
         aria-label={t`Time zone`}
-        class="flex items-center gap-2 border-b border-hairline py-1 ps-4 pe-3 text-sm text-fg-subtle md:ps-8 lg:ps-10"
+        class="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-hairline py-1 ps-4 pe-3 text-sm text-fg-subtle md:ps-8 lg:ps-10"
       >
-        <p
-          class="min-w-0 truncate"
-          title={t`Times are shown in ${zoneName(props.zone)} (${formatTime(now, props.zone)}), your profile's time zone. This device is in ${zoneName(device)} (${formatTime(now, device)}).`}
-        >
-          {t`Times in ${zoneName(props.zone)}. Use ${zoneName(device)}?`}
+        <p class="min-w-0 flex-1 basis-64 text-pretty">
+          {t`Times follow your profile's zone, ${zoneName(props.zone)} (${formatTime(now, props.zone)}). Switch to this device's zone, ${zoneName(device)} (${formatTime(now, device)})?`}
         </p>
         {/* Named in full, starting with the word shown, so speaking "Yes" still presses it. */}
         <Button

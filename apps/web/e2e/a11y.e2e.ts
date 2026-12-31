@@ -327,7 +327,7 @@ test.describe("translations", () => {
       try {
         const page = await phone.newPage()
         await page.goto("/")
-        const primary = page.getByRole("navigation", { name: "Principal", exact: true })
+        const primary = page.getByRole("navigation", { name: "Abas", exact: true })
         await expect(primary).toBeVisible()
         await expect(primary.getByText("Início", { exact: true })).toBeVisible()
       } finally {

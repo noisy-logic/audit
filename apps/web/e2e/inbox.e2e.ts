@@ -9,10 +9,10 @@ import { anotherMember, unique } from "./helpers.ts"
 import { createProject, createTask, expectAccessible, send, userIdOf } from "./home-shared.ts"
 
 const list = (page: Page) => page.getByRole("list", { name: "Notifications", exact: true })
-/** A row by what it is about, which its name starts with, then its kind (`subject, kind`). */
+/** A row by what it is about, which its name starts with, then its kind (`title, kind, …`). */
 const row = (page: Page, subject: string, kind = "Task assigned") =>
   list(page).getByRole("link", {
-    name: new RegExp(`^${subject.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*, ${kind}`),
+    name: new RegExp(`^${subject.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}, ${kind}`),
   })
 
 test("a notification arrives live, opens beside the list, and is read", async ({
@@ -33,9 +33,9 @@ test("a notification arrives live, opens beside the list, and is read", async ({
       assignees: [await userIdOf(someone.context.request)],
     })
     // The row says what it is about first, then the kind.
-    const name = `${project.slug}#${task.number} ${title}`
+    const name = title
     await expect(row(inbox, name)).toBeVisible({ timeout: 15_000 })
-    await expect(row(inbox, name)).toContainText("unread")
+    await expect(row(inbox, name)).toHaveAccessibleName(/, unread/)
     // The title is shown first; the project and the number are in the quiet line under it.
     const item = row(inbox, name).locator("xpath=ancestor::li[1]")
     await expect(item).toContainText(`${project.name} #${task.number}`)
@@ -49,14 +49,14 @@ test("a notification arrives live, opens beside the list, and is read", async ({
       row(inbox, name).click({ modifiers: ["ControlOrMeta"] }),
     ])
     await tab.close()
-    await expect(row(inbox, name)).toContainText("unread")
+    await expect(row(inbox, name)).toHaveAccessibleName(/, unread/)
 
     // Opened, it shows beside the list and is read.
     await row(inbox, name).click()
     const opened = inbox.getByRole("region", { name: "Opened item" })
     await expect(opened.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(title)
     await expect(inbox).toHaveURL(/\/inbox\?item=/)
-    await expect(row(inbox, name)).not.toContainText("unread")
+    await expect(row(inbox, name)).not.toHaveAccessibleName(/, unread/)
     await opened.getByRole("button", { name: "Close" }).click()
     await expect(opened).toBeHidden()
     await expect(row(inbox, name)).toBeFocused()
@@ -75,10 +75,10 @@ test("keys move, read and archive; views narrow; the archive brings an item back
     const member = await userIdOf(someone.context.request)
     const first = unique("First keyed")
     const second = unique("Second keyed")
-    const a = await createTask(page.request, project, first, { assignees: [member] })
-    const b = await createTask(page.request, project, second, { assignees: [member] })
-    const nameA = `${project.slug}#${a.number} ${first}`
-    const nameB = `${project.slug}#${b.number} ${second}`
+    await createTask(page.request, project, first, { assignees: [member] })
+    await createTask(page.request, project, second, { assignees: [member] })
+    const nameA = first
+    const nameB = second
 
     const inbox = someone.page
     await inbox.goto("/inbox")
@@ -92,7 +92,7 @@ test("keys move, read and archive; views narrow; the archive brings an item back
 
     // r reads it, and r again makes it unread.
     await inbox.keyboard.press("r")
-    await expect(row(inbox, nameB)).not.toContainText("unread")
+    await expect(row(inbox, nameB)).not.toHaveAccessibleName(/, unread/)
     await inbox
       .getByRole("radiogroup", { name: "Show" })
       .locator("label", { hasText: /^Unread$/ })
@@ -106,7 +106,7 @@ test("keys move, read and archive; views narrow; the archive brings an item back
     await expect(row(inbox, nameB)).toBeVisible()
     await row(inbox, nameB).focus()
     await inbox.keyboard.press("r")
-    await expect(row(inbox, nameB)).toContainText("unread")
+    await expect(row(inbox, nameB)).toHaveAccessibleName(/, unread/)
 
     // e archives: gone from the inbox, in the archive, and e there brings it back.
     await inbox.keyboard.press("e")
@@ -129,7 +129,7 @@ test("keys move, read and archive; views narrow; the archive brings an item back
     await inbox.getByRole("button", { name: "Mark all read" }).click()
     await expect(list(inbox).getByText("unread")).toHaveCount(0)
     await inbox.reload()
-    await expect(row(inbox, nameA)).not.toContainText("unread")
+    await expect(row(inbox, nameA)).not.toHaveAccessibleName(/, unread/)
   } finally {
     await someone.context.close()
   }
@@ -180,11 +180,11 @@ test("on a phone the quiet line of a row keeps its time whole", async ({ page, b
     const inbox = someone.page
     await inbox.setViewportSize({ width: 375, height: 812 })
     const title = unique("Phone task")
-    const task = await createTask(page.request, project, title, {
+    await createTask(page.request, project, title, {
       assignees: [await userIdOf(someone.context.request)],
     })
     await inbox.goto("/inbox")
-    const name = `${project.slug}#${task.number} ${title}`
+    const name = title
     const item = row(inbox, name).locator("xpath=ancestor::li[1]")
     const time = item.locator("time")
     await expect(time).toBeVisible({ timeout: 15_000 })

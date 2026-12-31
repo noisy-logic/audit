@@ -9,7 +9,7 @@ interface ProjectDetail {
 
 /** The sidebar column; its width is the rail width when collapsed to icons. */
 const sidebarWidth = async (page: Page) => {
-  const box = await page.getByRole("navigation", { name: "Primary", exact: true }).boundingBox()
+  const box = await page.locator("[data-sidebar]").boundingBox()
   if (box === null) throw new Error("sidebar is not laid out")
   return box.width
 }
@@ -193,6 +193,75 @@ test("/ opens search and g then p goes to Projects, but not while typing", async
   await expect(page).toHaveURL(/\/projects$/)
 })
 
+test("with single-key shortcuts off, /, g i, n and x do nothing; on, they work; the choice survives a reload", async ({
+  page,
+}) => {
+  const project = await createProject(page, "Single keys")
+  const boards = await api<ReadonlyArray<{ readonly id: string }>>(
+    page.request,
+    "GET",
+    `/api/projects/${project.id}/boards`,
+  )
+  const task = await api<{ readonly id: string }>(
+    page.request,
+    "POST",
+    `/api/boards/${boards[0]!.id}/tasks`,
+    { title: unique("Single key card") },
+  )
+  const toggle = page.getByRole("switch", { name: "Single-key shortcuts" })
+  const setSwitch = async (on: boolean) => {
+    await page.goto("/settings/profile")
+    await expect(toggle).toBeChecked({ checked: !on })
+    await toggle.press("Space")
+    await expect(toggle).toBeChecked({ checked: on })
+    await page.reload()
+    await expect(toggle).toBeChecked({ checked: on })
+  }
+  const boardUrl = new RegExp(`/p/${project.slug}/board$`)
+  const card = page.locator(`[data-task-id="${task.id}"] [data-card-title]`)
+  const search = page.getByRole("combobox", { name: "Search or run a command" })
+  const newTask = page.getByRole("dialog", { name: "New task", exact: true })
+  const selected = page.getByRole("toolbar", { name: "Selected tasks" })
+  const openBoard = async () => {
+    await page.goto(`/p/${project.slug}/board`)
+    await expect(card).toBeVisible()
+  }
+
+  await setSwitch(false)
+  await openBoard()
+  await page.locator("body").press("/")
+  await page.keyboard.press("g")
+  await page.keyboard.press("i")
+  await card.focus()
+  await page.keyboard.press("n")
+  await page.keyboard.press("x")
+  // Nothing comes, even after a moment.
+  await page.waitForTimeout(300)
+  await expect(search).toBeHidden()
+  await expect(newTask).toHaveCount(0)
+  await expect(selected).toBeHidden()
+  await expect(page).toHaveURL(boardUrl)
+
+  await setSwitch(true)
+  await openBoard()
+  await card.focus()
+  await page.keyboard.press("x")
+  await expect(selected).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(selected).toBeHidden()
+  await page.keyboard.press("n")
+  await expect(newTask).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(newTask).toHaveCount(0)
+  await page.locator("body").press("/")
+  await expect(search).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(search).toBeHidden()
+  await page.locator("body").press("g")
+  await page.keyboard.press("i")
+  await expect(page).toHaveURL(/\/inbox$/)
+})
+
 test("Enter in the palette opens the first result, even when results come slowly", async ({
   page,
 }) => {
@@ -282,7 +351,7 @@ test.describe("mobile shell", () => {
     const project = await createProject(page, "Drawer project")
     await pinProjects(page, [project.id])
     await page.goto("/projects")
-    const primary = page.getByRole("navigation", { name: "Primary", exact: true })
+    const primary = page.getByRole("navigation", { name: "Tabs", exact: true })
     await expect(primary).toBeVisible()
 
     await primary.getByRole("button", { name: "More", exact: true }).click()
@@ -301,7 +370,7 @@ test.describe("mobile shell", () => {
     await expect(page.getByRole("link", { name: "Back to Projects" })).toBeVisible()
 
     await page
-      .getByRole("navigation", { name: "Primary", exact: true })
+      .getByRole("navigation", { name: "Tabs", exact: true })
       .getByRole("button", { name: "More", exact: true })
       .click()
     const drawer = page.getByRole("dialog")

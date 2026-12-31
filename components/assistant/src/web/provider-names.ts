@@ -12,6 +12,6 @@ export const providerNames = (list: ReadonlyArray<ProviderView>): ReadonlyMap<st
       const detail = twins.some((other) => other.chatModel === provider.chatModel)
         ? provider.baseUrl
         : provider.chatModel
-      return [provider.id, `${provider.name} (${detail})`]
+      return [provider.id, detail === "" ? provider.name : `${provider.name} (${detail})`]
     }),
   )

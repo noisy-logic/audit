@@ -789,7 +789,7 @@ test("the message field is there from the first frame, holds still, and keeps ke
   await expect(article("Half typed and finished")).toBeVisible()
 })
 
-test("on a phone the conversation's buttons sit in the top bar, with no second row", async ({
+test("on a phone the conversation's actions are one button in the top bar, with no second row", async ({
   browser,
   page,
 }) => {
@@ -808,22 +808,19 @@ test("on a phone the conversation's buttons sit in the top bar, with no second r
   const phone = await context.newPage()
   await phone.goto(`/c/${channel.id}`)
   const timeline = phone.getByRole("region", { name: `Messages in #${name}`, exact: true })
-  const members = phone.getByRole("button", { name: "1 member", exact: true })
   const actions = phone.getByRole("button", { name: "Conversation actions", exact: true })
-  await expect(members).toHaveCount(1)
-  await expect(phone.getByRole("button", { name: "Pinned", exact: true })).toHaveCount(1)
   await expect(actions).toHaveCount(1)
+  // Members and Pinned are in its menu, so the title keeps the bar's room.
+  await expect(phone.getByRole("button", { name: "1 member", exact: true })).toHaveCount(0)
   const bar = await actions.boundingBox()
   const list = await timeline.boundingBox()
-  // The buttons share the top bar's row; the messages start right under it.
+  // The button shares the top bar's row; the messages start right under it.
   expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(list?.y ?? 0)
   expect((list?.y ?? 0) - ((bar?.y ?? 0) + (bar?.height ?? 0))).toBeLessThan(16)
-  for (const button of [members, actions]) {
-    const box = await button.boundingBox()
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
-  }
+  expect(bar?.height ?? 0).toBeGreaterThanOrEqual(44)
   // Members opens the details on their tab.
-  await members.tap()
+  await actions.tap()
+  await phone.getByRole("menuitem", { name: "1 member" }).tap()
   await expect(phone.getByRole("tab", { name: /Members/ })).toHaveAttribute("aria-selected", "true")
   await context.close()
 })
@@ -1001,6 +998,32 @@ test("the New channel dialog and Create task on a message create what they say",
   await expect(page.getByRole("button", { name: new RegExp(messageText) }).first()).toBeVisible()
 })
 
+test("a new channel takes the focus to its own message field, never the last channel's", async ({
+  page,
+}) => {
+  const old = await api<{ readonly id: string }>(page.request, "POST", "/api/chat/channels", {
+    name: unique("old room").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  await page.goto(`/c/${old.id}`)
+  const field = page.getByRole("textbox", { name: /^Message / })
+  await expect(field).toBeVisible()
+  // The new channel is slow to come: until then the page still shows the old one.
+  await page.route(/\/api\/chat\/channels\/[0-9a-f-]{36}/, async (route) => {
+    if (!route.request().url().includes(old.id))
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  const name = unique("new room").toLowerCase().replaceAll(" ", "-")
+  await page.getByRole("button", { name: "New channel", exact: true }).click()
+  const dialog = page.getByRole("dialog", { name: "New channel", exact: true })
+  await dialog.getByLabel("Name", { exact: true }).fill(name)
+  await dialog.getByRole("button", { name: "Create channel", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(field).not.toBeFocused()
+  await expect(page.getByRole("textbox", { name: `Message #${name}`, exact: true })).toBeFocused()
+})
+
 test("Create task in a project's channel starts from its project and first board, and gives focus back", async ({
   page,
 }) => {
@@ -1135,7 +1158,7 @@ test("the Chat entry's count follows messages and read marks live, outside chat"
     await following
     const chat = page
       .getByRole("navigation")
-      .getByRole("link", { name: /^Chat( ?, [0-9+]+ unread)?$/ })
+      .getByRole("link", { name: /^Chat( [0-9+]+ unread)?$/ })
     let last: Message | undefined
     for (const text of ["First unread", "Second unread"])
       last = await api<Message>(
@@ -1206,4 +1229,29 @@ test("sending in a channel opened at its unread messages goes to the end and lea
   } finally {
     await member.context.close()
   }
+})
+
+test("Add reaction offers the reactions, and a pick shows on the message", async ({ page }) => {
+  const channel = await api<Channel>(page.request, "POST", "/api/chat/channels", {
+    name: unique("react room").toLowerCase().replaceAll(" ", "-"),
+    kind: "public",
+  })
+  const text = unique("React to me")
+  await api<Message>(page.request, "POST", `/api/chat/channels/${channel.id}/messages`, {
+    body: paragraph(text),
+  })
+  await page.goto(`/c/${channel.id}`)
+  const message = page.locator("article", { hasText: text })
+  await message.hover()
+  await message.getByRole("button", { name: "Add reaction" }).click()
+  const menu = page.getByRole("menu", { name: "Add reaction" })
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole("menuitem", { name: "Reply in thread" })).toHaveCount(0)
+  await menu.getByRole("menuitem").first().click()
+  await expect(message.getByRole("list", { name: "Reactions" }).getByRole("button")).toHaveCount(1)
+  // From the keyboard too.
+  await message.hover()
+  await message.getByRole("button", { name: "Add reaction" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menu", { name: "Add reaction" })).toBeVisible()
 })

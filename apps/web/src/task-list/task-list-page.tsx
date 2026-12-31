@@ -1,7 +1,6 @@
 import type { BoardId, ColumnId, TaskId } from "@audit/domain/ids"
 import { shortTaskRef } from "@audit/domain/projects/refs"
 import type { ProjectSummary } from "@audit/domain/projects/schema"
-import { Banner } from "@audit/kit/banner"
 import { Button, IconButton } from "@audit/kit/button"
 import { EmptyState, ErrorState } from "@audit/kit/empty"
 import { page } from "@audit/kit/recipes.ts"
@@ -39,7 +38,8 @@ import { boardColumnsQuery } from "../board/columns-query.ts"
 import { NewTaskDialog } from "../board/new-task-dialog.tsx"
 import { useFilterTags } from "../board/task-filters.ts"
 import { createTaskMenu } from "../board/task-menu.tsx"
-import { useOnline } from "../lib/reactive.ts"
+import { useOnline, useSingleKeys } from "../lib/reactive.ts"
+import { ArchivedBanner } from "../projects/archived-banner.tsx"
 import { projectRights, useProject } from "../projects/project-context.tsx"
 import { useProjectTopBar } from "../projects/project-top-bar.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
@@ -88,6 +88,7 @@ const ListScreen = (
 ) => {
   const queryClient = useQueryClient()
   const online = useOnline()
+  const singleKeys = useSingleKeys()
   const rights = () => projectRights(props.project)
   const editable = () => rights().write && online()
   const update = (patch: SearchPatch, replace = false) =>
@@ -315,7 +316,7 @@ const ListScreen = (
             id: "create-task",
             label: t`Create task`,
             icon: Plus,
-            shortcut: "N",
+            shortcut: singleKeys() ? "N" : undefined,
             keywords: [t`New task`],
             onSelect: newTask,
           },
@@ -367,13 +368,9 @@ const ListScreen = (
         cover={panel.cover()}
         viewEntries={groupEntries()}
       />
-      <Show when={props.project.status === "archived"}>
-        <div class="px-4 pt-3 md:px-8 lg:px-10">
-          <Banner tone="info" title={t`This project is archived`}>
-            {t`Its tasks can be read but not changed.`}
-          </Banner>
-        </div>
-      </Show>
+      <ArchivedBanner project={props.project}>
+        {t`Its tasks can be read but not changed.`}
+      </ArchivedBanner>
       <Show
         when={!rows.failed()}
         fallback={

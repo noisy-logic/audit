@@ -96,9 +96,18 @@ export const ColumnView = (props: ColumnViewProps) => {
       return index < 0 || shown.includes(index) ? shown : [...shown, index].sort((a, b) => a - b)
     }
   })
+  // The cards start below the scroll area's top padding (room for the first card's focus ring):
+  // the rows' places are counted from the scroll area's top, as its scroll offset is.
+  const margin = createMemo(() => {
+    const element = attachedScroller()
+    return element === undefined ? 0 : Number.parseFloat(getComputedStyle(element).paddingTop)
+  })
   const virtual = createVirtualRows<HTMLDivElement>({
     get count() {
       return ids().length
+    },
+    get scrollMargin() {
+      return margin()
     },
     getScrollElement: () => attachedScroller() ?? null,
     estimateSize: () => ESTIMATE + (props.withContext ? CONTEXT_LINE : 0) + GAP,
@@ -181,18 +190,35 @@ export const ColumnView = (props: ColumnViewProps) => {
     const before = state.over?.before
     if (before !== null && before !== undefined) {
       const item = virtualizer.measurementsCache.find((candidate) => candidate.key === before)
-      return item === undefined ? undefined : Math.max(0, item.start - GAP / 2 - 1)
+      return item === undefined ? undefined : Math.max(0, item.start - margin() - GAP / 2 - 1)
     }
     const last = items.at(-1)
-    return last === undefined ? 0 : last.end - GAP / 2 - 1
+    return last === undefined ? 0 : last.end - margin() - GAP / 2 - 1
   }
 
   const adding = () => props.editable && !(props.filtered && props.ids.length === 0)
+  /**
+   * Focus coming into the column brings its "Add a task" line back, which takes its room from the
+   * cards: one at the end would be half under it. Not for a press, which must not move the card away
+   * from under the pointer.
+   */
+  const keepInView = (event: FocusEvent & { currentTarget: HTMLElement; target: Element }) => {
+    const card = event.target.closest("[data-row-for]")
+    if (card === null || !event.target.matches(":focus-visible")) return
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))
+      return
+    requestAnimationFrame(() => {
+      if (scroller === undefined || !card.contains(document.activeElement)) return
+      const under = card.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom
+      if (under > 0) scroller.scrollTop += under
+    })
+  }
 
   return (
     <div
       ref={(element) => (section = element)}
       data-column-id={props.column.id}
+      onFocusIn={keepInView}
       class={cx(
         "flex max-h-full min-h-0 shrink-0 self-stretch rounded-lg",
         // An open column takes its share of the row, 256 to 288 px; a phone shows one at a time.
@@ -262,7 +288,7 @@ export const ColumnView = (props: ColumnViewProps) => {
                   aria-posinset={(row()?.index ?? 0) + 1}
                   class="absolute inset-x-0 top-0"
                   style={{
-                    transform: `translateY(${row()?.start ?? 0}px)`,
+                    transform: `translateY(${row() === undefined ? 0 : row()!.start - margin()}px)`,
                     "padding-bottom": `${GAP}px`,
                   }}
                 >

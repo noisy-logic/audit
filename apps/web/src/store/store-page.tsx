@@ -49,7 +49,10 @@ const contributionGroups = (
       kind: t`Search results`,
       names: contributes.search === undefined ? [] : [text(contributes.search.title)],
     },
-    { kind: t`Items`, names: (contributes.itemTypes ?? []).map((entry) => text(entry.title)) },
+    {
+      kind: t`Kinds of item`,
+      names: (contributes.itemTypes ?? []).map((entry) => text(entry.title)),
+    },
     {
       kind: t`Notifications`,
       names: (contributes.notifications ?? []).map((entry) => text(entry.title)),
@@ -66,29 +69,22 @@ const contributionGroups = (
     {
       kind: t`Settings`,
       names: [
-        ...(settings?.workspace === undefined ? [] : [t`Workspace`]),
-        ...(settings?.user === undefined ? [] : [t`Personal`]),
-        ...(settings?.project === undefined ? [] : [t`Project`]),
+        ...(settings?.workspace === undefined ? [] : [t`for the workspace`]),
+        ...(settings?.user === undefined ? [] : [t`for each person`]),
+        ...(settings?.project === undefined ? [] : [t`for each project`]),
       ],
     },
   ]
   return groups.filter((group) => group.names.length > 0)
 }
 
-/** One chip per kind: "Pages: Calendar", "Notifications: 4" with the names on hover and read out. */
+/** One chip per kind, naming what it adds: "Pages: Calendar", "Settings: for each person". */
 const ContributionChips = (props: { groups: ReadonlyArray<Contribution> }) => (
   <ul aria-label={t`What it adds`} class="flex flex-wrap gap-1.5">
     <For each={props.groups}>
       {(group) => (
         <li>
-          <Badge title={group.names.join(", ")}>
-            {group.names.length === 1
-              ? `${group.kind}: ${group.names[0]}`
-              : `${group.kind}: ${group.names.length}`}
-            <Show when={group.names.length > 1}>
-              <span class="sr-only"> ({group.names.join(", ")})</span>
-            </Show>
-          </Badge>
+          <Badge>{`${group.kind}: ${group.names.join(", ")}`}</Badge>
         </li>
       )}
     </For>
@@ -147,6 +143,13 @@ export const StorePage = () => {
   const text = (value: Parameters<typeof localized>[0]) => localized(value, i18n.locale)
   const installedVersion = (id: string | null) =>
     list.data?.installed.find((entry) => entry.id === id && entry.status !== "uninstalled")?.version
+  // What the server came with: an installed one is offered as an update in its row, the rest here.
+  const available = () =>
+    (list.data?.available ?? []).filter((bundle) => installedVersion(bundle.id) === undefined)
+  const updateOf = (component: InstalledComponent) =>
+    list.data?.available.find(
+      (bundle) => bundle.id === component.id && bundle.version !== component.version,
+    )
   const contributesOf = (id: string) => enabled.data?.find((entry) => entry.id === id)?.contributes
 
   const inspect = (next: Candidate) =>
@@ -266,11 +269,9 @@ export const StorePage = () => {
                       <Show when={component.lastError}>
                         <span class="text-sm text-danger">{t`Last error: ${component.lastError ?? ""}`}</span>
                       </Show>
-                      <Show when={component.permissions.length > 0}>
-                        <span class="text-sm text-fg-subtle">
-                          {component.permissions.map((entry) => text(entry.title)).join(" · ")}
-                        </span>
-                      </Show>
+                      <Permissions
+                        titles={component.permissions.map((entry) => text(entry.title))}
+                      />
                       <Show when={contributionGroups(contributesOf(component.id)).length > 0}>
                         <ContributionChips
                           groups={contributionGroups(contributesOf(component.id))}
@@ -318,6 +319,15 @@ export const StorePage = () => {
                           ...(contributesOf(component.id)?.settings?.workspace === undefined
                             ? []
                             : [{ label: t`Settings`, onSelect: () => setSettingsOf(component) }]),
+                          ...(updateOf(component) === undefined
+                            ? []
+                            : [
+                                {
+                                  label: t`Update to ${updateOf(component)!.version ?? ""}`,
+                                  onSelect: () =>
+                                    inspect({ kind: "bundled", file: updateOf(component)!.file }),
+                                },
+                              ]),
                           { label: t`Events`, onSelect: () => setEventsOf(component) },
                           { type: "separator" as const },
                           {
@@ -346,23 +356,19 @@ export const StorePage = () => {
             />
           </SettingsSection>
           <SettingsSection
-            title={t`Come with the server`}
-            description={t`Official and bundled components, ready to install.`}
+            title={t`Available`}
+            description={t`Components that come with the server, ready to install.`}
           >
-            <ul
-              class="flex flex-col divide-y divide-hairline"
-              aria-label={t`Components that come with the server`}
-            >
+            <ul class="flex flex-col divide-y divide-hairline" aria-label={t`Available components`}>
               <For
-                each={list.data?.available ?? []}
+                each={available()}
                 fallback={
-                  <li class="px-4 py-3 text-sm text-fg-subtle">{t`None came with this server.`}</li>
+                  <li class="px-4 py-3 text-sm text-fg-subtle">{t`Every component that came with the server is installed.`}</li>
                 }
               >
                 {(bundle) => (
                   <BundleRow
                     bundle={bundle}
-                    installed={installedVersion(bundle.id)}
                     onInstall={() => inspect({ kind: "bundled", file: bundle.file })}
                     busy={inspecting()}
                   />
@@ -466,12 +472,17 @@ export const StorePage = () => {
   )
 }
 
-const BundleRow = (props: {
-  bundle: BundledComponent
-  installed: string | undefined
-  busy: boolean
-  onInstall: () => void
-}) => {
+/** What a component may do, the same way in both lists: one muted line. */
+const Permissions = (props: { titles: ReadonlyArray<string> }) => (
+  <Show when={props.titles.length > 0}>
+    <p class="text-sm text-fg-subtle">
+      <span class="sr-only">{t`What it may do`}: </span>
+      {props.titles.join(" · ")}
+    </p>
+  </Show>
+)
+
+const BundleRow = (props: { bundle: BundledComponent; busy: boolean; onInstall: () => void }) => {
   const text = (value: Parameters<typeof localized>[0]) => localized(value, i18n.locale)
   const name = () => props.bundle.name ?? props.bundle.file
   return (
@@ -481,17 +492,7 @@ const BundleRow = (props: {
         <Show when={props.bundle.description}>
           {(description) => <p class="text-sm text-fg-subtle">{text(description())}</p>}
         </Show>
-        <Show when={props.bundle.permissions.length > 0}>
-          <ul class="mt-1 flex flex-wrap gap-1.5" aria-label={t`What it may do`}>
-            <For each={props.bundle.permissions}>
-              {(entry) => (
-                <li>
-                  <Badge>{text(entry.title)}</Badge>
-                </li>
-              )}
-            </For>
-          </ul>
-        </Show>
+        <Permissions titles={props.bundle.permissions.map((entry) => text(entry.title))} />
         <Show when={props.bundle.problem}>
           <p class="mt-1 text-sm text-danger">{props.bundle.problem}</p>
         </Show>
@@ -500,28 +501,13 @@ const BundleRow = (props: {
         <Show when={props.bundle.version}>
           <span class="text-sm text-fg-subtle tabular-nums">{props.bundle.version}</span>
         </Show>
-        <Show
-          when={props.installed === undefined}
-          fallback={
-            <Show
-              when={props.installed !== props.bundle.version}
-              fallback={<Badge tone="success">{t`Installed`}</Badge>}
-            >
-              <Button size="sm" disabled={props.busy} onClick={() => props.onInstall()}>
-                {t`Update`}
-              </Button>
-            </Show>
-          }
+        <Button
+          variant="primary"
+          disabled={props.bundle.problem !== null || props.busy}
+          onClick={() => props.onInstall()}
         >
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={props.bundle.problem !== null || props.busy}
-            onClick={() => props.onInstall()}
-          >
-            {t`Install`}
-          </Button>
-        </Show>
+          {t`Install`}
+        </Button>
       </div>
     </li>
   )

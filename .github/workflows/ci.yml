@@ -25,6 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The last release tag, to see which bundled components changed since.
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -33,11 +36,15 @@ jobs:
       - run: bun run lint
       - run: bun run fmt:check
       - run: bun run i18n:check
-      - name: Bundled components accept the version the pending changesets lead to
+      - name: Bundled components accept the next version, and changed ones have a new one
         run: bun run check:engines
       - run: bun run build:web
       - name: The app shell stays inside its size budget
         run: bun run check:bundle
+      - name: The documentation builds, with no dead links
+        run: bun run docs:build
+      - name: The API reference is the one the code gives
+        run: git diff --exit-code --stat -- docs/api
 
   test:
     name: Unit, service and integration tests

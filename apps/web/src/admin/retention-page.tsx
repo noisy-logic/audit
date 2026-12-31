@@ -20,12 +20,19 @@ export const AdminRetentionPage = () => {
     messages?: number | null
   }>({})
   const [pending, run] = usePending()
+  const [trailError, setTrailError] = createSignal<string>()
 
-  const save = (event: SubmitEvent) => {
+  const save = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault()
     const data = workspace.data
     if (data === undefined) return
     const values = typed()
+    // The server keeps at least 30 days whatever it is sent: say so instead of saving 30.
+    if (values.trail !== undefined && values.trail < 30) {
+      setTrailError(t`Keep the audit log at least 30 days.`)
+      event.currentTarget.querySelector<HTMLInputElement>("input[aria-invalid='true']")?.focus()
+      return
+    }
     void run(async () => {
       const ok = await applyChange(
         async () => {
@@ -78,11 +85,13 @@ export const AdminRetentionPage = () => {
                   label={t`Audit log, in days`}
                   description={t`At least 30.`}
                   value={typed().trail ?? data().settings.trailRetentionDays}
-                  min={30}
+                  min={1}
                   max={3650}
-                  onInput={(value) =>
-                    value !== null && setTyped((current) => ({ ...current, trail: value }))
-                  }
+                  error={trailError()}
+                  onInput={(value) => {
+                    setTrailError(undefined)
+                    if (value !== null) setTyped((current) => ({ ...current, trail: value }))
+                  }}
                 />
                 <DaysRow
                   label={t`Deleted items, in days`}
@@ -96,7 +105,7 @@ export const AdminRetentionPage = () => {
                 />
                 <DaysRow
                   label={t`Chat messages, in days`}
-                  description={t`Leave message retention empty to keep messages indefinitely.`}
+                  description={t`Empty keeps messages forever.`}
                   value={
                     typed().messages === undefined
                       ? data().settings.messageRetentionDays

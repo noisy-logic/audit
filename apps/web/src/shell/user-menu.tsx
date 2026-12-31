@@ -1,6 +1,7 @@
 import type { Me } from "@audit/domain/identity/schema"
 import { LOCALE_NAMES, LOCALES, type Locale } from "@audit/i18n"
 import { Avatar } from "@audit/kit/avatar"
+import { createMedia } from "@audit/kit/media.ts"
 import { Menu } from "@audit/kit/menu"
 import { cx, iconButton } from "@audit/kit/recipes.ts"
 import { i18n } from "@audit/web-core/i18n"
@@ -19,6 +20,7 @@ import Settings from "lucide-solid/icons/settings"
 import SunMoon from "lucide-solid/icons/sun-moon"
 import type { Accessor } from "solid-js"
 import { askFirst } from "../actions/entity-menu.tsx"
+import { useSingleKeys } from "../lib/reactive.ts"
 import { chooseTheme } from "./theme.ts"
 
 /** Signs out, first saying what only this browser holds and would be lost: drafts, unsaved edits. */
@@ -47,6 +49,8 @@ export const UserMenu = (props: { me: Me; theme: Accessor<ThemeMode> }) => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const changeLocale = useMutation(() => changeLocaleMutation(props.me, queryClient))
+  const coarse = createMedia("(pointer: coarse)")
+  const singleKeys = useSingleKeys()
   return (
     <Menu
       placement="bottom-end"
@@ -94,12 +98,17 @@ export const UserMenu = (props: { me: Me; theme: Accessor<ThemeMode> }) => {
                 },
               ],
             },
-            {
-              label: t`Keyboard shortcuts`,
-              icon: Keyboard,
-              shortcut: "?",
-              onSelect: openShortcutsHelp,
-            },
+            // The account menu is the one menu that lists them; a touch screen has no keys.
+            ...(coarse()
+              ? []
+              : [
+                  {
+                    label: t`Keyboard shortcuts`,
+                    icon: Keyboard,
+                    shortcut: singleKeys() ? "?" : undefined,
+                    onSelect: openShortcutsHelp,
+                  },
+                ]),
           ],
         },
         { type: "separator" },

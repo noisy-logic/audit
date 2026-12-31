@@ -27,11 +27,12 @@
 
 /*
  * The task list's columns by the room the table has: the title and the due date (a
- * phone selects from the row's menu); from 40rem the select box, ref, priority and assignees as
- * well; from 56rem the status and labels too.
+ * phone selects from the row's menu); from 40rem the select box, status, priority and assignees
+ * as well; from 56rem the ref and labels too. A date of another year ("15 ene 2027") and, given
+ * the room, a translated "Assignees" ("Responsáveis") are never cut.
  */
 :root {
-  --task-list-cols: minmax(0, 1fr) 6rem;
-  --task-list-cols-mid: 2.5rem minmax(10rem, 1fr) 8rem 7rem 6rem 6rem;
-  --task-list-cols-wide: 2.5rem minmax(12rem, 1fr) 8rem 9rem 7rem 6rem 7rem minmax(0, 10rem);
+  --task-list-cols: minmax(0, 1fr) 7.5rem;
+  --task-list-cols-mid: 2.5rem minmax(8rem, 1fr) 6.5rem 5.5rem 5.5rem 6.5rem;
+  --task-list-cols-wide: 2.5rem minmax(12rem, 1fr) 4.5rem 8rem 7rem 8.5rem 7.5rem minmax(0, 10rem);
 }

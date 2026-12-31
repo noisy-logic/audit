@@ -132,9 +132,12 @@ export const Sidebar = (props: SidebarProps) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPeek(false)
         }}
       >
-        <nav
+        {/* Not a navigation landmark itself: the views in it are (one named "Workspace", one a
+            project's), and one around them would nest them. */}
+        <aside
           id={id}
           aria-label={props.label}
+          data-sidebar=""
           data-peek={props.collapsed && peek() ? "" : undefined}
           class={cx(
             "absolute inset-y-0 left-0 z-40 flex flex-col bg-surface",
@@ -158,7 +161,7 @@ export const Sidebar = (props: SidebarProps) => {
               />
             </div>
           </Show>
-        </nav>
+        </aside>
       </div>
       <Dialog.Root open={props.mobileOpen} onOpenChange={props.onMobileOpenChange}>
         <Dialog.Portal>
@@ -181,9 +184,7 @@ export const Sidebar = (props: SidebarProps) => {
             onPointerCancel={drag.onPointerCancel}
           >
             <Dialog.Title class="sr-only">{props.label}</Dialog.Title>
-            <nav aria-label={props.label} class="flex min-h-0 flex-1 flex-col">
-              {panel(true)}
-            </nav>
+            <div class="flex min-h-0 flex-1 flex-col">{panel(true)}</div>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -284,9 +285,31 @@ export const SidebarItem = (props: SidebarItemProps) => {
   const strings = useStrings()
   const subId = createUniqueId()
   const nested = () => props.children !== undefined
+  // With the badge's meaning the row is named "Inbox 12 unread", the words as they show: a hidden span for it would be
+  // read with a space before its comma.
+  const name = () =>
+    props.badge !== undefined && props.badgeLabel !== undefined
+      ? `${props.label} ${props.badgeLabel}`
+      : undefined
   const content = (chevron: boolean) => (
     <>
-      {props.icon && <props.icon size={16} aria-hidden="true" class={navIcon} />}
+      <Show when={props.icon}>
+        {(icon) => {
+          const Glyph = icon()
+          return (
+            <span class="relative flex shrink-0">
+              <Glyph size={16} aria-hidden="true" class={navIcon} />
+              {/* The rail has no room for the count: a dot on the icon says there is one. */}
+              <Show when={!sidebar.wide() && props.badge !== undefined && !props.badgeDashed}>
+                <span
+                  class="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-accent ring-2 ring-surface forced-colors:bg-[CanvasText]"
+                  aria-hidden="true"
+                />
+              </Show>
+            </span>
+          )
+        }}
+      </Show>
       <span
         dir="auto"
         class={cx("min-w-0 flex-1 truncate text-start", !sidebar.wide() && "sr-only")}
@@ -294,6 +317,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
         {props.label}
       </span>
       <Show when={sidebar.wide() && props.badge !== undefined}>
+        {/* A space in the text, none on the screen: "Inbox 12", as the row is named. */}{" "}
         <Badge
           dashed={props.badgeDashed}
           class={props.badgeDashed ? undefined : "tabular-nums"}
@@ -301,9 +325,6 @@ export const SidebarItem = (props: SidebarItemProps) => {
         >
           {props.badge}
         </Badge>
-      </Show>
-      <Show when={props.badge !== undefined && props.badgeLabel}>
-        {(label) => <span class="sr-only">, {label()}</span>}
       </Show>
       <Show when={chevron && sidebar.wide() && nested()}>
         <ChevronRight
@@ -318,6 +339,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
     <a
       href={props.href}
       class={sidebar.wide() ? cx(navRow, withToggle && "pe-9") : navRail}
+      aria-label={name()}
       aria-current={props.current ? "page" : undefined}
       onClick={() => props.onClick?.()}
     >
@@ -357,6 +379,7 @@ export const SidebarItem = (props: SidebarItemProps) => {
           <button
             type="button"
             class={sidebar.wide() ? navRow : navRail}
+            aria-label={name()}
             aria-current={props.current ? "page" : undefined}
             aria-expanded={nested() ? props.open === true : undefined}
             aria-controls={nested() && props.open && sidebar.wide() ? subId : undefined}

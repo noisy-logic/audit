@@ -146,7 +146,7 @@ const settled = async (page: Page, what: string) => {
   expect(wide, `${what} is wider than the window`).toBeLessThanOrEqual(1)
 }
 
-const primary = (page: Page) => page.getByRole("navigation", { name: "Primary", exact: true })
+const primary = (page: Page) => page.getByRole("navigation", { name: "Workspace", exact: true })
 
 test("every main page opens by load and by click, and its everyday thing works", async ({
   page,

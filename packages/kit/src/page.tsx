@@ -62,14 +62,25 @@ export const PageHeader = (props: PageHeaderProps) => {
   const toolbar = children(() => props.toolbar)
   const actions = children(() => props.actions)
   let heading: HTMLHeadingElement | undefined
-  // Compact, the title gives way to the toolbar down to 112 px, or its whole width when shorter
-  // (a fixed minimum would leave a gap after a short name), and no further. Measured whenever the
-  // heading's box changes: a page drawn before it is shown (a pending route) measures 0 at first,
-  // and the fonts or the title may change after.
+  // Compact, the title gives way to the toolbar down to about 12 characters, or its whole width
+  // when shorter (a fixed minimum would leave a gap after a short name), and no further. Measured
+  // whenever the heading's box changes: a page drawn before it is shown (a pending route) measures
+  // 0 at first, and the fonts or the title may change after.
   const [titleKeeps, setTitleKeeps] = createSignal(0)
+  // A cut title is whole in its tooltip.
+  const [cutTitle, setCutTitle] = createSignal<string>()
   const keepTitle = () => {
     if (heading === undefined || !compact() || heading.scrollWidth === 0) return
-    setTitleKeeps(Math.min(TITLE_KEEPS, heading.scrollWidth))
+    const em = Number.parseFloat(getComputedStyle(heading).fontSize)
+    setTitleKeeps(Math.min(TITLE_KEEPS_EM * em, heading.scrollWidth))
+    if (heading.scrollWidth <= heading.clientWidth) {
+      setCutTitle(undefined)
+      return
+    }
+    // What the eye reads, without the words there for screen readers only ("UiWorstCase list").
+    const shown = heading.cloneNode(true) as HTMLElement
+    for (const hidden of shown.querySelectorAll(".sr-only")) hidden.remove()
+    setCutTitle(shown.textContent)
   }
   createEffect(
     on(
@@ -138,6 +149,7 @@ export const PageHeader = (props: PageHeaderProps) => {
             tabIndex={-1}
             data-route-focus=""
             dir="auto"
+            title={cutTitle()}
           >
             {props.title}
           </h1>
@@ -173,8 +185,8 @@ export const PageHeader = (props: PageHeaderProps) => {
   )
 }
 
-/** Pixels of a compact title kept in view however little room the row has. */
-const TITLE_KEEPS = 112
+/** Ems of a compact title kept in view however little room the row has: about 12 characters. */
+const TITLE_KEEPS_EM = 7.5
 
 /**
  * `keywords`: text the switcher's search finds it by without showing it, such as a project's slug

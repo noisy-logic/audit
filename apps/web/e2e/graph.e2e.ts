@@ -148,6 +148,63 @@ test("the project graph lists the project's docs and filters by type", async ({ 
   await expect(graph).toHaveAttribute("data-node-count", "2")
 })
 
+test("unlinked items hide from the drawing, the list and the count, and stay hidden", async ({
+  page,
+}) => {
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Graph unlinked"),
+  })
+  const hub = await createDoc(page, project.id, unique("Unlinked hub"))
+  await importDoc(page, project.id, unique("Unlinked spoke"), `See [[${hub.title}]].`)
+  await createDoc(page, project.id, unique("Unlinked alone"))
+
+  await page.goto(`/p/${project.slug}/x/graph/graph`)
+  await requireWebGL2(page)
+  const graph = page.getByRole("application", { name: /^Graph of / })
+  const hide = page.getByRole("switch", { name: "Hide unlinked items" })
+  const heading = page.getByRole("heading", { level: 1 }).locator("..")
+  await expect(graph).toHaveAttribute("data-node-count", "3")
+  await expect(heading).toContainText("3 items")
+  await expect(hide).not.toBeChecked()
+
+  await page.getByText("Hide unlinked items").click()
+  await expect(graph).toHaveAttribute("data-node-count", "2")
+  await expect(heading).toContainText("2 items")
+
+  // Remembered in this browser; the list leaves them out too.
+  await page.reload()
+  await expect(hide).toBeChecked()
+  await expect(graph).toHaveAttribute("data-node-count", "2")
+  await page.getByRole("radiogroup", { name: "View" }).locator("label", { hasText: "List" }).click()
+  await expect(page.getByRole("region", { name: "Nodes" }).getByRole("listitem")).toHaveCount(2)
+  await page.getByText("Hide unlinked items").click()
+  await expect(page.getByRole("region", { name: "Nodes" }).getByRole("listitem")).toHaveCount(3)
+  await expect(heading).toContainText("3 items")
+})
+
+test("where the browser cannot draw, the view is a list and says why", async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      value(this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        return type === "webgl2" ? null : Reflect.apply(getContext, this, [type, ...rest])
+      },
+    })
+  })
+  const project = await api<{ id: string; slug: string }>(page.request, "POST", "/api/projects", {
+    name: unique("Graph no WebGL"),
+  })
+  await createDoc(page, project.id, unique("Listed doc"))
+  await page.goto(`/p/${project.slug}/x/graph/graph`)
+  const view = page.getByRole("radiogroup", { name: "View" })
+  await expect(view.getByRole("radio", { name: "List" })).toBeChecked()
+  const drawn = view.getByRole("radio", { name: "Graph (this browser cannot draw it)" })
+  await expect(drawn).toBeDisabled()
+  await expect(drawn).not.toBeChecked()
+  await expect(page.getByText("This browser cannot draw the graph, so it is listed.")).toBeVisible()
+  await expect(page.getByRole("region", { name: "Nodes" }).getByRole("listitem")).toHaveCount(1)
+})
+
 test("the project graph lists the same nodes, finds one, and keeps a saved layout", async ({
   page,
 }) => {
@@ -156,7 +213,7 @@ test("the project graph lists the same nodes, finds one, and keeps a saved layou
   })
   const hub = await createDoc(page, project.id, unique("Layout hub"))
   const spoke = await importDoc(page, project.id, unique("Layout spoke"), `See [[${hub.title}]].`)
-  await importDoc(page, project.id, unique("Layout other"), `Also [[${hub.title}]].`)
+  const other = await importDoc(page, project.id, unique("Layout other"), `Also [[${hub.title}]].`)
 
   await page.goto(`/p/${project.slug}/x/graph/graph`)
   await requireWebGL2(page)
@@ -171,18 +228,37 @@ test("the project graph lists the same nodes, finds one, and keeps a saved layou
   await expect(list.getByRole("listitem").first()).toContainText(hub.title)
   await expect(list.getByRole("listitem").first()).toContainText("2 links")
   await expect(list.getByRole("listitem").first()).toContainText(spoke.title)
-  await page.getByRole("searchbox", { name: "Search the graph" }).fill(spoke.title)
+  const find = page.getByRole("searchbox", { name: "Search the graph" })
+  const matches = page.locator("output.graph-matches")
+  await find.fill(spoke.title)
   await expect(list.getByRole("listitem")).toHaveCount(1)
+  await expect(matches).toHaveText("1 match")
+  await find.fill("Nothing like it")
+  await expect(matches).toHaveText("No matches")
 
-  // Drawn again, the search brings its node into view and focuses it.
+  // Drawn again, Enter in the search centres and selects the first match, Enter the next one,
+  // Shift+Enter the one before; typing moves nothing.
   await page
     .getByRole("radiogroup", { name: "View" })
     .locator("label", { hasText: "Graph" })
     .click()
-  await expect(graph).toHaveAttribute("data-focused", spoke.id)
+  await find.fill("Layout")
+  await expect(matches).toHaveText("3 matches")
+  await expect(graph).not.toHaveAttribute("data-focused")
+  await find.press("Enter")
+  await expect(matches).toHaveText("1 of 3")
+  await expect(graph).toHaveAttribute("data-focused", hub.id)
   await expect(
-    page.getByRole("status").filter({ hasText: `Doc: ${spoke.title}, 1 link` }),
+    page.getByRole("status").filter({ hasText: `Doc: ${hub.title}, 2 links` }),
   ).toHaveCount(1)
+  await find.press("Enter")
+  await expect(matches).toHaveText("2 of 3")
+  await expect(graph).toHaveAttribute("data-focused", other.id)
+  await find.press("Shift+Enter")
+  await find.press("Shift+Enter")
+  await expect(matches).toHaveText("3 of 3")
+  await expect(graph).toHaveAttribute("data-focused", spoke.id)
+  await expect(find).toBeFocused()
 
   // A saved layout keeps the filters and the places; it is there after a reload.
   await expect(graph).toHaveAttribute("data-layout", "done")

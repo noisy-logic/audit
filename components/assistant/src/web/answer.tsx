@@ -11,6 +11,9 @@ import { MAX_BLOCKS } from "@audit/genui/limits"
 import { hasGeneratedBlocks, splitAnswer } from "@audit/genui/segments"
 import { Button } from "@audit/kit/button"
 import { Skeleton } from "@audit/kit/skeleton"
+import Copy from "lucide-solid/icons/copy"
+import RotateCcw from "lucide-solid/icons/rotate-ccw"
+import TextCursorInput from "lucide-solid/icons/text-cursor-input"
 import { createMemo, For, Index, lazy, Match, Show, Suspense, Switch } from "solid-js"
 import { copyText, type Failure, type Proposal } from "./api.ts"
 import { useAssistant } from "./app.tsx"
@@ -201,13 +204,14 @@ export const AnswerView = (props: {
       <Show when={!streaming()}>
         <div class="ai-answer-actions">
           <Show when={props.answer.text.trim() !== ""}>
-            <Button variant="ghost" size="sm" onClick={() => void copy()}>
+            <Button variant="secondary" size="sm" icon={Copy} onClick={() => void copy()}>
               {t("copyAnswer")}
             </Button>
             <Show when={props.field !== null}>
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
+                icon={TextCursorInput}
                 title={t("insertInto", {
                   place: props.field?.item?.title ?? t(`field_${props.field?.in ?? "text"}`),
                 })}
@@ -219,7 +223,7 @@ export const AnswerView = (props: {
           </Show>
           <Show when={props.retry}>
             {(retry) => (
-              <Button variant="ghost" size="sm" onClick={() => retry()()}>
+              <Button variant="secondary" size="sm" icon={RotateCcw} onClick={() => retry()()}>
                 {t("retry")}
               </Button>
             )}

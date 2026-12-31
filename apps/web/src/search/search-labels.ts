@@ -1,7 +1,7 @@
 import type { EntityType } from "@audit/domain/entity"
 import type { Icon } from "@audit/kit/button"
 import { t } from "@lingui/core/macro"
-import CircleCheck from "lucide-solid/icons/circle-check"
+import Circle from "lucide-solid/icons/circle"
 import FileText from "lucide-solid/icons/file-text"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
 import Hash from "lucide-solid/icons/hash"
@@ -10,8 +10,8 @@ import Puzzle from "lucide-solid/icons/puzzle"
 import User from "lucide-solid/icons/user"
 
 const TYPE_ICONS: Readonly<Record<string, Icon>> = {
-  task: CircleCheck,
-  comment: CircleCheck,
+  task: Circle,
+  comment: Circle,
   project: FolderKanban,
   board: FolderKanban,
   doc: FileText,

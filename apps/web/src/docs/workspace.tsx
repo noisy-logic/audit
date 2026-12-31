@@ -22,7 +22,9 @@ import {
   type ExplorerItem,
 } from "@audit/web-core/docs/tree"
 import { updateLayout, workspaceLayoutOf } from "@audit/web-core/docs/workspace-layout"
+import { callApi } from "@audit/web-core/api"
 import { docHref } from "@audit/web-core/entity-links"
+import { toast } from "@audit/web-core/toast"
 import { sessionQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
@@ -266,6 +268,8 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
       paneWidth(width(), layout().rightSize, SIDE) <
     needed()
   const filesInline = () => leftShown() && !narrowLeft()
+  // On a phone with no doc open, the files are the page: an empty middle pointed at a hidden list.
+  const filesAsPage = () => narrowLeft() && docId() === undefined && !focus()
   const sideInline = () => rightShown() && !narrowRight()
   const filesOpen = () => (narrowLeft() ? phonePanel() === "files" : leftShown())
   const sideOpen = () => (narrowRight() ? phonePanel() === "side" : rightShown())
@@ -331,10 +335,17 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
             ? "flex"
             : phonePanel() === "files" && !focus()
               ? "fixed inset-y-0 start-0 z-50 flex w-80"
-              : "hidden",
+              : filesAsPage()
+                ? "flex min-w-0 flex-1 border-e-0"
+                : "hidden",
         )}
         style={filesInline() ? { width: `${filesWidth()}px` } : undefined}
       >
+        <Show when={filesAsPage()}>
+          <h1 class="sr-only" tabIndex={-1} data-route-focus>
+            {t`Docs`}
+          </h1>
+        </Show>
         <Explorer
           scope={props.scope}
           scopeTitle={props.scopeTitle}
@@ -353,6 +364,30 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
           itemEntries={(item) => [
             ...(item.kind === "folder" && props.writable
               ? [{ label: t`Import vault here…`, onSelect: () => vault.importInto(item.id) }]
+              : []),
+            // As the open doc's own menu has them.
+            ...(item.kind === "doc"
+              ? [
+                  {
+                    label: t`Copy link`,
+                    onSelect: () =>
+                      void navigator.clipboard?.writeText(
+                        new URL(docHref(item.id, slug), location.origin).href,
+                      ),
+                  },
+                  {
+                    label: t`Copy as Markdown`,
+                    onSelect: () =>
+                      void callApi((api) =>
+                        api.docs.exportMarkdown({ params: { docId: item.id }, query: {} }),
+                      )
+                        .then((markdown) => navigator.clipboard.writeText(markdown))
+                        .then(
+                          () => toast({ tone: "success", title: t`Copied as Markdown` }),
+                          () => toast({ tone: "error", title: t`Could not copy` }),
+                        ),
+                  },
+                ]
               : []),
             ...exportEntries({ kind: item.kind, id: item.id, title: item.node.title }),
           ]}
@@ -391,7 +426,7 @@ export const DocsWorkspace = (props: DocsWorkspaceProps) => {
           onResize={(px) => setLayout((current) => ({ ...current, leftSize: percentOf(px) }))}
         />
       </Show>
-      <div class="flex min-w-0 flex-1 flex-col bg-surface">
+      <div class={cx("min-w-0 flex-1 flex-col bg-surface", filesAsPage() ? "hidden" : "flex")}>
         <Show when={!focus()}>
           <div class="flex shrink-0 items-end border-b border-hairline bg-elevated/60">
             <IconButton

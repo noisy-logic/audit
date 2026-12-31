@@ -250,7 +250,7 @@ const Frame = (props: FrameProps) => {
               <span class="h-1 w-10 rounded-full bg-fill" />
             </div>
             <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-surface ring-1 ring-fill short:flex-none short:overflow-visible">
-              <header class="flex shrink-0 items-start gap-3 px-4.5 pt-4 pb-2">
+              <div class="flex shrink-0 items-start gap-3 px-4.5 pt-4 pb-2">
                 <div class="min-w-0 flex-1">
                   <Base.Title
                     id={titleId}
@@ -279,7 +279,7 @@ const Frame = (props: FrameProps) => {
                     )}
                   />
                 </Show>
-              </header>
+              </div>
               <Show when={props.children}>
                 <div
                   ref={watchBody}
@@ -296,12 +296,12 @@ const Frame = (props: FrameProps) => {
                 </div>
               </Show>
               <Show when={props.footer}>
-                <footer
+                <div
                   ref={(element) => (footer = element)}
                   class="flex shrink-0 flex-col-reverse gap-2 border-t border-hairline px-4.5 py-4 sm:flex-row sm:justify-end"
                 >
                   {props.footer}
-                </footer>
+                </div>
               </Show>
             </div>
           </Dynamic>

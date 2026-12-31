@@ -2,9 +2,10 @@
 # To build from source instead of pulling the published image, use coolify.build.yml.
 services:
   app:
-    # The signed release image. `2` follows the latest 2.x.y release; set AUDIT_IMAGE_TAG to pin
-    # one (for example `2.0` or `2.0.0`).
-    image: ghcr.io/dark1zinn/audit:${AUDIT_IMAGE_TAG:-2}
+    # The signed release image. `3` follows the latest 3.x.y release; set AUDIT_IMAGE_TAG to pin
+    # one (for example `3.0` or `3.0.0`). Releases before 3 are at ghcr.io/dark1zinn/audit: to stay
+    # on one, set AUDIT_IMAGE to that and AUDIT_IMAGE_TAG to `2`.
+    image: ${AUDIT_IMAGE:-ghcr.io/noisy-logic/audit}:${AUDIT_IMAGE_TAG:-3}
     init: true
     stop_grace_period: 30s
     restart: unless-stopped

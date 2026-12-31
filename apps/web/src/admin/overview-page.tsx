@@ -29,8 +29,8 @@ export const AdminOverviewPage = () => {
         const result = await callApi((api) => api.trail.verify())
         setVerify(
           result.ok
-            ? t`Chain intact (${result.checked ?? 0} checked)`
-            : t`Chain broken at sequence ${result.firstBrokenPos ?? "?"}`,
+            ? t`No changes found in ${i18n.number(result.checked ?? 0)} entries`
+            : t`Entry ${result.firstBrokenPos ?? "?"} was changed after it was written`,
         )
       } catch {
         setVerify(t`Could not verify the trail. Try again.`)

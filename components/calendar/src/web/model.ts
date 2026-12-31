@@ -29,7 +29,10 @@ export interface CalendarEntry {
   readonly kind: "event" | "task" | "due"
   readonly title: string
   readonly color: string
-  /** True all-day events, task due dates and timed events that cross midnight. */
+  /**
+   * Drawn as a bar over its days: true all-day events, task due dates and timed events of 24 hours
+   * or more. A shorter one that crosses midnight stays timed, a block on each day it touches.
+   */
   readonly spansDays: boolean
   readonly allDay: boolean
   /** Local dates (`YYYY-MM-DD`), both inclusive. */
@@ -98,7 +101,9 @@ export const eventEntry = (
   }
   return {
     ...base,
-    spansDays: endDate !== startDate,
+    spansDays:
+      endDate !== startDate &&
+      endInstant.getTime() - occurrence.startsAt.getTime() >= MINUTES_PER_DAY * 60_000,
     allDay: false,
     startDate,
     endDate,
@@ -262,6 +267,20 @@ export const shiftedDue = (entry: CalendarEntry, days: number): Date =>
 /** Whether an entry touches a local day. */
 export const onDay = (entry: CalendarEntry, date: string) =>
   entry.startDate <= date && entry.endDate >= date
+
+/**
+ * The part of a timed entry on one local day, as its block there is drawn: from midnight on the
+ * days after its first, to midnight on the days before its last. `undefined` off its days.
+ */
+export const daySegment = (entry: CalendarEntry, date: string): CalendarEntry | undefined => {
+  if (!onDay(entry, date)) return undefined
+  if (entry.startDate === entry.endDate) return entry
+  return {
+    ...entry,
+    startMinute: date === entry.startDate ? entry.startMinute : 0,
+    endMinute: date === entry.endDate ? entry.endMinute : MINUTES_PER_DAY,
+  }
+}
 
 export interface PlacedTimed {
   readonly entry: CalendarEntry

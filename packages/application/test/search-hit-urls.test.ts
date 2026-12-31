@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { createChannel, postMessage } from "@audit/application/chat/commands"
 import { uploadFile } from "@audit/application/files/commands"
 import { createTeam } from "@audit/application/identity/commands"
 import {
@@ -88,5 +89,41 @@ describe("where a search hit opens", () => {
     expect(await urlOf("Quokkahits", "team")).toEqual([["team", "/p/quokkahits/settings"]])
     const page = await runAs(database, reader.actor)(search({ q: "Quokkahits", types: "team" }))
     expect(page.hits).toEqual([])
+  })
+})
+
+describe("what a search hit says", () => {
+  const said = async (q: string, types: string) => {
+    const page = await runAs(database, owner.actor)(search({ q, types }))
+    return page.hits.map((hit) => [hit.title, hit.snippet])
+  }
+
+  test("a message is named by its channel and author and quoted once, whole", async () => {
+    const as = runAs(database, owner.actor)
+    const channel = await as(createChannel.execute({ name: "quokkaroom", kind: "public" }))
+    await as(
+      postMessage.execute({
+        channelId: channel.id,
+        body: {
+          type: "doc",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "Quokkanews (edited by Ana)" }] },
+          ],
+        } as never,
+      }),
+    )
+    expect(await said("Quokkanews", "message")).toEqual([
+      ["#quokkaroom · Owner", "<mark>Quokkanews</mark> (edited by Ana)"],
+    ])
+  })
+
+  test("a channel's name is not said again in its snippet", async () => {
+    const as = runAs(database, owner.actor)
+    await as(
+      createChannel.execute({ name: "quokkatopics", kind: "public", topic: "Plans and dates" }),
+    )
+    expect(await said("quokkatopics", "channel")).toEqual([
+      ["quokkatopics", "<mark>quokkatopics</mark>"],
+    ])
   })
 })

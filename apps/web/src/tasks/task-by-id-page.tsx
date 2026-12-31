@@ -3,15 +3,15 @@ import type { TaskId } from "@audit/domain/ids"
 import { Breadcrumbs } from "@audit/kit/page"
 import { cx, page } from "@audit/kit/recipes.ts"
 import { taskPageHref } from "@audit/web-core/entity-links"
-import { errorKind } from "@audit/web-core/errors"
 import { labelsQuery, membersQuery, taskDetailQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery } from "@tanstack/solid-query"
 import { useNavigate } from "@tanstack/solid-router"
 import FolderKanban from "lucide-solid/icons/folder-kanban"
-import { createEffect, Match, Suspense, Switch, untrack } from "solid-js"
+import { createEffect, Match, Show, Suspense, Switch, untrack } from "solid-js"
 import { boardColumnsQuery } from "../board/columns-query.ts"
 import { usePageTitle } from "../shell/page-title.ts"
+import { isMissing, NotFound } from "../shell/route-states.tsx"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { StayShown } from "../lib/stay-shown.tsx"
 import { TaskDetailView } from "./task-detail.tsx"
@@ -75,14 +75,11 @@ export const TaskByIdPage = (props: { taskId: string; comment?: string }) => {
       back: { label: t`Projects`, href: "/projects" },
     },
   })
-  const missing = () => {
-    const kind = errorKind(task.error)
-    return kind === "notFound" || kind === "forbidden"
-  }
   return (
     <div class={cx(page.frame, page.directory, "flex flex-col gap-4")}>
       <h1 class="sr-only" tabIndex={-1} data-route-focus="">
         {name()}
+        <Show when={shown()?.title}>{(title) => `: ${title()}`}</Show>
       </h1>
       <Suspense fallback={<TaskSkeleton />}>
         <StayShown>
@@ -102,13 +99,12 @@ export const TaskByIdPage = (props: { taskId: string; comment?: string }) => {
                 />
               )}
             </Match>
+            <Match when={task.isError && isMissing(task.error)}>
+              <NotFound />
+            </Match>
             <Match when={task.isError}>
               <div role="alert" class="flex flex-col items-center gap-2 py-8 text-center text-base">
-                <p class="text-fg-subtle">
-                  {missing()
-                    ? t`Task not found.`
-                    : t`The task could not load. Check your connection.`}
-                </p>
+                <p class="text-fg-subtle">{t`The task could not load. Check your connection.`}</p>
               </div>
             </Match>
             <Match when={true}>

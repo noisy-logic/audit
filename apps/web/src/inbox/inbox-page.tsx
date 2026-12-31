@@ -114,12 +114,26 @@ export const InboxPage = (props: {
 
   const report = (error: unknown) => {
     console.error("Inbox change failed", error)
-    toast({ tone: "error", title: t`Something went wrong. Try again.` })
+    toast({ tone: "error", title: t`Could not change the notification. Try again.` })
   }
   const toggleRead = (group: InboxGroup) =>
     void setNotificationsRead(queryClient, group.items, group.unread > 0).catch(report)
-  const toggleArchived = (group: InboxGroup) =>
-    void setNotificationsArchived(queryClient, group.items, !archived()).catch(report)
+  const toggleArchived = (group: InboxGroup) => {
+    const archiving = !archived()
+    setNotificationsArchived(queryClient, group.items, archiving).then(() => {
+      // The row went from under the pointer: say so, and offer it back.
+      if (!archiving) return
+      toast({
+        tone: "success",
+        title: t`Notification archived`,
+        action: {
+          label: t`Undo`,
+          onClick: () =>
+            void setNotificationsArchived(queryClient, group.items, false).catch(report),
+        },
+      })
+    }, report)
+  }
   const hrefOf = (group: InboxGroup) => {
     const href = inboxHref(group.latest)
     return href !== null && hasScreen(router, href) ? href : undefined

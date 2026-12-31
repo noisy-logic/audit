@@ -74,9 +74,8 @@ export interface BacklinkSource {
   readonly projectSlug: string | null
   /** A task source's number, or that of the task a comment is on. */
   readonly number: number | null
-  /** A message's channel, and its name (null for direct messages). */
+  /** A message's channel. */
   readonly channelId: EntityId | null
-  readonly channelName: string | null
   /** Who wrote a message or a comment. */
   readonly authorName: string | null
   /** The task or doc a comment is on. */
@@ -434,17 +433,11 @@ export const resolveEntities = (ids: ReadonlyArray<EntityId>) =>
   })
 
 /**
- * What a backlink row is called. Messages and comments have no title of their own: a message is
- * `#channel · author` (the author alone in a direct message), a comment the task (`engineering#34 title`)
+ * What a backlink row is called when its type's resolver gives no title (a message's is
+ * `#channel · author`). A comment has no title of its own: it is the task (`engineering#34 title`)
  * or doc it is on.
  */
 const backlinkTitle = (row: BacklinkSource): string => {
-  if (row.sourceType === "message") {
-    const author = row.authorName ?? ""
-    return row.channelName === null || row.channelName === ""
-      ? author
-      : `#${row.channelName}${author === "" ? "" : ` · ${author}`}`
-  }
   if (row.sourceType === "comment" && row.parentTitle !== null) {
     return row.parentType === "task" && row.projectSlug !== null && row.number !== null
       ? `${taskRef(row.projectSlug, row.number)} ${row.parentTitle}`

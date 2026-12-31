@@ -113,6 +113,8 @@ export const AdminBrandingPage = () => {
                     type="file"
                     accept="image/png,image/jpeg,image/gif,image/webp"
                     class="sr-only"
+                    // "Upload logo" opens it: one tab stop, the visible one.
+                    tabIndex={-1}
                     onChange={(event) => {
                       const file = event.currentTarget.files?.[0]
                       if (file === undefined) return

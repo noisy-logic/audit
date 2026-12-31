@@ -11,7 +11,7 @@ import { expect, test, type Page } from "@playwright/test"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { sidebarEntry, turnOff, turnOnBundled } from "./components-shared.ts"
-import { api, BASE_URL, unique } from "./helpers.ts"
+import { api, BASE_URL, enableCalendar, enableMail, unique } from "./helpers.ts"
 
 const SHOTS = process.env.E2E_SHOTS_DIR ?? ""
 
@@ -137,7 +137,7 @@ test("its project view is listed with the project's views, in the frame a board 
   // On a phone, the project's navigation behind More lists it too.
   await page.setViewportSize({ width: 375, height: 812 })
   await page
-    .getByRole("navigation", { name: "Primary", exact: true })
+    .getByRole("navigation", { name: "Tabs", exact: true })
     .getByRole("button", { name: "More", exact: true })
     .click()
   const drawer = page.getByRole("dialog")
@@ -463,6 +463,38 @@ test("a component draws the app's actions on its own item, and offers text under
   await expect(comment).toContainText("fail loudly")
 })
 
+test("reloaded offline, its page never says it was turned off, and it comes back with its entry once online", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/x/probe")
+  await expect(page.getByRole("heading", { name: "Probe", level: 1 })).toBeVisible()
+  // Controlled by the service worker from the next load on, so an offline reload gets the app.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await page.reload()
+  await expect
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+    .toBe(true)
+  const turnedOff = page.getByText(/turned off/i)
+  await context.setOffline(true)
+  try {
+    await page.reload()
+    await expect(
+      page.getByRole("main").getByText("This page is not available offline."),
+    ).toBeVisible()
+    await expect(turnedOff).toHaveCount(0)
+  } finally {
+    await context.setOffline(false)
+  }
+  await expect(page.getByRole("heading", { name: "Probe", level: 1 })).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(sidebarEntry(page)).toBeVisible()
+  await expect(turnedOff).toHaveCount(0)
+})
+
 test("turned off while its page is open, it says so, and its places are gone", async ({ page }) => {
   await page.goto("/x/probe")
   await expect(page.getByRole("heading", { name: "Probe", level: 1 })).toBeVisible()
@@ -472,5 +504,17 @@ test("turned off while its page is open, it says so, and its places are gone", a
   await expect(sidebarEntry(page)).toBeHidden()
 
   await page.goto("/settings/x/probe")
-  await expect(page.getByText("No such settings").first()).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Not found", level: 1 })).toBeVisible()
+})
+
+test("a component without workspace settings has no settings page: it is not found", async ({
+  page,
+}) => {
+  await enableMail(page.request)
+  await enableCalendar(page.request)
+  for (const id of ["mail", "calendar"]) {
+    await page.goto(`/admin/x/${id}`)
+    await expect(page.getByRole("heading", { name: "Not found", level: 1 })).toBeVisible()
+    await expect(page).toHaveTitle(/^Not found · /)
+  }
 })

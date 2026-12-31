@@ -261,7 +261,7 @@ describe("titles of targets a reader may not see", () => {
       union all select id from docs where content_text like ${`%${SECRET}%`}`
     expect(left.length).toBe(0)
     const done = await database.superuser<{ name: string }[]>`select name from derived_upgrades`
-    expect(done.map((upgrade) => upgrade.name)).toEqual(["references-shared-text-2"])
+    expect(done.map((upgrade) => upgrade.name)).toEqual(["references-shared-text-3"])
   })
 
   test("one bad row neither stops the rebuild nor marks it done while a retry may help", async () => {
@@ -287,7 +287,7 @@ describe("titles of targets a reader may not see", () => {
     const last = await runAs(database, system)(reindexSearchInBatches(2, { lastTry: true }))
     expect(last.failed).toBe(1)
     const done = await database.superuser<{ name: string }[]>`select name from derived_upgrades`
-    expect(done.map((upgrade) => upgrade.name)).toEqual(["references-shared-text-2"])
+    expect(done.map((upgrade) => upgrade.name)).toEqual(["references-shared-text-3"])
     await database.superuser`update messages set body = ${rich(text("bad row"))} where id = ${message.id}`
   })
 

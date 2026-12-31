@@ -11,21 +11,21 @@ import { createSignal, createUniqueId, For, Show } from "solid-js"
 const actionLabel = (action: string): string => {
   switch (action) {
     case "task.created":
-      return t`Created the task`
+      return t`created the task`
     case "task.updated":
-      return t`Updated the task`
+      return t`updated the task`
     case "task.moved":
-      return t`Moved the task`
+      return t`moved the task`
     case "task.deleted":
-      return t`Deleted the task`
+      return t`deleted the task`
     case "task.restored":
-      return t`Restored the task`
+      return t`restored the task`
     case "comment.created":
-      return t`Commented`
+      return t`commented`
     case "comment.updated":
-      return t`Edited a comment`
+      return t`edited a comment`
     case "comment.deleted":
-      return t`Deleted a comment`
+      return t`deleted a comment`
     default:
       return action
   }

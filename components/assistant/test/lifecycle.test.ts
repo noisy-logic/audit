@@ -240,6 +240,7 @@ describe("the adopted assistant", () => {
     await db.superuser`delete from public.components where id = 'assistant'`
     // The component's own migrations came after the move: the core left the table without them.
     await db.superuser`alter table component_assistant.ai_user_preferences drop column enabled`
+    await db.superuser`alter table component_assistant.ai_providers drop column models`
     const sealed = await Effect.runPromise(
       makeSecrets(db.config.secretKey).seal("ai-key", "sk-moved-5678"),
     )
@@ -263,6 +264,7 @@ describe("the adopted assistant", () => {
     expect(migrations.map((row: { name: string }) => row.name)).toEqual([
       "0001_assistant.sql",
       "0002_personal_switch.sql",
+      "0003_provider_models.sql",
     ])
     expect(
       await db.superuser`
@@ -358,6 +360,7 @@ test("two servers starting at once on an upgraded workspace adopt it once", asyn
     expect(migrations.map((row: { name: string }) => row.name)).toEqual([
       "0001_assistant.sql",
       "0002_personal_switch.sql",
+      "0003_provider_models.sql",
     ])
   } finally {
     await Promise.all(servers.map((server) => server.crash()))

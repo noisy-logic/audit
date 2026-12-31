@@ -17,6 +17,7 @@ import {
   rolesQuery,
 } from "@audit/web-core/admin"
 import { callApi } from "@audit/web-core/api"
+import { enabledComponentsQuery } from "@audit/web-core/extensions/enabled"
 import { localized } from "@audit/web-core/extensions/text"
 import { formatDate } from "@audit/web-core/time"
 import { i18n } from "@audit/web-core/i18n"
@@ -54,11 +55,12 @@ export const AdminRolesPage = () => {
     const found = catalog.data?.find((permission) => permission.id === id)
     return found === undefined ? id : localized(found.title, i18n.locale)
   }
+  const components = useComponentName()
   const kindName = (role: Role) =>
     role.kind === "builtin"
       ? t`Built-in`
       : role.kind === "component"
-        ? t`From ${role.componentId ?? ""}`
+        ? t`From ${components(role.componentId ?? "")}`
         : t`Custom`
 
   return (
@@ -105,7 +107,7 @@ export const AdminRolesPage = () => {
                 header: t`Kind`,
                 width: "w-36",
                 phone: "labelled",
-                cell: kindName,
+                cell: (role) => <span class="whitespace-nowrap">{kindName(role)}</span>,
               },
               {
                 id: "people",
@@ -251,6 +253,12 @@ export const AdminRolesPage = () => {
   )
 }
 
+/** A component by its name while it is on, else by its id. */
+const useComponentName = () => {
+  const enabled = useQuery(() => enabledComponentsQuery)
+  return (id: string) => enabled.data?.find((entry) => entry.id === id)?.name ?? id
+}
+
 const RoleDialog = (props: {
   role: Role | "new" | null
   grantable: ReadonlyArray<{
@@ -263,6 +271,7 @@ const RoleDialog = (props: {
   onSaved: () => Promise<unknown>
 }) => {
   const formId = createUniqueId()
+  const components = useComponentName()
   const [name, setName] = createSignal<string>()
   const [description, setDescription] = createSignal<string>()
   const [chosen, setChosen] = createSignal<ReadonlySet<string>>()
@@ -365,7 +374,7 @@ const RoleDialog = (props: {
                 label={
                   permission.componentId === null
                     ? localized(permission.title, i18n.locale)
-                    : `${localized(permission.title, i18n.locale)} · ${permission.componentId}`
+                    : `${localized(permission.title, i18n.locale)} · ${components(permission.componentId)}`
                 }
                 description={localized(permission.description, i18n.locale)}
                 checked={picked().has(permission.id)}

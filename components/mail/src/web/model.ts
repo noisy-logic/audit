@@ -168,6 +168,27 @@ export const discoveryQuery = (host: MailHost, email: string) => ({
   staleTime: Number.POSITIVE_INFINITY,
 })
 
+/**
+ * A server name the API refused (its `imap.host` or `smtp.host`), as the words under that field:
+ * the server's own message is for developers.
+ */
+export const serverFieldError = (
+  error: unknown,
+  t: Translate,
+  servers: { readonly imap: string; readonly smtp: string },
+): { readonly key: "imap" | "smtp"; readonly message: string } | undefined => {
+  if (!(error instanceof ApiError)) return undefined
+  const key = error.field === "imap.host" ? "imap" : error.field === "smtp.host" ? "smtp" : null
+  if (key === null) return undefined
+  const example = `${key}.example.com`
+  return {
+    key,
+    message: /^[\d.:]+$/.test(servers[key].trim())
+      ? t("hostIsAddress", { example })
+      : t("hostInvalid", { example }),
+  }
+}
+
 /** A refused connection test in plain words: what failed and what to do. */
 export const connectErrorText = (
   error: unknown,

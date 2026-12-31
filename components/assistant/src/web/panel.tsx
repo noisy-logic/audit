@@ -8,14 +8,12 @@ import type { OpenItem, PanelProps } from "@audit/component-sdk/web"
 import { solid } from "@audit/component-sdk/web/solid"
 import { IconButton } from "@audit/kit/button"
 import { EmptyState } from "@audit/kit/empty"
-import { Textarea } from "@audit/kit/field"
-import { Menu } from "@audit/kit/menu"
 import { Combobox } from "@audit/kit/select"
 import { Skeleton } from "@audit/kit/skeleton"
+import CircleStop from "lucide-solid/icons/circle-stop"
 import Plus from "lucide-solid/icons/plus"
 import Send from "lucide-solid/icons/send-horizontal"
 import Sparkles from "lucide-solid/icons/sparkles"
-import Square from "lucide-solid/icons/square"
 import Trash from "lucide-solid/icons/trash"
 import X from "lucide-solid/icons/x"
 import {
@@ -230,7 +228,10 @@ const Panel = (props: PanelProps) => {
       confirmLabel: t("delete"),
       danger: true,
     })
-    if (sure) await removeConversation(context, conversation.id)
+    if (!sure) return
+    await removeConversation(context, conversation.id)
+    // The button that asked went with the conversation: the person starts the next one.
+    composer?.focus()
   }
   const current = () =>
     (conversations().data ?? []).find((conversation) => conversation.id === state.conversationId)
@@ -267,23 +268,11 @@ const Panel = (props: PanelProps) => {
         />
         <Show when={current()}>
           {(conversation) => (
-            <Menu
-              entries={[
-                {
-                  label: t("deleteConversation"),
-                  icon: Trash,
-                  danger: true,
-                  onSelect: () => void remove(conversation()),
-                },
-              ]}
-              trigger={(trigger) => (
-                <IconButton
-                  {...trigger}
-                  variant="ghost"
-                  icon={Trash}
-                  label={t("conversationActions")}
-                />
-              )}
+            <IconButton
+              variant="ghost"
+              icon={Trash}
+              label={t("deleteConversation")}
+              onClick={() => void remove(conversation())}
             />
           )}
         </Show>
@@ -369,6 +358,7 @@ const Panel = (props: PanelProps) => {
       </div>
       <form
         class="ai-composer"
+        data-composer=""
         onSubmit={(event) => {
           event.preventDefault()
           submit()
@@ -376,7 +366,10 @@ const Panel = (props: PanelProps) => {
       >
         <Show when={offered().length > 0}>
           <fieldset class="ai-context" aria-label={t("contextLabel")}>
-            <span class="ai-quiet">{t("uses")}</span>
+            {/* Only what is used follows "Uses"; a removed item's button says itself what it does. */}
+            <Show when={kept().length > 0}>
+              <span class="ai-quiet">{t("uses")}</span>
+            </Show>
             <For each={offered()}>
               {(item) => (
                 <Show
@@ -412,13 +405,14 @@ const Panel = (props: PanelProps) => {
             </For>
           </fieldset>
         </Show>
+        {/* One box with the send button inside, as the chat's composer; it grows with the text. */}
         <div class="ai-compose-row">
-          <Textarea
-            ref={(element: HTMLTextAreaElement) => (composer = element)}
+          <textarea
+            ref={(element) => (composer = element)}
             class="ai-compose-field"
             aria-label={t("messageAssistant")}
             placeholder={t("askPlaceholder")}
-            rows={2}
+            rows={1}
             disabled={!enabled()}
             value={draft()}
             onInput={(event) => setDraft(event.currentTarget.value)}
@@ -444,9 +438,13 @@ const Panel = (props: PanelProps) => {
             <IconButton
               type="button"
               variant="secondary"
-              icon={Square}
+              icon={CircleStop}
               label={t("stop")}
-              onClick={stop}
+              onClick={() => {
+                stop()
+                // Stop goes away with the answer; the person goes on in the composer.
+                composer?.focus()
+              }}
             />
           </Show>
         </div>

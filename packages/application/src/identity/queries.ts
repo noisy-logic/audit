@@ -80,6 +80,7 @@ export const setupStatus = Effect.gen(function* () {
     signupOpen: row?.signupPolicy.mode === "domains" && row.signupPolicy.domains.length > 0,
     workspaceName: row?.name ?? null,
     accentColor: row?.settings.accentColor ?? null,
+    ...(row === undefined || row.logoFileId === null ? {} : { logoFileId: row.logoFileId }),
   }
 })
 
@@ -129,6 +130,7 @@ export const getMe = Effect.gen(function* () {
       defaultLocale: settings.defaultLocale,
       defaultTheme: settings.defaultTheme,
       accentColor: settings.accentColor,
+      ...(ws.logoFileId === null ? {} : { logoFileId: ws.logoFileId }),
       membersCanInvite: settings.membersCanInvite,
       editorSourceMode: settings.editor?.sourceMode === true,
     },

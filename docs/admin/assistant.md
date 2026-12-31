@@ -22,7 +22,11 @@ for the workspace, a default provider is chosen and their role is allowed. Once 
 assistant appears on the pages people have open, without a reload, and it goes the same way when
 you turn it off or remove the default provider. People can still turn it off for themselves under
 **Settings → Components → Assistant**. Nothing is sent to a provider until someone asks the
-assistant something, or you test a provider.
+assistant something, or you connect, change or test a provider.
+
+To start: choose the provider, paste its API key and press **Connect**. The server reads the models
+the provider lists for your key, tries one the way a conversation would, and turns AI on with it;
+**Start chatting** opens the assistant.
 
 - **Settings**: turn AI on for the workspace, choose the default provider and the embedding
   provider, the roles allowed to use it (default `owner`, `admin`, `member`; guests are excluded),
@@ -32,7 +36,11 @@ assistant something, or you test a provider.
   apply as soon as you change them; the budget and the retention keep a **Save** of their own, in
   the **Budget** card.
 - **Providers**: add, edit, delete and test providers (`openai`, `anthropic`, `google`,
-  `openrouter`, `openai_compatible`). A key is sealed as the assistant's secret; only its last four
+  `openrouter`, `openai_compatible`). Each shows its **model**, picked from the provider's own list;
+  a picked one is tried and applies at once. Only a server that lists no models asks you to type
+  one. **Test** reads the list again and tries the model with the assistant's tools, so
+  **Works** means that chatting works. A key the provider refuses is not saved. An **embedding
+  model**, for search by meaning, is chosen under **Edit**. A key is sealed as the assistant's secret; only its last four
   characters are shown. Moving a provider to another address needs its key again. A failed test
   shows the kind of refusal and its HTTP status, never what the provider answered.
 - **Usage**: calls and tokens of a month, by feature, person and provider.
@@ -44,8 +52,8 @@ assistant something, or you test a provider.
 The assistant reaches public `https` providers only. To use a model server on your own network
 (Ollama, vLLM, a proxy), list its host and port for the assistant in `COMPONENT_PRIVATE_HOSTS`, such
 as `assistant=ollama:11434`, and restart; plain `http` is then allowed to that host and port only.
-A provider at a private address that is not listed is marked failed as soon as you save it, and its
-test says the same, with the value to add (`assistant=<host>:<port>`). Until then, people asking
+Connecting a provider at a private address that is not listed is refused with the value to add
+(`assistant=<host>:<port>`), and the test of one listed no more says the same. Until then, people asking
 the assistant read "The assistant cannot reach its provider. An admin can check it in Admin,
 Assistant."
 `AI_ALLOW_PRIVATE_BASE_URL` is no longer read: a server that still has it set says so at start.

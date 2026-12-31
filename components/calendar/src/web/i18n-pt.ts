@@ -41,6 +41,7 @@ export const table: Table = {
   deleteCalendarDescription: "Os eventos dele são excluídos junto.",
   // The calendar's screens
   addPeople: "Adicionar pessoas ou equipes",
+  addReminder: "Adicionar um lembrete",
   afterCount: "Após um número de vezes",
   agenda: "Agenda",
   allDay: "Dia inteiro",
@@ -63,6 +64,7 @@ export const table: Table = {
   daily: "Todo dia",
   day: "Dia",
   deleteRecurring: "Excluir evento recorrente",
+  deleteRecurringDescription: "Quais eventos você quer excluir?",
   description: "Descrição",
   descriptionPlaceholder: "Pauta, notas, links…",
   due: "vence",
@@ -85,7 +87,8 @@ export const table: Table = {
   feedOff: "Você não tem endereço de feed.",
   feedOn:
     "Seu endereço de feed funciona. Crie outro para vê-lo de novo; o anterior para de funcionar.",
-  fillIn: "Preencha “{field}”.",
+  nameNeeded: "Adicione um nome.",
+  titleNeeded: "Adicione um título.",
   hideCalendars: "Ocultar calendários",
   imported: "{count} eventos importados",
   justMe: "Só eu",

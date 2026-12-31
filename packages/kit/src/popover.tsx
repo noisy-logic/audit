@@ -4,6 +4,7 @@ import { passEscapeWhenClosed } from "./escape.ts"
 import type { TriggerRender } from "./polymorphic.ts"
 import { keepKeysPressedOutside } from "./pressed-keys.ts"
 import { cx, popup } from "./recipes.ts"
+import { createTriggerFocus } from "./return-focus.ts"
 
 export type PopoverProps = {
   trigger: TriggerRender
@@ -21,6 +22,7 @@ export type PopoverProps = {
 /** Non-modal content anchored to a trigger: Escape and outside clicks close it, focus returns. */
 export const Popover = (props: PopoverProps) => {
   const closed = passEscapeWhenClosed()
+  const back = createTriggerFocus()
   return (
     <Base
       placement={props.placement ?? "bottom-start"}
@@ -28,7 +30,7 @@ export const Popover = (props: PopoverProps) => {
       open={props.open}
       onOpenChange={props.onOpenChange}
     >
-      <Base.Trigger as={(trigger: object) => props.trigger(trigger)} />
+      <Base.Trigger ref={back.ref} as={(trigger: object) => props.trigger(trigger)} />
       <Base.Portal>
         <Base.Content
           ref={(element: HTMLElement) => {
@@ -36,6 +38,8 @@ export const Popover = (props: PopoverProps) => {
             keepKeysPressedOutside(element)
           }}
           onEscapeKeyDown={closed.onEscapeKeyDown}
+          onInteractOutside={back.onInteractOutside}
+          onCloseAutoFocus={back.onCloseAutoFocus}
           // A top layer for the screen reader too: inside a dialog, which hides what is outside
           // it, a picker would be there for the eye only.
           data-kb-top-layer=""

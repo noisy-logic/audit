@@ -42,6 +42,7 @@ import {
   RichTextView,
 } from "../editor/index.ts"
 import { fromStore } from "../lib/reactive.ts"
+import { SectionHeading } from "./section-heading.tsx"
 
 /**
  * Whether a draft is kept under a key, read again as drafts are kept and cleared: the editor
@@ -96,6 +97,7 @@ export const Description = (props: {
   let edit: HTMLButtonElement | undefined
   let add: HTMLButtonElement | undefined
   const blank = () => props.task.description === null || isBlankDoc(props.task.description)
+  const draftKey = () => `task:${props.task.id}:description`
   const close = () => {
     setEditing(false)
     queueMicrotask(() => (blank() ? add : edit)?.focus())
@@ -103,9 +105,7 @@ export const Description = (props: {
   return (
     <section aria-labelledby={`${id}-title`} class="flex flex-col gap-2">
       <div class="flex min-h-6.5 items-center justify-between gap-2">
-        <h3 id={`${id}-title`} class="text-sm font-medium text-fg-subtle">
-          {t`Description`}
-        </h3>
+        <SectionHeading id={`${id}-title`}>{t`Description`}</SectionHeading>
         <Show when={props.editable && !editing() && !blank()}>
           <Button
             ref={(element) => (edit = element)}
@@ -114,7 +114,8 @@ export const Description = (props: {
             {...warm}
             onClick={() => setEditing(true)}
           >
-            {t`Edit description`}
+            {/* A draft kept from before (left unsaved) opens with Edit: the button says so. */}
+            {kept(draftKey()) ? t`Continue editing` : t`Edit description`}
           </Button>
         </Show>
       </div>
@@ -152,9 +153,7 @@ export const Description = (props: {
               {...warm}
               onClick={() => setEditing(true)}
             >
-              {kept(`task:${props.task.id}:description`)
-                ? t`Continue your description…`
-                : t`Add a description…`}
+              {kept(draftKey()) ? t`Continue your description…` : t`Add a description…`}
             </Button>
           </Show>
         </Match>
@@ -262,9 +261,7 @@ export const Comments = (props: {
   }
   return (
     <section aria-labelledby="task-comments" class="flex flex-col gap-2">
-      <h3 id="task-comments" class="text-sm font-medium text-fg-subtle">
-        {t`Comments`}
-      </h3>
+      <SectionHeading id="task-comments">{t`Comments`}</SectionHeading>
       <Show when={props.task.comments.length === 0 && !writing()}>
         <p class="text-base text-fg-subtle">{t`No comments yet.`}</p>
       </Show>

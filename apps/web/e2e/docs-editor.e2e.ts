@@ -134,6 +134,166 @@ test("Alt+F10 moves to the formatting toolbar once; Escape and Tab give the text
   await expect(editor).toContainText("Format these words!")
 })
 
+/** A one-pixel PNG, as a picked file. */
+const picture = (name: string) => ({
+  name,
+  mimeType: "image/png",
+  buffer: Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+})
+
+test("an image put in from the / menu by Enter has no alt text until its bar is given one", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Picture"))
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+  await editor.click()
+  await page.keyboard.type("/image")
+  await expect(page.getByRole("option", { name: "Image", exact: true })).toBeVisible()
+  // Listened for before the key: Playwright takes the picker over only once it listens.
+  const chooser = page.waitForEvent("filechooser")
+  await page.keyboard.press("Enter")
+  await (await chooser).setFiles(picture("IMG_2041.png"))
+  const image = editor.locator("img")
+  await expect(image).toBeVisible()
+  await expect(image).not.toHaveAttribute("alt")
+
+  await image.click()
+  const bar = page.getByRole("toolbar", { name: "Image", exact: true })
+  await expect(bar.getByRole("button", { name: "Bold" })).toHaveCount(0)
+  await expect(bar.getByRole("button", { name: "Replace image" })).toBeVisible()
+  const alt = bar.getByRole("textbox", { name: "Alt text" })
+  await expect(alt).toHaveValue("")
+  await alt.click()
+  await page.keyboard.type("The release checklist")
+  await page.keyboard.press("Enter")
+  await expect(image).toHaveAttribute("alt", "The release checklist")
+  await expect(editor).toBeFocused()
+
+  await page.keyboard.press("Alt+F10")
+  await expect(alt).toBeFocused()
+  await expect(alt).toHaveValue("The release checklist")
+  await page.keyboard.press("Escape")
+  await bar.getByRole("button", { name: "Delete image" }).click()
+  await expect(image).toHaveCount(0)
+})
+
+test("the table menu adds and removes rows and columns, each undone in one step", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Table menu"))
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+  await editor.click()
+  await page.keyboard.type("/table")
+  await page.getByRole("option", { name: "Table", exact: true }).click()
+  await page.keyboard.type("Name")
+  const columns = editor.locator("tr").first().locator("th, td")
+  const rows = editor.locator("tr")
+  await expect(columns).toHaveCount(3)
+  await expect(rows).toHaveCount(3)
+  // Changes less than half a second apart are one step of undo, as typing is.
+  await page.waitForTimeout(600)
+
+  // From the keyboard: Alt+F10 reaches the table's button, its menu acts where the caret is.
+  await page.keyboard.press("Alt+F10")
+  const button = page.getByRole("button", { name: "Table actions" })
+  await expect(button).toBeFocused()
+  await page.keyboard.press("Enter")
+  await page.getByRole("menuitem", { name: "Insert column left" }).click()
+  await expect(columns).toHaveCount(4)
+  await expect(columns.nth(1)).toHaveText("Name")
+  await expect(editor).toBeFocused()
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(columns).toHaveCount(3)
+
+  // By pointer.
+  await button.click()
+  await page.getByRole("menuitem", { name: "Insert row above" }).click()
+  await expect(rows).toHaveCount(4)
+  await expect(rows.nth(1)).toContainText("Name")
+  await button.click()
+  await page.getByRole("menuitem", { name: "Delete column" }).click()
+  await expect(columns).toHaveCount(2)
+  await page.waitForTimeout(600)
+  await button.click()
+  await page.getByRole("menuitem", { name: "Delete table" }).click()
+  await expect(editor.locator("table")).toHaveCount(0)
+  await expect(button).toBeHidden()
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(columns).toHaveCount(2)
+})
+
+test("a code block's bar names its language, takes a new one and copies the code, written and read", async ({
+  page,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Code bar"))
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+  await editor.click()
+  const line = `const total = ${"someValue + ".repeat(12)}1`
+  await page.keyboard.type("```js ")
+  await page.keyboard.type(line)
+  const code = editor.locator("pre code")
+  await expect(code).toHaveText(line)
+  // One line, however long: it scrolls instead of wrapping.
+  expect(await code.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+
+  await page.keyboard.press("Alt+F10")
+  const language = editor.getByRole("textbox", { name: "Code language" })
+  await expect(language).toBeFocused()
+  await expect(language).toHaveValue("js")
+  await page.keyboard.type("typescript")
+  await page.keyboard.press("Enter")
+  await expect(code).toHaveClass("language-typescript")
+  await expect(editor).toBeFocused()
+
+  await editor.getByRole("button", { name: "Copy code" }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(line)
+
+  await page.evaluate(() => navigator.clipboard.writeText(""))
+  await page.keyboard.press("ControlOrMeta+e")
+  await expect(editor).toHaveAttribute("contenteditable", "false")
+  await expect(language).toBeHidden()
+  await editor.getByRole("button", { name: "Copy code" }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(line)
+})
+
+test("a checklist box takes presses 24 px wide without moving its text", async ({ page }) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Checklist"))
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+  await editor.click()
+  await page.keyboard.type("[ ] ship it")
+  const box = editor.locator('ul[data-type="taskList"] input')
+  const target = await box.boundingBox()
+  expect(target?.width).toBeGreaterThanOrEqual(24)
+  expect(target?.height).toBeGreaterThanOrEqual(24)
+  // A press near the box's edge, outside the drawn box, still checks it.
+  await page.mouse.click(target!.x + 2, target!.y + 2)
+  await expect(box).toBeChecked()
+  // The text starts where it would beside a 1em box with no margin.
+  const moved = await box.evaluate((input) => {
+    const text = input.closest("li")!.querySelector(":scope > div")!
+    const now = text.getBoundingClientRect().x
+    input.style.cssText = "width: 1em; height: 1em; margin: 0; border: 0; box-sizing: border-box"
+    return text.getBoundingClientRect().x - now
+  })
+  expect(moved).toBe(0)
+})
+
 test.describe("without the service worker, which would answer from what it stored", () => {
   test.use({ serviceWorkers: "block" })
 
@@ -231,4 +391,66 @@ test("a comment on a selection and a reply are sent without a complaint, and kee
   await expect(thread).toContainText("It is.")
   await expect(thread).toBeFocused()
   await expect(page.getByText("Your message was not sent.")).toHaveCount(0)
+})
+
+test("the selection bar's Link asks for the address, by pointer and by keyboard", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const doc = await createDoc(page, project.id, unique("Linked words"))
+  await page.goto(`/p/${project.slug}/docs/${doc.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+  await editor.click()
+  await page.keyboard.type("first second")
+  await page.keyboard.press("Shift+Home")
+
+  const toolbar = page.getByRole("toolbar", { name: "Formatting", exact: true })
+  const address = toolbar.getByRole("textbox", { name: "Link address" })
+  await toolbar.getByRole("button", { name: "Link", exact: true }).click()
+  await expect(address).toBeFocused()
+  await address.fill("https://example.com/one")
+  await address.press("Enter")
+  await expect(editor.locator('a[href="https://example.com/one"]')).toHaveText("first second")
+  await expect(editor).toBeFocused()
+
+  await page.keyboard.press("End")
+  await page.keyboard.type(" third")
+  for (let step = 0; step < 5; step++) await page.keyboard.press("Shift+ArrowLeft")
+  await page.keyboard.press("Alt+F10")
+  // Bold, Italic, Strikethrough, Inline code, Highlight, then Link.
+  for (let step = 0; step < 5; step++) await page.keyboard.press("ArrowRight")
+  await expect(toolbar.getByRole("button", { name: "Link", exact: true })).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(address).toBeFocused()
+  await page.keyboard.type("https://example.com/two")
+  await page.keyboard.press("Enter")
+  await expect(editor.locator('a[href="https://example.com/two"]')).toHaveText("third")
+  await expect(editor).toBeFocused()
+})
+
+test("[[ lists docs whose title holds the text, before tasks whose titles start with it", async ({
+  page,
+}) => {
+  const project = await createProject(page)
+  const word = `flow${Date.now().toString(36)}`
+  const [board] = await api<ReadonlyArray<{ readonly id: string }>>(
+    page.request,
+    "GET",
+    `/api/projects/${project.id}/boards`,
+  )
+  if (board === undefined) throw new Error("project has no board")
+  // More tasks starting with the word than quick find answers.
+  for (let index = 0; index < 21; index++)
+    await api(page.request, "POST", `/api/boards/${board.id}/tasks`, { title: `${word} ${index}` })
+  const target = await createDoc(page, project.id, `Spec: the ${word} rules`)
+  const source = await createDoc(page, project.id, unique("Linking source"))
+
+  await page.goto(`/p/${project.slug}/docs/${source.id}`)
+  const editor = page.locator(".ProseMirror").first()
+  await expect(editor).toHaveAttribute("contenteditable", "true")
+  await editor.click()
+  await page.keyboard.type(`[[${word}`)
+  const menu = page.getByRole("listbox", { name: "Link", exact: true })
+  await expect(menu.getByRole("option").first()).toContainText(target.title)
 })

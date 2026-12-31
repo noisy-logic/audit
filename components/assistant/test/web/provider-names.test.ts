@@ -9,6 +9,7 @@ const provider = (id: string, name: string, chatModel: string, baseUrl: string):
   baseUrl,
   chatModel,
   embeddingModel: "embed",
+  models: [],
   embeddingDimensions: 768,
   hasKey: false,
   keyLast4: null,

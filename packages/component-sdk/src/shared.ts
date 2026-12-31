@@ -45,6 +45,7 @@ export const KIT_MODULES = [
   "@audit/kit/command",
   "@audit/kit/date",
   "@audit/kit/dialog",
+  "@audit/kit/each-by-id",
   "@audit/kit/empty",
   "@audit/kit/escape.ts",
   "@audit/kit/field",

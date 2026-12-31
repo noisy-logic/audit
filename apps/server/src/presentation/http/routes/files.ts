@@ -6,7 +6,12 @@
 import * as adminCommands from "@audit/application/admin/commands"
 import { authorizeUpload, uploadFile } from "@audit/application/files/commands"
 import { isInlineMime } from "@audit/application/files/media"
-import { fileLimits, type OpenedFile, openFile } from "@audit/application/files/queries"
+import {
+  fileLimits,
+  type OpenedFile,
+  openFile,
+  openWorkspaceLogo,
+} from "@audit/application/files/queries"
 import { RequestMeta } from "@audit/application/request"
 import { AppConfig } from "@audit/application/shared/config"
 import { errorStatus } from "@audit/contracts/errors"
@@ -49,13 +54,15 @@ const errorResponse = (error: RouteError): Response =>
 
 /**
  * Runs one route: resolves the session, provides the actor and client metadata, and answers domain
- * errors as JSON with their status.
+ * errors as JSON with their status. Without a session, `signedOut` may answer instead; when it
+ * gives nothing the request is refused as any other signed out.
  */
 export const route = <E extends RouteError>(
   runtime: ManagedRuntime.ManagedRuntime<ServerServices, unknown>,
   c: Context<AppEnv>,
   span: string,
   effect: Effect.Effect<Response, E, ServerServices | CurrentActor | CurrentSession>,
+  signedOut?: Effect.Effect<Response | undefined, never, ServerServices>,
 ): Promise<Response> =>
   runResponse(
     runtime,
@@ -63,7 +70,22 @@ export const route = <E extends RouteError>(
     span,
     Effect.gen(function* () {
       const sessions = yield* Sessions
-      const resolved = yield* sessions.resolve(sessionHeaders(c.req.raw.headers, c.var.clientIp))
+      const attempt = yield* sessions
+        .resolve(sessionHeaders(c.req.raw.headers, c.var.clientIp))
+        .pipe(
+          Effect.map((session) => ({ session, response: undefined })),
+          Effect.catchTag("Unauthorized", (error) =>
+            (signedOut ?? Effect.undefined).pipe(
+              Effect.flatMap((response) =>
+                response === undefined
+                  ? Effect.fail(error)
+                  : Effect.succeed({ session: undefined, response }),
+              ),
+            ),
+          ),
+        )
+      if (attempt.session === undefined) return attempt.response
+      const resolved = attempt.session
       if (resolved.twoFactorRequired) {
         return yield* new Unauthorized({ message: "two_factor_required" })
       }
@@ -110,7 +132,11 @@ export const stagedFile = (form: StagedForm) =>
     ? Effect.fail(new ValidationError({ message: "Missing file", field: "file" }))
     : Effect.succeed({ name: form.file.name, content: Bun.file(form.file.path) })
 
-const fileResponse = (opened: OpenedFile, variant: "original" | "thumbnail") => {
+const fileResponse = (
+  opened: OpenedFile,
+  variant: "original" | "thumbnail",
+  cache = "private, max-age=3600",
+) => {
   const inline = variant === "thumbnail" || isInlineMime(opened.mime)
   const fallback = opened.name.replace(/[^\x20-\x7e]|["\\]/g, "_")
   const disposition = [
@@ -124,7 +150,7 @@ const fileResponse = (opened: OpenedFile, variant: "original" | "thumbnail") => 
       "content-disposition": disposition,
       "content-security-policy": "sandbox; default-src 'none'",
       "x-content-type-options": "nosniff",
-      "cache-control": "private, max-age=3600",
+      "cache-control": cache,
     },
   })
 }
@@ -173,6 +199,18 @@ const download = (c: Context<AppEnv>, variant: "original" | "thumbnail") =>
     return fileResponse(yield* openFile(parsed.value, variant), variant)
   })
 
+/**
+ * The workspace logo for the signed-out pages. Asked again every time (`no-cache`), so a logo
+ * replaced or removed goes away at once; any other id gets nothing here.
+ */
+const signedOutLogo = (c: Context<AppEnv>, variant: "original" | "thumbnail") =>
+  Effect.gen(function* () {
+    const parsed = Schema.decodeUnknownOption(FileId)(c.req.param("id") ?? "")
+    if (parsed._tag === "None") return undefined
+    const opened = yield* openWorkspaceLogo(parsed.value, variant)
+    return opened === undefined ? undefined : fileResponse(opened, variant, "no-cache")
+  })
+
 /** Streams the workspace export; `Content-Length` is unknown, so the body is chunked. */
 const workspaceExport = Effect.gen(function* () {
   yield* adminCommands.exportWorkspace.execute({})
@@ -197,8 +235,16 @@ export const fileRoutes = (
   app.post("/api/admin/export", (c) =>
     route(runtime, c, "http POST /api/admin/export", workspaceExport),
   )
-  app.get("/files/:id", (c) => route(runtime, c, "http GET /files/:id", download(c, "original")))
+  app.get("/files/:id", (c) =>
+    route(runtime, c, "http GET /files/:id", download(c, "original"), signedOutLogo(c, "original")),
+  )
   app.get("/files/:id/thumb", (c) =>
-    route(runtime, c, "http GET /files/:id/thumb", download(c, "thumbnail")),
+    route(
+      runtime,
+      c,
+      "http GET /files/:id/thumb",
+      download(c, "thumbnail"),
+      signedOutLogo(c, "thumbnail"),
+    ),
   )
 }

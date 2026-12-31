@@ -23,8 +23,6 @@ interface BacklinkRow {
   readonly project_slug: string | null
   readonly number: number | null
   readonly channel_id: string | null
-  readonly channel_name: string | null
-  readonly channel_kind: string | null
   readonly author_name: string | null
   readonly parent_id: string | null
   readonly parent_type: EntityType | null
@@ -165,7 +163,7 @@ export const ReferenceStoreLive = Layer.effect(
                 Effect.orDie,
               ),
 
-      // A message's channel and author, a comment's task or doc: the parent of a visible source
+      // A message's author, a comment's task or doc: the parent of a visible source
       // is visible, as sources inherit their parent's access.
       listBacklinkSources: (viewer, target) =>
         db
@@ -173,15 +171,14 @@ export const ReferenceStoreLive = Layer.effect(
             sql`select r.source_id, e.type as source_type, e.title as source_title, r.kind,
                 r.snippet, e.updated_at,
                 ${projectSlugFor(viewer, sql`coalesce(sp.id, pp.id)`, sql`coalesce(sp.slug, pp.slug)`)} as project_slug,
-                coalesce(st.number, pt.number) as number, ms.channel_id, ch.name as channel_name,
-                ch.kind as channel_kind, author.display_name as author_name,
+                coalesce(st.number, pt.number) as number, ms.channel_id,
+                author.display_name as author_name,
                 cm.target_id as parent_id, pe.type as parent_type, pe.title as parent_title
               from "references" r
               join entities e on e.id = r.source_id
               left join projects sp on sp.id = e.project_id
               left join tasks st on st.id = e.id
               left join messages ms on ms.id = e.id
-              left join channels ch on ch.id = ms.channel_id
               left join comments cm on cm.id = e.id
               left join entities pe on pe.id = cm.target_id
               left join tasks pt on pt.id = cm.target_id
@@ -204,10 +201,6 @@ export const ReferenceStoreLive = Layer.effect(
                 projectSlug: row.project_slug,
                 number: row.number,
                 channelId: row.channel_id as EntityId | null,
-                channelName:
-                  row.channel_kind === "dm" || row.channel_kind === "group_dm"
-                    ? null
-                    : row.channel_name,
                 authorName: row.author_name,
                 parentId: row.parent_id as EntityId | null,
                 parentType: row.parent_type,

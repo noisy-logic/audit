@@ -108,26 +108,39 @@ export const ConversationHeader = (
   )
 }
 
-/** On phones, the members, Pinned and the conversation's actions, in the top bar's place for them. */
-export const PhoneConversationActions = (props: ConversationActionsProps) => (
-  <div class="flex items-center">
-    <IconButton
-      icon={Users}
-      variant="ghost"
-      label={membersLabel(props.header)}
-      tooltip={false}
-      data-details-opener
-      aria-expanded={props.pane === "members"}
-      onClick={(event) => props.onPane("members", event.currentTarget)}
+/**
+ * On phones, the conversation's actions in the top bar's place for them, the members and Pinned
+ * first among them: one button leaves the title the bar's room.
+ */
+export const PhoneConversationActions = (props: ConversationActionsProps) => {
+  // The details give focus back to the button they were opened from.
+  const opener = () => document.querySelector<HTMLElement>("[data-details-opener]") ?? document.body
+  return (
+    <Menu
+      placement="bottom-end"
+      entries={[
+        {
+          label: membersLabel(props.header),
+          icon: Users,
+          onSelect: () => props.onPane("members", opener()),
+        },
+        {
+          label: pinnedLabel(props.header),
+          icon: Pin,
+          onSelect: () => props.onPane("pins", opener()),
+        },
+        { type: "separator" },
+        ...props.actions,
+      ]}
+      trigger={(trigger) => (
+        <IconButton
+          {...trigger}
+          icon={Ellipsis}
+          label={t`Conversation actions`}
+          tooltip={false}
+          data-details-opener
+        />
+      )}
     />
-    <IconButton
-      icon={Pin}
-      variant="ghost"
-      label={pinnedLabel(props.header)}
-      tooltip={false}
-      aria-expanded={props.pane === "pins"}
-      onClick={(event) => props.onPane("pins", event.currentTarget)}
-    />
-    <ActionsMenu actions={props.actions} size="base" />
-  </div>
-)
+  )
+}

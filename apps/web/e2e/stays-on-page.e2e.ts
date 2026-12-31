@@ -183,13 +183,13 @@ test("an inbox item opened beside the list keeps the list", async ({ page, brows
     const inbox = someone.page
     const answered = await slowPage(inbox)
     const title = unique("Stays assigned")
-    const task = await createTask(page.request, project, title, {
+    await createTask(page.request, project, title, {
       assignees: [await userIdOf(someone.context.request)],
     })
     await inbox.goto("/inbox")
     const row = inbox
       .getByRole("list", { name: "Notifications", exact: true })
-      .getByRole("link", { name: new RegExp(`^${project.slug}#${task.number} `) })
+      .getByRole("link", { name: new RegExp(`^${title}`) })
     await expect(row).toBeVisible({ timeout: 15_000 })
     await staysWhile(inbox, answered, async () => {
       await row.click()

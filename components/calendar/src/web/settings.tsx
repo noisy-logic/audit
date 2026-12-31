@@ -8,7 +8,7 @@ import { Button } from "@audit/kit/button"
 import { Switch as Toggle } from "@audit/kit/choice"
 import { Input } from "@audit/kit/field"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
-import { createSignal, For, onCleanup, Show } from "solid-js"
+import { createSignal, Index, onCleanup, Show } from "solid-js"
 import { calendarWrites } from "./actions.ts"
 import { fetchFeed, keys } from "./api.ts"
 import { CalendarScope, createQuery, useCalendar } from "./app.tsx"
@@ -116,27 +116,25 @@ const PersonSettings = () => {
 const ProjectSettings = (props: { readonly projectId: string }) => {
   const app = useCalendar()
   const { t } = app
-  const [done, setDone] = createSignal(0)
   const mine = () =>
     (app.calendars() ?? []).filter((calendar) => calendar.projectId === props.projectId)
+  // By place, not by object: a save reads the calendars again, and the form (and its focus) stays.
   return (
     <div class="cal-settings cal-project-settings">
-      <For each={mine()}>
+      <Index each={mine()}>
         {(calendar) => (
           <SettingsSection
             title={t("calendarNamed", {
-              name: calendarName(calendar, app.calendars() ?? [], t),
+              name: calendarName(calendar(), app.calendars() ?? [], t),
             })}
-            description={calendar.access.manage ? t("calendarCardDescription") : t("readOnly")}
+            description={calendar().access.manage ? t("calendarCardDescription") : t("readOnly")}
           >
-            <Show when={calendar.access.manage}>
-              <Show when={done() >= 0} keyed>
-                <CalendarForm calendar={calendar} onDone={() => setDone((value) => value + 1)} />
-              </Show>
+            <Show when={calendar().access.manage}>
+              <CalendarForm calendar={calendar()} instant />
             </Show>
           </SettingsSection>
         )}
-      </For>
+      </Index>
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { announce } from "@audit/web-core/announce"
 import { waitingDeletes } from "@audit/web-core/board/delete-later"
 import { cardStep, locate } from "@audit/web-core/board/model"
 import { registerBoardShortcuts } from "@audit/web-core/board/shortcuts"
+import { isCharacterKey, singleKeyShortcuts } from "@audit/web-core/shortcuts/keys"
 import { t } from "@lingui/core/macro"
 import { createEffect, on, onCleanup, onMount, type Accessor } from "solid-js"
 import { fromStore } from "../lib/reactive.ts"
@@ -42,6 +43,8 @@ export const createBoardKeyboard = (options: {
 
   const titleKey = (event: KeyboardEvent, id: string) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return
+    // The letters are single-key shortcuts, which the person may have turned off; arrows stay.
+    if (!singleKeyShortcuts.get() && isCharacterKey(event)) return
     const step = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]
     if (step.includes(event.key)) {
       event.preventDefault()
@@ -132,14 +135,22 @@ export const createBoardKeyboard = (options: {
     ),
   )
   /**
-   * Focus to the card now at `place` in its column, else the tab stop; with no card left, to the
-   * page's search, which stays.
+   * Focus to the card now at `place` in its column, else that column's "Add a task", else the tab
+   * stop; with no card left, to "Clear filters" over the emptied board, else the page's search,
+   * which stays.
    */
   const focusAt = (place: { column: string; index: number }) => {
     const lane = data.lanes()[place.column] ?? []
-    const next = lane[Math.min(place.index, lane.length - 1)] ?? selection.tabStop()
-    if (next !== undefined) selection.focusCard(next)
-    else document.querySelector<HTMLElement>("main [role=search] input")?.focus()
+    const next = lane[Math.min(place.index, lane.length - 1)]
+    if (next !== undefined) return selection.focusCard(next)
+    const add = selection.quickAdds.get(place.column)
+    if (add?.isConnected === true) return add.focus()
+    const stop = selection.tabStop()
+    if (stop !== undefined) return selection.focusCard(stop)
+    const target =
+      document.querySelector<HTMLElement>("main [data-board-empty] button") ??
+      document.querySelector<HTMLElement>("main [role=search] input")
+    target?.focus()
   }
   const keep = (id: string) => settleThen(id, last?.id === id ? last : undefined)
   const leave = (ids: ReadonlyArray<string>) => {

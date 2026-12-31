@@ -53,7 +53,7 @@ test("a task's due date is picked from the app's own date picker, weeks from Mon
   await expect(due).toHaveValue("")
   await page.getByRole("button", { name: "Choose date", exact: true }).click()
   const picker = page.getByRole("dialog", { name: "Choose date" })
-  await expect(picker.getByRole("columnheader").first()).toHaveAttribute("abbr", "Monday")
+  await expect(picker.getByRole("columnheader").first()).toHaveText(/Monday/)
   await picker.getByRole("button", { pressed: false }).filter({ hasText: /^15$/ }).first().click()
   await expect(picker).toBeHidden()
   await expect(due).toHaveValue(/\b15\b/)
@@ -61,7 +61,8 @@ test("a task's due date is picked from the app's own date picker, weeks from Mon
     (await api<{ dueAt: string | null }>(page.request, "GET", `/api/tasks/${item.id}`)).dueAt
   await expect.poll(dueAt).toMatch(/-15T/)
   await due.click()
-  await expect(due).toHaveValue(/^\d{4}-\d{2}-15$/)
+  // While edited, the date is in the reader's own numbers, as the error's example asks for.
+  await expect(due).toHaveValue(/^\d{1,2}\/15\/\d{4}$/)
   await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.press("Backspace")
   await expect(due).toHaveValue("")

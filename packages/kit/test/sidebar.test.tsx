@@ -32,7 +32,14 @@ const setup = () => {
     >
       <SidebarContent>
         <SidebarGroup label="Work" first>
-          <SidebarItem label="Home" icon={House} href="#home" current badge={3} />
+          <SidebarItem
+            label="Home"
+            icon={House}
+            href="#home"
+            current
+            badge={3}
+            badgeLabel="3 unread"
+          />
           <SidebarItem label="Board" open={open()} onOpenChange={setOpen}>
             <SidebarSubItem label="Website" href="#web" />
           </SidebarItem>
@@ -46,9 +53,12 @@ const setup = () => {
 describe("Sidebar", () => {
   test("rows are links or disclosure buttons; the current page is marked", async () => {
     const { screen, user, open } = setup()
-    expect(screen.getByRole("navigation", { name: "Main" })).toBeTruthy()
+    // No landmark of its own: the views the app puts in it are the navigation landmarks.
+    expect(screen.queryByRole("navigation")).toBeNull()
     expect(screen.getByRole("group", { name: "Work" })).toBeTruthy()
-    expect(screen.getByRole("link", { name: /Home/ }).getAttribute("aria-current")).toBe("page")
+    expect(screen.getByRole("link", { name: "Home 3 unread" }).getAttribute("aria-current")).toBe(
+      "page",
+    )
     const board = screen.getByRole("button", { name: "Board" })
     expect(board.getAttribute("aria-expanded")).toBe("false")
     board.focus()

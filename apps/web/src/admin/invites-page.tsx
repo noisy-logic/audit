@@ -29,6 +29,7 @@ export const AdminInvitesPage = () => {
   const [days, setDays] = createSignal("7")
   const [created, setCreated] = createSignal<string>()
   const [error, setError] = createSignal<string>()
+  const [emailError, setEmailError] = createSignal<string>()
   const [revoking, setRevoking] = createSignal<string | null>(null)
   const [pending, run] = usePending()
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.invites })
@@ -39,12 +40,24 @@ export const AdminInvitesPage = () => {
   const create = (event: SubmitEvent) => {
     event.preventDefault()
     setError(undefined)
+    setEmailError(undefined)
+    const address = email().trim()
+    // The address shape the server accepts (`Email`), said at the field instead of a browser bubble.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      setEmailError(
+        address === ""
+          ? t`Enter an email address.`
+          : t`Enter a full email address, like name@example.com.`,
+      )
+      document.getElementById(emailId)?.focus()
+      return
+    }
     void run(async () => {
       try {
         const result = await callApi((api) =>
           api.invites.create({
             payload: {
-              email: email().trim(),
+              email: address,
               role: role(),
               teamIds: teamIds() as Array<TeamId>,
               expiresInHours: Number(days()) * 24,
@@ -76,7 +89,7 @@ export const AdminInvitesPage = () => {
         title={t`Invites`}
         description={t`Bring people in by email. Each invite is a link that works once.`}
       >
-        <form onSubmit={create}>
+        <form noValidate onSubmit={create}>
           <SettingsSection
             title={t`New invite`}
             description={t`The link is shown here to copy; when email is set up it is mailed too.`}
@@ -92,14 +105,20 @@ export const AdminInvitesPage = () => {
             }
           >
             <SettingsRow label={t`Email`} for={emailId}>
-              <Input
-                id={emailId}
-                type="email"
-                required
-                class="sm:w-72"
-                value={email()}
-                onInput={(event) => setEmail(event.currentTarget.value)}
-              />
+              <div class="flex w-full flex-col gap-1.5 sm:w-72">
+                <Input
+                  id={emailId}
+                  type="email"
+                  required
+                  invalid={emailError() !== undefined}
+                  aria-describedby={emailError() === undefined ? undefined : `${emailId}-error`}
+                  value={email()}
+                  onInput={(event) => setEmail(event.currentTarget.value)}
+                />
+                <Show when={emailError()}>
+                  <FieldError id={`${emailId}-error`}>{emailError()}</FieldError>
+                </Show>
+              </div>
             </SettingsRow>
             <SettingsRow
               label={t`Role`}
@@ -121,7 +140,7 @@ export const AdminInvitesPage = () => {
               <MultiSelect
                 label={t`Teams`}
                 hideLabel
-                placeholder={t`Any team`}
+                placeholder={t`No team`}
                 class="sm:w-72"
                 value={teamIds()}
                 options={(teams.data ?? []).map((team) => ({ value: team.id, label: team.name }))}
@@ -186,9 +205,13 @@ export const AdminInvitesPage = () => {
                 width: "w-32",
                 phone: "labelled",
                 from: "lg",
-                cell: (invite) => (
-                  <span class="whitespace-nowrap">{formatDate(invite.expiresAt)}</span>
-                ),
+                // A used or revoked link expires no more.
+                cell: (invite) =>
+                  invite.status === "used" || invite.status === "revoked" ? (
+                    "—"
+                  ) : (
+                    <span class="whitespace-nowrap">{formatDate(invite.expiresAt)}</span>
+                  ),
               },
             ]}
             rowMenu={(invite) =>

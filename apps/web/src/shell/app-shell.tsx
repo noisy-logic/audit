@@ -6,6 +6,7 @@ import { createMedia } from "@audit/kit/media.ts"
 import { Sidebar, SidebarCollapse } from "@audit/kit/sidebar"
 import {
   entryPath,
+  isEntryActive,
   navEntriesFor,
   projectSlugFromPath,
   sidebarViewFor,
@@ -22,7 +23,7 @@ import { signOut } from "@audit/web-core/sign-out-flow"
 import { resolveTheme } from "@audit/web-core/theme"
 import { t } from "@lingui/core/macro"
 import { useQueries, useQuery } from "@tanstack/solid-query"
-import { useLocation, useNavigate, useRouter } from "@tanstack/solid-router"
+import { useLocation, useNavigate, useRouter, useRouterState } from "@tanstack/solid-router"
 import CircleHelp from "lucide-solid/icons/circle-question-mark"
 import FolderPlus from "lucide-solid/icons/folder-plus"
 import Keyboard from "lucide-solid/icons/keyboard"
@@ -48,13 +49,20 @@ import {
 import { lazy } from "../lib/lazy.ts"
 import { ConfirmHost } from "../actions/entity-menu.tsx"
 import { useOpenItem } from "../lib/open-item.ts"
-import { fromStore, useNavigationEntries, useSystemDark } from "../lib/reactive.ts"
+import {
+  fromStore,
+  useNavigationEntries,
+  useOnline,
+  useShortcutsHelpOpen,
+  useSingleKeys,
+  useSystemDark,
+} from "../lib/reactive.ts"
 import { ConnectionNotice } from "./connection-notice.tsx"
 import { hasScreen, navIcon } from "./nav.ts"
 import { Palette } from "./palette.tsx"
 import { PhoneBar } from "./phone-bar.tsx"
 import { ReauthDialog } from "./reauth-dialog.tsx"
-import { ShortcutsHelp } from "./shortcuts-help.tsx"
+import { OfflinePage } from "./route-states.tsx"
 import { railRequested } from "./sidebar-rail.ts"
 import { SidebarNav, WorkspaceMenu } from "./sidebar-nav.tsx"
 import { chooseTheme, useTheme } from "./theme.ts"
@@ -66,6 +74,10 @@ import { UserMenu } from "./user-menu.tsx"
 // Suspense of its own, or the boundary above the shell would take the page away while it loads.
 const PanelToggles = lazy(() =>
   import("../components/panels.tsx").then((module) => ({ default: module.PanelToggles })),
+)
+// The keyboard map loads the first time it is opened: most visits never open it.
+const ShortcutsHelp = lazy(() =>
+  import("./shortcuts-help.tsx").then((module) => ({ default: module.ShortcutsHelp })),
 )
 const PanelDock = lazy(() =>
   import("../components/panels.tsx").then((module) => ({ default: module.PanelDock })),
@@ -91,6 +103,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   // Below 1280 px a part of the page may ask for room (a task open beside the board): the sidebar
   // shows its rail meanwhile, unless the person opens it again themselves.
   const narrow = createMedia("(max-width: 79.99rem)")
+  const phone = createMedia("(max-width: 47.99rem)")
   const [released, setReleased] = createSignal(false)
   createEffect(on(railRequested, () => setReleased(false)))
   const railed = () => railRequested() && narrow() && !released()
@@ -122,6 +135,10 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   })
   const allEntries = useNavigationEntries()
   const extraCommands = fromStore(featureCommands)
+  const singleKeys = useSingleKeys()
+  const helpOpen = useShortcutsHelpOpen()
+  const [helpOpened, setHelpOpened] = createSignal(false)
+  createEffect(() => helpOpen() && setHelpOpened(true))
   /** The places this interface has a page for; components' pages come with their own. */
   const hasPage = (entry: NavEntry) =>
     entry.id.startsWith("component:") || hasScreen(router, entryPath(entry, projectSlug() ?? "_"))
@@ -158,6 +175,22 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
   const backHref = () => (view() === "project" ? "/projects" : "/")
   // A navigation closes the phone drawer.
   createEffect(on(pathname, () => setDrawer(false), { defer: true }))
+
+  // Offline, a page whose data was never read waits for it without end (its reads are paused):
+  // after a moment it says so, under its own name, and draws itself once the connection is back.
+  const online = useOnline()
+  const navigating = useRouterState({ select: (state) => state.status === "pending" })
+  const [stuckOffline, setStuckOffline] = createSignal(false)
+  createEffect(() => {
+    setStuckOffline(false)
+    if (!navigating() || online()) return
+    const timer = setTimeout(() => setStuckOffline(true), 2000)
+    onCleanup(() => clearTimeout(timer))
+  })
+  const pendingTitle = () =>
+    entries()
+      .find((entry) => isEntryActive(entry, pathname(), projectSlug()))
+      ?.label() ?? t`This page is not available offline.`
 
   onMount(() => {
     const stops = [
@@ -200,7 +233,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
       id: "shortcuts",
       label: t`Keyboard shortcuts`,
       icon: Keyboard,
-      shortcut: "?",
+      shortcut: singleKeys() ? "?" : undefined,
       onSelect: openShortcutsHelp,
     },
     {
@@ -228,7 +261,8 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
         label: entry.label(),
         icon: navIcon(entry.icon),
         keywords: entry.keywords,
-        shortcut: entry.goKey === undefined ? undefined : `G ${entry.goKey.toUpperCase()}`,
+        shortcut:
+          entry.goKey === undefined || !singleKeys() ? undefined : `G ${entry.goKey.toUpperCase()}`,
         onSelect: () => void navigate({ href: entryPath(entry, projectSlug()) }),
       }))
 
@@ -242,7 +276,8 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
           {t`Skip to content`}
         </a>
         <Sidebar
-          label={t`Primary`}
+          // On a phone it is the drawer behind More, beside the tab bar: two navigations, two names.
+          label={phone() ? t`Menu` : t`Primary`}
           collapsed={collapsed()}
           onCollapsedChange={setCollapsed}
           width={width()}
@@ -253,6 +288,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
           header={
             <WorkspaceMenu
               name={props.me().workspace.name}
+              logoFileId={props.me().workspace.logoFileId}
               entries={[
                 {
                   label: t`New project`,
@@ -273,18 +309,6 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
                       },
                     ]
                   : []),
-                {
-                  label: t`Keyboard shortcuts`,
-                  icon: Keyboard,
-                  shortcut: "?",
-                  onSelect: openShortcutsHelp,
-                },
-                { type: "separator" },
-                {
-                  label: t`Sign out`,
-                  icon: LogOut,
-                  onSelect: () => void signOut(props.me().userId),
-                },
               ]}
             />
           }
@@ -298,7 +322,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
                   "text-fg-subtle hover:text-fg pointer-coarse:hidden",
                 )}
                 aria-label={t`Keyboard shortcuts`}
-                aria-keyshortcuts="?"
+                aria-keyshortcuts={singleKeys() ? "?" : undefined}
                 onClick={openShortcutsHelp}
               >
                 <CircleHelp size={16} aria-hidden="true" />
@@ -342,7 +366,9 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
             tabIndex={-1}
             class="relative flex min-h-0 flex-1 flex-col overflow-y-auto outline-none short:shrink-0 short:basis-auto short:overflow-visible"
           >
-            {props.children}
+            <Show when={!stuckOffline()} fallback={<OfflinePage title={pendingTitle()} />}>
+              {props.children}
+            </Show>
           </main>
           <PhoneBar
             entries={() =>
@@ -351,6 +377,7 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
               )
             }
             pathname={pathname()}
+            drawerOpen={drawer()}
             onMore={() => setDrawer(true)}
           />
         </div>
@@ -360,15 +387,20 @@ export const AppShell = (props: { me: Accessor<Me>; children: JSX.Element }) => 
           </Suspense>
         </Show>
         <Palette commands={commands} places={places} projects={projectList} />
-        <ShortcutsHelp
-          places={() =>
-            entries().flatMap((entry) =>
-              entry.goKey === undefined
-                ? []
-                : [{ keys: ["G", entry.goKey.toUpperCase()], label: entry.label() }],
-            )
-          }
-        />
+        <Show when={helpOpened()}>
+          <Suspense>
+            <ShortcutsHelp
+              places={() =>
+                entries().flatMap((entry) =>
+                  entry.goKey === undefined
+                    ? []
+                    : [{ keys: ["G", entry.goKey.toUpperCase()], label: entry.label() }],
+                )
+              }
+              singleKeys={singleKeys()}
+            />
+          </Suspense>
+        </Show>
         <ConnectionNotice />
         <ConfirmHost />
         <ReauthDialog />

@@ -60,7 +60,7 @@ import {
   taskFiltersPatch,
   useFilterTags,
 } from "../board/task-filters.ts"
-import { useOnline } from "../lib/reactive.ts"
+import { useOnline, useSingleKeys } from "../lib/reactive.ts"
 import { projectRights } from "../projects/project-context.tsx"
 import { usePageTitle } from "../shell/page-title.ts"
 import { usePaletteCommands } from "../shell/palette.tsx"
@@ -84,6 +84,7 @@ type Patch = { readonly [Key in keyof MyTasksSearch]?: MyTasksSearch[Key] | unde
 export const MyTasksPage = (props: MyTasksPageProps) => {
   const queryClient = useQueryClient()
   const online = useOnline()
+  const singleKeys = useSingleKeys()
   const [openTitle, setOpenTitle] = createSignal<string>()
   usePageTitle(() => openTitle() ?? t`My tasks`)
   const session = useQuery(() => ({ ...sessionQuery, enabled: false }))
@@ -150,7 +151,7 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
             id: "create-task",
             label: t`Create task`,
             icon: Plus,
-            shortcut: "N",
+            shortcut: singleKeys() ? "N" : undefined,
             keywords: [t`New task`],
             onSelect: newTask,
           },
@@ -223,7 +224,7 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
     })
   }
 
-  const [count, setCount] = createSignal<{ total: number; open?: number }>()
+  const [count, setCount] = createSignal<number>()
   const [newProject, setNewProject] = createSignal("")
   const chosenProject = () =>
     writableProjects().find((project) => project.id === (newProject() || props.search().projectId))
@@ -247,13 +248,12 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
           size="compact"
           phoneTitle={false}
           title={t`My tasks`}
+          // The tasks shown, in the board's and the list's layout alike.
           count={(() => {
             const shown = count()
-            if (shown === undefined) return undefined
-            // Open tasks, as home counts them, while any are shown; done ones are folded away.
-            return shown.open !== undefined && shown.open > 0
-              ? plural(shown.open, { one: "# open", other: "# open" })
-              : plural(shown.total, { one: "# task", other: "# tasks" })
+            return shown === undefined
+              ? undefined
+              : plural(shown, { one: "# task", other: "# tasks" })
           })()}
           // The layout switch beside New task: in the toolbar it wrapped to a row of its own.
           actions={
@@ -316,6 +316,7 @@ export const MyTasksPage = (props: MyTasksPageProps) => {
                     props.search().projectId === undefined
                       ? []
                       : ((labels.isPending ? undefined : labels.data) ?? []),
+                  due: activeFilters()["due"]?.[0],
                 }),
               ]}
               active={activeFilters()}
@@ -402,8 +403,8 @@ interface LayoutProps extends MyTasksPageProps {
   readonly newTask: () => void
   readonly panel: PanelTasks
   readonly projectName: (task: { readonly projectId: string }) => string
-  /** How many tasks show; on the board also how many of them are open. */
-  readonly onCount: (count: { total: number; open?: number } | undefined) => void
+  /** How many tasks show. */
+  readonly onCount: (count: number | undefined) => void
   readonly onTitle: (title: string | undefined) => void
 }
 
@@ -485,11 +486,7 @@ const MyTasksBoard = (props: LayoutProps) => {
     selection,
     onTitle: props.onTitle,
   })
-  createEffect(() =>
-    props.onCount(
-      data.view.data === undefined ? undefined : { total: data.shown(), open: data.open() },
-    ),
-  )
+  createEffect(() => props.onCount(data.view.data === undefined ? undefined : data.shown()))
 
   return (
     <div
@@ -606,7 +603,7 @@ const MyTasksList = (props: LayoutProps) => {
     selection,
     onTitle: props.onTitle,
   })
-  createEffect(() => props.onCount(rows.ready() ? { total: rows.total() } : undefined))
+  createEffect(() => props.onCount(rows.ready() ? rows.total() : undefined))
   const categories = () =>
     CATEGORY_ORDER.map((category) => ({ id: category, name: categoryNames()[category] }))
   const move = (ids: ReadonlyArray<string>, category: string) => {

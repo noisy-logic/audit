@@ -7,23 +7,26 @@ import { SearchField } from "@audit/kit/field"
 import { SkeletonText } from "@audit/kit/skeleton"
 import { button, cx } from "@audit/kit/recipes.ts"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
+import type { MenuEntry } from "@audit/kit/menu"
 import { DataTable } from "@audit/kit/table"
 import { entityActions } from "@audit/web-core/actions/entity"
+import type { EntityAction } from "@audit/web-core/actions/types"
 import { holds, pendingSignupsQuery } from "@audit/web-core/admin"
 import { callApi } from "@audit/web-core/api"
 import { adminMemberChannelsQuery } from "@audit/web-core/chat/queries"
 import { adminMemberDocsQuery } from "@audit/web-core/docs/queries"
-import { formatDate } from "@audit/web-core/time"
+import { dayOf, formatDate, today } from "@audit/web-core/time"
 import { membersQuery, sessionQuery } from "@audit/web-core/queries"
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import { Link, useNavigate, useRouter } from "@tanstack/solid-router"
 import FileText from "lucide-solid/icons/file-text"
 import Hash from "lucide-solid/icons/hash"
+import Shield from "lucide-solid/icons/shield"
 import UserPlus from "lucide-solid/icons/user-plus"
 import { createMemo, createSignal, For, Match, Show, Suspense, Switch } from "solid-js"
 import { lazy } from "../lib/lazy.ts"
-import { actionEntries } from "../actions/entity-menu.tsx"
+import { actionEntries, askFirst } from "../actions/entity-menu.tsx"
 import { useTypedQuery } from "../lib/query-signal.ts"
 import { Allowed, applyChange, SettingsScreen } from "../settings/frame.tsx"
 import { hasScreen } from "../shell/nav.ts"
@@ -61,30 +64,32 @@ export const AdminMembersPage = () => {
     )
   })
 
-  const menu = (member: Member) => [
-    {
-      label: t`Access and sign-in`,
-      onSelect: () => {
-        setAccessOpen(true)
-        setAccessOf(member)
+  const menu = (member: Member): ReadonlyArray<MenuEntry> => {
+    const groups = entityActions(
+      { queryClient, navigate: (href) => void navigate({ href }) },
+      {
+        kind: "member",
+        member,
+        onResetLink: setLink,
+        onOpenChannel: () => setChannelsOf(member),
+        onOpenNotes: () => setNotesOf(member),
       },
-    },
-    { type: "separator" as const },
-    ...actionEntries(
-      entityActions(
-        { queryClient, navigate: (href) => void navigate({ href }) },
-        {
-          kind: "member",
-          member,
-          onResetLink: setLink,
-          onOpenChannel: () => setChannelsOf(member),
-          onOpenNotes: () => setNotesOf(member),
+      { me: session.data ?? undefined },
+    )
+    const changeRole = groups.flat().find((action) => action.id === "change-role")
+    return [
+      {
+        label: t`Access and sign-in`,
+        onSelect: () => {
+          setAccessOpen(true)
+          setAccessOf(member)
         },
-        { me: session.data ?? undefined },
-      ),
-      (action) => action.run !== undefined || action.href !== undefined,
-    ),
-  ]
+      },
+      ...(changeRole?.children === undefined ? [] : [roleMenu(changeRole, changeRole.children)]),
+      { type: "separator" },
+      ...actionEntries(groups, (action) => action.run !== undefined || action.href !== undefined),
+    ]
+  }
 
   const decide = (id: string, approve: boolean) =>
     void applyChange(
@@ -188,7 +193,7 @@ export const AdminMembersPage = () => {
               },
               {
                 id: "status",
-                header: t`Status`,
+                header: t`Last sign-in`,
                 width: "w-32",
                 phone: "labelled",
                 cell: (member) =>
@@ -196,7 +201,11 @@ export const AdminMembersPage = () => {
                     member.lastSeenAt === null ? (
                       <span class="whitespace-nowrap">{t`Never signed in`}</span>
                     ) : (
-                      <span class="whitespace-nowrap">{formatDate(member.lastSeenAt)}</span>
+                      <span class="whitespace-nowrap">
+                        {dayOf(member.lastSeenAt) === today()
+                          ? t`Today`
+                          : formatDate(member.lastSeenAt)}
+                      </span>
                     )
                   ) : (
                     <Badge tone="warning">{t`Deactivated`}</Badge>
@@ -234,6 +243,27 @@ export const AdminMembersPage = () => {
     </Allowed>
   )
 }
+
+/** "Change role" as a choice of the workspace's roles, the current one (the disabled one) checked. */
+const roleMenu = (action: EntityAction, roles: ReadonlyArray<EntityAction>): MenuEntry => ({
+  type: "submenu",
+  label: action.label,
+  icon: Shield,
+  entries: [
+    {
+      type: "radio",
+      value: roles.find((role) => role.disabled === true)?.id ?? "",
+      options: roles.map((role) => ({ value: role.id, label: role.label })),
+      closeOnSelect: true,
+      onChange: (id) => {
+        const role = roles.find((choice) => choice.id === id)
+        if (role?.run === undefined) return
+        if (role.confirm === undefined) role.run()
+        else askFirst(role.confirm, role.run)
+      },
+    },
+  ],
+})
 
 const roleTone = (role: Member["role"]) =>
   role === "owner" || role === "admin" ? ("info" as const) : ("neutral" as const)

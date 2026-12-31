@@ -146,6 +146,11 @@
 
 /* Over a list the legend heads it, on the frame's surface, a hairline under it. */
 .graph-legend-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
   padding: 8px 12px;
   border-block-end: 1px solid var(--line);
 }
@@ -158,6 +163,11 @@
   padding: 0;
   border: 0;
   background: none;
+}
+
+.graph-legend-bar > .graph-note {
+  flex-basis: 100%;
+  padding: 0;
 }
 
 /* On a phone: the button, and the legend above it once opened. */
@@ -375,4 +385,39 @@ a.graph-row-title:focus-visible {
 /* The list's keys sit around it without a box of their own. */
 .graph-list-keys {
   display: contents;
+}
+
+/* "1 of 12" after the search; nothing, and no room, without one. */
+.graph-matches {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.graph-matches:not(:empty) {
+  margin-inline-start: 12px;
+}
+
+/* After the legend: whether unlinked items show, and how many of the matches do. */
+.graph-bar-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.graph-overlay .graph-unlinked {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--surface) 92%, transparent);
+}
+
+/* As small as the legend's names beside it. */
+.graph-unlinked label {
+  font-size: var(--text-xs);
 }

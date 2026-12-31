@@ -10,6 +10,7 @@ import { t } from "@lingui/core/macro"
 import { useRouterState } from "@tanstack/solid-router"
 import MessagesSquare from "lucide-solid/icons/messages-square"
 import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js"
+import { usePageTitle } from "../shell/page-title.ts"
 import { useSidebarRail } from "../shell/sidebar-rail.ts"
 import { useTopBar } from "../shell/top-bar.tsx"
 import { ChannelList } from "./channel-list.tsx"
@@ -21,6 +22,8 @@ const CONVERSATION_MIN = 440
 
 /** The list as the page: the top bar names it, as it does every other list. */
 const ListPage = () => {
+  // `ChatIndex`, which names the page where the list sits beside it, is not drawn here.
+  usePageTitle(() => t`Chat`)
   useTopBar({
     crumbs: () => (
       <Breadcrumbs

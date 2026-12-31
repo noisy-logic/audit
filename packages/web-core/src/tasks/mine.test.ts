@@ -120,6 +120,20 @@ test("a list row is patched in place, moved where it now sorts, or dropped", () 
   expect(dropped.pages.every((page) => page.total === 8)).toBe(true)
 })
 
+test("in the board's order a row moved to another column goes among that column's rows", () => {
+  const order = { sort: "position", dir: "asc" } as const
+  const todo = (id: string, position: string) =>
+    card(id, { columnId: "todo" as ColumnId, position })
+  const done = (id: string, position: string) =>
+    card(id, { columnId: "done" as ColumnId, position })
+  const data = pages({ tasks: [todo("a", "a0"), todo("b", "a2"), done("c", "a1")], next: null })
+  // First in its new column, yet after every row of the column before it.
+  const moved = applyListRow(data, "a", { ...done("a", "a0"), version: 2 }, 9, order)
+  expect(moved.pages[0]!.groups[0]!.tasks.map((task): string => task.id)).toEqual(["b", "a", "c"])
+  const back = applyListRow(data, "c", { ...todo("c", "a1"), version: 2 }, 9, order)
+  expect(back.pages[0]!.groups[0]!.tasks.map((task): string => task.id)).toEqual(["a", "c", "b"])
+})
+
 test("My tasks' address: mine by default, anyone on request, a bad value dropped", () => {
   const me = "11111111-1111-4111-8111-111111111111" as UserId
   expect(myTasksFilterOf(validateMyTasksSearch({}), me)).toEqual({ assigneeId: me })

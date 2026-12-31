@@ -112,10 +112,10 @@ test("a title of one long word wraps inside its card, its drag copy and its toas
   await page.keyboard.press("Enter")
   const toast = page
     .getByRole("region", { name: /^Notifications/ })
-    .locator("li")
+    .getByRole("status")
     .filter({ hasText: other })
   await expect(toast).toBeVisible()
-  expect(await wider(toast.getByText(other), "li")).toEqual([])
+  expect(await wider(toast.getByText(other), "[role=status]")).toEqual([])
 })
 
 test("every way to start a new task creates it", async ({ page }) => {
@@ -264,7 +264,9 @@ test("a missing task says so at once, and a name in any case leads to the projec
   await page.goto(`/p/${slug}/t/999`)
   // Without retries the answer comes in well under the first retry's delay. A second view
   // of the task mounting may ask once more; a retrying client asks four times.
-  await expect(page.getByText("Task not found.")).toBeVisible({ timeout: 3_000 })
+  await expect(page.getByRole("heading", { name: "Not found", exact: true })).toBeVisible({
+    timeout: 3_000,
+  })
   expect(missing.length).toBeLessThanOrEqual(2)
 
   await page.goto(`/p/${slug.toUpperCase()}/board`)
@@ -655,7 +657,7 @@ test("assignees are picked from the keyboard, and someone who cannot see the tas
   await expect(find).toBeFocused()
   await page.keyboard.type(OWNER.name.slice(0, 4))
   await page.keyboard.press("Enter")
-  const me = page.getByRole("option", { name: OWNER.name, exact: true })
+  const me = page.getByRole("option", { name: `${OWNER.name} (you)`, exact: true })
   await expect(me).toHaveAttribute("aria-selected", "true")
   await expect(find).toBeFocused()
   await page.keyboard.press("Escape")
@@ -756,7 +758,8 @@ test("the palette finds a task by its ref, and by its number inside its project"
   await page.locator("body").press("ControlOrMeta+k")
   await search.fill(task.ref)
   await expect(found).toBeVisible()
-  await expect(found).toContainText(task.ref)
+  // Its place is named as people know it, not by the project's address.
+  await expect(found).toContainText(`#${task.number} · Palette refs`)
   await page.keyboard.press("Escape")
 
   await page.goto(`/p/${board.slug}/board`)
@@ -1137,7 +1140,7 @@ test("a title typed and not yet saved is saved when the page reloads or the brow
   // The same on the task's own page.
   await page.goto(`/p/${board.slug}/t/${task.number}`)
   // The tab names the task by its ref and title.
-  await expect(page).toHaveTitle(new RegExp(`^${task.ref} ${beforeBack} · `))
+  await expect(page).toHaveTitle(new RegExp(`#${task.number}: ${beforeBack} · `))
   const onPage = page.getByRole("textbox", { name: "Title", exact: true })
   const typedOnPage = unique("Typed on the page")
   await onPage.fill(typedOnPage)
@@ -1344,6 +1347,165 @@ test("an open card sits whole beside the panel, the board shows whole columns, a
   await page.keyboard.press("Escape")
   await expect(panel).toBeHidden()
   await expect.poll(position).toBe(before)
+})
+
+test("closing the panel on a card in the last column moves the board back one way, without a jump", async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  const board = await projectWithBoard(page.request, "Panel jump")
+  const names = [...board.columns.keys()]
+  const last = board.columns.get(names.at(-1)!)
+  // One after another: the column keeps them in that order.
+  const cards: Array<{ readonly id: string }> = []
+  for (let index = 0; index < 3; index++)
+    cards.push(await createTask(page.request, board, `Far ${index}`, last))
+  for (const name of names.slice(0, -1))
+    await createTask(page.request, board, unique(`In ${name}`), board.columns.get(name))
+  const scroller = page.getByRole("region", { name: "Tasks by column", exact: true })
+  /** Where the board is scrolled to, and where its first column is on the screen. */
+  const place = () =>
+    scroller.evaluate((element) => [
+      element.scrollLeft,
+      element.querySelector("[data-column-id]")!.getBoundingClientRect().left,
+    ])
+  /** Both of them in each frame for `ms` milliseconds. */
+  const frames = (ms: number) =>
+    scroller.evaluate((element, ms) => {
+      const { promise, resolve } = Promise.withResolvers<ReadonlyArray<readonly [number, number]>>()
+      const column = element.querySelector("[data-column-id]")!
+      const seen: Array<readonly [number, number]> = []
+      const start = performance.now()
+      const frame = () => {
+        seen.push([element.scrollLeft, column.getBoundingClientRect().left])
+        if (performance.now() - start < ms) requestAnimationFrame(frame)
+        else resolve(seen)
+      }
+      requestAnimationFrame(frame)
+      return promise
+    }, ms)
+  const still = async () => {
+    const first = await place()
+    await page.waitForTimeout(150)
+    return JSON.stringify(await place()) === JSON.stringify(first)
+  }
+  for (const width of [1440, 1280, 1024])
+    for (const steps of [0, 2])
+      for (const reduced of [false, true]) {
+        const round = `${width} px, ${steps} steps${reduced ? ", reduced motion" : ""}`
+        await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" })
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(`/p/${board.slug}/board`)
+        await expect(page.locator(`[data-task-id="${cards[0]!.id}"]`)).toBeVisible()
+        // Scrolled as far right as it goes, to the last columns.
+        await scroller.evaluate((element) => element.scrollTo({ left: element.scrollWidth }))
+        await expect.poll(still).toBe(true)
+        const [, before] = await place()
+        await page.locator(`[data-task-id="${cards[0]!.id}"] [data-card-title]`).click()
+        const panel = page.getByRole("dialog", { name: /Far 0/ })
+        await expect(panel).toBeVisible()
+        for (let step = 1; step <= steps; step++) {
+          await page.getByRole("dialog").focus()
+          await page.keyboard.press("ArrowDown")
+          await expect(page.getByRole("dialog", { name: new RegExp(`Far ${step}`) })).toBeVisible()
+        }
+        // From 1280 px the board makes room for the panel and brings the card beside it.
+        if (width >= 1280)
+          await expect
+            .poll(async () => {
+              const shown = await page
+                .locator(`[data-task-id="${cards[steps]!.id}"] article`)
+                .boundingBox()
+              const side = await page.getByRole("dialog").boundingBox()
+              return shown !== null && side !== null && shown.x + shown.width <= side.x
+            })
+            .toBe(true)
+        await expect.poll(still).toBe(true)
+
+        const [, open] = await place()
+        const seen = frames(1500)
+        await page.keyboard.press("Escape")
+        const lefts = [open!, ...(await seen).map(([, left]) => left)]
+        const final = lefts.at(-1)!
+        const moves = lefts.slice(1).map((left, index) => left - lefts[index]!)
+        const said = `${round}: ${before} then ${lefts.map(Math.round).join(" ")}`
+        // One way only, and back to where the columns were before the panel opened.
+        expect(moves.every((move) => move >= -1) || moves.every((move) => move <= 1), said).toBe(
+          true,
+        )
+        expect(Math.abs(final - before!), said).toBeLessThanOrEqual(1)
+        // No frame jumps: with reduced motion the board may go back at once, but only to its end.
+        const jumps = moves.filter(
+          (move, index) =>
+            Math.abs(move) > 200 && !(reduced && Math.abs(lefts[index + 1]! - final) <= 1),
+        )
+        expect(jumps, said).toEqual([])
+      }
+})
+
+test("closing the panel on a card at the column's end leaves the whole card in view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const board = await projectWithBoard(page.request, "Column end")
+  await Promise.all(
+    Array.from({ length: 30 }, (_, index) => createTask(page.request, board, `Filler ${index}`)),
+  )
+  await openBoard(page, board.slug)
+  const backlog = page.getByRole("region", { name: "Backlog", exact: true })
+  // Off the column: it shows its "Add a task" line under the pointer, and else only with the focus.
+  await page.mouse.move(0, 0)
+  await backlog.locator("[data-card-title]").first().focus()
+  for (let step = 0; step < 14; step += 1) await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  const panel = page.getByRole("dialog")
+  await expect(panel).toBeVisible()
+  await panel.focus()
+  // Step by step, as the column scrolls each card just into view: the last one ends at its edge.
+  const card = (index: number) => backlog.locator(`li[data-index="${index}"]`)
+  for (const index of [15, 16, 17, 18, 19]) {
+    await page.keyboard.press("ArrowDown")
+    await expect(card(index).locator("article")).toBeInViewport({ ratio: 0.99 })
+  }
+  await page.keyboard.press("Escape")
+  await expect(card(19).locator("[data-card-title]")).toBeFocused()
+  // The column's "Add a task" line is back with the focus: it takes no part of the card.
+  await expect(backlog.getByRole("textbox", { name: "Add a task to Backlog" })).toBeVisible()
+  await expect(card(19).locator("article")).toBeInViewport({ ratio: 0.99 })
+})
+
+test("closing the panel of a task the search hides leaves the focus on the board", async ({
+  page,
+}) => {
+  const board = await projectWithBoard(page.request, "Hidden task")
+  await createTask(page.request, board, "Kept in view")
+  const second = await createTask(page.request, board, "Taken away")
+  const panel = page.getByRole("dialog")
+  const kept = page.getByRole("button", { name: "Kept in view", exact: true })
+
+  // Opened by its address: no card was pressed for it, and none stands for it.
+  await page.goto(`/p/${board.slug}/board?text=Kept&task=${second.number}`)
+  await expect(page.getByRole("dialog", { name: /Taken away/ })).toBeVisible()
+  await expect(kept).toBeVisible()
+  await panel.focus()
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(kept).toBeFocused()
+
+  // Gone to by Down, then taken off the board by a search: back to the search, used last.
+  await page.goto(`/p/${board.slug}/board`)
+  await kept.click()
+  await expect(page.getByRole("dialog", { name: /Kept in view/ })).toBeVisible()
+  await panel.focus()
+  await page.keyboard.press("ArrowDown")
+  await expect(page.getByRole("dialog", { name: /Taken away/ })).toBeVisible()
+  const search = page.getByPlaceholder("Search tasks")
+  await search.fill("Kept")
+  await expect(page.getByRole("button", { name: "Taken away", exact: true })).toHaveCount(0)
+  await panel.focus()
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(search).toBeFocused()
 })
 
 test("a task added at the end of a long column comes into view", async ({ page }) => {
@@ -2131,10 +2293,10 @@ test("a task's activity is folded under its comments and opens on request", asyn
   await page.goto(`/p/${board.slug}/board?task=${task.number}`)
   const toggle = page.getByRole("button", { name: "Activity", exact: true })
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
-  await expect(page.getByText("Created the task")).toHaveCount(0)
+  await expect(page.getByText("created the task")).toHaveCount(0)
   await toggle.click()
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
-  await expect(page.getByText("Created the task")).toBeVisible()
+  await expect(page.getByText("created the task")).toBeVisible()
 })
 
 test("L on a card opens its labels, and the card menu has them too", async ({ page }) => {

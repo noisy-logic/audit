@@ -2,12 +2,17 @@ import type { LabelId, TaskId, UserId } from "@audit/domain/ids"
 import type { Label } from "@audit/domain/projects/schema"
 import { Button, IconButton } from "@audit/kit/button"
 import { Menu } from "@audit/kit/menu"
+import { Popover } from "@audit/kit/popover"
 import { announce } from "@audit/web-core/announce"
 import { modKey } from "@audit/web-core/platform"
 import { plural, t } from "@lingui/core/macro"
+import ArrowRightLeft from "lucide-solid/icons/arrow-right-left"
+import Tag from "lucide-solid/icons/tag"
 import Trash2 from "lucide-solid/icons/trash"
+import UserPlus from "lucide-solid/icons/user-plus"
 import X from "lucide-solid/icons/x"
 import { Show } from "solid-js"
+import { PeoplePicker } from "../tasks/people-picker.tsx"
 import type { BoardData } from "./board-data.ts"
 import type { BoardSelection } from "./board-selection.ts"
 
@@ -56,18 +61,54 @@ export const BulkBar = (props: {
         () => undefined,
       )
   }
+  /** Whether a person is on every selected task, on some of them, or on none. */
+  const assigned = (userId: string): boolean | "mixed" => {
+    const ids = [...props.selection.selected()]
+    const on = ids.filter((id) =>
+      props.data
+        .tasks()
+        .get(id)
+        ?.assignees.includes(userId as UserId),
+    ).length
+    return on === 0 ? false : on === ids.length ? true : "mixed"
+  }
+  /** Puts a person on every selected task, or takes them off every one when all have them. */
   const assign = (userId: string) => {
     const ids = [...props.selection.selected()] as Array<TaskId>
     const name = props.data.memberNames().get(userId) ?? ""
     const taskName = props.data.taskName
-    props.data.bulk({ _tag: "assign", taskIds: ids, add: [userId as UserId] }).then(
+    const on = assigned(userId) !== true
+    const change = [userId as UserId]
+    props.data
+      .bulk({ _tag: "assign", taskIds: ids, add: on ? change : [], remove: on ? [] : change })
+      .then(
+        () =>
+          announce(
+            on
+              ? ids.length === 1
+                ? t`Assigned ${taskName(ids[0] ?? "")} to ${name}.`
+                : t`Assigned ${ids.length} tasks to ${name}.`
+              : ids.length === 1
+                ? t`Unassigned ${name} from ${taskName(ids[0] ?? "")}.`
+                : t`Unassigned ${name} from ${ids.length} tasks.`,
+          ),
+        // The mutation's toast says it failed.
+        () => undefined,
+      )
+  }
+  /** Takes everyone off the selected tasks. */
+  const unassignAll = () => {
+    const ids = [...props.selection.selected()] as Array<TaskId>
+    const taskName = props.data.taskName
+    const everyone = new Set(ids.flatMap((id) => props.data.tasks().get(id)?.assignees ?? []))
+    if (everyone.size === 0) return
+    props.data.bulk({ _tag: "assign", taskIds: ids, add: [], remove: [...everyone] }).then(
       () =>
         announce(
           ids.length === 1
-            ? t`Assigned ${taskName(ids[0] ?? "")} to ${name}.`
-            : t`Assigned ${ids.length} tasks to ${name}.`,
+            ? t`Took everyone off ${taskName(ids[0] ?? "")}.`
+            : t`Took everyone off ${ids.length} tasks.`,
         ),
-      // The mutation's toast says it failed.
       () => undefined,
     )
   }
@@ -117,8 +158,8 @@ export const BulkBar = (props: {
             {/* How to add more: the board shows no boxes until a selection starts. */}
             <span class="text-xs text-fg-subtle max-md:hidden">
               {props.unit === "row"
-                ? t`X adds a row, Shift+click a run`
-                : t`${modKey()}+click or X adds a card, Shift+click a run`}
+                ? t`Press X to add a row · Shift+click to select a range`
+                : t`${modKey()}+click or X to add a card · Shift+click to select a range`}
             </span>
           </span>
           <Show when={props.editable}>
@@ -129,23 +170,29 @@ export const BulkBar = (props: {
                 onSelect: () => props.onMove(target.id),
               }))}
               trigger={(trigger) => (
-                <Button {...trigger} size="sm" variant="ghost">
+                <Button {...trigger} size="sm" variant="ghost" icon={ArrowRightLeft}>
                   {t`Move to`}
                 </Button>
               )}
             />
-            <Menu
-              placement="top-start"
-              entries={(props.data.members.data ?? []).map((member) => ({
-                label: member.displayName,
-                onSelect: () => assign(member.userId),
-              }))}
+            {/* The task panel's picker: a search, the person first, and "Nobody". */}
+            <Popover
+              placement="top"
+              label={t`Assign`}
+              class="w-72"
               trigger={(trigger) => (
-                <Button {...trigger} size="sm" variant="ghost">
+                <Button {...trigger} size="sm" variant="ghost" icon={UserPlus}>
                   {t`Assign`}
                 </Button>
               )}
-            />
+            >
+              <PeoplePicker
+                members={props.data.members.data ?? []}
+                checked={assigned}
+                onToggle={assign}
+                onNobody={unassignAll}
+              />
+            </Popover>
             <Show when={(props.labels?.length ?? 0) > 0}>
               <Menu
                 placement="top-start"
@@ -157,7 +204,7 @@ export const BulkBar = (props: {
                   onChange: (on: boolean) => label(target, on),
                 }))}
                 trigger={(trigger) => (
-                  <Button {...trigger} size="sm" variant="ghost">
+                  <Button {...trigger} size="sm" variant="ghost" icon={Tag}>
                     {t`Label`}
                   </Button>
                 )}

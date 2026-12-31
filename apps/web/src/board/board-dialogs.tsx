@@ -327,7 +327,7 @@ const SaveViewDialog = (props: {
         props.onOpenChange(open)
       }}
       title={props.renaming === undefined ? t`Save view` : t`Rename view`}
-      description={t`Only you see it; switch to it from the board.`}
+      description={t`Only you see it; switch to it from the Views menu.`}
       footer={
         <>
           <Button onClick={() => props.onOpenChange(false)}>{t`Cancel`}</Button>

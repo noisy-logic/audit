@@ -1,4 +1,5 @@
 import type { InboxGroup } from "@audit/web-core/inbox"
+import { isCharacterKey, singleKeyShortcuts } from "@audit/web-core/shortcuts/keys"
 import type { Accessor } from "solid-js"
 import type { Row } from "./inbox-rows.ts"
 
@@ -40,6 +41,8 @@ export const createInboxKeyboard = (options: {
   }
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return
+    // The letters are single-key shortcuts, which the person may have turned off; arrows stay.
+    if (!singleKeyShortcuts.get() && isCharacterKey(event)) return
     const row = options.rows()[options.activeIndex() ?? -1]
     const group = row?.kind === "item" ? row.group : undefined
     const keys: Readonly<Record<string, () => void>> = {

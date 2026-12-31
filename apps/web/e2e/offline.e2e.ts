@@ -274,3 +274,29 @@ test("an offline reload shows the app at once", async ({ page, context }) => {
     await context.setOffline(false)
   }
 })
+
+test("offline, a page whose data was never read says so under its own name, and draws itself once back", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/inbox")
+  await controlled(page)
+  await context.setOffline(true)
+  try {
+    await page
+      .getByRole("navigation", { name: "Workspace", exact: true })
+      .getByRole("link", { name: /^My tasks/ })
+      .click()
+    await expect(page).toHaveURL(/\/my-tasks/)
+    await expect(
+      page.getByRole("main").getByText("This page is not available offline."),
+    ).toBeVisible()
+    await expect(page).toHaveTitle(/^My tasks · /)
+  } finally {
+    await context.setOffline(false)
+  }
+  await expect(page.getByRole("heading", { name: "My tasks", level: 1 })).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(page.getByText("This page is not available offline.")).toHaveCount(0)
+})

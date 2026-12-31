@@ -38,7 +38,7 @@ export const channelActions = (
       {
         id: "mark-read",
         label: t`Mark as read`,
-        icon: "check",
+        icon: "mail-open",
         run: () =>
           runAction(
             async () => {

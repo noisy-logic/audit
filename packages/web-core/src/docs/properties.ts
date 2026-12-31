@@ -129,19 +129,25 @@ export const setPropertyMutation = (queryClient: QueryClient) =>
 
 const DAY_MS = 86_400_000
 
+type Reviewed = Pick<DocNode, "reviewEveryDays" | "verifiedAt" | "createdAt">
+
 /**
- * Freshness review: off without an interval, due when it has passed since the doc was last
- * verified (or it never was), current otherwise. The owner is notified once it is due.
+ * When the doc's next review is due: the interval after it was last verified, or after it was
+ * created if it never was (as the server counts); `null` with review off.
  */
-export const reviewState = (
-  doc: Pick<DocNode, "reviewEveryDays" | "verifiedAt">,
-  now: number,
-): "off" | "due" | "current" => {
-  if (doc.reviewEveryDays === null) return "off"
-  if (doc.verifiedAt === null) return "due"
-  return new Date(doc.verifiedAt).getTime() + doc.reviewEveryDays * DAY_MS <= now
-    ? "due"
-    : "current"
+export const reviewDue = (doc: Reviewed): Date | null =>
+  doc.reviewEveryDays === null
+    ? null
+    : new Date(new Date(doc.verifiedAt ?? doc.createdAt).getTime() + doc.reviewEveryDays * DAY_MS)
+
+/**
+ * Freshness review: off without an interval, due once `reviewDue` has passed, current otherwise.
+ * The owner is notified once it is due.
+ */
+export const reviewState = (doc: Reviewed, now: number): "off" | "due" | "current" => {
+  const due = reviewDue(doc)
+  if (due === null) return "off"
+  return due.getTime() <= now ? "due" : "current"
 }
 
 /** Sets how often the doc is reviewed (`null` turns review off) and who is asked to. */

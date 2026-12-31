@@ -59,6 +59,7 @@ import { DocPropertiesPanel } from "./doc-properties.tsx"
 import { DocText } from "./doc-text.tsx"
 import { PaneBar } from "./pane-bar.tsx"
 import { useOpenItem } from "../lib/open-item.ts"
+import { isMissing, NotFound } from "../shell/route-states.tsx"
 import { StatusBar, type DocView } from "./status/status-bar.tsx"
 
 const SourceView = lazy(() => import("./source/source-view.tsx"))
@@ -148,21 +149,19 @@ export const DocPane = (props: DocPaneProps) => {
           </div>
           {pendingBar()}
         </Match>
-        <Match when={doc.isError}>
+        <Match when={doc.isError && isMissing(doc.error)}>
           <PaneBar props={props} doc={undefined} people={[]} />
           <div class="flex flex-1 items-start justify-center px-6 py-12">
             {/* A deleted doc and one never shared read the same: neither says the other exists. */}
+            <NotFound back={{ href: "/docs", label: t`Go to Docs` }} />
+          </div>
+        </Match>
+        <Match when={doc.isError}>
+          <PaneBar props={props} doc={undefined} people={[]} />
+          <div class="flex flex-1 items-start justify-center px-6 py-12">
             <ErrorState
-              title={
-                errorKind(doc.error) === "notFound" || errorKind(doc.error) === "forbidden"
-                  ? t`You can’t open this doc`
-                  : t`The doc could not be loaded`
-              }
-              description={
-                errorKind(doc.error) === "notFound" || errorKind(doc.error) === "forbidden"
-                  ? t`It was deleted, or it was not shared with you. Ask someone who can open it.`
-                  : t`Check your connection and try again.`
-              }
+              title={t`The doc could not be loaded`}
+              description={t`Check your connection and try again.`}
               onRetry={() => void doc.refetch()}
             />
           </div>
@@ -540,6 +539,10 @@ const LiveDoc = (live: { props: DocPaneProps; doc: Accessor<DocDetail> }) => {
                 .join(" / ")}
             </p>
           </Show>
+          {/* The title is a field, which is no heading: the page's h1 says it for screen readers. */}
+          <h1 class="sr-only" dir="auto">
+            {live.doc().title || t`Untitled`}
+          </h1>
           <textarea
             ref={(element) => {
               titleInput = element

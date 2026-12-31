@@ -110,13 +110,13 @@ export interface SearchStoreShape {
 }
 
 /**
- * The rebuild the current version needs once: shared search text and snippets
- * (no titles a reader may not see) and the references of chat, comment and item rich text. A
- * finished reindex records it; the server queues a reindex at start while it is missing
- * (`queueDerivedUpgrade`), and search shows no snippets until then, as rows older versions wrote
- * may quote hidden titles.
+ * The rebuild the current version needs once: shared search text and snippets (no titles a reader
+ * may not see, a project's or channel's name not twice) and the references of chat, comment and
+ * item rich text. A finished reindex records it; the server queues a reindex at start while it is
+ * missing (`queueDerivedUpgrade`), and search shows no snippets until then, as rows older versions
+ * wrote may quote hidden titles.
  */
-export const DERIVED_UPGRADE = "references-shared-text-2"
+export const DERIVED_UPGRADE = "references-shared-text-3"
 
 export class SearchStore extends Context.Service<SearchStore, SearchStoreShape>()(
   "@audit/application/SearchStore",

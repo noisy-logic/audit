@@ -6,13 +6,16 @@ import { slugify } from "@audit/domain/projects/slug"
 import { Button, IconButton } from "@audit/kit/button"
 import { RadioGroup } from "@audit/kit/choice"
 import { ConfirmDialog, TypedConfirmDialog } from "@audit/kit/dialog"
+import { EachById } from "@audit/kit/each-by-id"
 import { Input } from "@audit/kit/field"
 import { Combobox, Select } from "@audit/kit/select"
 import { SettingsRow, SettingsSection } from "@audit/kit/settings"
 import { DataTable } from "@audit/kit/table"
+import { projectArchivedNotice } from "@audit/web-core/actions/projects"
 import { refusal } from "@audit/web-core/actions/run"
 import { callApi } from "@audit/web-core/api"
 import { errorKind } from "@audit/web-core/errors"
+import { ReauthCancelled } from "@audit/web-core/reauth"
 import { enabledComponentsQuery } from "@audit/web-core/extensions/enabled"
 import {
   boardsQuery,
@@ -40,7 +43,6 @@ import { SchemaSettingsForm } from "../store/schema-form.tsx"
 import { roleName } from "../admin/people-shared.tsx"
 import { Allowed, applyChange, SettingsScreen, usePending } from "./frame.tsx"
 import { BoardPicker, BoardsSection, focusInRow, roleOptions } from "./project-boards.tsx"
-import { EachById } from "../lib/each-by-id.tsx"
 import { holdFocus } from "../lib/hold-focus.ts"
 
 /** The lead's picker value for "no lead". */
@@ -298,13 +300,16 @@ export const ProjectSettingsPage = () => {
           description={t`Its tasks become read-only for everyone until a manager restores it.`}
           confirmLabel={t`Archive project`}
           onConfirm={async () => {
-            await applyChange(
-              () =>
-                callApi((api) =>
-                  api.projects.archive({ params: { projectId: project().id } }),
-                ).then(refresh),
-              t`Project archived`,
-            )
+            // As `applyChange`, but its notice offers Undo.
+            try {
+              await callApi((api) =>
+                api.projects.archive({ params: { projectId: project().id } }),
+              ).then(refresh)
+              projectArchivedNotice(queryClient, project().id)
+            } catch (error) {
+              if (!(error instanceof ReauthCancelled))
+                toast({ title: refusal(error), tone: "error" })
+            }
             setArchiving(false)
           }}
         />

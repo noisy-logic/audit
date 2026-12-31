@@ -32,7 +32,7 @@ It draws into `element` with any framework, or none. The app calls `update` when
 shows other props (another note, a block whose text changed) and `unmount` when the place goes;
 without `update` it unmounts and mounts again. Whatever a slot started (a timer, a realtime
 handler) it stops in `unmount`. If it throws, on mount, update or unmount, or its code fails to
-load, the place shows "<Name> could not load", the message and **Try again**; nothing outside the
+load, the place shows "Notes could not load" (its own name), the message and **Try again**; nothing outside the
 place is touched.
 
 `solid(Component)` from `@audit/component-sdk/web/solid` makes a Solid component a slot. Its props
@@ -618,7 +618,7 @@ it there and let that place show what it can without it. The graph's layout runs
 ## Turning on, off and updating
 
 Enabling, disabling and updating take effect without a reload, in every open tab of every person.
-A component turned off loses its places at once; an open page of it says "<Name> was turned off".
+A component turned off loses its places at once; an open page of it says "Notes was turned off".
 An update is a new package hash, so a new address for `web.js`: the previous version's places and
 stylesheet go before the new one loads. The service worker keeps component files by that address,
 so a cached copy is never stale.

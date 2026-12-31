@@ -63,7 +63,7 @@ import {
 } from "./queries.ts"
 import { ChannelStore, ChatReads, MessageStore, type ChannelRow, type MessageRow } from "./ports.ts"
 import { newId } from "../shared/ids.ts"
-import { slugPart } from "@audit/domain/projects/slug"
+import { slugPartAtWord } from "@audit/domain/projects/slug"
 import { childrenOf, isJsonNode, stringAttr, type JsonNode } from "@audit/editor/json"
 
 const MENTION_BROADCAST_MIN = 20
@@ -77,11 +77,11 @@ export const invalid = (message: string, field?: string) =>
 const forbidden = (action: string, message: string) => new Forbidden({ action, message })
 
 /**
- * A channel's name as project addresses are made (`slugPart`): lowercase letters and digits of
+ * A channel's name as project addresses are made (`slugPartAtWord`): lowercase letters and digits of
  * every script joined by dashes, so "Coordenação São Paulo" is `coordenacao-sao-paulo`.
  */
 const requireName = (raw: string) => {
-  const name = slugPart(raw)
+  const name = slugPartAtWord(raw)
   return name === ""
     ? Effect.fail(invalid("A channel name needs at least one letter or digit.", "name"))
     : Effect.succeed(name)
@@ -204,7 +204,7 @@ export const createChannel = Command.make("channel.create", {
         id: entityOf(channelId),
         type: "channel",
         title: name,
-        searchText: channelSearchText(name, input.topic ?? ""),
+        searchText: channelSearchText(input.topic ?? ""),
       })
       yield* nameTaken(
         channelStore.insertChannel({
@@ -257,7 +257,6 @@ export const insertProjectChannel = (projectId: ProjectId, slug: string, userId:
       id: entityOf(channelId),
       type: "channel",
       title: name,
-      searchText: name,
       parentId: entityOf(projectId),
       projectId,
     })
@@ -297,7 +296,7 @@ export const renameProjectChannel = (projectId: ProjectId, from: string, to: str
       .pipe(Effect.catchTag("UniqueViolation", Effect.die))
     const version = yield* touchEntity(entityOf(channel.id), {
       title: name,
-      searchText: channelSearchText(name, channel.topic),
+      searchText: channelSearchText(channel.topic),
     })
     yield* emitChannel(
       { id: channel.id, projectId, version },
@@ -332,7 +331,7 @@ export const updateChannel = Command.make("channel.update", {
       )
       const version = yield* touchEntity(entityOf(input.channelId), {
         ...(name !== channel.name ? { title: name } : {}),
-        searchText: channelSearchText(name, input.topic ?? channel.topic),
+        searchText: channelSearchText(input.topic ?? channel.topic),
       })
       yield* record({
         action: "channel.updated",

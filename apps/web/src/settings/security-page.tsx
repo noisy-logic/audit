@@ -25,7 +25,16 @@ import {
 import { t } from "@lingui/core/macro"
 import { useQuery, useQueryClient } from "@tanstack/solid-query"
 import KeyRound from "lucide-solid/icons/key-round"
-import { createSignal, createUniqueId, For, Match, Show, Suspense, Switch } from "solid-js"
+import {
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Match,
+  Show,
+  Suspense,
+  Switch,
+} from "solid-js"
 import { lazy } from "../lib/lazy.ts"
 import { applyChange, SettingsScreen, usePending } from "./frame.tsx"
 import { signInName } from "./sign-in-name.ts"
@@ -453,12 +462,26 @@ const describeDevice = (entry: SessionInfo) => {
   return [browser, system].filter(Boolean).join(" · ") || t`Unknown device`
 }
 
+/** Sessions listed until the person asks for all of them. */
+const NEWEST = 10
+
+/** A session from this machine (the server itself) has a loopback address: said in words. */
+const LOOPBACK = /^(::1|127\.\d+\.\d+\.\d+|::ffff:127\.\d+\.\d+\.\d+)$/
+
 const SessionsSection = () => {
   const queryClient = useQueryClient()
   const sessions = useQuery(() => sessionsQuery)
   const [signingOut, setSigningOut] = createSignal(false)
+  const [all, setAll] = createSignal(false)
   const refresh = () => queryClient.invalidateQueries({ queryKey: sessionsQuery.queryKey })
   const others = () => (sessions.data ?? []).filter((entry) => !entry.current).length
+  // This device first, then the most recently active.
+  const sorted = createMemo(() =>
+    (sessions.data ?? []).toSorted(
+      (a, b) =>
+        Number(b.current) - Number(a.current) || b.lastSeenAt.getTime() - a.lastSeenAt.getTime(),
+    ),
+  )
 
   return (
     <SettingsSection
@@ -471,10 +494,17 @@ const SessionsSection = () => {
           </Button>
         </Show>
       }
+      footer={
+        sorted().length > NEWEST ? (
+          <Button size="sm" onClick={() => setAll(!all())}>
+            {all() ? t`Show the newest ${NEWEST}` : t`Show all ${sorted().length}`}
+          </Button>
+        ) : undefined
+      }
     >
       <DataTable
         label={t`Sessions`}
-        rows={sessions.isPending ? undefined : (sessions.data ?? [])}
+        rows={sessions.isPending ? undefined : all() ? sorted() : sorted().slice(0, NEWEST)}
         rowId={(entry) => entry.id}
         rowLabel={describeDevice}
         phone="stack"
@@ -496,7 +526,12 @@ const SessionsSection = () => {
             header: t`Address`,
             phone: "labelled",
             from: "lg",
-            cell: (entry) => <bdi>{entry.ipAddress ?? "—"}</bdi>,
+            cell: (entry) =>
+              entry.ipAddress !== null && LOOPBACK.test(entry.ipAddress) ? (
+                <span class="whitespace-nowrap">{t`This server`}</span>
+              ) : (
+                <bdi>{entry.ipAddress ?? "—"}</bdi>
+              ),
           },
           {
             id: "seen",

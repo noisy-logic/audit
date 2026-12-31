@@ -42,6 +42,7 @@ import {
   WEEKDAYS,
 } from "./dates.ts"
 import { formatDay, formatLead, formatWallTime } from "./format.ts"
+import { LAST_CALENDAR_KEY, remember } from "./opening.ts"
 
 const pad = (value: number) => String(value).padStart(2, "0")
 const TIMES = Array.from(
@@ -267,6 +268,7 @@ export const ScopeDialog = (props: {
   readonly onChoose: (scope: EventScope | null) => void
 }) => {
   const { t } = useCalendar()
+  const variant = () => (props.deleting === true ? "secondary-destructive" : "secondary")
   // Mounted only while asking: several forms may each hold one.
   return (
     <Show when={props.open}>
@@ -277,13 +279,21 @@ export const ScopeDialog = (props: {
         }}
         size="sm"
         title={props.deleting === true ? t("deleteRecurring") : t("editRecurring")}
-        description={t("editRecurringDescription")}
+        description={
+          props.deleting === true ? t("deleteRecurringDescription") : t("editRecurringDescription")
+        }
       >
         <Scoped>
           <div class="cal-scope">
-            <Button onClick={() => props.onChoose("this")}>{t("thisEvent")}</Button>
-            <Button onClick={() => props.onChoose("following")}>{t("thisAndFollowing")}</Button>
-            <Button onClick={() => props.onChoose("all")}>{t("allOccurrences")}</Button>
+            <Button variant={variant()} onClick={() => props.onChoose("this")}>
+              {t("thisEvent")}
+            </Button>
+            <Button variant={variant()} onClick={() => props.onChoose("following")}>
+              {t("thisAndFollowing")}
+            </Button>
+            <Button variant={variant()} onClick={() => props.onChoose("all")}>
+              {t("allOccurrences")}
+            </Button>
           </div>
         </Scoped>
       </Dialog>
@@ -505,7 +515,7 @@ export const EventDialog = (props: {
     if (draft === null) return
     setErrors({ title: undefined, end: undefined, form: undefined })
     if (form.title.trim() === "") {
-      setErrors("title", t("fillIn", { field: t("title") }))
+      setErrors("title", t("titleNeeded"))
       titleInput?.focus()
       return
     }
@@ -532,6 +542,7 @@ export const EventDialog = (props: {
     try {
       if (draft.mode === "new") {
         const created = await api.createEvent(form.calendarId, input)
+        remember(LAST_CALENDAR_KEY, form.calendarId)
         const links = [
           ...(draft.link === undefined ? [] : [draft.link]),
           ...form.links.filter((link) => link.id !== draft.link?.id),
@@ -847,6 +858,7 @@ export const EventDialog = (props: {
             <MultiSelect
               label={t("reminders")}
               value={form.reminders}
+              placeholder={t("addReminder")}
               options={REMINDER_PRESETS.map((minutes) => ({
                 value: String(minutes),
                 label:

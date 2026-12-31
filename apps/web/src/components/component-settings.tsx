@@ -2,17 +2,17 @@
  * A component's settings page (`/admin/x/<id>` for the workspace, `/settings/x/<id>` for the
  * person): the form the host draws from the manifest's settings fields, then the panel the
  * component's web module draws (`settings` in `ComponentWeb`), when it declares one. A component
- * that is off, or has nothing to set in this scope, has no such settings.
+ * that is off, or has nothing to set in this scope, has no such page: it is not found.
  */
 import type { SettingsPanelProps } from "@audit/component-sdk/web"
-import { EmptyState } from "@audit/kit/empty"
 import { page } from "@audit/kit/recipes.ts"
+import { SkeletonText } from "@audit/kit/skeleton"
 import { t } from "@lingui/core/macro"
-import { Show } from "solid-js"
+import { Match, Show, Switch } from "solid-js"
 import { localized } from "@audit/web-core/extensions/text"
 import { i18n } from "@audit/web-core/i18n"
 import { SettingsScreen } from "../settings/frame.tsx"
-import { usePageTitle } from "../shell/page-title.ts"
+import { NotFound } from "../shell/route-states.tsx"
 import { SchemaSettingsForm } from "../store/schema-form.tsx"
 import { ComponentSlot, nameOf, useComponentState } from "./component-slot.tsx"
 
@@ -50,15 +50,13 @@ export const ComponentSettingsPage = (props: {
   }
   const has = () => {
     const { state } = current()
-    if (state.status === "off") return !current().listed
+    if (state.status === "off") return false
     if (state.status === "ready" && !state.available) {
       if (props.scope === "user" && !state.ownSettings) return false
     }
     const settings = state.component.contributes.settings
     return settings?.[props.scope] !== undefined || settings?.panels?.includes(props.scope) === true
   }
-  const title = () => (has() ? t`${name()} settings` : t`No such settings`)
-  usePageTitle(title)
   /** The manifest's line, else what the page is for. */
   const description = () => {
     const { state } = current()
@@ -70,31 +68,33 @@ export const ComponentSettingsPage = (props: {
       : t`How ${name()} works in the workspace.`
   }
   return (
-    <Show
-      when={has()}
-      fallback={
+    <Switch>
+      {/* Which components there are is not known yet: nothing is said about this one. */}
+      <Match when={!current().listed && current().state.status === "off"}>
         <div class={page.frame}>
-          <EmptyState
-            page
-            title={t`No such settings`}
-            description={t`This component is not turned on, or has nothing to set here.`}
-          />
+          <SkeletonText lines={3} />
         </div>
-      }
-    >
-      {/* The frame of every settings page: its width, one line of what it changes, the phone's top bar. */}
-      <SettingsScreen title={title()} description={description()}>
-        <div class="flex flex-col gap-8">
-          <SchemaSettingsForm
-            componentId={props.componentId}
-            scope={props.scope}
-            title={t`General`}
-          />
-          <Show when={panel()}>
-            <ComponentSettingsPanel componentId={props.componentId} scope={props.scope} />
-          </Show>
+      </Match>
+      <Match when={!has()}>
+        <div class={page.frame}>
+          <NotFound />
         </div>
-      </SettingsScreen>
-    </Show>
+      </Match>
+      <Match when={has()}>
+        {/* The frame of every settings page: its width, one line of what it changes, the phone's top bar. */}
+        <SettingsScreen title={t`${name()} settings`} description={description()}>
+          <div class="flex flex-col gap-8">
+            <SchemaSettingsForm
+              componentId={props.componentId}
+              scope={props.scope}
+              title={t`General`}
+            />
+            <Show when={panel()}>
+              <ComponentSettingsPanel componentId={props.componentId} scope={props.scope} />
+            </Show>
+          </div>
+        </SettingsScreen>
+      </Match>
+    </Switch>
   )
 }
