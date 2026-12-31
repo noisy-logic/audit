@@ -102,9 +102,18 @@ test("the assistant proposes a task and approving it adds the task to the board"
     await page.getByRole("option", { name: "OpenAI-compatible", exact: true }).click()
     await page.getByLabel("Base URL", { exact: true }).fill(`${mock.url}/v1`)
     await page.getByLabel("API key (optional)", { exact: true }).fill(PROVIDER_KEY)
+    const settings = page.locator(".ai-settings")
+    await settings.evaluate((element) => element.setAttribute("data-same-page", ""))
     await page.getByRole("button", { name: "Connect", exact: true }).click()
     await expect(page.getByText("Provider connected", { exact: true })).toBeVisible()
     await expect(page.getByText("Answers come from mock-chat.", { exact: true })).toBeVisible()
+    // The assistant is there for everyone from now on; its settings page is not drawn again for
+    // that, which would show what was stored before and drop what is being typed.
+    await expect(page.getByRole("button", { name: "Assistant", exact: true })).toBeVisible()
+    await expect(settings).toHaveAttribute("data-same-page", "")
+    await expect(
+      page.getByRole("button", { name: "Default provider OpenAI-compatible", exact: true }),
+    ).toBeVisible()
 
     // The key is shown only as its last four characters.
     await expect(page.getByText(/••••Lw4x/).first()).toBeVisible()

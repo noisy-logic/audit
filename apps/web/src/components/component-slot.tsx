@@ -18,6 +18,7 @@ import {
   catchError,
   createComponent,
   createEffect,
+  createMemo,
   createSignal,
   getOwner,
   type JSX,
@@ -198,11 +199,17 @@ export const ComponentSlot = <P,>(props: ComponentSlotProps<P>) => {
   const current = useComponentState(() => props.componentId)
   const listFailed = fromStore(componentListFailed)
   const online = useOnline()
-  const ready = () => {
-    const { state } = current()
-    if (state.status !== "ready") return undefined
-    return state.available || props.unavailable?.(state) === true ? state : undefined
-  }
+  // One context for each start of the component: with the same one the slot stays as it is. Its
+  // settings page is not drawn again, with what is being typed in it, as they make it available.
+  const ready = createMemo(
+    () => {
+      const { state } = current()
+      if (state.status !== "ready") return undefined
+      return state.available || props.unavailable?.(state) === true ? state : undefined
+    },
+    undefined,
+    { equals: (before, now) => before?.context === now?.context },
+  )
   return (
     <Switch>
       {/* Which components there are is not known: nothing is said to be off. */}
